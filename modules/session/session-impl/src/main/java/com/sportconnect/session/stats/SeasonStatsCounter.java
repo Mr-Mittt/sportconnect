@@ -69,6 +69,9 @@ public class SeasonStatsCounter {
 
     private final GroupSeasonRepository seasonRepository;
     private final SeasonRowLock rowLock;
+    // SESSION-55 slice 3: a change of the season's numbers marks its board dirty for the ranking job.
+    private final SessionStatsWriter boardWriter;
+    private final StatBoardRunRepository boardRunRepository;
     private final GroupSeasonSessionRepository linkRepository;
     private final SessionRepository sessionRepository;
     private final SeasonMemberStatsRepository memberRepository;
@@ -188,6 +191,7 @@ public class SeasonStatsCounter {
         Map<String, Object> ledger = new LinkedHashMap<>(season.getCountedSessions());
         ledger.put(ledgerKey, entry);
         season.setCountedSessions(ledger);
+        markBoardDirty(season);
         seasonRepository.save(season);
         log.info("Session {} counted into season {} ({} games, {} players)", session.getId(), season.getId(), games.size(), users.size());
         return true;
@@ -277,9 +281,24 @@ public class SeasonStatsCounter {
         Map<String, Object> ledger = new LinkedHashMap<>(season.getCountedSessions());
         removed.forEach(sessionId -> ledger.remove(String.valueOf(sessionId)));
         season.setCountedSessions(ledger);
+        markBoardDirty(season);
         seasonRepository.save(season);
         log.info("{} session(s) taken out of season {} ({} games)", removed.size(), season.getId(), recordIds.size());
         return removed.size();
+    }
+
+    /**
+     * Tells the ranking job that the season's board has to be built again (SESSION-55 slice 3). The board's run row is made when it has none (its own
+     * small transaction: the table has no foreign key, so it never waits on the season row this transaction holds) and marked dirty; the ranking job
+     * builds a season board like a group's, whole, from the season's member rows. 
+     */
+    private void markBoardDirty(GroupSeason season) {
+        try {
+            boardWriter.ensureBoardRun(season.getSportId(), "SEASON", season.getId(), null);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            log.info("Season board run row race absorbed: season {}", season.getId());
+        }
+        boardRunRepository.markDirty(season.getSportId(), "SEASON", season.getId(), java.time.Instant.now());
     }
 
     // ---- the counting itself, the same for adding and for the blank rows a subtraction builds ----------------------------------

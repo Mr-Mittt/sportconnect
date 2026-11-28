@@ -14,6 +14,7 @@ import com.sportconnect.session.api.dto.LeaderboardResponse;
 import com.sportconnect.session.api.dto.StatsPlayerDto;
 import com.sportconnect.session.api.service.LeaderboardService;
 import com.sportconnect.session.repository.GroupSessionSettingsRepository;
+import com.sportconnect.session.season.GroupSeason;
 import com.sportconnect.session.stats.StatBoardRun;
 import com.sportconnect.session.stats.StatBoardRunRepository;
 import com.sportconnect.sport.api.service.SportService;
@@ -104,6 +105,11 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         requireGroupMember(groupId, callerId);
         Long sportId = groupSportId(groupId, callerId);
         requireSportOn(sportId);
+        return page(sportId, "GROUP", groupId, kindOf(kind), cursor, size, callerId, groupSubjects(groupId));
+    }
+
+    /** How a group's board (and a season's, which names players by the same member numbers) turns its subjects into current, active members. */
+    private Subjects groupSubjects(Long groupId) {
         Set<UUID> members = new LinkedHashSet<>(groupService.getMemberUserIds(groupId));
         Subjects subjects = new Subjects() {
             @Override
@@ -136,7 +142,16 @@ public class LeaderboardServiceImpl implements LeaderboardService {
                 return number == null ? null : String.valueOf(number);
             }
         };
-        return page(sportId, "GROUP", groupId, kindOf(kind), cursor, size, callerId, subjects);
+        return subjects;
+    }
+
+    /**
+     * SESSION-55 slice 3: a season's board, read like a group's (members only, the caller's own place, a cursor). The caller has resolved the season
+     * and checked that the caller may see it. A season that has not been built, or has no rule, answers an empty board.
+     */
+    public LeaderboardResponse getSeasonBoard(GroupSeason season, UUID callerId, String kind, Integer cursor, int size) {
+        requireSportOn(season.getSportId());
+        return page(season.getSportId(), "SEASON", season.getId(), kindOf(kind), cursor, size, callerId, groupSubjects(season.getGroupId()));
     }
 
     @Override
@@ -264,7 +279,7 @@ public class LeaderboardServiceImpl implements LeaderboardService {
             double value = entry.values().get(i);
             values.add(Double.isNaN(value) ? null : value);
         }
-        return new LeaderboardEntryDto(entry.rank(), entry.prevRank(), players, values);
+        return new LeaderboardEntryDto(entry.rank(), entry.prevRank(), entry.initRank(), players, values);
     }
 
     private Map<UUID, StatsPlayerDto> players(Collection<UUID> ids) {
@@ -292,15 +307,29 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         if (!groupSettings.existsByGroupIdAndStatisticsEnabledTrue(groupId)) {
             throw new ConflictException("SESSION_GROUP_STATISTICS_OFF", "This group's statistics are switched off", Map.of());
         }
+        return refreshBoard(sportId, "GROUP", groupId);
+    }
+
+    /**
+     * SESSION-55 slice 3: an owner's or admin's manual build of a season's board, with the group board's cooldown and one compare-and-set claim (so
+     * two refreshes, or a refresh and the ranking job, never build it twice). The caller has resolved the season and checked the permission. A season
+     * keeps its board whether or not the group's statistics switch is on, so that switch is not checked.
+     */
+    public LeaderboardRefreshResponse refreshSeasonBoard(GroupSeason season) {
+        requireSportOn(season.getSportId());
+        return refreshBoard(season.getSportId(), "SEASON", season.getId());
+    }
+
+    private LeaderboardRefreshResponse refreshBoard(Long sportId, String scopeType, Long scopeId) {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         Duration cooldown = Duration.ofMinutes(cooldownMinutes);
         try {
-            writer.ensureBoardRun(sportId, "GROUP", groupId, null);
+            writer.ensureBoardRun(sportId, scopeType, scopeId, null);
         } catch (DataIntegrityViolationException e) {
-            log.info("Group board run row race absorbed: group {}", groupId);
+            log.info("Board run row race absorbed: {} {}", scopeType, scopeId);
         }
-        if (!writer.claimForRefresh(sportId, groupId, now, now.minus(cooldown), now.minus(Duration.ofMinutes(staleMinutes)))) {
-            StatBoardRun row = runs.findById(new StatBoardRun.Key(sportId, "GROUP", groupId)).orElse(null);
+        if (!writer.claimForRefresh(sportId, scopeType, scopeId, now, now.minus(cooldown), now.minus(Duration.ofMinutes(staleMinutes)))) {
+            StatBoardRun row = runs.findById(new StatBoardRun.Key(sportId, scopeType, scopeId)).orElse(null);
             if (row != null && StatBoardRun.RUNNING.equals(row.getStatus()) && row.getClaimedAt() != null
                     && row.getClaimedAt().isAfter(now.minus(Duration.ofMinutes(staleMinutes)))) {
                 throw new ConflictException("SESSION_RANKING_IN_PROGRESS", "This leaderboard is being built right now", Map.of());
@@ -310,7 +339,7 @@ public class LeaderboardServiceImpl implements LeaderboardService {
             throw new TooManyRequestsException("SESSION_RANKING_COOLDOWN",
                     "The leaderboard was built recently; try again in " + retry + " seconds", Map.of("retryAfterSeconds", retry));
         }
-        StatBoardRun board = runs.findById(new StatBoardRun.Key(sportId, "GROUP", groupId)).orElseThrow();
+        StatBoardRun board = runs.findById(new StatBoardRun.Key(sportId, scopeType, scopeId)).orElseThrow();
         ranker.refreshClaimed(board, now);
         return new LeaderboardRefreshResponse(now, now.plus(cooldown));
     }

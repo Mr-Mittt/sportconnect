@@ -39,10 +39,10 @@ public class LeaderboardWriter {
         return runs.claim(run.getSportId(), run.getScopeType(), run.getScopeId(), now, staleBefore) == 1;
     }
 
-    /** @return true if this call took a group board for a manual refresh (cooldown over, nobody building it); one compare-and-set */
+    /** @return true if this call took a group or season board for a manual refresh (cooldown over, nobody building it); one compare-and-set */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public boolean claimForRefresh(Long sportId, Long groupId, Instant now, Instant builtBefore, Instant staleBefore) {
-        return runs.claimForRefresh(sportId, groupId, now, builtBefore, staleBefore) == 1;
+    public boolean claimForRefresh(Long sportId, String scopeType, Long scopeId, Instant now, Instant builtBefore, Instant staleBefore) {
+        return runs.claimForRefresh(sportId, scopeType, scopeId, now, builtBefore, staleBefore) == 1;
     }
 
     /** Creates a country board's run row when it has none; a concurrent creator's duplicate-key error is the caller's to absorb. */
@@ -74,7 +74,7 @@ public class LeaderboardWriter {
             LeaderboardEntry row = entries.findById(new LeaderboardEntry.Key(run.getSportId(), run.getScopeType(), run.getScopeId(),
                     result.kind())).orElseGet(() -> new LeaderboardEntry(run.getSportId(), run.getScopeType(), run.getScopeId(),
                     result.kind()));
-            Map<String, Object> json = result.tree().toJson(result.previous(), result.cap());
+            Map<String, Object> json = result.tree().toJson(result.previous(), result.initRanks(), result.cap());
             json.put("require", result.rule().require().toJson());
             row.setTree(json);
             row.setEntries(((Number) json.get("n")).intValue());

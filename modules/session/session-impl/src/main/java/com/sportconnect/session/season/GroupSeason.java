@@ -104,6 +104,14 @@ public class GroupSeason {
      * The counting ledger (V112): {@code {"<sessionId>": {"g": [recordIds counted], "p": [userIds given a sessions count]}}}. A session in it is
      * never added again; removing a linked session subtracts exactly its entry. Written whole by {@code SeasonStatsCounter} under the row lock.
      */
+    /**
+     * The ranks a season that inherits the group's leaderboard starts from (V113), written once when it turns {@code ONGOING}:
+     * {@code {"SINGLE": {"<member number>": rank}, "PARTNER": {"<number>,<number>": rank}}}. {@code null} when the season does not inherit or has not started.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "init_ranks", columnDefinition = "jsonb")
+    private Map<String, Object> initRanks;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "counted_sessions", columnDefinition = "jsonb", nullable = false)
     @Builder.Default

@@ -37,5 +37,6 @@ Every scheduled job, start-up runner and background worker the Java server runs,
 
 The Go chat service's own goroutines and sync consumers (`services/chat/`), Keycloak, and the box's cron or systemd units (`infra/`) are documented with their own services. If one of them should be listed here too, add a section rather than a row.
 
-## Season counting (SESSION-55 slice 2)
+## Season boards and season counting (SESSION-55 slices 2 and 3)
 Not a job of its own: `SessionStatsProcessor.process` calls `SeasonStatsCounter.countSession` in its own counting transaction, so every completed group session the engine counts is also counted into the `ONGOING` or `COMPLETED` seasons that want it (a failure rolls the whole session back and the engine's `RETRY` clock retries it). The seasons' own safety net for sessions the engine has not counted is the finalise sweep above. Row locks: the season row first (`FOR UPDATE`, refreshed after the lock), then its member rows in user-id order, then its head-to-head row.
+Slice 3: the same ranking job (`LeaderboardRankingJob` and its worker) also builds the season boards: a counted or removed session marks the season's `stat_board_runs` row dirty (scope `SEASON`), the nightly run builds it (whole, like a group's, in its own list of the pass and whatever the group's statistics switch says), and a finalise nudges the worker after its commit so the season's last board is built at once. A season board that fails is recorded on its run row and retried by the 30-minute retry tick, as every board is.

@@ -3,6 +3,8 @@ package com.sportconnect.session.api.service;
 import com.sportconnect.session.api.dto.CreateSeasonRequest;
 import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
+import com.sportconnect.session.api.dto.LeaderboardRefreshResponse;
+import com.sportconnect.session.api.dto.LeaderboardResponse;
 import com.sportconnect.session.api.dto.SeasonDefaultsResponse;
 import com.sportconnect.session.api.dto.SeasonLinkedSessionResponse;
 import com.sportconnect.session.api.dto.SeasonLinksRequest;
@@ -75,6 +77,18 @@ public interface GroupSeasonService {
 
     /** One member's detail in the season: the same shape as the group's member detail. Any member. */
     GroupMemberStatisticsResponse getMemberStatistics(Long groupId, Long seasonId, UUID callerId, UUID memberId, int page, int size);
+
+    /**
+     * The season's leaderboard (SESSION-55 slice 3): the same board shape as the group's, ranked by the season's own rule over the season's own rows,
+     * every entry carrying {@code initRank} (the rank it had on the group's board when the season started, for a season that inherits). Any member.
+     */
+    LeaderboardResponse getLeaderboard(Long groupId, Long seasonId, UUID callerId, String kind, Integer cursor, int size);
+
+    /**
+     * Builds the season's board now (owner or admin), once an hour (429 {@code SESSION_RANKING_COOLDOWN}; 409 {@code SESSION_RANKING_IN_PROGRESS}
+     * while it is being built), keeping the previous ranks of the last nightly build.
+     */
+    LeaderboardRefreshResponse refreshLeaderboard(Long groupId, Long seasonId, UUID callerId);
 
     /** The season's discussion thread, gated like a session's (the season's group members). */
     Page<CommentResponse> getComments(Long groupId, Long seasonId, UUID callerId, Pageable pageable);

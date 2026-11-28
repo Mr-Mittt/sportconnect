@@ -5,6 +5,8 @@ import com.sportconnect.common.dto.ApiResponse;
 import com.sportconnect.session.api.dto.CreateSeasonRequest;
 import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
+import com.sportconnect.session.api.dto.LeaderboardRefreshResponse;
+import com.sportconnect.session.api.dto.LeaderboardResponse;
 import com.sportconnect.session.api.dto.SeasonDefaultsResponse;
 import com.sportconnect.session.api.dto.SeasonLinkedSessionResponse;
 import com.sportconnect.session.api.dto.SeasonLinksRequest;
@@ -141,6 +143,27 @@ public class GroupSeasonController {
         return ResponseEntity.ok(ApiResponse.success("Season member statistics retrieved successfully",
                 seasonService.getMemberStatistics(groupId, seasonId, SecurityUtils.extractUserId(authentication), userId,
                         Math.max(page, 0), Math.max(1, Math.min(size, MAX_PAGE_SIZE)))));
+    }
+
+    @Operation(summary = "The season's leaderboard", description = "SESSION-55: any member; the group board's shape with the season's own ranks and initRank.")
+    @GetMapping("/{seasonId}/leaderboard")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<LeaderboardResponse>> leaderboard(@PathVariable Long groupId, @PathVariable Long seasonId,
+                                                                        @RequestParam(defaultValue = "SINGLE") String kind,
+                                                                        @RequestParam(required = false) Integer cursor,
+                                                                        @RequestParam(defaultValue = "20") int size,
+                                                                        Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Season leaderboard retrieved successfully",
+                seasonService.getLeaderboard(groupId, seasonId, SecurityUtils.extractUserId(authentication), kind, cursor, size)));
+    }
+
+    @Operation(summary = "Build the season's leaderboard now", description = "SESSION-55: owner or admin; once an hour (429 SESSION_RANKING_COOLDOWN).")
+    @PostMapping("/{seasonId}/leaderboard/refresh")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<LeaderboardRefreshResponse>> refreshLeaderboard(@PathVariable Long groupId, @PathVariable Long seasonId,
+                                                                                      Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Season leaderboard build started",
+                seasonService.refreshLeaderboard(groupId, seasonId, SecurityUtils.extractUserId(authentication))));
     }
 
     @Operation(summary = "The sessions linked to a manual season", description = "SESSION-55: any member.")

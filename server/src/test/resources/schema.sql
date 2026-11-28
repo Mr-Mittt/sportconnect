@@ -749,3 +749,6 @@ CREATE TABLE IF NOT EXISTS season_stats (
     version INTEGER NOT NULL DEFAULT 0,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- SESSION-55 slice 3 (V113): the ranks a season board starts from.
+ALTER TABLE group_seasons ADD COLUMN IF NOT EXISTS init_ranks JSON;

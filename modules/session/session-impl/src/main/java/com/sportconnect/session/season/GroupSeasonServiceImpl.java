@@ -10,6 +10,8 @@ import com.sportconnect.group.api.service.GroupService;
 import com.sportconnect.session.api.dto.CreateSeasonRequest;
 import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
+import com.sportconnect.session.api.dto.LeaderboardRefreshResponse;
+import com.sportconnect.session.api.dto.LeaderboardResponse;
 import com.sportconnect.session.api.dto.SeasonCollectionMode;
 import com.sportconnect.session.api.dto.SeasonDefaultsResponse;
 import com.sportconnect.session.api.dto.SeasonLinkedSessionResponse;
@@ -22,6 +24,7 @@ import com.sportconnect.session.entity.GroupSessionSettings;
 import com.sportconnect.session.entity.Session;
 import com.sportconnect.session.repository.GroupSessionSettingsRepository;
 import com.sportconnect.session.repository.SessionRepository;
+import com.sportconnect.session.ranking.LeaderboardServiceImpl;
 import com.sportconnect.session.stats.SeasonMemberStats;
 import com.sportconnect.session.stats.SeasonMemberStatsRepository;
 import com.sportconnect.session.stats.SeasonStatsCounter;
@@ -99,6 +102,7 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
     private final SessionStatsJobRepository jobRepository;
     private final SeasonMemberStatsRepository memberStatsRepository;
     private final SessionStatisticsServiceImpl statisticsService;
+    private final LeaderboardServiceImpl leaderboardService;
 
     /** Replaceable in tests, like the other services of this module. */
     private Clock clock = Clock.systemUTC();
@@ -419,6 +423,22 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
     private StatisticsSchema seasonView(GroupSeason season) {
         return sportService.isStatisticsEnabled(season.getSportId())
                 ? sportSchema(season.getSportId()).forGroup(season.getStatsConfig()) : StatisticsSchema.of(Map.of());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public LeaderboardResponse getLeaderboard(Long groupId, Long seasonId, UUID callerId, String kind, Integer cursor, int size) {
+        GroupSeason season = visibleSeason(groupId, seasonId, callerId);
+        return leaderboardService.getSeasonBoard(season, callerId, kind, cursor, size);
+    }
+
+    // not transactional: the build claims, reads and publishes in transactions of its own (as a group's manual refresh does)
+    @Override
+    public LeaderboardRefreshResponse refreshLeaderboard(Long groupId, Long seasonId, UUID callerId) {
+        requireManager(groupId, callerId);
+        GroupSeason season = seasonRepository.findByIdAndGroupId(seasonId, groupId)
+                .orElseThrow(() -> new NotFoundException("SESSION_SEASON_NOT_FOUND", "Season not found", null));
+        return leaderboardService.refreshSeasonBoard(season);
     }
 
     // ---- the season's thread ----------------------------------------------------------------------------------------

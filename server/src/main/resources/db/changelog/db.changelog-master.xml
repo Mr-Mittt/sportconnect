@@ -298,4 +298,7 @@
     <!-- SESSION-55 slice 2: what a season counts (member rows, head-to-head, the counting ledger) -->
     <include file="db/changelog/changes/V112__season_statistics.sql" relativeToChangelogFile="false"/>
 
+    <!-- SESSION-55 slice 3: the ranks a season board starts from -->
+    <include file="db/changelog/changes/V113__season_initial_ranks.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

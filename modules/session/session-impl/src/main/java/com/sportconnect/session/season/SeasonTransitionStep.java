@@ -28,6 +28,7 @@ class SeasonTransitionStep {
     private final GroupSeasonRepository seasonRepository;
     private final SeasonAnnouncer announcer;
     private final SeasonFinaliser finaliser;
+    private final SeasonInitialRanks initialRanks;
     private final SeasonRowLock rowLock;
 
     /** The window after a season's end in which players can still log and confirm games: the job finalises only after it (the owner may finalise at once). */
@@ -56,6 +57,8 @@ class SeasonTransitionStep {
         boolean changed = false;
         if (season.getStatus() == SeasonStatus.SCHEDULED && !now.isBefore(season.getStartAt())) {
             season.setStatus(SeasonStatus.ONGOING);
+            // the group's leaderboard as it stands now is where an inheriting season starts from (written once, never changed)
+            season.setInitRanks(initialRanks.read(season));
             announcer.announce(season, SystemCode.GROUP_SEASON_STARTED, null);
             log.info("Season {} of group {} started", season.getId(), season.getGroupId());
             changed = true;

@@ -5,11 +5,15 @@ import com.sportconnect.session.api.dto.SeasonStatus;
 import com.sportconnect.session.api.dto.SessionStatus;
 import com.sportconnect.session.entity.Session;
 import com.sportconnect.session.repository.SessionRepository;
+import com.sportconnect.session.ranking.LeaderboardRanker;
+import com.sportconnect.session.ranking.LeaderboardRankingWorker;
 import com.sportconnect.session.stats.SeasonStatsCounter;
 import com.sportconnect.social.post.api.dto.SystemCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.Comparator;
@@ -37,6 +41,7 @@ class SeasonFinaliser {
     private final GroupSeasonRepository seasonRepository;
     private final SeasonStatsCounter counter;
     private final SeasonAnnouncer announcer;
+    private final LeaderboardRankingWorker rankingWorker;
 
     /**
      * @param by the name of whoever finalised it, or {@code null} for the status job
@@ -58,6 +63,16 @@ class SeasonFinaliser {
         season.setLastError(null);
         seasonRepository.save(season);
         announcer.announce(season, SystemCode.GROUP_SEASON_FINALISED, by);
+        // the season's last board: the sweep marked it dirty in this transaction (nothing swept, nothing changed); it is built once this commits,
+        // since a build that ran before the commit would not see the sweep
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    rankingWorker.nudge(LeaderboardRanker.Mode.NIGHTLY);
+                }
+            });
+        }
         log.info("Season {} of group {} finalised ({} session(s) swept in)", season.getId(), season.getGroupId(), swept);
         return true;
     }

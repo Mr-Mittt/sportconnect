@@ -90,10 +90,13 @@ public class LeaderboardRanker {
 
         Map<String, List<StatBoardRun>> byCountry = new LinkedHashMap<>();
         List<StatBoardRun> groups = new ArrayList<>();
+        List<StatBoardRun> seasonBoards = new ArrayList<>();
         runnable.stream().sorted(Comparator.comparing(StatBoardRun::getSportId).thenComparing(StatBoardRun::getScopeId))
                 .forEach(board -> {
                     if ("GROUP".equals(board.getScopeType())) {
                         groups.add(board);
+                    } else if ("SEASON".equals(board.getScopeType())) {
+                        seasonBoards.add(board);          // SESSION-55: built whole from the season's own rows, like a group's
                     } else {
                         byCountry.computeIfAbsent(board.getSportId() + ":" + countryOf(board), k -> new ArrayList<>()).add(board);
                     }
@@ -118,6 +121,14 @@ public class LeaderboardRanker {
             }
             taken++;
         }
+        for (StatBoardRun board : seasonBoards) {
+            if (taken >= maxBoards || !clock.instant().isBefore(deadline)) {
+                break;
+            }
+            // a season keeps counting (and so keeps a board) whether or not the group's statistics switch is on
+            published += runBoard(board, null, false, warned);
+            taken++;
+        }
         if (published > 0) {
             log.info("Ranking pass ({}) published {} board(s) in {} ms", mode, published,
                     Duration.between(start, clock.instant()).toMillis());
@@ -140,7 +151,7 @@ public class LeaderboardRanker {
             writer.publish(new LeaderboardWriter.Publication(board, claimedAt, clock.instant().truncatedTo(ChronoUnit.MILLIS),
                     computation, false));
         } catch (RuntimeException e) {
-            log.warn("Manual refresh of group board {} of sport {} failed", board.getScopeId(), board.getSportId(), e);
+            log.warn("Manual refresh of {} board {} of sport {} failed", board.getScopeType(), board.getScopeId(), board.getSportId(), e);
             try {
                 writer.fail(board, claimedAt, e.getClass().getSimpleName() + ": " + e.getMessage(),
                         clock.instant().plus(Duration.ofMinutes(retryMinutes)));
