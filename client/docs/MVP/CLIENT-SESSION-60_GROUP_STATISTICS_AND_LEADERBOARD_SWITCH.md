@@ -11,3 +11,6 @@ While it is off, the group's Statistics and Leaderboard screens (CLIENT-SESSION-
 **Out of scope:** the manual board refresh (SESSION-54's client pair), a reset, per-member visibility (CLIENT-SESSION-55).
 
 **Tests:** component tests for the switch (owner and admin can toggle, a member cannot), the empty state, and the system-post copy in en and vi; MSW handlers for both endpoints. i18n: en and vi for every string, in this ticket.
+
+## Chain update 2026-11-28 (UI chain CLIENT-SESSION-63)
+**Chain position 3.** No dependency inside the chain. The Statistics tab built by CLIENT-SESSION-65 reads this switch's state for its empty state. Next: CLIENT-SESSION-61.

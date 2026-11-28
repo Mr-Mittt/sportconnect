@@ -19,3 +19,6 @@ Also (found in the exploration of SESSION-82, 2026-11-26): the client's result d
 ## Delta 2026-11-27 (SESSION-82 built)
 
 The catalog mirror shipped with SESSION-82 because the server's `StatsCatalogSpec` reads `record-ui-v1.json`: `sessions` is in `COMPETITIVE.scoreboard.columns` and `statIds` (9), a new `scoreboard.historyOnly` list marks it, and `recordSchema.ts` drops history-only keys from a session's scoreboard columns (Vitest case in `recordSchema.test.ts`). **Still to do here:** the en/vi labels ("Sessions played" / "Số buổi đã chơi") wherever the statistics screens name a stat, the `sessions` config in any client schema editor, and the `STAT_NOT_FOR_KIND` reason copy if a screen ever shows rule errors (admin API only today).
+
+## Chain update 2026-11-28 (UI chain CLIENT-SESSION-63)
+**Chain position 4.** The dependency on CLIENT-SESSION-41 is **dropped**: the catalog mirror (the `sessions` id, the single-only flag, the en and vi label) is a data change that needs no screen, and it must land before the first screen that shows a column. The test that a pair or partner table hides the column moves into CLIENT-SESSION-41 (the first table). Next: CLIENT-SESSION-54.

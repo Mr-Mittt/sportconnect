@@ -1,0 +1,13 @@
+# CLIENT-SESSION-65 · The group's Statistics tab: the members' statistics list and the member detail
+
+**Status:** `TODO`
+**Type:** Feature · **Depends on:** CLIENT-SESSION-41 (the statistics table component), CLIENT-SESSION-60 (the group's switch), CLIENT-SESSION-64 (the design); server: SESSION-73 (done)
+**Filed:** 2026-11-28, UI chain CLIENT-SESSION-63. Extracted from CLIENT-SESSION-42 ("Group member statistics", added 2026-11-24), which kept the boards.
+
+The group page gets **one new "Statistics" tab**, with segments **Members | Leaderboard | Seasons**. This ticket builds the tab itself (route state, the segment switch, the empty states) and its **Members** segment; the Leaderboard segment is CLIENT-SESSION-42 and the Seasons segment CLIENT-SESSION-43, and until they land the tab opens on Members and the segment control shows only the segments that exist.
+
+**Members segment.** A list of the group's members: one row per member with totals and the sport's columns, `GET /api/sessions/group/{groupId}/stats?page=&size=` (paged; **no `sportId`: the sport is the group's**; a group with no sport answers 400 `SESSION_SPORT_REQUIRED`), the columns the answer names (the group's own list since SESSION-84, so they can differ from the sport's), a member row opens the **member detail**: that member's totals and their partner or pair statistics, `GET /api/sessions/group/{groupId}/stats/members/{userId}?page=&size=` (a member who left or was deactivated is shown). Both reuse the table of CLIENT-SESSION-41. A non-member gets the refusal the other group screens show (403 `SESSION_GROUP_MEMBER_REQUIRED`). While the group's switch is off the tab shows "Statistics are off for this group", with the switch for an owner or admin (CLIENT-SESSION-60); what was already counted stays shown. A stat the group left out of its list has no column; a value that is `null` is a dash.
+
+**Out of scope:** the boards, the seasons, the group's own stat list editor (CLIENT-SESSION-62), head-to-head.
+
+**Tests (client/CLAUDE.md convention):** types and the `useGroupStatisticsData` hook, the segment container, the member list and detail components with stories for every state, MSW handlers for both endpoints, Vitest, a scoped e2e (open the tab, open a member), the I18N-4 row for the two errors, en and vi for every string. Baselines: derive and record in `BASELINE-UPDATE-1`.
