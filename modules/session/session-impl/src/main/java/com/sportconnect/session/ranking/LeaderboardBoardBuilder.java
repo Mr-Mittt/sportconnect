@@ -2,12 +2,16 @@ package com.sportconnect.session.ranking;
 
 import com.sportconnect.common.exception.ResourceNotFoundException;
 import com.sportconnect.group.api.service.GroupMemberNumberService;
+import com.sportconnect.session.season.GroupSeason;
+import com.sportconnect.session.season.GroupSeasonRepository;
 import com.sportconnect.session.stats.GroupMemberStats;
 import com.sportconnect.session.stats.GroupMemberStatsRepository;
 import com.sportconnect.session.stats.GroupStatsDoc;
 import com.sportconnect.session.stats.LeaderboardEntry;
 import com.sportconnect.session.stats.LeaderboardEntryRepository;
 import com.sportconnect.session.stats.PlayerStatsDoc;
+import com.sportconnect.session.stats.SeasonMemberStats;
+import com.sportconnect.session.stats.SeasonMemberStatsRepository;
 import com.sportconnect.session.stats.StatBoardChangeRepository;
 import com.sportconnect.session.stats.StatBoardRun;
 import com.sportconnect.session.stats.StatBoardRunRepository;
@@ -49,7 +53,12 @@ public class LeaderboardBoardBuilder {
     /** What one board needs: its sport's schema, the rules of its two kinds, the trees it has, and whether it must be rebuilt whole. */
     public record BoardPlan(StatBoardRun run, StatisticsSchema schema, Optional<RankingRules.Resolved> singleRule,
                             Optional<RankingRules.Resolved> pairRule, LeaderboardEntry existingSingle,
-                            LeaderboardEntry existingPair, boolean full) {
+                            LeaderboardEntry existingPair, boolean full, GroupSeason season) {
+
+        /** SESSION-55: a season's board, built whole from the season's own rows with the season's own rule and stat list, like a group's. */
+        public boolean isSeason() {
+            return "SEASON".equals(run.getScopeType());
+        }
 
         public boolean isGroup() {
             return "GROUP".equals(run.getScopeType());
@@ -69,7 +78,8 @@ public class LeaderboardBoardBuilder {
     }
 
     /** One tree to publish. */
-    public record Result(String kind, BoardTree tree, Map<String, Integer> previous, int cap, RankingRules.Resolved rule) {
+    public record Result(String kind, BoardTree tree, Map<String, Integer> previous, int cap, RankingRules.Resolved rule,
+                         Map<String, Integer> initRanks) {
     }
 
     /**
@@ -88,6 +98,9 @@ public class LeaderboardBoardBuilder {
     private final LeaderboardEntryRepository entries;
     private final UserSportStatsRepository userStats;
     private final GroupMemberStatsRepository groupStats;
+    // SESSION-55: a season board is built from the season's own member rows, rule and stat list.
+    private final GroupSeasonRepository seasons;
+    private final SeasonMemberStatsRepository seasonStats;
     private final RankingRules rules;
     private final SportService sportService;
     private final GroupMemberNumberService memberNumbers;
@@ -107,26 +120,49 @@ public class LeaderboardBoardBuilder {
         Long sportId = run.getSportId();
         StatisticsSchema sportSchema = schemaOf(sportId);
         boolean group = "GROUP".equals(run.getScopeType());
+        boolean seasonBoard = "SEASON".equals(run.getScopeType());
+        GroupSeason season = seasonBoard ? seasons.findById(run.getScopeId()).orElse(null) : null;
         Long groupId = group ? run.getScopeId() : null;
         // SESSION-84: a group board is built with the group's view of the stat list (its own list, else the sport's), and the rule it
         // inherits (the sport's or a country's) is read through that view: a key on a stat the group does not hold is ignored, silently
         StatisticsSchema schema = group
                 ? sportSchema.forGroup(groupSettings.findById(groupId).map(settings -> settings.getStatsConfig()).orElse(null))
-                : sportSchema;
+                : seasonBoard && season != null ? sportSchema.forGroup(season.getStatsConfig()) : sportSchema;
         Long ruleCountry = group ? null : "COUNTRY".equals(run.getScopeType()) ? run.getScopeId() : run.getCountryId();
-        Optional<RankingRules.Resolved> single = schema.collects()
-                ? rules.resolve(sportId, RankingRules.SINGLE, ruleCountry, groupId).flatMap(rule -> group ? rule.retainedFor(schema) : Optional.of(rule))
-                : Optional.empty();
-        Optional<RankingRules.Resolved> pair = schema.collects() && schema.groupsByPartner()
-                ? rules.resolve(sportId, RankingRules.PARTNER, ruleCountry, groupId).flatMap(rule -> group ? rule.retainedFor(schema) : Optional.of(rule))
-                : Optional.empty();
+        Optional<RankingRules.Resolved> single;
+        Optional<RankingRules.Resolved> pair;
+        if (seasonBoard) {
+            // SESSION-55: the season's own rule (copied at creation), read through the season's stat list; a missing season has no board
+            single = season != null && schema.collects() ? seasonRule(season, RankingRules.SINGLE, schema) : Optional.empty();
+            pair = season != null && schema.collects() && schema.groupsByPartner() ? seasonRule(season, RankingRules.PARTNER, schema) : Optional.empty();
+        } else {
+            single = schema.collects()
+                    ? rules.resolve(sportId, RankingRules.SINGLE, ruleCountry, groupId).flatMap(rule -> group ? rule.retainedFor(schema) : Optional.of(rule))
+                    : Optional.empty();
+            pair = schema.collects() && schema.groupsByPartner()
+                    ? rules.resolve(sportId, RankingRules.PARTNER, ruleCountry, groupId).flatMap(rule -> group ? rule.retainedFor(schema) : Optional.of(rule))
+                    : Optional.empty();
+        }
         LeaderboardEntry existingSingle = entries.findById(key(run, RankingRules.SINGLE)).orElse(null);
         LeaderboardEntry existingPair = entries.findById(key(run, RankingRules.PARTNER)).orElse(null);
         boolean country = "COUNTRY".equals(run.getScopeType());
         boolean full = Boolean.TRUE.equals(run.getFullRebuild())
                 || differs(existingSingle, single)
                 || (!country && differs(existingPair, pair));
-        return new BoardPlan(run, schema, single, pair, existingSingle, existingPair, full);
+        return new BoardPlan(run, schema, single, pair, existingSingle, existingPair, full, season);
+    }
+
+    /** The season's own rule for a kind (its sort and require lists, version 1 since it never changes after the start), read through the season's stat list. */
+    private static Optional<RankingRules.Resolved> seasonRule(GroupSeason season, String kind, StatisticsSchema view) {
+        Object node = season.getRankingRule() == null ? null : season.getRankingRule().get(kind);
+        if (!(node instanceof Map<?, ?> rule)) {
+            return Optional.empty();
+        }
+        SortList sort = SortList.fromStored(rule.get("sort"));
+        if (sort.isEmpty()) {
+            return Optional.empty();
+        }
+        return new RankingRules.Resolved(sort, RequireList.fromStored(rule.get("require")), 1).retainedFor(view);
     }
 
     /** A kind with a rule needs a rebuild when it has no tree, or its tree was built with another sort list or other preconditions. */
@@ -173,8 +209,8 @@ public class LeaderboardBoardBuilder {
             return new Computation(results, deleteKinds, cutoff, false);
         }
 
-        if (plan.isGroup()) {
-            BoardSet set = fromGroup(plan);
+        if (plan.isGroup() || plan.isSeason()) {
+            BoardSet set = plan.isSeason() ? fromSeason(plan) : fromGroup(plan);
             addResults(results, plan, set, previousOf(plan.existingSingle(), keepPrevious), previousOf(plan.existingPair(), keepPrevious));
         } else if (plan.full()) {
             BoardSet set = prebuilt != null ? prebuilt : scanOwn(plan);
@@ -199,10 +235,10 @@ public class LeaderboardBoardBuilder {
     private void addResults(List<Result> results, BoardPlan plan, BoardSet set, Map<String, Integer> previousSingle,
                             Map<String, Integer> previousPair) {
         if (set.single() != null && plan.singleRule().isPresent()) {
-            results.add(new Result(RankingRules.SINGLE, set.single(), previousSingle, 0, plan.singleRule().get()));
+            results.add(new Result(RankingRules.SINGLE, set.single(), previousSingle, 0, plan.singleRule().get(), initRanksOf(plan, RankingRules.SINGLE)));
         }
         if (set.pair() != null && plan.pairRule().isPresent()) {
-            results.add(new Result(RankingRules.PARTNER, set.pair(), previousPair, 0, plan.pairRule().get()));
+            results.add(new Result(RankingRules.PARTNER, set.pair(), previousPair, 0, plan.pairRule().get(), initRanksOf(plan, RankingRules.PARTNER)));
         }
     }
 
@@ -253,6 +289,41 @@ public class LeaderboardBoardBuilder {
         return set;
     }
 
+    /** A season board is always built whole too: the season's member rows are few. Subjects are the group's permanent member numbers, as on the group's board. */
+    private BoardSet fromSeason(BoardPlan plan) {
+        BoardSet set = plan.emptySet();
+        GroupSeason season = plan.season();
+        List<SeasonMemberStats> rows = season == null ? List.of() : seasonStats.findBySeasonId(season.getId());
+        if (rows.isEmpty()) {
+            return set;
+        }
+        Map<UUID, Integer> numbers = memberNumbers.getMemberNumbers(season.getGroupId(),
+                rows.stream().map(SeasonMemberStats::getUserId).collect(Collectors.toList()));
+        SubjectNames names = SubjectNames.memberNumbers(numbers);
+        java.util.Set<String> held = plan.schema().collected().stream().map(com.sportconnect.session.stats.StatsCatalog.Stat::key)
+                .collect(Collectors.toSet());
+        for (SeasonMemberStats row : rows) {
+            set.apply(names, row.getUserId(), PlayerEntries.ofGroup(GroupStatsDoc.read(row), held));
+        }
+        return set;
+    }
+
+    /** The ranks a season board starts from for one kind (the group's board when the season started), or {@code null} for a board that is not a season's. */
+    private static Map<String, Integer> initRanksOf(BoardPlan plan, String kind) {
+        if (!plan.isSeason()) {
+            return null;
+        }
+        Map<String, Integer> ranks = new java.util.HashMap<>();
+        if (plan.season() != null && plan.season().getInitRanks() != null && plan.season().getInitRanks().get(kind) instanceof Map<?, ?> stored) {
+            stored.forEach((subject, rank) -> {
+                if (rank instanceof Number n) {
+                    ranks.put(String.valueOf(subject), n.intValue());
+                }
+            });
+        }
+        return ranks;
+    }
+
     /**
      * The country's pair board: its region boards merged, each pair at its best region only, capped at
      * {@code slotsPerRegion} for each region board merged. A region tree built with another sort list than the country's rule is
@@ -279,7 +350,7 @@ public class LeaderboardBoardBuilder {
         }
         BoardTree merged = CountryMerge.mergeRegions(rule.sort(), trees);
         results.add(new Result(RankingRules.PARTNER, merged, previousOf(plan.existingPair()),
-                slotsPerRegion * Math.max(1, trees.size()), rule));
+                slotsPerRegion * Math.max(1, trees.size()), rule, null));
         return left;
     }
 

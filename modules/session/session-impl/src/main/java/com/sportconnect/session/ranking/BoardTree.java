@@ -16,7 +16,9 @@ import java.util.function.BiConsumer;
  * {@code t} has one level per sort key; a node is a {@code [key, child]} pair (an array, not an object, because jsonb would
  * reorder the keys), the nodes of a level are <b>already in rank order</b>, and the last level's child is the list of subjects
  * that have exactly those values ({@code "A,B"} is a pair, the sorted member ids; a single is one id). A subject is written
- * {@code subject~prevRank}, the rank it had in the previous build, or just {@code subject} when it was not on the board then.
+ * {@code subject~prevRank}, the rank it had in the previous build, or just {@code subject} when it was not on the board then; a <b>season</b>
+ * board (SESSION-55) adds a third part, {@code subject~prevRank~initRank} ({@code subject~~initRank} with no previous rank), the rank the subject had
+ * on the group's board when the season started.
  * The rank itself is not stored: it is <b>derived</b> (1 plus the number of entries in the better nodes), and the entries of a
  * leaf tie. Counters are not stored either: the path carries the sort values.
  *
@@ -28,13 +30,15 @@ public final class BoardTree {
     private static final int FORMAT = 1;
 
     /** One entry of a ranked board, best first. */
-    public record Entry(String subject, int rank, SortTuple values, Integer prevRank) {
+    public record Entry(String subject, int rank, SortTuple values, Integer prevRank, Integer initRank) {
     }
 
     private final SortList sort;
     private final Map<SortTuple, TreeSet<String>> leaves = new HashMap<>();
     private final Map<String, SortTuple> bySubject = new HashMap<>();
     private final Map<String, Integer> baked = new HashMap<>();
+    // SESSION-55: a season board's third index per subject, the rank it had on the group's board when the season started (absent = none)
+    private final Map<String, Integer> initial = new HashMap<>();
 
     public BoardTree(SortList sort) {
         this.sort = sort;
@@ -56,6 +60,11 @@ public final class BoardTree {
     /** The sort values of a subject, or {@code null} when it is not on the board. */
     public SortTuple tupleOf(String subject) {
         return bySubject.get(subject);
+    }
+
+    /** SESSION-55: the rank the subject had on the group's board when the season started, as stored with this tree; {@code null} when none (a board that is not a season's has none). */
+    public Integer initRankOf(String subject) {
+        return initial.get(subject);
     }
 
     /** The rank the subject had in the previous build, as stored with this tree; {@code null} when it had none. */
@@ -159,7 +168,7 @@ public final class BoardTree {
         for (SortTuple tuple : orderedTuples()) {
             TreeSet<String> leaf = leaves.get(tuple);
             for (String subject : leaf) {
-                entries.add(new Entry(subject, before + 1, tuple, baked.get(subject)));
+                entries.add(new Entry(subject, before + 1, tuple, baked.get(subject), initial.get(subject)));
             }
             before += leaf.size();
         }
@@ -174,6 +183,16 @@ public final class BoardTree {
      * @param cap           the most entries to keep, the best ones (ties beyond it are cut by subject key); 0 or less keeps all
      */
     public Map<String, Object> toJson(Map<String, Integer> previousRanks, int cap) {
+        return toJson(previousRanks, null, cap);
+    }
+
+    /**
+     * The stored form of a season board: a leaf is {@code subject~prevRank~initRank}, with an empty previous rank when the subject was not
+     * on the board before ({@code subject~~initRank}), and the third part left out when the season has no initial rank for it.
+     *
+     * @param initRanks the rank each subject had on the group's board when the season started ({@code null}: not a season board, no third part)
+     */
+    public Map<String, Object> toJson(Map<String, Integer> previousRanks, Map<String, Integer> initRanks, int cap) {
         int depth = sort.size();
         List<Object> root = new ArrayList<>();
         String[] currentKeys = new String[depth];
@@ -202,7 +221,12 @@ public final class BoardTree {
                     break outer;
                 }
                 Integer previous = previousRanks == null ? null : previousRanks.get(subject);
-                currentLists[depth - 1].add(previous == null ? subject : subject + "~" + previous);
+                Integer init = initRanks == null ? null : initRanks.get(subject);
+                String leaf = previous == null ? subject : subject + "~" + previous;
+                if (init != null) {
+                    leaf = (previous == null ? subject + "~" : leaf) + "~" + init;
+                }
+                currentLists[depth - 1].add(leaf);
                 written++;
             }
         }
@@ -227,6 +251,14 @@ public final class BoardTree {
         return tree;
     }
 
+    private static void putRank(Map<String, Integer> into, String subject, String text) {
+        try {
+            into.put(subject, Integer.parseInt(text));
+        } catch (NumberFormatException e) {
+            // an empty or unreadable rank is just not there
+        }
+    }
+
     private void load(List<?> level, int depth, String[] path) {
         for (Object node : level) {
             if (!(node instanceof List<?> pair) || pair.size() != 2 || !(pair.get(0) instanceof String key)
@@ -241,14 +273,13 @@ public final class BoardTree {
             SortTuple tuple = SortTuple.parse(path.clone());
             for (Object entry : child) {
                 if (entry instanceof String text) {
-                    int tilde = text.indexOf('~');
-                    String subject = tilde < 0 ? text : text.substring(0, tilde);
-                    if (tilde >= 0) {
-                        try {
-                            baked.put(subject, Integer.parseInt(text.substring(tilde + 1)));
-                        } catch (NumberFormatException e) {
-                            // an unreadable previous rank is just not there
-                        }
+                    String[] parts = text.split("~", 3);
+                    String subject = parts[0];
+                    if (parts.length > 1) {
+                        putRank(baked, subject, parts[1]);                  // empty (a new subject on a season board) or unreadable: just not there
+                    }
+                    if (parts.length > 2) {
+                        putRank(initial, subject, parts[2]);
                     }
                     bySubject.put(subject, tuple);
                     leaves.computeIfAbsent(tuple, t -> new TreeSet<>()).add(subject);

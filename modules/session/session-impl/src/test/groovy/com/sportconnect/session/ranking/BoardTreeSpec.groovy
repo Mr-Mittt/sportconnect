@@ -217,4 +217,52 @@ class BoardTreeSpec extends Specification {
         BoardTree.fromJson([v: 1, sort: [], t: []]).size() == 0
         BoardTree.fromJson([v: 1, sort: [[key: 'wins', dir: 'DESC']], t: 'nonsense']).size() == 0
     }
+
+    def "a season board's leaf carries three indexes: previous rank and initial rank, an empty previous part, or neither"() {
+        given:
+        def tree = new BoardTree(sortOf([['wins', 'DESC']]))
+        tree.put('1', t(5d))
+        tree.put('2', t(5d))
+        tree.put('3', t(2d))
+        tree.put('4', t(2d))
+
+        when:
+        def season = roundTrip(tree.toJson([1: 2, 3: 4].collectEntries { [it.key.toString(), it.value] }, ['1': 7, '2': 8, '3': 9], 0))
+        def plain = roundTrip(tree.toJson(['1': 2, '3': 4], 0))
+        def seasonLeaves = season.t.collectMany { it[1] }
+        def plainLeaves = plain.t.collectMany { it[1] }
+
+        then: "previous and initial; initial only (an empty previous part); previous and initial; none"
+        seasonLeaves.sort() == ['1~2~7', '2~~8', '3~4~9', '4']
+        and: "a board that is not a season's is written as before: no third part, no empty part"
+        plainLeaves.sort() == ['1~2', '2', '3~4', '4']
+
+        and: "it reads back"
+        def read = BoardTree.fromJson(season)
+        read.prevRankOf('1') == 2
+        read.initRankOf('1') == 7
+        read.prevRankOf('2') == null
+        read.initRankOf('2') == 8
+        read.prevRankOf('4') == null
+        read.initRankOf('4') == null
+        read.entries().find { it.subject() == '1' }.initRank() == 7
+        BoardTree.fromJson(plain).initRankOf('1') == null
+    }
+
+    def "an unreadable rank in a leaf is just not there, the other part is kept"() {
+        given:
+        def json = [v: 1, sort: [[key: 'wins', dir: 'DESC']], n: 3, t: [['5', ['1~x~7', '2~3~y', '3~~']]]]
+
+        when:
+        def tree = BoardTree.fromJson(json)
+
+        then:
+        tree.size() == 3
+        tree.prevRankOf('1') == null
+        tree.initRankOf('1') == 7
+        tree.prevRankOf('2') == 3
+        tree.initRankOf('2') == null
+        tree.prevRankOf('3') == null
+        tree.initRankOf('3') == null
+    }
 }
