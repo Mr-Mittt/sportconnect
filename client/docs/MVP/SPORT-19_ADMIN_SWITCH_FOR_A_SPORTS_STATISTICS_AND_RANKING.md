@@ -15,3 +15,6 @@ The server's `SportResponse` (and `CreateSportRequest`, `UpdateSportRequest`) ga
 **Out of scope:** the statistics and board screens (CLIENT-SESSION-41, 42), hiding the propose action for a sport that has the switch off (CLIENT-SESSION-54 carries that), a per-group or per-season switch.
 
 **Tests:** Vitest for the switch (on, off, failure keeps the old state), the note, and the type; a scoped e2e with MSW; mutation check. Visual baselines: the admin sport detail is baselined if it is covered, otherwise none; list the expected change in the open baseline ticket.
+
+## Chain update 2026-11-28 (UI chain CLIENT-SESSION-63)
+**Chain position 2.** First build ticket of the chain (after the design, CLIENT-SESSION-64); nothing shows statistics for a sport until an admin switches it on here. Next: CLIENT-SESSION-60.

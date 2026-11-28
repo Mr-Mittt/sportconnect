@@ -17,3 +17,6 @@ The signed-in player's statistics for a sport: all games and ranking games side 
 - **`asOf`** is when the player's numbers were last updated, `null` for a player with no counted game: show the "up to 24 hours after a session ends" note then. No sport schema or a missing sport is `404 SPORT_NOT_FOUND`.
 
 **Tests:** Vitest and a scoped e2e.
+
+## Chain update 2026-11-28 (UI chain CLIENT-SESSION-63)
+**Chain position 6.** Depends on CLIENT-SESSION-61 (the catalog mirror, built first) and CLIENT-SESSION-64 (the design). **Placement decided: a section of the Profile page** ("My statistics"), with the region and country boards reached from it (CLIENT-SESSION-42). This ticket builds the **shared statistics table component** (all, ranking and normal side by side, pairs or partners, a dash for a null value, the sport's columns by key) that the group's Members segment (CLIENT-SESSION-65) and the season statistics (CLIENT-SESSION-68) reuse unchanged; the Vitest for the pair or partner table hiding the single-only `sessions` column moved here from CLIENT-SESSION-61. Next in the chain: CLIENT-SESSION-65.

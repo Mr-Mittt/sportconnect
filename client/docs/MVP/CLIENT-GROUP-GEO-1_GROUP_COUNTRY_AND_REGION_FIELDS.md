@@ -12,3 +12,6 @@ The group create form pre-fills country and region from the signed-in owner's pr
 - `CreateGroupRequest` and `UpdateGroupRequest` take optional `countryId` and `regionId`: **send both or neither**. Neither on create makes the server use the owner's profile (`400 GROUP_GEO_REQUIRED` when the owner has none); this ticket's create form sends them explicitly. `GroupResponse` gains `countryId`, `regionId` and `timezone` (the region's, else the country's; absent when the reference data has none). `CountryResponse` and `RegionResponse` gain `timezone`.
 - New codes to give en and vi copy in `errors:codes` (I18N-5): `GROUP_GEO_REQUIRED` ("complete your profile's country and region, or choose them here"), `GROUP_GEO_INCOMPLETE` (one of the two missing). A wrong pair is the existing `COUNTRY_UNKNOWN` / `REGION_UNKNOWN`. Update the I18N-4 census row of the group create and edit forms.
 - The owner or an admin changes them with `PUT /api/groups/{id}`; a plain member gets `403 GROUP_ADMIN_REQUIRED` (existing).
+
+## Chain update 2026-11-28 (UI chain CLIENT-SESSION-63)
+**Chain position 11: it opens the season phase.** A season's dates are read in the group's timezone, which the server derives from the group's region (B25), so the form that sets the group's country and region comes before the season screens. No dependency inside the chain. Next: CLIENT-SESSION-43.

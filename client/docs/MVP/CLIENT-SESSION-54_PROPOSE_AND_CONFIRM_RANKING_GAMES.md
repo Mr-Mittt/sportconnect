@@ -11,3 +11,6 @@ In the session's Result section and the record dialog: each record shows its ran
 **Out of scope:** statistics screens (CLIENT-SESSION-41), a refusal action (not designed).
 
 **Tests:** Vitest for the state display, the actions, the dialog and the notification text; mutation check; a scoped e2e with MSW. Visual baselines: derive at pickup (the Result section and record dialog).
+
+## Chain update 2026-11-28 (UI chain CLIENT-SESSION-63)
+**Chain position 5.** No dependency inside the chain: players propose and confirm ranking games from the session's Result section; without it nothing is counted as a ranking game, so the boards would stay empty. Next: CLIENT-SESSION-41.
