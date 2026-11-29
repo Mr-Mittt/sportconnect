@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SportHub - group Statistics tab (design reference for CLIENT-SESSION-60 and 65, drawn by CLIENT-SESSION-64)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.29.0/dist/tabler-icons.min.css">
+<style>
+  /* Tokens copied hex for hex from client/src/index.css (light theme only, owner decision 2026-11-28). */
+  :root {
+    --surface-0: #f7f7f4; --surface-1: #f1efe8; --surface-2: #ffffff;
+    --text-primary: #1a1a18; --text-secondary: #5f5e5a; --text-muted: #6e6d66;
+    --text-accent: #185fa5; --text-danger: #a32d2d; --text-success: #15803d;
+    --bg-accent: #e6f1fb; --bg-success: #e3f4e8; --bg-danger: #fbe9e9;
+    --border: rgba(44,44,42,0.12); --border-strong: rgba(44,44,42,0.24); --border-accent: #378add;
+    --accent-solid: #185fa5; --amber-50: #fbf1de; --amber-800: #7a4f06;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 20px 12px 80px; }
+  button { font-family: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--border-accent); outline-offset: 1px; }
+  .page { max-width: 1280px; margin: 0 auto; }
+  .note { font-size: 13px; color: var(--text-secondary); background: var(--surface-1); border: 0.5px solid var(--border);
+          border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; line-height: 1.5; }
+  .note b { color: var(--text-primary); font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 14px; }
+  .bar .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .bar .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-right: 2px; }
+  .chip-btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-secondary);
+              font-size: 12px; padding: 5px 10px; border-radius: 16px; }
+  .chip-btn.on { background: var(--bg-accent); border-color: var(--border-accent); color: var(--text-accent); font-weight: 500; }
+  .frame { margin: 0 auto; container-type: inline-size; max-width: 100%; }
+  .card { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .card-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .sub { font-size: 12px; color: var(--text-muted); }
+  /* group page shell: header + the group-main card with the tab list and the content */
+  .ghead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .gicon { width: 40px; height: 40px; border-radius: 10px; background: var(--bg-accent); color: var(--text-accent); display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0; }
+  .gname { font-size: 15px; font-weight: 600; }
+  .main { display: grid; gap: 12px; }
+  /* tab list: a 150 px vertical rail from 640 px of width (as GroupTabs today); below that a wrapping row on top, so the content keeps the full width */
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tab { border: none; background: none; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); padding: 7px 10px; border-radius: 8px; text-align: left; }
+  .tab.on { background: var(--bg-accent); color: var(--text-accent); font-weight: 500; }
+  .tab i { font-size: 16px; }
+  @container (min-width: 640px) {
+    .main { grid-template-columns: 150px 1fr; gap: 14px; }
+    .tabs { flex-direction: column; flex-wrap: nowrap; }
+  }
+  .content { min-width: 0; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pill { border: 0.5px solid var(--border-strong); background: var(--surface-2); font-size: 12px; padding: 5px 12px; border-radius: 16px; color: var(--text-secondary); }
+  .pill.on { background: var(--bg-accent); border-color: var(--border-accent); color: var(--text-accent); font-weight: 500; }
+  .hint { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-secondary); background: var(--surface-1); border: 0.5px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; }
+  .hint i { font-size: 14px; margin-top: 1px; color: var(--text-muted); }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--bg-accent); color: var(--text-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0; border: 1.5px solid var(--surface-2); }
+  .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .who .nm { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .you { font-size: 12px; font-weight: 500; color: var(--text-accent); white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+  .empty { text-align: center; font-size: 13px; color: var(--text-muted); padding: 24px 8px; }
+  .empty i { display: block; font-size: 26px; margin-bottom: 8px; }
+  .empty .t { color: var(--text-primary); font-weight: 500; margin-bottom: 4px; }
+  .empty .act { margin-top: 12px; }
+  .btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px; }
+  .btn.primary { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
+  /* compact rows used by the three segment previews (the full screens are in the statistics, leaderboard and season references) */
+  .row { display: grid; grid-template-columns: 56px 1fr; gap: 2px; align-items: center; border-top: 0.5px solid var(--border); padding: 8px 0; }
+  .row:first-of-type { border-top: none; }
+  .row .stats { grid-column: 2; font-size: 12px; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .row .stats b { color: var(--text-primary); font-weight: 500; }
+  .row.me { background: var(--bg-accent); margin: 0 -8px; padding: 8px; border-radius: 8px; }
+  .rk { display: inline-flex; align-items: center; gap: 6px; }
+  .rk b { font-size: 15px; font-weight: 600; min-width: 18px; text-align: right; }
+  .chg { font-size: 11px; display: inline-flex; align-items: center; gap: 1px; color: var(--text-muted); min-width: 26px; }
+  .chg.up { color: var(--text-success); } .chg.down { color: var(--text-danger); } .chg i { font-size: 12px; }
+  .sr { position: absolute; left: -9999px; }
+  /* season status: the session look (dot + uppercase label, text colour); FINALISED has a lock instead of the dot */
+  .st { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+  .st .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+  .st.SCHEDULED { color: var(--text-accent); } .st.ONGOING { color: var(--text-success); } .st.COMPLETED { color: var(--text-muted); }
+  .st.CANCELLED { color: var(--text-danger); } .st.FINALISED { color: var(--text-primary); } .st i { font-size: 12px; }
+  .season { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 0.5px solid var(--border); padding: 10px 0; flex-wrap: wrap; }
+  .season:first-of-type { border-top: none; }
+  .season .nm { font-size: 13px; font-weight: 500; } .season .dt { font-size: 12px; color: var(--text-muted); }
+  .ph { border: 0.5px dashed var(--border-strong); border-radius: 12px; padding: 12px; color: var(--text-muted); font-size: 12px; background: var(--surface-1); margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note">
+    <b>Design reference for CLIENT-SESSION-60 (the group's statistics switch) and CLIENT-SESSION-65 (the group Statistics tab), drawn by CLIENT-SESSION-64</b> from the tokens of <code>client/src/index.css</code>, light theme only.
+    The new <b>Statistics</b> tab sits right after <b>Sessions</b> (Posts, Sessions, Statistics, Chat, Members, Settings) and holds three segments: <b>Members | Leaderboard | Seasons</b>.
+    <b>Design decision to approve:</b> today the group tab list is a 150 px vertical rail at every width, which leaves about 160 px for the content on a 375 px phone, too narrow for the stat cards.
+    This reference makes the tab list a <b>wrapping row above the content below 640 px of width</b> and keeps the 150 px rail from 640 px (it would apply to all the group's tabs: CLIENT-SESSION-65 owns the change). The segments show a compact preview; the full screens are in the statistics, leaderboard and season references.
+    Width, state, role and segment switches resize or change the frame, not the browser.
+  </div>
+
+  <div class="bar" role="group" aria-label="Preview controls">
+    <div class="grp"><span class="lbl">Width</span>
+      <button class="chip-btn" data-w="375">375</button><button class="chip-btn" data-w="768">768</button><button class="chip-btn on" data-w="1280">1280</button></div>
+    <div class="grp"><span class="lbl">Statistics</span>
+      <button class="chip-btn" data-s="off">Off</button><button class="chip-btn" data-s="empty">On, nothing counted yet</button><button class="chip-btn on" data-s="filled">On, filled</button></div>
+    <div class="grp"><span class="lbl">Me</span>
+      <button class="chip-btn on" data-r="member">Member</button><button class="chip-btn" data-r="admin">Owner or admin</button></div>
+    <div class="grp"><span class="lbl">Segment</span>
+      <button class="chip-btn on" data-g="members">Members</button><button class="chip-btn" data-g="board">Leaderboard</button><button class="chip-btn" data-g="seasons">Seasons</button></div>
+  </div>
+
+  <div class="frame" id="f"><div id="out"></div></div>
+</div>
+
+<script>
+var state = { w:1280, s:'filled', r:'member', g:'members' };
+function av(t) { return '<span class="avatar" aria-hidden="true">' + t + '</span>'; }
+function empty(icon, title, text, act) { return '<div class="empty"><i class="ti ' + icon + '" aria-hidden="true"></i><div class="t">' + title + '</div>' + text + (act ? '<div class="act">' + act + '</div>' : '') + '</div>'; }
+function chg(rank, prev) {
+  if (prev === null) return '<span class="chg"></span>';
+  var d = prev - rank;
+  if (d > 0) return '<span class="chg up"><i class="ti ti-arrow-up" aria-hidden="true"></i>' + d + '</span>';
+  if (d < 0) return '<span class="chg down"><i class="ti ti-arrow-down" aria-hidden="true"></i>' + (-d) + '</span>';
+  return '<span class="chg"></span>';
+}
+function lagHint() { return '<div class="hint"><i class="ti ti-clock-hour-4" aria-hidden="true"></i><div>Numbers trail the end of a session by up to 24 hours. Updated 24 Nov, 05:31.</div></div>'; }
+
+var TABS = [['Posts','ti-message-2'],['Sessions','ti-calendar-event'],['Statistics','ti-chart-bar'],['Chat','ti-messages'],['Members','ti-users'],['Settings','ti-settings']];
+function tabs() {
+  return '<div class="tabs" role="tablist" aria-label="Group">' + TABS.map(function(t){ var on = t[0] === 'Statistics'; return '<button class="tab' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '"><i class="ti ' + t[1] + '" aria-hidden="true"></i>' + t[0] + '</button>'; }).join('') + '</div>';
+}
+function segments() {
+  var s = [['members','Members'],['board','Leaderboard'],['seasons','Seasons']];
+  return '<div class="pills" role="tablist" aria-label="Statistics">' + s.map(function(x){ var on = state.g === x[0]; return '<button class="pill' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '">' + x[1] + '</button>'; }).join('') + '</div>';
+}
+
+function offState() {
+  var admin = state.r === 'admin';
+  return empty('ti-chart-bar-off', 'Statistics are off for this group',
+    admin ? 'Turn them on to count the group’s games, rank the members and run seasons.' : 'An owner or admin can turn them on in the group settings.',
+    admin ? '<button class="btn primary"><i class="ti ti-chart-bar" aria-hidden="true"></i>Turn on statistics</button>' : '');
+}
+function membersSeg() {
+  if (state.s === 'empty') return lagHint() + empty('ti-users', 'No counted game yet', 'Members appear here after the group’s first counted game.');
+  var rows = [['BN','Bao Nguyen',8,4,50],['LT','Linh Tran',7,5,71.4],['MK','Minh Khoa',6,2,33.3],['AN','An Pham',1,0,0]];
+  return lagHint() + rows.map(function(r){ return '<div class="row"><div class="who" style="grid-column:1/-1">' + av(r[0]) + '<span class="nm">' + r[1] + '</span><i class="ti ti-chevron-right" style="margin-left:auto;color:var(--text-muted)" aria-hidden="true"></i></div><div class="stats" style="grid-column:1/-1;padding-left:36px"><span>Games: <b class="num">' + r[2] + '</b></span><span>Won: <b class="num">' + r[3] + '</b></span><span>Win rate: <b class="num">' + r[4] + '%</b></span></div></div>'; }).join('') + '<div class="sub" style="margin-top:8px">Opens the member list and detail (statistics reference).</div>';
+}
+function boardSeg() {
+  if (state.s === 'empty') return empty('ti-trophy', 'No board yet', 'The board appears after the first ranking game is counted and the nightly build has run.');
+  var rows = [['LT','Linh Tran',1,2,14,20],['BN','Bao Nguyen',2,1,12,19,true],['MK','Minh Khoa',3,3,11,18],['AN','An Pham',4,null,9,15]];
+  var admin = state.r === 'admin' ? '<button class="btn" style="margin-left:auto"><i class="ti ti-refresh" aria-hidden="true"></i>Build now</button>' : '';
+  return '<div class="card-head" style="margin-bottom:8px"><div class="sub">Ranked 24 Nov, 05:31 · built every night</div>' + admin + '</div>' +
+    rows.map(function(r){ return '<div class="row' + (r[6] ? ' me' : '') + '"><span class="rk"><b class="num">' + r[2] + '</b>' + chg(r[2], r[3]) + '</span><div class="who">' + av(r[0]) + '<span class="nm">' + r[1] + '</span>' + (r[6] ? '<span class="you">(You)</span>' : '') + '</div><div class="stats"><span>Won: <b class="num">' + r[4] + '</b></span><span>Games: <b class="num">' + r[5] + '</b></span></div></div>'; }).join('') + '<div class="sub" style="margin-top:8px">Opens the full board (leaderboard reference).</div>';
+}
+function chip(s) { return '<span class="st ' + s + '">' + (s === 'FINALISED' ? '<i class="ti ti-lock" aria-hidden="true"></i>' : '<span class="dot" aria-hidden="true"></span>') + s + '</span>'; }
+function seasonsSeg() {
+  var admin = state.r === 'admin';
+  var create = admin ? '<button class="btn primary"><i class="ti ti-plus" aria-hidden="true"></i>Create season</button>' : '';
+  if (state.s === 'empty') return empty('ti-calendar-stats', 'No season yet', 'A season counts the group’s games between two dates and ends with a final board.', create);
+  return (admin ? '<div style="margin-bottom:8px;text-align:right">' + create + '</div>' : '') +
+    [['November 2026','1 Nov – 30 Nov','ONGOING','Auto'],['December 2026','1 Dec – 31 Dec','SCHEDULED','Auto'],['October 2026','1 Oct – 31 Oct','FINALISED','Manual']].map(function(s){ return '<div class="season"><div><div class="nm">' + s[0] + '</div><div class="dt">' + s[1] + ' · ' + s[3] + '</div></div>' + chip(s[2]) + '</div>'; }).join('') + '<div class="sub" style="margin-top:8px">Opens the season (season reference).</div>';
+}
+
+function render() {
+  var body;
+  if (state.s === 'off') body = '<div class="card">' + offState() + '</div>';
+  else body = '<div class="card">' + segments() + (state.g === 'members' ? membersSeg() : state.g === 'board' ? boardSeg() : seasonsSeg()) + '</div>';
+  document.getElementById('out').innerHTML =
+    '<div class="ghead"><div class="gicon" aria-hidden="true">SS</div><div><div class="gname">Sunday Smashers</div><div class="sub">Badminton · 24 members</div></div></div>' +
+    '<div class="card"><div class="main">' + tabs() + '<div class="content">' + body + '</div></div></div>';
+  document.getElementById('f').style.width = state.w + 'px';
+}
+function mark(attr, b) { document.querySelectorAll('[' + attr + ']').forEach(function(x){ x.classList.toggle('on', x === b); }); }
+[['data-w','w',Number],['data-s','s',String],['data-r','r',String],['data-g','g',String]].forEach(function(d){
+  document.querySelectorAll('[' + d[0] + ']').forEach(function(b){ b.addEventListener('click', function(){ state[d[1]] = d[2](b.getAttribute(d[0])); mark(d[0], b); render(); }); });
+});
+render();
+</script>
+</body>
+</html>
