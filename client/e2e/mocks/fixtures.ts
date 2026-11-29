@@ -593,6 +593,8 @@ export const mockGroupSessionSettings: GroupSessionSettings = {
   enabled: true,
   mode: 'WEEKLY',
   cancelledSessions: 0,
+  // CLIENT-SESSION-60: the group's sport has statistics on and the group's switch is off (the default).
+  statisticsEnabled: false,
 };
 
 function mockRecurrence(overrides: Partial<GroupSessionRecurrence>): GroupSessionRecurrence {

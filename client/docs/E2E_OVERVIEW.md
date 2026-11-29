@@ -220,6 +220,7 @@ e2e/
     auth-journey.spec.ts
     feed-groups-journey.spec.ts # FEED-10, CLIENT-MODAL-1
     group-settings.spec.ts
+    group-statistics-setting.spec.ts # CLIENT-SESSION-60
     group-recurrence-form.spec.ts # CLIENT-GROUP-SESSION-5
     group-members.spec.ts
     group-session-shortcut.spec.ts # CLIENT-GROUP-SESSION-1
@@ -551,6 +552,17 @@ The group Settings tab: three collapsible sections (General, Permission, Session
 | Sessions: failures | A forced 403 `SESSION_GROUP_ADMIN_REQUIRED` on the switch shows "Only the group owner or an admin can do that." (no server prose) and the switch stays On; a forced 404 `SESSION_RECURRENCE_NOT_FOUND` on a delete (after "Leave it there" on the scheduled-sessions question) shows "This configuration no longer exists." and the list is unchanged |
 
 **Not covered here** (see `useSettingsUnsavedGuard.test.tsx` / `GroupSettingsTab.test.tsx` / `GroupSessionsConfigSection.test.tsx`): the guard's third trigger (`beforeunload`, the browser's own prompt), a cancel that really removes sessions from the Sessions tab (the mock has no regular sessions; `useGroupSessionsConfigData.test.tsx` covers the refresh), and the Add and Edit forms (CLIENT-GROUP-SESSION-5).
+
+### `e2e/flows/group-statistics-setting.spec.ts` (CLIENT-SESSION-60, 2 `test()`s)
+
+The group Settings tab's "Statistics and leaderboard" section (the group's one switch, SESSION-78). `mockOwnedGroup` ("Weekend Tennis Ladder", the test user owns it) has the switch off, `mockGroup` ("Friday Night Football", the test user only belongs to it) has it on. A group with no stored settings answers `statisticsEnabled: null` in the mock and its `PUT` is refused with a coded 409 (the section is hidden then; that case is covered by Vitest, not here).
+
+| Test | Asserts |
+|---|---|
+| the owner turns it on and off, each after a confirmation, and it survives a reload | The section starts collapsed; opening it shows the hint. Clicking the Off pill opens "Turn on statistics and leaderboard?" (it mentions the group sees a post); Cancel keeps it off; confirming turns it On. Clicking On opens "Turn off statistics and leaderboard?" ("What was counted stays visible"); confirming turns it Off. Turned On again and reloaded, the mock still reads On. |
+| a plain member sees the state and cannot change it | On `mockGroup` the section opens to the plain text "On" and there is no pill button. |
+
+Related docs: `client/docs/MVP/CLIENT-SESSION-60_GROUP_STATISTICS_AND_LEADERBOARD_SWITCH.md`.
 
 ### `e2e/flows/group-recurrence-form.spec.ts` (CLIENT-GROUP-SESSION-5, 6 `test()`s)
 

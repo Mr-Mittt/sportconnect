@@ -12,6 +12,7 @@ Visual regression no longer runs per PR: it is the manual workflow `client-visua
 
 | Baselines | Ticket | Change |
 |---|---|---|
+| `groups-settings-tab-*` and `groups-settings-tab-open-*` at 375, 768, 1280 | CLIENT-SESSION-60 | changed: the Settings tab of `mockOwnedGroup` (its mock switch is `false`, a boolean) gains a fourth collapsed section title "Statistics and leaderboard" with its hint, after Sessions; the open variant opens General, Permission and Sessions only, so the new title shows collapsed there too. Every other baseline is unchanged: no other visual spec opens the Settings tab, `mockGroup`/`mockPublicGroup` pages and the tab nav are untouched. |
 | `groups-settings-tab-*` and `groups-settings-tab-open-*` at 375, 768, 1280 | CLIENT-GROUP-UI-1 | changed: each section title has a line under it and a short hint beside it, and the section's content is set in from the left (24px) with 8px between blocks (the open state shows it most) |
 | `groups-chat-tab-*` at 375, 768, 1280 | CLIENT-GROUP-UI-1 | changed: the Today's session shortcut (header and the "+" card) sits above the chat window, which is shorter by its height |
 | `groups-owner-posts-*`, `groups-member-posts-*`, the Sessions tab and the recurrence form | CLIENT-GROUP-UI-1 | unchanged: the Posts tab renders the same shortcut; the Sessions tab and the form have no visual spec (the Sessions headers now wrap at narrow widths, not baselined) |

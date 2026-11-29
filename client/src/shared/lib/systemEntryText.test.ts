@@ -13,6 +13,9 @@ describe('systemEntryText (CLIENT-GL-51)', () => {
     ['SESSION_STARTED', {}, 'The session has started', 'Buổi chơi đã bắt đầu'],
     ['SESSION_RECORDS_UPDATED', { name: 'Linh' }, 'Linh has updated the result', 'Linh đã cập nhật kết quả'],
     ['GROUP_MEMBER_JOINED', { name: 'Linh' }, 'Linh joined the group 👋', 'Linh đã tham gia nhóm 👋'],
+    // CLIENT-SESSION-60: the group's statistics and leaderboard switch (SESSION-78); the owner may reword the suggested copy.
+    ['GROUP_STATISTICS_ON', { name: 'Linh' }, 'Linh turned on statistics and the leaderboard', 'Linh đã bật thống kê và bảng xếp hạng'],
+    ['GROUP_STATISTICS_OFF', { name: 'Linh' }, 'Linh turned off statistics and the leaderboard', 'Linh đã tắt thống kê và bảng xếp hạng'],
     [
       'GROUP_MEMBER_JOINED_INVITED',
       { name: 'Linh', inviter: 'Bao' },

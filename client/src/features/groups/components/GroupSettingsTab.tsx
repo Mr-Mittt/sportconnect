@@ -9,7 +9,9 @@ import { Textarea } from '@/shared/ui/textarea';
 import { ToggleFieldRow } from './ToggleFieldRow';
 import { ChoiceDialog } from '../sessionConfig/components/ChoiceDialog';
 import { GroupSessionsConfigSection } from '../sessionConfig/components/GroupSessionsConfigSection';
+import { GroupStatisticsSection } from '../sessionConfig/components/GroupStatisticsSection';
 import type { GroupSessionsConfigData } from '../sessionConfig/useGroupSessionsConfigData';
+import type { GroupStatisticsSettingData } from '../sessionConfig/useGroupStatisticsSetting';
 
 interface TextFieldRowProps {
   id: string;
@@ -129,6 +131,8 @@ interface GroupSettingsTabProps {
   savePermissionErrorText?: string;
   /** CLIENT-GROUP-SESSION-4: the Sessions section's data and actions. */
   sessionsConfig: GroupSessionsConfigData;
+  /** CLIENT-SESSION-60: the "Statistics and leaderboard" section's data; the section is not rendered while its switch is not a boolean. */
+  statisticsSetting: GroupStatisticsSettingData;
   /** CLIENT-I18N-7: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
 }
@@ -194,6 +198,7 @@ export function GroupSettingsTab({
   isSavePermissionError,
   savePermissionErrorText,
   sessionsConfig,
+  statisticsSetting,
   i18nOverridePrefix,
 }: GroupSettingsTabProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
@@ -204,6 +209,7 @@ export function GroupSettingsTab({
   const [isGeneralOpen, setIsGeneralOpen] = useState(false);
   const [isPermissionOpen, setIsPermissionOpen] = useState(false);
   const [isSessionsOpen, setIsSessionsOpen] = useState(false);
+  const [isStatisticsOpen, setIsStatisticsOpen] = useState(false);
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
 
   return (
@@ -377,6 +383,16 @@ export function GroupSettingsTab({
           <GroupSessionsConfigSection canEdit={canEdit} data={sessionsConfig} groupName={group.groupName} i18nOverridePrefix={i18nOverridePrefix} />
         </CollapsibleContent>
       </Collapsible>
+
+      {/* CLIENT-SESSION-60: hidden while the group's sport has statistics off (the settings answer carries null). */}
+      {typeof statisticsSetting.statisticsEnabled === 'boolean' && (
+        <Collapsible open={isStatisticsOpen} onOpenChange={setIsStatisticsOpen}>
+          <SectionTitle id="group-settings-statistics-hint" title={t('settings.statistics.title')} hint={t('settings.statistics.sectionHint')} />
+          <CollapsibleContent className={SECTION_CONTENT}>
+            <GroupStatisticsSection canEdit={canEdit} data={statisticsSetting} i18nOverridePrefix={i18nOverridePrefix} />
+          </CollapsibleContent>
+        </Collapsible>
+      )}
 
       <div className="border-hairline-t border-border pt-3.5">
         <Button variant="outline" size="sm" onClick={() => setIsLeaveConfirmOpen(true)} disabled={isOwner || isLeaving}>

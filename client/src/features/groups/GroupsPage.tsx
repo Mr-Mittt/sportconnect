@@ -72,6 +72,7 @@ import { useInviteFriendModalData } from './useInviteFriendModalData';
 import { useJoinGroupModalData } from './useJoinGroupModalData';
 import { useSettingsUnsavedGuard } from './useSettingsUnsavedGuard';
 import { useGroupSessionsConfigData } from './sessionConfig/useGroupSessionsConfigData';
+import { useGroupStatisticsSetting } from './sessionConfig/useGroupStatisticsSetting';
 
 // Callback-only entry points with no destination yet — same "affordance
 // exists, destination doesn't yet" pattern as HF-3/HF-4/HF-7's other no-ops.
@@ -268,6 +269,8 @@ export function GroupsPage() {
     activeGroupTab === 'settings',
     data.groups.find((group) => group.id === selectedGroupId)?.sportId,
   );
+  // CLIENT-SESSION-60: the "Statistics and leaderboard" section of the settings tab (one switch, saved at once; hidden while the group's sport has statistics off).
+  const statisticsSetting = useGroupStatisticsSetting(selectedGroupId ?? undefined, activeGroupTab === 'settings');
   const guardedSetActiveGroupTab = (tab: GroupTabKey) =>
     settingsGuard.guard(() => setActiveGroupTab(tab));
   const guardedSelectGroupAndShowPosts = (groupId: number | null, groupSportId?: number | null) =>
@@ -864,6 +867,7 @@ export function GroupsPage() {
                       isSavePermissionError={settingsGuard.isSettingsSaveError}
                       savePermissionErrorText={getCodedErrorMessage(settingsGuard.settingsSaveError)}
                       sessionsConfig={sessionsConfig}
+                      statisticsSetting={statisticsSetting}
                     />
                   )}
                 </div>

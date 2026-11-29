@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Group, GroupInfo, GroupSettings } from '@/features/feed/types';
-import { makeSessionsConfigData } from '../sessionConfig/fixtures';
+import { makeSessionsConfigData, makeStatisticsSettingData } from '../sessionConfig/fixtures';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
 function group(overrides: Partial<Group> = {}): Group {
@@ -78,6 +78,7 @@ const baseProps = {
   isSavingPermission: false,
   isSavePermissionError: false,
   sessionsConfig: makeSessionsConfigData(),
+  statisticsSetting: makeStatisticsSettingData({ statisticsEnabled: null }),
 };
 
 /** Every section starts collapsed (CLIENT-GROUP-SESSION-4): a test that reads one opens it first. */
@@ -409,5 +410,75 @@ describe('GroupSettingsTab', () => {
   it('the Sessions section shows the data it is given once opened', async () => {
     await renderExpanded({ role: 'group_owner' });
     expect(screen.getByText('Regular sessions')).toBeInTheDocument();
+  });
+
+  // CLIENT-SESSION-60: the "Statistics and leaderboard" section, after Sessions; hidden while the group's sport has statistics off.
+  describe('Statistics and leaderboard section (CLIENT-SESSION-60)', () => {
+    it('is not rendered while the switch is null, undefined, or the settings are not known', () => {
+      for (const statisticsEnabled of [null, undefined]) {
+        const { unmount } = render(
+          <GroupSettingsTab
+            {...baseProps}
+            group={group()}
+            currentUserRole="group_owner"
+            statisticsSetting={makeStatisticsSettingData({ statisticsEnabled })}
+          />,
+        );
+        expect(screen.queryByRole('button', { name: 'Statistics and leaderboard' })).not.toBeInTheDocument();
+        unmount();
+      }
+    });
+
+    it('is a collapsed section after Sessions once the switch is a boolean, and opens to the switch row', async () => {
+      const user = userEvent.setup();
+      render(
+        <GroupSettingsTab
+          {...baseProps}
+          group={group()}
+          currentUserRole="group_owner"
+          statisticsSetting={makeStatisticsSettingData({ statisticsEnabled: false })}
+        />,
+      );
+
+      const sections = screen.getAllByRole('button', { name: /^(General|Permission|Sessions|Statistics and leaderboard)$/ });
+      expect(sections.map((section) => section.getAttribute('aria-label') ?? section.textContent)).toEqual([
+        'General',
+        'Permission',
+        'Sessions',
+        'Statistics and leaderboard',
+      ]);
+      const title = screen.getByRole('button', { name: 'Statistics and leaderboard' });
+      expect(title).toHaveAttribute('data-state', 'closed');
+
+      await user.click(title);
+      expect(screen.getByRole('button', { name: 'Statistics and leaderboard: Off' })).toBeInTheDocument();
+    });
+
+    it('a member sees the state read-only, an owner can change it', async () => {
+      const user = userEvent.setup();
+      const { unmount } = render(
+        <GroupSettingsTab
+          {...baseProps}
+          group={group()}
+          currentUserRole="group_member"
+          statisticsSetting={makeStatisticsSettingData({ statisticsEnabled: true })}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard' }));
+      expect(screen.queryByRole('button', { name: /Statistics and leaderboard: / })).not.toBeInTheDocument();
+      expect(screen.getByText('On')).toBeInTheDocument();
+      unmount();
+
+      render(
+        <GroupSettingsTab
+          {...baseProps}
+          group={group()}
+          currentUserRole="group_owner"
+          statisticsSetting={makeStatisticsSettingData({ statisticsEnabled: true })}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard' }));
+      expect(screen.getByRole('button', { name: 'Statistics and leaderboard: On' })).toBeInTheDocument();
+    });
   });
 });

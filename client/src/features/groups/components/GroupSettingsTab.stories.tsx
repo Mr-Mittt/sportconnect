@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import type { Group, GroupInfo, GroupSettings } from '@/features/feed/types';
-import { makeRecurrence, makeSessionsConfigData } from '../sessionConfig/fixtures';
+import { makeRecurrence, makeSessionsConfigData, makeStatisticsSettingData } from '../sessionConfig/fixtures';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
 const group: Group = {
@@ -72,6 +72,7 @@ const meta = {
     onSavePermission: () => {},
     isSavingPermission: false,
     isSavePermissionError: false,
+    statisticsSetting: makeStatisticsSettingData(),
     sessionsConfig: makeSessionsConfigData({
       recurrences: [makeRecurrence(), makeRecurrence({ id: 2, startTime: '20:00:00' }), makeRecurrence({ id: 3, dayKey: 5, draft: true, missing: ['locationId'], locationId: null, location: null })],
     }),

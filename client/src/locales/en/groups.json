@@ -263,6 +263,25 @@
         "close": "Close"
       }
     },
+    "statistics": {
+      "title": "Statistics and leaderboard",
+      "sectionHint": "Count the group’s games and rank its members",
+      "label": "Statistics and leaderboard",
+      "desc": "Count the group’s games and rank its members.",
+      "hint": "While this is on, the group’s games count towards member statistics and the group leaderboard. Turning it on counts sessions from now on; sessions counted while it was off are not added. Turning it off stops counting and keeps what was counted. The group sees a post each time.",
+      "back": "Cancel",
+      "error": "Could not change the setting. Please try again.",
+      "onDialog": {
+        "title": "Turn on statistics and leaderboard?",
+        "body": "Games from sessions counted from now on are added. Everyone in the group sees a post.",
+        "confirm": "Turn on"
+      },
+      "offDialog": {
+        "title": "Turn off statistics and leaderboard?",
+        "body": "New sessions stop being counted for the group. What was counted stays visible. Everyone in the group sees a post.",
+        "confirm": "Turn off"
+      }
+    },
     "leaveDialog": {
       "title": "Leave this group?",
       "body": "You will no longer see this group's posts and sessions.",

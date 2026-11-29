@@ -11,3 +11,6 @@ The group page gets **one new "Statistics" tab**, with segments **Members | Lead
 **Out of scope:** the boards, the seasons, the group's own stat list editor (CLIENT-SESSION-62), head-to-head.
 
 **Tests (client/CLAUDE.md convention):** types and the `useGroupStatisticsData` hook, the segment container, the member list and detail components with stories for every state, MSW handlers for both endpoints, Vitest, a scoped e2e (open the tab, open a member), the I18N-4 row for the two errors, en and vi for every string. Baselines: derive and record in `BASELINE-UPDATE-1`.
+
+## Delta 2026-11-29 (from CLIENT-SESSION-60, owner decision at its pickup)
+The empty state "Statistics are off for this group" (with the owner's turn-on action) belongs to this ticket's screens, not to CLIENT-SESSION-60, which builds only the switch in the group Settings tab (a collapsible "Statistics and leaderboard" section, hidden while the sport's switch is off). Read the switch from the settings answer (`GET /api/sessions/group/{groupId}/settings`, `statisticsEnabled`: `true`, `false`, or `null` when the sport has statistics off); the empty state is drawn in `design-reference-group-statistics-tab.html`. What was already counted stays shown while the switch is off.

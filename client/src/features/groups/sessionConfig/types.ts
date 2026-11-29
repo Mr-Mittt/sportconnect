@@ -11,6 +11,8 @@ export interface GroupSessionSettings {
   enabled: boolean;
   mode: RecurrenceMode;
   cancelledSessions: number;
+  /** CLIENT-SESSION-60 (SESSION-78): the group's statistics and leaderboard switch; `null` when the group's sport has statistics off or the group has no sport (then nothing is shown and a change is refused with 409). */
+  statisticsEnabled: boolean | null;
 }
 
 /**
@@ -21,6 +23,8 @@ export interface UpdateGroupSessionSettingsPayload {
   enabled?: boolean;
   mode?: RecurrenceMode;
   cancelScheduled?: boolean;
+  /** CLIENT-SESSION-60: send only this to change the switch and nothing else. */
+  statisticsEnabled?: boolean;
 }
 
 /** What a configuration still lacks to generate a session; a configuration that lacks any is a draft. */

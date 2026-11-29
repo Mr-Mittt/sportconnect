@@ -1,6 +1,7 @@
 import type { Location } from '@/shared/types/location';
 import type { LocationPickerProps } from '@/features/location/components/LocationPicker';
 import type { GroupSessionsConfigData } from './useGroupSessionsConfigData';
+import type { GroupStatisticsSettingData } from './useGroupStatisticsSetting';
 import type { RecurrenceFormData } from './useRecurrenceFormData';
 import type { GroupSessionRecurrence, GroupSessionSettings } from './types';
 
@@ -53,7 +54,7 @@ export function makeRecurrence(overrides: Partial<GroupSessionRecurrence> = {}):
 }
 
 export function makeSettings(overrides: Partial<GroupSessionSettings> = {}): GroupSessionSettings {
-  return { groupId: 1, enabled: true, mode: 'WEEKLY', cancelledSessions: 0, ...overrides };
+  return { groupId: 1, enabled: true, mode: 'WEEKLY', cancelledSessions: 0, statisticsEnabled: false, ...overrides };
 }
 
 /** A location picker that is closed and does nothing. */
@@ -124,6 +125,11 @@ export function makeRecurrenceFormData(overrides: Partial<RecurrenceFormData> = 
     onCreateMore: () => {},
     ...overrides,
   };
+}
+
+/** CLIENT-SESSION-60: the statistics section's data, switched off and idle, every action a no-op. */
+export function makeStatisticsSettingData(overrides: Partial<GroupStatisticsSettingData> = {}): GroupStatisticsSettingData {
+  return { statisticsEnabled: false, onSet: () => {}, isSaving: false, isError: false, ...overrides };
 }
 
 /** The section's data with every action a no-op; override what a story or a test cares about. */

@@ -263,6 +263,25 @@
         "close": "Đóng"
       }
     },
+    "statistics": {
+      "title": "Thống kê và bảng xếp hạng",
+      "sectionHint": "Tính các trận của nhóm và xếp hạng thành viên",
+      "label": "Thống kê và bảng xếp hạng",
+      "desc": "Tính các trận của nhóm và xếp hạng thành viên.",
+      "hint": "Khi bật, các trận trong nhóm được tính vào thống kê thành viên và bảng xếp hạng của nhóm. Bật lại chỉ tính các buổi chơi từ lúc đó trở đi; các buổi đã được tính khi đang tắt sẽ không được thêm. Tắt sẽ ngừng tính và giữ lại những gì đã tính. Mỗi lần thay đổi, nhóm sẽ thấy một bài đăng.",
+      "back": "Hủy",
+      "error": "Không thể thay đổi cài đặt. Vui lòng thử lại.",
+      "onDialog": {
+        "title": "Bật thống kê và bảng xếp hạng?",
+        "body": "Các trận từ những buổi chơi được tính từ bây giờ sẽ được thêm vào. Mọi người trong nhóm sẽ thấy một bài đăng.",
+        "confirm": "Bật"
+      },
+      "offDialog": {
+        "title": "Tắt thống kê và bảng xếp hạng?",
+        "body": "Các buổi chơi mới sẽ không được tính cho nhóm nữa. Những gì đã tính vẫn được hiển thị. Mọi người trong nhóm sẽ thấy một bài đăng.",
+        "confirm": "Tắt"
+      }
+    },
     "leaveDialog": {
       "title": "Rời khỏi nhóm này?",
       "body": "Bạn sẽ không còn thấy bài viết và buổi chơi của nhóm.",

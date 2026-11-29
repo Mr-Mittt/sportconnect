@@ -143,7 +143,7 @@ function defaultGroupsSession(): GroupsSession {
     // mockGroup is the one the test user only belongs to: generation is ON there too, with one Tuesday slot, so a member's read-only view has something to show.
     groupSessionSettingsState: {
       [mockOwnedGroup.id]: { ...mockGroupSessionSettings },
-      [mockGroup.id]: { ...mockGroupSessionSettings, groupId: mockGroup.id },
+      [mockGroup.id]: { ...mockGroupSessionSettings, groupId: mockGroup.id, statisticsEnabled: true },
     },
     groupSessionRecurrencesState: {
       [mockOwnedGroup.id]: mockGroupSessionRecurrences.map((recurrence) => ({ ...recurrence })),
@@ -494,7 +494,7 @@ export const groupHandlers: HttpHandler[] = [
     const groupId = Number(params.groupId);
     const state = groupsSessions.get(sessionIdFromRequest(request));
     if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
-    const settings = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0 };
+    const settings = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0, statisticsEnabled: null };
     return HttpResponse.json(apiResponse(settings));
   }),
 
@@ -506,10 +506,15 @@ export const groupHandlers: HttpHandler[] = [
     const role = callerRole(state, groupId);
     if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
     if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
-    const body = (await request.json()) as { enabled?: boolean; mode?: RecurrenceMode; cancelScheduled?: boolean };
-    const current = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0 };
+    const body = (await request.json()) as { enabled?: boolean; mode?: RecurrenceMode; cancelScheduled?: boolean; statisticsEnabled?: boolean };
+    const current = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0, statisticsEnabled: null };
+    // CLIENT-SESSION-60 (SESSION-78): a change of the switch is refused while the group's sport has statistics off (the stored value is null).
+    if (body.statisticsEnabled !== undefined && current.statisticsEnabled === null) {
+      return codedError(409, 'SESSION_GROUP_STATISTICS_NOT_AVAILABLE', 'Statistics are not available for this group');
+    }
     const updated: GroupSessionSettings = {
       ...current,
+      statisticsEnabled: body.statisticsEnabled ?? current.statisticsEnabled,
       enabled: body.enabled ?? current.enabled,
       mode: body.mode ?? current.mode,
       cancelledSessions: 0,
