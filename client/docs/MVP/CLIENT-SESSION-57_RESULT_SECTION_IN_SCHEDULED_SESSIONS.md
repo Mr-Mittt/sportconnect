@@ -14,3 +14,6 @@ Today the Result section is shown only for an `ONGOING` or `COMPLETED` session (
 **Out of scope:** the ranking actions and badges (CLIENT-SESSION-54), statistics (CLIENT-SESSION-41), what the server counts.
 
 **Tests:** Vitest for `getResultAccess` per status and the no-score save; the `SessionResultSection` and dialog tests; mutation check; scoped e2e with MSW (a scheduled session shows the section and saves a game with no score); update `client/docs/E2E_OVERVIEW.md`. Visual baselines: derive at pickup (the Result section appears in a state it did not before).
+
+## Delta 2026-11-29 (SESSION-88, filed by the owner)
+In a `SCHEDULED` session only a **prepared ranked game** may be logged (`isRanked: true` on the add operation; a normal game is refused with a coded 409), so the Result section for a SCHEDULED session offers only that; the rest of the logging rules are unchanged. See SESSION-88 and CLIENT-SESSION-54's Delta of the same date.

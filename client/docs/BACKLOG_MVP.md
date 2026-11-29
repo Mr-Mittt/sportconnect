@@ -70,7 +70,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | [CLIENT-SESSION-54](MVP/CLIENT-SESSION-54_PROPOSE_AND_CONFIRM_RANKING_GAMES.md) | Statistic and ranking chain (design `modules/session/docs/STATISTIC_RANKING_DESIGN.md`, 2026-11-23): propose a game as a ranking game, confirm it, and the notification text (no region dialog: a game counts for the venue's region; needs SESSION-72) | `TODO` |
+| 1 | [CLIENT-SESSION-54](MVP/CLIENT-SESSION-54_PROPOSE_AND_CONFIRM_RANKING_GAMES.md) | Statistic and ranking chain (design `modules/session/docs/STATISTIC_RANKING_DESIGN.md`, 2026-11-23): propose a game as a ranking game, confirm it, and the notification text (no region dialog: a game counts for the venue's region; needs SESSION-72) | `IN PROGRESS` |
 | 2 | [CLIENT-SESSION-41](MVP/CLIENT-SESSION-41_RESULT_STATISTICS_SCREENS.md) | My statistics and my games history (rewritten 2026-11-23; needs SESSION-73, after review gate 1) | `TODO` |
 | 3 | [CLIENT-SESSION-65](MVP/CLIENT-SESSION-65_GROUP_STATISTICS_TAB_MEMBERS_LIST_AND_DETAIL.md) | **UI chain 7/17** · The group Statistics tab: the members list and the member detail | `TODO` |
 | 4 | [CLIENT-SESSION-42](MVP/CLIENT-SESSION-42_GROUP_LEADERBOARD_SCREENS.md) | Boards: the group's, the region's and the country's, with the owner/admin refresh countdown (rewritten 2026-11-23; needs SESSION-54, after review gate 2) | `TODO` |
