@@ -76,9 +76,9 @@ function adminSportRow(
 
 function defaultAdminSportCatalog(): SportResponse[] {
   return [
-    adminSportRow(1, 'Badminton', true),
-    adminSportRow(3, 'Pickleball', true),
-    adminSportRow(4, 'Tennis', false),
+    adminSportRow(1, 'Badminton', true, { statisticsEnabled: true }),
+    adminSportRow(3, 'Pickleball', true, { statisticsEnabled: false }),
+    adminSportRow(4, 'Tennis', false, { statisticsEnabled: true }),
   ];
 }
 

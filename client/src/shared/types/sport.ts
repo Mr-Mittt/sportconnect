@@ -29,6 +29,8 @@ export interface SportResponse {
   minPlayers: number | null;
   maxPlayers: number | null;
   isActive: boolean;
+  /** SPORT-19: the sport's one switch for statistics and ranking (SESSION-53). Optional: absent reads as off. */
+  statisticsEnabled?: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -240,6 +240,7 @@ e2e/
     notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7
     admin-route-guard.spec.ts # ADMIN-1, ADMIN-4
     admin-sports.spec.ts      # ADMIN-2, ADMIN-4
+    admin-sports-statistics.spec.ts # SPORT-19
     admin-import.spec.ts      # CLIENT-ADMIN-IMPORT-1
     profile-journey.spec.ts   # PROFILE-8
     locale.spec.ts            # CLIENT-I18N-1, CLIENT-I18N-7, CLIENT-I18N-8, CLIENT-I18N-9, CLIENT-I18N-10, CLIENT-I18N-11, CLIENT-I18N-12
@@ -1026,6 +1027,18 @@ response — which A11 changed from a **500** to a readable **400**, so the hand
 it rather than being left describing the old behaviour.
 
 Related docs: `client/docs/MVP/ADMIN-2_SPORT_ADMIN_MASTER_DETAIL_PAGE.md`.
+
+### `e2e/flows/admin-sports-statistics.spec.ts` (SPORT-19, 3 `test()`s)
+
+The statistics and ranking switch inside the "Record schema" section of the admin sport detail. The mock catalogue (`e2e/mocks/handlers/sport.ts`, `defaultAdminSportCatalog`) seeds Badminton on (its record schema lists scoreboard columns), Pickleball off, and Tennis on with no record schema. Admin screens are English-only, so the locators use English text.
+
+| Test | Asserts |
+|---|---|
+| turning it on saves at once and survives a reload | `/admin/sports/3` (Pickleball, off): clicking the switch shows no dialog and the saved state (`aria-checked`) turns true; after `page.reload()` it is still true (the mock stored the PUT). |
+| turning it off asks first, and cancel keeps it on | `/admin/sports/1` (Badminton, on): clicking opens "Switch off statistics and ranking?" naming the sport; Cancel closes it and the switch stays on; clicking again and "Switch off" saves, the switch turns off and stays off after a reload. |
+| notes that an on sport with no scoreboard columns collects nothing | `/admin/sports/4` (Tennis, on, no schema): the `note` role mentions `STATISTICS_NOT_CONFIGURED`; `/admin/sports/1` (Badminton, on, columns listed): no note. |
+
+Related docs: `client/docs/MVP/SPORT-19_ADMIN_SWITCH_FOR_A_SPORTS_STATISTICS_AND_RANKING.md`.
 
 ### `e2e/flows/admin-import.spec.ts` (CLIENT-ADMIN-IMPORT-1, 3 `test()`s)
 
