@@ -540,7 +540,8 @@
         "winDiff": "Win +/-",
         "scoreFor": "Pts for",
         "scoreAgainst": "Pts against",
-        "scoreDiff": "Pts +/-"
+        "scoreDiff": "Pts +/-",
+        "sessions": "Sessions"
       }
     },
     "dialog": {

@@ -24,3 +24,6 @@ Shapes: `documentation/md/STATISTICS_JSONB_REFERENCE.md` section 9.6. In short:
 
 ## Delta 2026-11-29 (from CLIENT-SESSION-60, owner decision at its pickup)
 The empty state "Statistics are off for this group" (with the owner's turn-on action) belongs to this ticket's screens, not to CLIENT-SESSION-60, which builds only the switch in the group Settings tab (a collapsible "Statistics and leaderboard" section, hidden while the sport's switch is off). Read the switch from the settings answer (`GET /api/sessions/group/{groupId}/settings`, `statisticsEnabled`: `true`, `false`, or `null` when the sport has statistics off); the empty state is drawn in `design-reference-group-statistics-tab.html`. What was already counted stays shown while the switch is off.
+
+## Delta 2026-11-29 (from CLIENT-SESSION-61, done)
+Build the columns with `columnsFor(columns, 'player' | 'combo')` and label them with `statColumnLabel(key)` from `shared/lib/statsCatalog.ts`: a pair, partner or team row (the `pairs` and `partners` lists, the PARTNER board) never shows the single-only `sessions` stat, and the label is "Sessions" / "Số buổi". 

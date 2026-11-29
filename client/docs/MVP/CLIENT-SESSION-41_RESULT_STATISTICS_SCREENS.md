@@ -20,3 +20,6 @@ The signed-in player's statistics for a sport: all games and ranking games side 
 
 ## Chain update 2026-11-28 (UI chain CLIENT-SESSION-63)
 **Chain position 6.** Depends on CLIENT-SESSION-61 (the catalog mirror, built first) and CLIENT-SESSION-64 (the design). **Placement decided: a section of the Profile page** ("My statistics"), with the region and country boards reached from it (CLIENT-SESSION-42). This ticket builds the **shared statistics table component** (all, ranking and normal side by side, pairs or partners, a dash for a null value, the sport's columns by key) that the group's Members segment (CLIENT-SESSION-65) and the season statistics (CLIENT-SESSION-68) reuse unchanged; the Vitest for the pair or partner table hiding the single-only `sessions` column moved here from CLIENT-SESSION-61. Next in the chain: CLIENT-SESSION-65.
+
+## Delta 2026-11-29 (from CLIENT-SESSION-61, done)
+Build the columns with `columnsFor(columns, 'player' | 'combo')` and label them with `statColumnLabel(key)` from `shared/lib/statsCatalog.ts`: a pair, partner or team row (the `pairs` and `partners` lists, the PARTNER board) never shows the single-only `sessions` stat, and the label is "Sessions" / "Số buổi". The test that a pair or partner table hides the `sessions` column lives in this ticket (the first table).

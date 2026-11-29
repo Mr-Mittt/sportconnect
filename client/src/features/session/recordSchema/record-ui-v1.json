@@ -63,6 +63,9 @@
       "historyOnly": [
         "sessions"
       ],
+      "singleOnly": [
+        "sessions"
+      ],
       "statIds": {
         "games": 1,
         "wins": 2,

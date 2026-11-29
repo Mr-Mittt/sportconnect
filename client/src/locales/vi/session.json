@@ -540,7 +540,8 @@
         "winDiff": "Hiệu số thắng",
         "scoreFor": "Điểm ghi",
         "scoreAgainst": "Điểm mất",
-        "scoreDiff": "Hiệu số điểm"
+        "scoreDiff": "Hiệu số điểm",
+        "sessions": "Số buổi"
       }
     },
     "dialog": {
