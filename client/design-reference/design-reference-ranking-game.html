@@ -79,6 +79,7 @@
   .chip.proposed { color: var(--amber-800); background: var(--amber-50); border-color: color-mix(in srgb, var(--amber-800) 35%, transparent); }
   .chip.verified { color: var(--text-success); background: var(--bg-success); border-color: color-mix(in srgb, var(--text-success) 35%, transparent); }
   .warn { border: 0.5px solid; border-color: color-mix(in srgb, var(--amber-800) 35%, transparent); background: var(--amber-50); color: var(--amber-800); border-radius: 8px; padding: 6px 8px; font-size: 11.5px; display: flex; gap: 6px; align-items: flex-start; line-height: 1.4; }
+  .err { border: 0.5px solid var(--text-danger); background: var(--bg-danger); color: var(--text-danger); border-radius: 8px; padding: 8px 10px; font-size: 12px; display: flex; gap: 6px; align-items: flex-start; }
   .saved { font-size: 11.5px; color: var(--text-success); display: flex; gap: 6px; align-items: center; }
   .dlg-f { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 0.5px solid var(--border); }
   .btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; color: var(--text-primary); }
@@ -101,15 +102,15 @@
     <b>Design reference for CLIENT-SESSION-54 (propose a game as a ranking game, and confirm it)</b>, from the tokens of <code>client/src/index.css</code>, light theme only.
     The Result section keeps its one-line row. Its <b>trailing action column</b> (today the copy-id button) gets a <b>state button</b> beside it: a trophy outline when the caller may propose the game, a clock when it is proposed, a check when every player confirmed. <b>The icon's shape is the state; colour only reinforces it.</b>
     Tapping the state button opens a <b>popover</b>: the state in words, who has confirmed, and the one action available (<b>Propose as ranking game</b>, or <b>Confirm</b> for a player named in a proposed game who has not confirmed yet).
-    Facts the design follows (SESSION-72): only a joined participant proposes; a planned game (no score yet) can be proposed but not confirmed; equal scores or teams of different size cannot be proposed; everything stops 24 hours after the session ends; no mark at all while the sport's statistics switch is off.
-    The state also shows in the Update dialog, with a warning when a change would reset the confirmations. Use the switches to see each state; the width switch resizes the frame, not the browser.
+    Facts the design follows (SESSION-72 and SESSION-88): only a player named in a normal game proposes it; any joined participant can prepare a ranked game; a prepared game can be confirmed without a score; equal scores or teams of different size cannot be proposed; everything stops 24 hours after the session ends; no mark at all while the sport's statistics switch is off.
+    <b>Proposing opens a confirmation dialog</b> (the players read-only, the score editable, saved with the proposal). A <b>prepared</b> ranked game (logged with the checkbox in the Update dialog) can be confirmed even before it has a score; it is not counted until it has a valid score and every player confirmed. Only the players in a ranked game can change or delete it. The state also shows in the Update dialog, with a warning when a change would reset the confirmations. Use the switches to see each state; the width switch resizes the frame, not the browser.
   </div>
 
   <div class="bar" role="group" aria-label="Preview controls">
     <div class="grp"><span class="lbl">Width</span>
       <button class="chip-btn" data-w="375">375</button><button class="chip-btn" data-w="768">768</button><button class="chip-btn on" data-w="1280">1280</button></div>
     <div class="grp"><span class="lbl">View</span>
-      <button class="chip-btn on" data-v="section">Result section</button><button class="chip-btn" data-v="dialog">Update dialog</button><button class="chip-btn" data-v="bell">Notification</button></div>
+      <button class="chip-btn on" data-v="section">Result section</button><button class="chip-btn" data-v="propose">Propose dialog</button><button class="chip-btn" data-v="dialog">Update dialog</button><button class="chip-btn" data-v="bell">Notification</button></div>
   </div>
   <div class="bar" id="opts"></div>
 
@@ -117,13 +118,14 @@
 </div>
 
 <script>
-var S = { w: 1280, v: 'section', state: 'proposedCanConfirm', open: true, err: false, pending: false, dlg: 'verified' };
+var S = { w: 1280, v: 'section', state: 'proposedCanConfirm', open: true, err: false, pending: false, dlg: 'verified', pe: 'none' };
 var STATES = [
   ['normal', 'Normal game, I can propose'],
   ['proposedCanConfirm', 'Proposed, I can confirm'],
   ['proposedIConfirmed', 'Proposed, I confirmed'],
   ['proposedNotPlayer', 'Proposed, I am not in the game'],
-  ['planned', 'Planned game, no score yet'],
+  ['prepared', 'Prepared ranked game, scored'],
+  ['preparedNoScore', 'Prepared ranked game, no score yet'],
   ['verified', 'Verified'],
   ['equal', 'Cannot propose: equal scores'],
   ['sizes', 'Cannot propose: teams differ in size'],
@@ -142,7 +144,8 @@ function model(state) {
   if (state === 'proposedCanConfirm') { m.icon = 'ti-clock'; m.cls = 'proposed'; m.title = 'Waiting for confirmation'; m.why = 'Alice proposed this game. 1 of 4 players confirmed. Until all 4 confirm it counts as a normal game.'; m.list = [['AL', 'Alice', 'done', 'Confirmed', true], ['BO', 'You (Bob)', 'wait', 'Waiting', false], ['CA', 'Carol', 'wait', 'Waiting', false], ['DA', 'Dan', 'wait', 'Waiting', false]]; m.action = ['Confirm', 'ti-check']; m.aria = 'Ranking game proposed, 1 of 4 confirmed, you can confirm'; }
   if (state === 'proposedIConfirmed') { m.icon = 'ti-clock'; m.cls = 'proposed'; m.title = 'Waiting for the others'; m.why = 'You confirmed. 2 of 4 players confirmed.'; m.list = [['AL', 'Alice', 'done', 'Confirmed'], ['BO', 'You (Bob)', 'done', 'Confirmed'], ['CA', 'Carol', 'wait', 'Waiting'], ['DA', 'Dan', 'wait', 'Waiting']]; m.aria = 'Ranking game proposed, 2 of 4 confirmed, you confirmed'; }
   if (state === 'proposedNotPlayer') { m.icon = 'ti-clock'; m.cls = 'proposed'; m.title = 'Waiting for confirmation'; m.why = 'Proposed by Alice. 1 of 4 players confirmed.'; m.list = [['AL', 'Alice', 'done', 'Confirmed'], ['BO', 'Bob', 'wait', 'Waiting'], ['CA', 'Carol', 'wait', 'Waiting'], ['DA', 'Dan', 'wait', 'Waiting']]; m.aria = 'Ranking game proposed, 1 of 4 confirmed'; }
-  if (state === 'planned') { m.icon = 'ti-clock'; m.cls = 'proposed'; m.title = 'Waiting for the score'; m.why = 'This game is proposed. Players can confirm it once its score is complete.'; m.list = [['AL', 'Alice', 'done', 'Proposed it'], ['BO', 'You (Bob)', 'wait', 'Waiting'], ['CA', 'Carol', 'wait', 'Waiting'], ['DA', 'Dan', 'wait', 'Waiting']]; m.sc = ['–', '–']; m.action = ['Confirm', 'ti-check', true]; m.aria = 'Ranking game proposed, waiting for the score'; }
+  if (state === 'prepared') { m.icon = 'ti-clock'; m.cls = 'proposed'; m.title = 'Prepared ranked game'; m.why = 'Alice prepared this game. 1 of 4 players confirmed. It is not counted until all 4 confirm.'; m.list = [['AL', 'Alice', 'done', 'Confirmed'], ['BO', 'You (Bob)', 'wait', 'Waiting'], ['CA', 'Carol', 'wait', 'Waiting'], ['DA', 'Dan', 'wait', 'Waiting']]; m.action = ['Confirm', 'ti-check']; m.aria = 'Prepared ranked game, 1 of 4 confirmed, you can confirm'; }
+  if (state === 'preparedNoScore') { m.icon = 'ti-clock'; m.cls = 'proposed'; m.title = 'Prepared ranked game'; m.why = 'This game has no score yet. You can confirm it now, but it is not counted until it has a score and all 4 players confirmed.'; m.list = [['AL', 'Alice', 'done', 'Confirmed'], ['BO', 'You (Bob)', 'wait', 'Waiting'], ['CA', 'Carol', 'wait', 'Waiting'], ['DA', 'Dan', 'wait', 'Waiting']]; m.sc = ['\u2013', '\u2013']; m.action = ['Confirm', 'ti-check']; m.aria = 'Prepared ranked game with no score, you can confirm'; }
   if (state === 'verified') { m.icon = 'ti-circle-check'; m.cls = 'verified'; m.title = 'Ranking game'; m.why = 'Confirmed by all 4 players. It counts for the leaderboards.'; m.list = [['AL', 'Alice', 'done', 'Confirmed'], ['BO', 'Bob', 'done', 'Confirmed'], ['CA', 'Carol', 'done', 'Confirmed'], ['DA', 'Dan', 'done', 'Confirmed']]; m.aria = 'Ranking game, confirmed by all 4 players'; }
   if (state === 'equal') { m.icon = 'ti-trophy-off'; m.cls = 'propose'; m.title = 'Cannot be a ranking game'; m.why = 'The scores are equal. A ranking game needs a winner.'; m.sc = ['21', '21']; m.aria = 'Cannot be a ranking game: the scores are equal'; }
   if (state === 'sizes') { m.icon = 'ti-trophy-off'; m.cls = 'propose'; m.title = 'Cannot be a ranking game'; m.why = 'The two teams do not have the same number of players.'; m.aria = 'Cannot be a ranking game: the teams differ in size'; }
@@ -173,6 +176,21 @@ function popover(stateKey, m) {
   return h + '</div>';
 }
 
+
+function proposeView() {
+  var e = S.pe;
+  var err = { none: '', stale: 'The players of this game changed. Reload it and propose again.', equal: 'The scores are equal. A ranking game needs a winner.', noscore: 'Enter the score of both teams.', already: 'This game is already a ranking game or waiting to become one.' }[e];
+  var players = function(t) { return t.map(function(p) { return '<span class="who" style="gap:6px">' + av(p[0]) + '<span class="nm">' + p[1] + '</span></span>'; }).join('<span class="dash">&amp;</span>'); };
+  var s1 = e === 'noscore' ? '' : e === 'equal' ? '21' : '21';
+  var s2 = e === 'noscore' ? '' : e === 'equal' ? '21' : '19';
+  return '<div class="dlg" role="dialog" aria-label="Propose as a ranking game"><div class="dlg-h">Propose as a ranking game</div><div class="dlg-b">' +
+    '<div class="sub" style="font-size:12px;color:var(--text-secondary)">Everyone in the game is asked to confirm it. Until all of them confirm, it counts as a normal game. The score below is saved with the proposal.</div>' +
+    '<div class="erow"><div class="line" style="grid-template-columns:minmax(0,1fr) 54px 12px 54px minmax(0,1fr)"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">' + players([['AL','Alice'],['BO','Bob']]) + '</div><div class="fld c" style="background:var(--surface-2)">' + (s1 || '&nbsp;') + '</div><span class="dash">\u2013</span><div class="fld c" style="background:var(--surface-2)">' + (s2 || '&nbsp;') + '</div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + players([['CA','Carol'],['DA','Dan']]) + '</div></div>' +
+    '<div class="sub">The players are read-only. Only the score can change.</div></div>' +
+    (err ? '<div class="err" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i><span>' + err + '</span></div>' : '') +
+    '</div><div class="dlg-f"><button class="btn">Cancel</button><button class="btn primary"' + (S.pending ? ' disabled' : '') + '>' + (S.pending ? 'Proposing\u2026' : 'Propose') + '</button></div></div>';
+}
+
 function sectionView() {
   var st = S.state;
   var m = model(st);
@@ -192,13 +210,27 @@ function sectionView() {
 
 function dialogView() {
   var d = S.dlg;
-  var chip = { verified: '<span class="chip verified"><i class="ti ti-circle-check" aria-hidden="true"></i>Ranking game · confirmed by all</span>', proposed: '<span class="chip proposed"><i class="ti ti-clock" aria-hidden="true"></i>Ranking game · 1 of 4 confirmed</span>', normal: '' }[d === 'saved' ? 'proposed' : d];
-  var editedWarn = (d === 'verified' || d === 'proposed') ? '<div class="warn" role="status"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span>Saving a change to this game asks all 4 players to confirm it again.</span></div>' : '';
-  var saved = d === 'saved' ? '<div class="saved" role="status"><i class="ti ti-circle-check" aria-hidden="true"></i>Saved. This ranking game changed, so its players were asked to confirm again.</div>' : '';
-  var rowHtml = '<div class="erow">' + (chip ? '<div>' + chip + '</div>' : '') + '<div class="line"><div class="fld">Alice/Bob</div><div class="fld c">21</div><span class="dash">–</span><div class="fld c">15</div><div class="fld">Carol/Dan</div></div>' + editedWarn + saved + '</div>';
-  var other = '<div class="erow"><div class="line"><div class="fld">Ivy/Jon</div><div class="fld c">21</div><span class="dash">–</span><div class="fld c">16</div><div class="fld">Kim/Leo</div></div><div class="sub">Normal game. Propose it from the Result section.</div></div>';
-  return '<div class="dlg"><div class="dlg-h">Update results</div><div class="dlg-b">' + rowHtml + other + '</div><div class="dlg-f"><button class="btn">Cancel</button><button class="btn primary">Save</button></div></div>' +
-         '<div class="sub" style="margin-top:8px">The dialog only shows the state and warns before a change resets the confirmations. Propose and Confirm are in the Result section’s popover (owner decision).</div>';
+  var chips = {
+    verified: '<span class="chip verified"><i class="ti ti-circle-check" aria-hidden="true"></i>Ranking game \u00b7 confirmed by all</span>',
+    proposed: '<span class="chip proposed"><i class="ti ti-clock" aria-hidden="true"></i>Proposed \u00b7 1 of 4 confirmed</span>',
+    prepared: '<span class="chip proposed"><i class="ti ti-clock" aria-hidden="true"></i>Prepared ranked game \u00b7 1 of 4 confirmed</span>',
+    notNamed: '<span class="chip proposed"><i class="ti ti-clock" aria-hidden="true"></i>Prepared ranked game \u00b7 1 of 4 confirmed</span>',
+    saved: '<span class="chip proposed"><i class="ti ti-clock" aria-hidden="true"></i>Prepared ranked game \u00b7 0 of 4 confirmed</span>',
+    normal: ''
+  };
+  var ranked = d !== 'normal';
+  var readOnly = d === 'notNamed';
+  var editedWarn = (ranked && !readOnly && d !== 'saved') ? '<div class="warn" role="status"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span>Saving a change to this game asks all 4 players to confirm it again.</span></div>' : '';
+  var onlyPlayers = readOnly ? '<div class="sub"><i class="ti ti-lock" aria-hidden="true"></i> Only the players in a ranked game can change or delete it.</div>' : '';
+  var saved = d === 'saved' ? '<div class="saved" role="status"><i class="ti ti-circle-check" aria-hidden="true"></i>Saved. This ranked game changed, so its players were asked to confirm again.</div>' : '';
+  var fld = function(t, c) { return '<div class="fld' + (c ? ' c' : '') + '"' + (readOnly ? ' style="background:var(--surface-1);color:var(--text-muted)"' : '') + '>' + t + '</div>'; };
+  var rowHtml = '<div class="erow">' + (chips[d] ? '<div>' + chips[d] + '</div>' : '') + '<div class="line">' + fld('Alice/Bob') + fld('21', true) + '<span class="dash">\u2013</span>' + fld('15', true) + fld('Carol/Dan') + '</div>' + onlyPlayers + editedWarn + saved + '</div>';
+  var other = '<div class="erow"><div class="line"><div class="fld">Ivy/Jon</div><div class="fld c">21</div><span class="dash">\u2013</span><div class="fld c">16</div><div class="fld">Kim/Leo</div></div><div class="sub">Normal game. Propose it from the Result section.</div></div>';
+  var fresh = '<div class="erow"><div class="line"><div class="fld"></div><div class="fld c"></div><span class="dash">\u2013</span><div class="fld c"></div><div class="fld"></div></div>' +
+    '<label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text-primary)"><span style="width:16px;height:16px;border-radius:4px;border:1.5px solid var(--border-strong);background:var(--surface-2);display:inline-flex;align-items:center;justify-content:center"></span>Ranked game: the other players are asked to confirm it</label>' +
+    '<div class="sub">In a game that has not started, only a ranked game can be added (its score can wait).</div></div>';
+  return '<div class="dlg"><div class="dlg-h">Update results</div><div class="dlg-b">' + rowHtml + other + fresh + '</div><div class="dlg-f"><button class="btn">Cancel</button><button class="btn primary">Save</button></div></div>' +
+         '<div class="sub" style="margin-top:8px">A new row can be logged as a ranked game (the checkbox). A saved ranked game is read-only for anyone who is not one of its players. Propose and Confirm are in the Result section\u2019s popover.</div>';
 }
 
 function bellView() {
@@ -215,13 +247,14 @@ function opts() {
     h = '<div class="grp"><span class="lbl">First row</span>' + btns('state', STATES) + '</div>' +
         '<div class="grp"><span class="lbl">Popover</span>' + btns('open', [[true, 'Open'], [false, 'Closed']]) + btns('pending', [[false, 'Idle'], [true, 'Saving']]) + btns('err', [[false, 'No error'], [true, 'Failed']]) + '</div>';
   }
-  if (S.v === 'dialog') h = '<div class="grp"><span class="lbl">Saved row</span>' + btns('dlg', [['normal', 'Normal game'], ['proposed', 'Proposed'], ['verified', 'Verified'], ['saved', 'After saving a change']]) + '</div>';
+  if (S.v === 'propose') h = '<div class="grp"><span class="lbl">Dialog</span>' + btns('pe', [['none', 'Ready'], ['stale', 'Players changed'], ['equal', 'Equal scores'], ['noscore', 'No score'], ['already', 'Already requested']]) + btns('pending', [[false, 'Idle'], [true, 'Saving']]) + '</div>';
+  if (S.v === 'dialog') h = '<div class="grp"><span class="lbl">Saved row</span>' + btns('dlg', [['normal', 'Normal game'], ['prepared', 'Prepared'], ['proposed', 'Proposed'], ['verified', 'Verified'], ['saved', 'After saving a change'], ['notNamed', 'Ranked, I am not in it']]) + '</div>';
   document.getElementById('opts').innerHTML = h;
   document.querySelectorAll('[data-o]').forEach(function(b) { b.addEventListener('click', function() { var v = b.getAttribute('data-val'); S[b.getAttribute('data-o')] = v === 'true' ? true : v === 'false' ? false : v; render(); }); });
 }
 function render() {
   opts();
-  document.getElementById('out').innerHTML = S.v === 'section' ? sectionView() : S.v === 'dialog' ? dialogView() : bellView();
+  document.getElementById('out').innerHTML = S.v === 'section' ? sectionView() : S.v === 'propose' ? proposeView() : S.v === 'dialog' ? dialogView() : bellView();
   document.getElementById('f').style.width = S.w + 'px';
   document.querySelectorAll('[data-w]').forEach(function(b) { b.classList.toggle('on', Number(b.getAttribute('data-w')) === S.w); });
   document.querySelectorAll('[data-v]').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-v') === S.v); });
