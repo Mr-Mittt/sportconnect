@@ -1406,6 +1406,16 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
         SessionRecord record = recordRepository.findById(recordId).orElseThrow();
         record.setRankingRequestedBy(proposer);
         record.setRankingRequestedAt(Instant.now());
+        // SESSION-88: the status is stored. Every named player confirmed = VERIFIED (a ranking game), otherwise PROPOSED (a normal game).
+        java.util.Set<String> named = new java.util.HashSet<>();
+        for (Object team : (List<?>) record.getData().get("teams")) {
+            for (Object player : (List<?>) ((Map<?, ?>) team).get("players")) {
+                named.add(String.valueOf(player));
+            }
+        }
+        boolean everyoneConfirmed = confirmers.stream().map(UUID::toString).collect(java.util.stream.Collectors.toSet()).containsAll(named);
+        record.setRankingStatus(everyoneConfirmed ? com.sportconnect.session.api.dto.RankingStatus.VERIFIED
+                : com.sportconnect.session.api.dto.RankingStatus.PROPOSED);
         recordRepository.save(record);
         for (UUID confirmer : confirmers) {
             verificationRepository.save(SessionRecordVerification.builder().recordId(recordId).userId(confirmer)

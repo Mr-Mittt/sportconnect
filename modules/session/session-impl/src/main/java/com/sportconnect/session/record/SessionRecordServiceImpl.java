@@ -7,12 +7,14 @@ import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.ForbiddenException;
 import com.sportconnect.common.exception.ResourceNotFoundException;
 import com.sportconnect.session.api.dto.ParticipantStatus;
+import com.sportconnect.session.api.dto.RankingStatus;
 import com.sportconnect.session.api.dto.RecordAddOperation;
 import com.sportconnect.session.api.dto.RecordChangeSetRequest;
 import com.sportconnect.session.api.dto.RecordChangeSetResponse;
 import com.sportconnect.session.api.dto.RecordOperationResult;
 import com.sportconnect.session.api.dto.RecordOperationStatus;
 import com.sportconnect.session.api.dto.RecordRankingDto;
+import com.sportconnect.session.api.dto.RecordRankingRequest;
 import com.sportconnect.session.api.dto.RecordUpdateOperation;
 import com.sportconnect.session.api.dto.SessionRecordDto;
 import com.sportconnect.session.api.dto.SessionStatus;
@@ -39,6 +41,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -100,9 +103,19 @@ public class SessionRecordServiceImpl implements SessionRecordService {
     /** {@inheritDoc} */
     @Override
     @Transactional(readOnly = true)
-    public List<SessionRecordDto> getRecords(Long sessionId, UUID callerId) {
-        Session session = requireAccess(sessionId, callerId);
-        return toDtos(recordRepository.findBySessionIdOrderByIdAsc(sessionId), optionalSchema(session.getSportId()));
+    public List<SessionRecordDto> getRankedRecords(Long sessionId, UUID callerId) {
+        requireAccess(sessionId, callerId);
+        return toDtos(recordRepository.findBySessionIdAndRankingStatusInOrderByIdAsc(sessionId,
+                List.of(RankingStatus.PREPARED, RankingStatus.PROPOSED, RankingStatus.VERIFIED)));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Transactional(readOnly = true)
+    public List<SessionRecordDto> getNormalRecords(Long sessionId, UUID callerId) {
+        requireAccess(sessionId, callerId);
+        return toDtos(recordRepository.findBySessionIdAndRankingStatusInOrderByIdAsc(sessionId,
+                List.of(RankingStatus.NORMAL)));
     }
 
     /**
@@ -112,6 +125,10 @@ public class SessionRecordServiceImpl implements SessionRecordService {
      * is refused whole), then each record's own checks (a bad record becomes a {@code REJECTED} result and
      * the rest go on), the row locks, the in-memory plan, the limit (only the new records that still fit
      * are stored) and finally the writes. A runtime exception anywhere rolls the whole change set back.
+     *
+     * <p>SESSION-88: the status rules (a normal game in a {@code SCHEDULED} session, a ranked add by a caller who has not
+     * joined or for a sport whose statistics are off, a ranked game changed by someone not named in it) are per-operation
+     * rejections, decided with the stored records locked.
      */
     @Override
     @Transactional
@@ -121,6 +138,8 @@ public class SessionRecordServiceImpl implements SessionRecordService {
         requireLoggable(session, now);
         Map<String, Object> schema = requireSchema(session.getSportId());
         int maxRecords = maxRecordsOf(schema);
+        Optional<RecordTypeReader> reader = readers.forSchema(schema);
+        boolean scheduled = session.getStatus() == SessionStatus.SCHEDULED;
 
         List<RecordAddOperation> adds = orEmpty(request == null ? null : request.getAdd());
         List<RecordUpdateOperation> updates = orEmpty(request == null ? null : request.getUpdate());
@@ -170,6 +189,10 @@ public class SessionRecordServiceImpl implements SessionRecordService {
                 named.addAll(update.getPlayerIds());
             }
         }
+        boolean anyRankedAdd = adds.stream().anyMatch(add -> Boolean.TRUE.equals(add.getIsRanked()));
+        if (anyRankedAdd) {
+            named.add(callerId);   // the same query tells whether the caller may prepare a ranked game
+        }
         Set<UUID> joined = joinedAmong(sessionId, named);
         for (int i = 0; i < adds.size(); i++) {
             if (addRejections.get(i) == null && !joined.containsAll(adds.get(i).getPlayerIds())) {
@@ -179,6 +202,26 @@ public class SessionRecordServiceImpl implements SessionRecordService {
         for (int i = 0; i < updates.size(); i++) {
             if (updateRejections.get(i) == null && !joined.containsAll(updates.get(i).getPlayerIds())) {
                 updateRejections.set(i, NOT_JOINED);
+            }
+        }
+        // SESSION-88: the status rules of an add.
+        boolean rankingAvailable = anyRankedAdd && rankingAvailable(session.getSportId(), schema);
+        for (int i = 0; i < adds.size(); i++) {
+            if (addRejections.get(i) != null) {
+                continue;
+            }
+            RecordAddOperation add = adds.get(i);
+            boolean ranked = Boolean.TRUE.equals(add.getIsRanked());
+            if (!RecordStatusRules.mayLog(session.getStatus(), ranked)) {
+                addRejections.set(i, NORMAL_NOT_ALLOWED);
+            } else if (ranked) {
+                if (!joined.contains(callerId)) {
+                    addRejections.set(i, PROPOSER_NOT_JOINED);
+                } else if (!rankingAvailable) {
+                    addRejections.set(i, RANKING_NOT_AVAILABLE);
+                } else if (!reader.orElseThrow().read(schema, add.getData()).valid()) {
+                    addRejections.set(i, INVALID);   // a ranked game has to read as a game: its players are asked to confirm it
+                }
             }
         }
 
@@ -195,10 +238,35 @@ public class SessionRecordServiceImpl implements SessionRecordService {
                 : recordRepository.findBySessionIdAndClientRequestIdIn(sessionId, clientRefs).stream()
                         .collect(Collectors.toMap(SessionRecord::getClientRequestId, Function.identity()));
 
+        // SESSION-88: with the stored records locked, the status rules of an update and a delete. A normal game cannot be
+        // logged in a SCHEDULED session (an update of one, or the restore of a deleted one, is logging); a ranked game is
+        // changed or deleted only by a player named in it.
+        for (int i = 0; i < updates.size(); i++) {
+            if (updateRejections.get(i) != null) {
+                continue;
+            }
+            SessionRecord row = existing.get(updates.get(i).getId());
+            if (row == null || row.getRankingStatus() == RankingStatus.NORMAL) {
+                if (scheduled) {
+                    updateRejections.set(i, NORMAL_NOT_ALLOWED);
+                }
+            } else if (!RecordStatusRules.mayChangeRanked(namedPlayers(schema, reader, row), callerId)) {
+                updateRejections.set(i, RANKED_PLAYERS_ONLY);
+            }
+        }
+        Map<Long, Rejection> deleteRejections = new HashMap<>();
+        for (Long id : deleteIds) {
+            SessionRecord row = existing.get(id);
+            if (row != null && row.getRankingStatus() != RankingStatus.NORMAL
+                    && !RecordStatusRules.mayChangeRanked(namedPlayers(schema, reader, row), callerId)) {
+                deleteRejections.put(id, RANKED_PLAYERS_ONLY);
+            }
+        }
+
         List<RecordOperationResult> results = new ArrayList<>();
         List<Pending> pending = new ArrayList<>();
         List<SessionRecord> toDelete = new ArrayList<>();
-        // SESSION-72: proposed records whose content this change set changed: their players are asked to confirm again.
+        // SESSION-72: ranked records whose content this change set changed: their players are asked to confirm again.
         List<SessionRecord> reproposed = new ArrayList<>();
 
         for (int i = 0; i < adds.size(); i++) {
@@ -215,7 +283,8 @@ public class SessionRecordServiceImpl implements SessionRecordService {
             RecordOperationResult result = result(add.getClientRef(), null, null, RecordOperationStatus.CREATED);
             results.add(result);
             pending.add(new Pending(result,
-                    newRecord(sessionId, add.getClientRef(), add.getData(), callerId, now)));
+                    newRecord(sessionId, add.getClientRef(), add.getData(), callerId, now,
+                            Boolean.TRUE.equals(add.getIsRanked()))));
         }
         for (int i = 0; i < updates.size(); i++) {
             RecordUpdateOperation update = updates.get(i);
@@ -233,7 +302,7 @@ public class SessionRecordServiceImpl implements SessionRecordService {
                 RecordOperationResult result = result(null, update.getId(), null, RecordOperationStatus.RESTORED);
                 results.add(result);
                 pending.add(new Pending(result,
-                        newRecord(sessionId, UUID.randomUUID(), update.getData(), callerId, now)));
+                        newRecord(sessionId, UUID.randomUUID(), update.getData(), callerId, now, false)));
                 continue;
             }
             Map<String, Object> newData = new LinkedHashMap<>(update.getData());
@@ -244,7 +313,10 @@ public class SessionRecordServiceImpl implements SessionRecordService {
             if (contentChanged) {
                 // SESSION-72: confirmations are tied to the revision they confirmed, so this makes them stale.
                 row.setRevision(row.getRevision() + 1);
-                if (row.getRankingRequestedAt() != null) {
+                // SESSION-88: a ranked game waits again, where it started (PREPARED when it was logged ranked, PROPOSED when it
+                // was a normal game that was proposed).
+                row.setRankingStatus(RecordStatusRules.afterContentChange(row.getRankingStatus(), row.isRanked()));
+                if (row.getRankingStatus() != RankingStatus.NORMAL) {
                     reproposed.add(row);
                 }
             }
@@ -254,6 +326,10 @@ public class SessionRecordServiceImpl implements SessionRecordService {
             SessionRecord row = existing.get(id);
             if (row == null) {
                 results.add(result(null, id, null, RecordOperationStatus.UNCHANGED));
+                continue;
+            }
+            if (deleteRejections.containsKey(id)) {
+                results.add(rejected(null, id, deleteRejections.get(id)));
                 continue;
             }
             toDelete.add(row);
@@ -289,8 +365,19 @@ public class SessionRecordServiceImpl implements SessionRecordService {
         if (changedAny) {
             announceChange(session, callerId);
         }
-        Optional<RecordTypeReader> reader = readers.forSchema(schema);
         if (reader.isPresent()) {
+            // SESSION-88: a game logged ranked is PREPARED: its preparer, if they play in it, has confirmed it by preparing it,
+            // and every other active player named in it is asked to confirm.
+            for (SessionRecord record : saved) {
+                if (record.isRanked()) {
+                    RecordFacts facts = reader.get().read(schema, record.getData());
+                    if (facts.players().contains(callerId)) {
+                        saveConfirmation(record, callerId, now);
+                    }
+                    notifyPlayers(session, record, callerId, facts);
+                    log.info("Record {} of session {} prepared as a ranked game by {}", record.getId(), sessionId, callerId);
+                }
+            }
             for (SessionRecord row : reproposed) {
                 notifyPlayers(session, row, callerId, reader.get().read(schema, row.getData()));
             }
@@ -301,7 +388,7 @@ public class SessionRecordServiceImpl implements SessionRecordService {
                 sessionId, callerId, adds.size(), updates.size(), deleteIds.size(), refused);
         return RecordChangeSetResponse.builder()
                 .results(results)
-                .records(toDtos(recordRepository.findBySessionIdOrderByIdAsc(sessionId), schema))
+                .records(toDtos(recordRepository.findBySessionIdOrderByIdAsc(sessionId)))
                 .build();
     }
 
@@ -386,7 +473,7 @@ public class SessionRecordServiceImpl implements SessionRecordService {
     /** Player ids (checked, not stored): non-empty, distinct, at most {@value #MAX_PLAYERS}. Data: an object, shallow enough and small enough. */
     private Rejection checkRecord(List<UUID> players, Map<String, Object> data) {
         if (players == null || players.isEmpty() || players.size() > MAX_PLAYERS
-                || players.contains(null) || new HashSet<>(players).size() != players.size()) {
+                || players.stream().anyMatch(java.util.Objects::isNull) || new HashSet<>(players).size() != players.size()) {
             return INVALID;
         }
         if (data == null || tooDeep(data, 1)) {
@@ -409,6 +496,14 @@ public class SessionRecordServiceImpl implements SessionRecordService {
 
     private static final Rejection INVALID = new Rejection("SESSION_RECORD_INVALID", null);
     private static final Rejection NOT_JOINED = new Rejection("SESSION_RECORD_PLAYER_NOT_JOINED", null);
+    /** SESSION-88: a normal game cannot be logged in a SCHEDULED session; only a prepared ranked game can. */
+    private static final Rejection NORMAL_NOT_ALLOWED = new Rejection("SESSION_RECORD_NORMAL_NOT_ALLOWED", null);
+    /** SESSION-88: a ranked game is changed or deleted only by a player named in it. */
+    private static final Rejection RANKED_PLAYERS_ONLY = new Rejection("SESSION_RECORD_RANKED_PLAYERS_ONLY", null);
+    /** SESSION-88: only a JOINED participant can prepare a ranked game (the proposal rule of SESSION-72). */
+    private static final Rejection PROPOSER_NOT_JOINED = new Rejection("SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED", null);
+    /** SESSION-88: the sport has statistics off or no score to rank. */
+    private static final Rejection RANKING_NOT_AVAILABLE = new Rejection("SESSION_RECORD_RANKING_NOT_AVAILABLE", null);
 
     private static RecordOperationResult rejected(UUID clientRef, Long requestedId, Rejection rejection) {
         RecordOperationResult result = result(clientRef, requestedId, null, RecordOperationStatus.REJECTED);
@@ -452,7 +547,7 @@ public class SessionRecordServiceImpl implements SessionRecordService {
     }
 
     private static SessionRecord newRecord(Long sessionId, UUID clientRequestId,
-                                           Map<String, Object> data, UUID actor, Instant now) {
+                                           Map<String, Object> data, UUID actor, Instant now, boolean ranked) {
         return SessionRecord.builder()
                 .sessionId(sessionId)
                 .data(new LinkedHashMap<>(data))
@@ -461,6 +556,10 @@ public class SessionRecordServiceImpl implements SessionRecordService {
                 .createdAt(now)
                 .updatedBy(actor)
                 .updatedAt(now)
+                .ranked(ranked)
+                .rankingStatus(ranked ? RankingStatus.PREPARED : RankingStatus.NORMAL)
+                .rankingRequestedBy(ranked ? actor : null)
+                .rankingRequestedAt(ranked ? now : null)
                 .build();
     }
 
@@ -468,9 +567,9 @@ public class SessionRecordServiceImpl implements SessionRecordService {
         return RecordOperationResult.builder().clientRef(clientRef).requestedId(requestedId).id(id).status(status).build();
     }
 
-    /** The records as DTOs with their ranking state, resolved for all of them at once (one confirmations query). */
-    private List<SessionRecordDto> toDtos(List<SessionRecord> records, Map<String, Object> schema) {
-        Map<Long, RecordRankingDto> ranking = rankingSupport.rankingFor(records, schema);
+    /** The records as DTOs with their ranked-game status, resolved for all of them at once (one confirmations query). */
+    private List<SessionRecordDto> toDtos(List<SessionRecord> records) {
+        Map<Long, RecordRankingDto> ranking = rankingSupport.rankingFor(records);
         return records.stream()
                 .map(r -> SessionRecordDto.builder()
                         .id(r.getId())
@@ -479,6 +578,8 @@ public class SessionRecordServiceImpl implements SessionRecordService {
                         .createdAt(r.getCreatedAt())
                         .updatedBy(r.getUpdatedBy())
                         .updatedAt(r.getUpdatedAt())
+                        .isRanked(r.isRanked())
+                        .status(r.getRankingStatus())
                         .ranking(ranking.get(r.getId()))
                         .build())
                 .toList();
@@ -487,34 +588,70 @@ public class SessionRecordServiceImpl implements SessionRecordService {
     /** {@inheritDoc} */
     @Override
     @Transactional
-    public SessionRecordDto requestRanking(Long sessionId, Long recordId, UUID callerId) {
+    public SessionRecordDto requestRanking(Long sessionId, Long recordId, UUID callerId, RecordRankingRequest request) {
         Session session = requireAccess(sessionId, callerId);
         Instant now = clock.instant();
         requireLoggable(session, now);
-        boolean joined = participantRepository.findBySessionIdAndUserId(sessionId, callerId)
-                .filter(p -> p.getStatus() == ParticipantStatus.JOINED).isPresent();
-        if (!joined) {
-            throw new ForbiddenException("SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED",
-                    "Only a participant who joined the session can propose a ranking game", null);
+        if (request == null || request.getData() == null) {
+            throw invalid("The game to propose is missing");
         }
         Map<String, Object> schema = requireSchema(session.getSportId());
         RecordTypeReader reader = requireRankingReader(session.getSportId(), schema);
+
+        // The submitted game: well formed and small like a change set's record, and (when sent) playerIds that agree with its data.
+        RecordFacts submitted = reader.read(schema, request.getData());
+        Rejection shape = checkRecord(submitted.players(), request.getData());
+        if (shape != null) {
+            throw new BadRequestException(shape.code(), "The game to propose is not valid", shape.params());
+        }
+        if (request.getPlayerIds() != null
+                && !new HashSet<>(request.getPlayerIds()).equals(new HashSet<>(submitted.players()))) {
+            throw invalid("playerIds must be the players named in the game");
+        }
+
         SessionRecord record = lockRecord(sessionId, recordId);
-        RecordFacts facts = reader.read(schema, record.getData());
-        // A game with no score yet can be proposed (it is set up before play); one whose score is wrong cannot.
-        if (!facts.rankable() && !facts.isPlanned()) {
-            throw notRankable(facts.notRankableReason());
+        RecordFacts stored = reader.read(schema, record.getData());
+        if (!stored.valid() || !stored.players().contains(callerId)) {
+            throw new ForbiddenException("SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER",
+                    "Only a player named in the game can propose it as a ranking game", null);
         }
-        if (record.getRankingRequestedAt() == null) {
-            record.setRankingRequestedBy(callerId);
-            record.setRankingRequestedAt(now);
-            if (facts.rankable() && facts.players().contains(callerId)) {
-                saveConfirmation(record, callerId, now);
-            }
-            notifyPlayers(session, record, callerId, facts);
-            log.info("Record {} of session {} proposed as a ranking game by {}", recordId, sessionId, callerId);
+        if (record.getRankingStatus() != RankingStatus.NORMAL) {
+            throw new ConflictException("SESSION_RECORD_RANKING_ALREADY_REQUESTED",
+                    "This game is already a ranking game or waiting to become one", null);
         }
-        return toDtos(List.of(record), schema).get(0);
+        if (!RecordStatusRules.sameSides(stored.teams(), submitted.teams())) {
+            throw new ConflictException("SESSION_RECORD_RANKING_PLAYERS_CHANGED",
+                    "The game's players changed: reload it and propose again", null);
+        }
+        if (!submitted.rankable()) {
+            throw notRankable(submitted.notRankableReason());
+        }
+        Set<UUID> players = new LinkedHashSet<>(submitted.players());
+        if (!joinedAmong(sessionId, players).containsAll(players)) {
+            throw new ConflictException("SESSION_RECORD_PLAYER_NOT_JOINED",
+                    "A player in the game has not joined the session", null);
+        }
+
+        // The submitted game is saved (the revision is raised only when its content changed), then it waits for the others.
+        Map<String, Object> newData = new LinkedHashMap<>(request.getData());
+        boolean contentChanged = !newData.equals(record.getData());
+        record.setData(newData);
+        record.setUpdatedBy(callerId);
+        record.setUpdatedAt(now);
+        if (contentChanged) {
+            record.setRevision(record.getRevision() + 1);
+        }
+        record.setRankingStatus(RankingStatus.PROPOSED);
+        record.setRankingRequestedBy(callerId);
+        record.setRankingRequestedAt(now);
+        saveConfirmation(record, callerId, now);
+        notifyPlayers(session, record, callerId, submitted);
+        if (contentChanged) {
+            announceChange(session, callerId);
+        }
+        log.info("Record {} of session {} proposed as a ranking game by {}{}", recordId, sessionId, callerId,
+                contentChanged ? " (with a changed score)" : "");
+        return toDtos(List.of(record)).get(0);
     }
 
     /** {@inheritDoc} */
@@ -532,16 +669,37 @@ public class SessionRecordServiceImpl implements SessionRecordService {
             throw new ForbiddenException("SESSION_RECORD_VERIFY_NOT_A_PLAYER",
                     "Only a player named in the game can confirm it", null);
         }
-        if (record.getRankingRequestedAt() == null) {
+        if (record.getRankingStatus() == RankingStatus.NORMAL) {
             throw new ConflictException("SESSION_RECORD_NOT_PROPOSED",
                     "This game has not been proposed as a ranking game", null);
         }
-        if (!facts.rankable()) {
-            throw notRankable(facts.notRankableReason());
-        }
         saveConfirmation(record, callerId, now);
+        // The last confirmation of the current revision makes it VERIFIED. The query sees the row just saved (auto flush).
+        Set<UUID> confirmed = new HashSet<>(rankingSupport.confirmedPlayers(record,
+                verificationRepository.findByRecordIdIn(List.of(record.getId()))));
+        RankingStatus next = RecordStatusRules.afterConfirmation(record.getRankingStatus(),
+                new HashSet<>(facts.players()), confirmed);
+        if (next != record.getRankingStatus()) {
+            record.setRankingStatus(next);
+            log.info("Record {} of session {} is now {}", recordId, sessionId, next);
+        }
         log.info("Record {} of session {} confirmed by {}", recordId, sessionId, callerId);
-        return toDtos(List.of(record), schema).get(0);
+        return toDtos(List.of(record)).get(0);
+    }
+
+    /** Whether a ranked game can be prepared or proposed for this sport: statistics are on and the schema defines a score. */
+    private boolean rankingAvailable(Long sportId, Map<String, Object> schema) {
+        return sportService.isStatisticsEnabled(sportId)
+                && readers.forSchema(schema).filter(r -> r.supportsRanking(schema)).isPresent();
+    }
+
+    /** The players named in a stored record, in no particular order; empty when the sport has no reader or the record is unreadable. */
+    private Set<UUID> namedPlayers(Map<String, Object> schema, Optional<RecordTypeReader> reader, SessionRecord row) {
+        if (reader.isEmpty()) {
+            return Set.of();
+        }
+        RecordFacts facts = reader.get().read(schema, row.getData());
+        return facts.valid() ? new LinkedHashSet<>(facts.players()) : Set.of();
     }
 
     /**

@@ -3,19 +3,16 @@ package com.sportconnect.session.stats;
 import com.sportconnect.session.entity.Session;
 import com.sportconnect.session.entity.SessionParticipant;
 import com.sportconnect.session.api.dto.ParticipantStatus;
+import com.sportconnect.session.api.dto.RankingStatus;
 import com.sportconnect.session.record.RecordFacts;
-import com.sportconnect.session.record.RecordRankingSupport;
 import com.sportconnect.session.record.RecordTypeReader;
 import com.sportconnect.session.record.SessionRecord;
 import com.sportconnect.session.record.SessionRecordRepository;
-import com.sportconnect.session.record.SessionRecordVerification;
-import com.sportconnect.session.record.SessionRecordVerificationRepository;
 import com.sportconnect.session.repository.SessionParticipantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,8 +24,11 @@ import java.util.stream.Collectors;
  * them, so the engine and a season (which counts a session on its own, at finalise or when a session is linked) read exactly the same games.
  *
  * <p>A record is a <b>game</b> when the sport's reader says it is valid and countable (an outcome), and every player named in it is still
- * {@code JOINED}; any other record is <b>ignored</b> with the reason. A game is a <b>ranking game</b> when it was proposed and every named
- * player confirmed its current revision (SESSION-72). Reads only; it writes nothing and takes no lock.
+ * {@code JOINED}; any other record is <b>ignored</b> with the reason. SESSION-88: what the record says about its own ranking decides the
+ * rest, from its stored status: {@code NORMAL} and {@code PROPOSED} games count as normal games, {@code PREPARED} games are ignored
+ * (reason {@code PREPARED}), and a {@code VERIFIED} game is a <b>ranking game</b> when it is rankable; one with no score at all is ignored
+ * (reason {@code VERIFIED_NO_SCORE}), and one that cannot be ranked for another reason (sides of different size) counts as a normal
+ * game. Reads only; it writes nothing and takes no lock.
  */
 @Component
 @RequiredArgsConstructor
@@ -47,9 +47,7 @@ public class SessionGames {
     }
 
     private final SessionRecordRepository recordRepository;
-    private final SessionRecordVerificationRepository verificationRepository;
     private final SessionParticipantRepository participantRepository;
-    private final RecordRankingSupport rankingSupport;
 
     /**
      * Reads the session's records through the reader of the sport's schema.
@@ -61,42 +59,30 @@ public class SessionGames {
         List<SessionRecord> records = recordRepository.findBySessionIdOrderByIdAsc(sessionId);
         Set<UUID> joined = participantRepository.findBySessionIdAndStatusIn(sessionId, List.of(ParticipantStatus.JOINED))
                 .stream().map(SessionParticipant::getUserId).collect(Collectors.toSet());
-        Map<Long, List<SessionRecordVerification>> confirmations = confirmationsOf(records);
 
         List<Game> games = new ArrayList<>();
         List<Ignored> ignored = new ArrayList<>();
         for (SessionRecord record : records) {
             RecordFacts facts = reader.read(schema, record.getData());
+            RankingStatus status = record.getRankingStatus();
             if (!facts.valid()) {
                 ignored.add(new Ignored(record.getId(), facts.invalidReason()));
+            } else if (status == RankingStatus.PREPARED) {
+                ignored.add(new Ignored(record.getId(), "PREPARED"));
             } else if (!facts.countable()) {
                 ignored.add(new Ignored(record.getId(), facts.notCountableReason()));
             } else if (!joined.containsAll(facts.players())) {
                 ignored.add(new Ignored(record.getId(), "PLAYER_NOT_JOINED"));
+            } else if (status == RankingStatus.VERIFIED && "NO_SCORE".equals(facts.notRankableReason())) {
+                // Confirmed by everyone but never scored: nothing to rank, and (owner, SESSION-88) it is not counted as a normal game either.
+                ignored.add(new Ignored(record.getId(), "VERIFIED_NO_SCORE"));
             } else {
-                games.add(new Game(record, facts, isRanking(record, facts, confirmations)));
+                // A ranking game is a VERIFIED one that is rankable (every named player confirmed its current content, and it has a score
+                // and equal sides). A VERIFIED game with another obstacle to ranking (sides of different size) and a PROPOSED game
+                // still count as normal games.
+                games.add(new Game(record, facts, status == RankingStatus.VERIFIED && facts.rankable()));
             }
         }
         return new Read(games, ignored, joined, records.isEmpty());
-    }
-
-    /** A ranking game: proposed, and every named player confirmed the record's current revision (SESSION-72). */
-    private boolean isRanking(SessionRecord record, RecordFacts facts, Map<Long, List<SessionRecordVerification>> byRecord) {
-        if (record.getRankingRequestedAt() == null) {
-            return false;
-        }
-        Set<UUID> confirmed = new HashSet<>(rankingSupport.confirmedPlayers(record,
-                byRecord.getOrDefault(record.getId(), List.of())));
-        // Rankable = a score in the ranking slot, the same number of players on both sides and an outcome (SESSION-72/80).
-        return facts.rankable() && confirmed.containsAll(facts.players());
-    }
-
-    private Map<Long, List<SessionRecordVerification>> confirmationsOf(List<SessionRecord> records) {
-        List<Long> proposed = records.stream().filter(r -> r.getRankingRequestedAt() != null).map(SessionRecord::getId).toList();
-        if (proposed.isEmpty()) {
-            return Map.of();
-        }
-        return verificationRepository.findByRecordIdIn(proposed).stream()
-                .collect(Collectors.groupingBy(SessionRecordVerification::getRecordId));
     }
 }

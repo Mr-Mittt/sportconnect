@@ -9,43 +9,39 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * SESSION-72: derives the ranking state of records (NORMAL, PROPOSED, VERIFIED) from the proposal fields on the record
- * and the confirmation rows. Nothing about VERIFIED is stored: it is recomputed on every read from the record's current
- * {@code revision}, so an edit invalidates confirmations with no write to them.
+ * SESSION-72, SESSION-88: who has confirmed a ranked record. The status itself is stored on the record (SESSION-88; SESSION-72
+ * derived it on every read), so this only reads the confirmation rows. A confirmation counts only while its {@code revision}
+ * equals the record's current one, so an edit makes confirmations stale with no write to them.
  */
 @Component
 @RequiredArgsConstructor
 public class RecordRankingSupport {
 
     private final SessionRecordVerificationRepository verificationRepository;
-    private final RecordReaders readers;
 
     /**
-     * The state of each record, keyed by record id: one query for the confirmations of all the proposed records, none
-     * when none is proposed.
-     *
-     * @param schema the sport's result schema, or {@code null} when it has none (then a proposed record can never read
-     *               as {@code VERIFIED})
+     * The ranking block of each record, keyed by record id: who asked for it to be ranked and who has confirmed its current
+     * content. One query for the confirmations of all the ranked records, none when none is ranked.
      */
-    public Map<Long, RecordRankingDto> rankingFor(List<SessionRecord> records, Map<String, Object> schema) {
-        List<Long> proposedIds = records.stream()
-                .filter(r -> r.getRankingRequestedAt() != null)
+    public Map<Long, RecordRankingDto> rankingFor(List<SessionRecord> records) {
+        List<Long> rankedIds = records.stream()
+                .filter(r -> r.getRankingStatus() != RankingStatus.NORMAL)
                 .map(SessionRecord::getId)
                 .toList();
-        Map<Long, List<SessionRecordVerification>> byRecord = proposedIds.isEmpty() ? Map.of()
-                : verificationRepository.findByRecordIdIn(proposedIds).stream()
+        Map<Long, List<SessionRecordVerification>> byRecord = rankedIds.isEmpty() ? Map.of()
+                : verificationRepository.findByRecordIdIn(rankedIds).stream()
                         .collect(Collectors.groupingBy(SessionRecordVerification::getRecordId));
-        Optional<RecordTypeReader> reader = readers.forSchema(schema);
 
         Map<Long, RecordRankingDto> result = new HashMap<>();
         for (SessionRecord record : records) {
-            result.put(record.getId(), state(record, byRecord.getOrDefault(record.getId(), List.of()), reader, schema));
+            result.put(record.getId(), RecordRankingDto.builder()
+                    .requestedBy(record.getRankingRequestedBy())
+                    .confirmedBy(confirmedPlayers(record, byRecord.getOrDefault(record.getId(), List.of())))
+                    .build());
         }
         return result;
     }
@@ -57,24 +53,5 @@ public class RecordRankingSupport {
                 .sorted(Comparator.comparing(SessionRecordVerification::getVerifiedAt))
                 .map(SessionRecordVerification::getUserId)
                 .toList();
-    }
-
-    private RecordRankingDto state(SessionRecord record, List<SessionRecordVerification> confirmations,
-                                   Optional<RecordTypeReader> reader, Map<String, Object> schema) {
-        if (record.getRankingRequestedAt() == null) {
-            return RecordRankingDto.builder().status(RankingStatus.NORMAL).confirmedBy(List.of()).build();
-        }
-        List<UUID> confirmed = confirmedPlayers(record, confirmations);
-        boolean verified = false;
-        if (reader.isPresent()) {
-            RecordFacts facts = reader.get().read(schema, record.getData());
-            Set<UUID> confirmedSet = Set.copyOf(confirmed);
-            verified = facts.rankable() && !facts.players().isEmpty() && confirmedSet.containsAll(facts.players());
-        }
-        return RecordRankingDto.builder()
-                .status(verified ? RankingStatus.VERIFIED : RankingStatus.PROPOSED)
-                .requestedBy(record.getRankingRequestedBy())
-                .confirmedBy(confirmed)
-                .build();
     }
 }

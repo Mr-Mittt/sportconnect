@@ -301,4 +301,7 @@
     <!-- SESSION-55 slice 3: the ranks a season board starts from -->
     <include file="db/changelog/changes/V113__season_initial_ranks.sql" relativeToChangelogFile="false"/>
 
+    <!-- SESSION-88: a record keeps its ranked-game status (NORMAL, PREPARED, PROPOSED, VERIFIED) and whether it was logged ranked -->
+    <include file="db/changelog/changes/V114__session_record_ranked_status.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

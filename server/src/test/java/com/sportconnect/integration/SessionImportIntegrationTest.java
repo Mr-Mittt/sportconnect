@@ -261,7 +261,7 @@ class SessionImportIntegrationTest extends RedisBaseIT {
         as(bearer(adminId), "", request(cleanSessions(), null)).andExpect(status().isOk());
         Long sessionId = sessionRepository.findAll().get(0).getId();
 
-        String json = mockMvc.perform(get("/api/sessions/{id}/records", sessionId).header("Authorization", bearer(hieu)))
+        String json = mockMvc.perform(get("/api/sessions/{id}/records/normal", sessionId).header("Authorization", bearer(hieu)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         JsonNode records = objectMapper.readTree(json).get("data");

@@ -1,7 +1,10 @@
 package com.sportconnect.session.record;
 
 import jakarta.persistence.Column;
+import com.sportconnect.session.api.dto.RankingStatus;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -77,4 +80,21 @@ public class SessionRecord {
     @Builder.Default
     @Column(name = "revision", nullable = false)
     private Integer revision = 1;
+
+    /**
+     * SESSION-88: true when the game was logged as a ranked game (prepared); false for a normal game, also one that was
+     * proposed later. Where an edit returns the game to: PREPARED when true, PROPOSED when false. Set at creation, never changed.
+     */
+    @Builder.Default
+    @Column(name = "is_ranked", nullable = false)
+    private boolean ranked = false;
+
+    /**
+     * SESSION-88: the stored ranked-game status (see {@link RankingStatus}). Changed only under the record's row lock by the
+     * records service: propose, confirm (the last confirmation makes it VERIFIED) and a content edit.
+     */
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ranking_status", nullable = false, length = 16)
+    private RankingStatus rankingStatus = RankingStatus.NORMAL;
 }

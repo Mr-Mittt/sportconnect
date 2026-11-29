@@ -510,6 +510,9 @@ CREATE TABLE IF NOT EXISTS session_records (
     ranking_requested_by UUID,
     ranking_requested_at TIMESTAMP WITH TIME ZONE,
     revision INTEGER NOT NULL DEFAULT 1,
+    -- SESSION-88 (V114): the stored ranked-game status, and whether the game was logged as a ranked game
+    is_ranked BOOLEAN NOT NULL DEFAULT FALSE,
+    ranking_status VARCHAR(16) NOT NULL DEFAULT 'NORMAL',
     CONSTRAINT uq_session_records_request UNIQUE (session_id, client_request_id)
 );
 

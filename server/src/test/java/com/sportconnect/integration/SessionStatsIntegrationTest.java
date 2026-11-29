@@ -471,6 +471,78 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(player(aliceId).personal().ranked().value("games")).isNull();
     }
 
+    /** SESSION-88: stores the ranked-game status the way the records service would, without its checks. */
+    private void setStatus(Long recordId, com.sportconnect.session.api.dto.RankingStatus status, boolean loggedRanked) {
+        SessionRecord record = recordRepository.findById(recordId).orElseThrow();
+        record.setRankingStatus(status);
+        record.setRanked(loggedRanked);
+        if (status != com.sportconnect.session.api.dto.RankingStatus.NORMAL) {
+            record.setRankingRequestedBy(aliceId);
+            record.setRankingRequestedAt(Instant.now());
+        }
+        recordRepository.save(record);
+    }
+
+    @Test
+    void aPreparedGameIsIgnoredEvenWhenItHasAValidScore() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long prepared = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        setStatus(prepared, com.sportconnect.session.api.dto.RankingStatus.PREPARED, true);
+
+        runner.processDue();
+
+        SessionStatsJob job = jobRepository.findById(sessionId).orElseThrow();
+        assertThat(ignoredReasons(job)).containsEntry(prepared, "PREPARED");
+        assertThat(userStatsRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void aProposedGameCountsAsANormalGameWhoeverConfirmedIt() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long proposed = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        setStatus(proposed, com.sportconnect.session.api.dto.RankingStatus.PROPOSED, false);
+        // everyone confirmed, but the status was never moved to VERIFIED: the stored status is what the engine reads
+        for (UUID confirmer : List.of(aliceId, bobId, carolId, danId)) {
+            verificationRepository.save(SessionRecordVerification.builder().recordId(proposed).userId(confirmer)
+                    .revision(1).verifiedAt(Instant.now()).build());
+        }
+
+        runner.processDue();
+
+        SessionStatsJob job = jobRepository.findById(sessionId).orElseThrow();
+        assertThat(rankingMarks(job)).containsOnly(Map.entry(proposed, false));
+        assertThat(player(aliceId).personal().all().value("games")).isEqualTo(1.0);
+        assertThat(player(aliceId).personal().ranked().value("games")).isNull();
+    }
+
+    @Test
+    void aVerifiedGameWithAValidScoreCountsAsARankingGame() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long verified = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        setStatus(verified, com.sportconnect.session.api.dto.RankingStatus.VERIFIED, true);
+
+        runner.processDue();
+
+        SessionStatsJob job = jobRepository.findById(sessionId).orElseThrow();
+        assertThat(rankingMarks(job)).containsOnly(Map.entry(verified, true));
+        assertThat(player(aliceId).personal().ranked().value("games")).isEqualTo(1.0);
+    }
+
+    @Test
+    void aVerifiedGameWithNoScoreIsIgnoredAndOneWithUnequalSidesCountsAsANormalGame() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long unscored = recordWithScores(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), null, null);
+        Long unequal = game(sessionId, List.of(aliceId, bobId), List.of(carolId), 21, 10);
+        setStatus(unscored, com.sportconnect.session.api.dto.RankingStatus.VERIFIED, true);
+        setStatus(unequal, com.sportconnect.session.api.dto.RankingStatus.VERIFIED, false);
+
+        runner.processDue();
+
+        SessionStatsJob job = jobRepository.findById(sessionId).orElseThrow();
+        assertThat(ignoredReasons(job)).containsEntry(unscored, "VERIFIED_NO_SCORE");
+        assertThat(rankingMarks(job)).containsOnly(Map.entry(unequal, false));
+    }
+
     @Test
     void aGameNamingSomeoneWhoLeftTheSessionIsIgnored() {
         Long sessionId = completedSession(null, venueId, 2);
@@ -1311,6 +1383,16 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         SessionRecord record = recordRepository.findById(recordId).orElseThrow();
         record.setRankingRequestedBy(proposer);
         record.setRankingRequestedAt(Instant.now());
+        // SESSION-88: the status is stored. Every named player confirmed = VERIFIED (a ranking game), otherwise PROPOSED (a normal game).
+        java.util.Set<String> named = new java.util.HashSet<>();
+        for (Object team : (List<?>) record.getData().get("teams")) {
+            for (Object player : (List<?>) ((Map<?, ?>) team).get("players")) {
+                named.add(String.valueOf(player));
+            }
+        }
+        boolean everyoneConfirmed = confirmers.stream().map(UUID::toString).collect(java.util.stream.Collectors.toSet()).containsAll(named);
+        record.setRankingStatus(everyoneConfirmed ? com.sportconnect.session.api.dto.RankingStatus.VERIFIED
+                : com.sportconnect.session.api.dto.RankingStatus.PROPOSED);
         recordRepository.save(record);
         for (UUID confirmer : confirmers) {
             verificationRepository.save(SessionRecordVerification.builder().recordId(recordId).userId(confirmer)
