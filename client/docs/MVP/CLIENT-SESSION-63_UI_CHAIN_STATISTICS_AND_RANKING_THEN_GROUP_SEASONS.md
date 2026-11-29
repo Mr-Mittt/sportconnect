@@ -16,7 +16,7 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 **Phase 1 · statistics and ranking**
 | # | Ticket | What | Depends on (inside the chain) |
 |---|---|---|---|
-| 1 | CLIENT-SESSION-64 | Design reference: statistics, boards, seasons | none |
+| 1 | CLIENT-SESSION-64 | Design reference: statistics, boards, seasons (**DONE 2026-11-29**, four files approved) | none |
 | 2 | SPORT-19 | Admin: the sport's statistics switch | none |
 | 3 | CLIENT-SESSION-60 | The group's statistics switch in the group settings | none |
 | 4 | CLIENT-SESSION-61 | The stats catalog mirror (with `sessions`, single-only) | none (its old dependency on 41 is dropped) |
@@ -36,6 +36,7 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 | 14 | CLIENT-SESSION-68 | The season's statistics and leaderboard (`initRank`) | 43, 42 |
 | 15 | CLIENT-SESSION-69 | The season's thread: comments and likes | 43 |
 | 16 | CLIENT-SESSION-70 | Season KPI progress and the season recap | 43, 68, **SESSION-86 (server, not built)** |
+| 17 | CLIENT-SESSION-71 | The right rail shows a leaderboard card instead of Trending and Group broadcasts (added 2026-11-29, owner request at the pickup of 64; it only needs 42 and 64, so it can be built right after 42) | 42, 64 |
 
 **Not in the chain, after it:** CLIENT-SESSION-56 (head-to-head screen: needs SESSION-76 and SESSION-87 on the server), CLIENT-SESSION-48 (shareable cards), CLIENT-SESSION-55 (who can see my statistics: needs SESSION-74), CLIENT-SESSION-44 (point adjustments: needs SESSION-56).
 

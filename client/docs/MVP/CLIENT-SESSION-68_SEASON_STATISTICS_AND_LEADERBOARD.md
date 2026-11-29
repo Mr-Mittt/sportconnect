@@ -9,3 +9,6 @@ In the season detail: the season's **members' statistics** (`GET .../seasons/{id
 **Out of scope:** links and finalise (67), the thread (69), the KPI and recap (70), a season's rule editor.
 
 **Tests:** hooks for the three reads, the `initRank` rendering with stories (inherits, does not inherit, subject not on the group's board), MSW, Vitest, a scoped e2e, en and vi, I18N-4 rows. Baselines in `BASELINE-UPDATE-1`.
+
+## Delta 2026-11-29 (owner, at the design of CLIENT-SESSION-64): where `initRank` is shown
+`initRank` is used **only on a `FINALISED` season's board**, and **only for a subject that has both an `initRank` and a season rank**: the movement (arrow and number) next to the rank is then the move **since the season started** (`initRank` minus the final rank), and the card or row also shows "Started: #N" (a "Started" column on a table). On an `ONGOING` or `COMPLETED` season the arrow is the move since the last build (`prevRank`), as on the group's board. A season that did not inherit, or a subject with no `initRank`, shows no season move. Drawn in `design-reference-season.html`.

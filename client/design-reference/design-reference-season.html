@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SportHub - group seasons (design reference for CLIENT-SESSION-43, 67, 68, 69 and 70, drawn by CLIENT-SESSION-64)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.29.0/dist/tabler-icons.min.css">
+<style>
+  /* Tokens copied hex for hex from client/src/index.css (light theme only, owner decision 2026-11-28). */
+  :root {
+    --surface-0: #f7f7f4; --surface-1: #f1efe8; --surface-2: #ffffff;
+    --text-primary: #1a1a18; --text-secondary: #5f5e5a; --text-muted: #6e6d66;
+    --text-accent: #185fa5; --text-danger: #a32d2d; --text-success: #15803d;
+    --bg-accent: #e6f1fb; --bg-success: #e3f4e8; --bg-danger: #fbe9e9;
+    --border: rgba(44,44,42,0.12); --border-strong: rgba(44,44,42,0.24); --border-accent: #378add;
+    --accent-solid: #185fa5; --danger-solid: #a32d2d; --amber-50: #fbf1de; --amber-800: #7a4f06;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 20px 12px 80px; }
+  button, input, select { font-family: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--border-accent); outline-offset: 1px; }
+  .page { max-width: 1280px; margin: 0 auto; }
+  .note { font-size: 13px; color: var(--text-secondary); background: var(--surface-1); border: 0.5px solid var(--border);
+          border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; line-height: 1.5; }
+  .note b { color: var(--text-primary); font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 10px; }
+  .bar .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .bar .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-right: 2px; }
+  .chip-btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-secondary); font-size: 12px; padding: 5px 10px; border-radius: 16px; }
+  .chip-btn.on { background: var(--bg-accent); border-color: var(--border-accent); color: var(--text-accent); font-weight: 500; }
+  .frame { margin: 14px auto 0; container-type: inline-size; max-width: 100%; }
+  .card { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card + .card { margin-top: 12px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .card-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .sub { font-size: 12px; color: var(--text-muted); }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pill { border: 0.5px solid var(--border-strong); background: var(--surface-2); font-size: 12px; padding: 5px 12px; border-radius: 16px; color: var(--text-secondary); }
+  .pill.on { background: var(--bg-accent); border-color: var(--border-accent); color: var(--text-accent); font-weight: 500; }
+  .hint { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-secondary); background: var(--surface-1); border: 0.5px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; }
+  .hint i { font-size: 14px; margin-top: 1px; color: var(--text-muted); }
+  .warn { border: 0.5px solid var(--amber-800); border-color: color-mix(in srgb, var(--amber-800) 35%, transparent); background: var(--amber-50); color: var(--amber-800); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  .warn b { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; } .warn .acts { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .err { border: 0.5px solid var(--text-danger); background: var(--bg-danger); color: var(--text-danger); border-radius: 8px; padding: 8px 10px; font-size: 12px; margin-bottom: 12px; display: flex; gap: 6px; align-items: flex-start; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--bg-accent); color: var(--text-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0; border: 1.5px solid var(--surface-2); }
+  .avatar.s { width: 24px; height: 24px; font-size: 10px; }
+  .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .who .nm { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .you { font-size: 12px; font-weight: 500; color: var(--text-accent); white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+  .dash { color: var(--text-muted); }
+  .sr { position: absolute; left: -9999px; }
+  .btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px; }
+  .btn.primary { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
+  .btn.danger { color: var(--text-danger); border-color: var(--text-danger); }
+  .btn[disabled] { color: var(--text-muted); cursor: not-allowed; background: var(--surface-1); border-color: var(--border); }
+  .btn.amber { background: var(--amber-800); border-color: var(--amber-800); color: #fff; }
+  .empty { text-align: center; font-size: 13px; color: var(--text-muted); padding: 24px 8px; }
+  .empty i { display: block; font-size: 26px; margin-bottom: 8px; }
+  .empty .t { color: var(--text-primary); font-weight: 500; margin-bottom: 4px; } .empty .act { margin-top: 12px; }
+  /* season status: the session look (6 px dot + uppercase label, text colour); FINALISED has a lock instead of the dot */
+  .st { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+  .st .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; } .st i { font-size: 12px; }
+  .st.SCHEDULED { color: var(--text-accent); } .st.ONGOING { color: var(--text-success); } .st.COMPLETED { color: var(--text-muted); } .st.CANCELLED { color: var(--text-danger); } .st.FINALISED { color: var(--text-primary); }
+  .tag { font-size: 11px; color: var(--text-secondary); border: 0.5px solid var(--border-strong); border-radius: 10px; padding: 1px 8px; display: inline-flex; align-items: center; gap: 4px; background: var(--surface-2); }
+  /* list */
+  .season { display: grid; gap: 6px; border-top: 0.5px solid var(--border); padding: 12px 0; }
+  .season:first-of-type { border-top: none; }
+  .season .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .season .nm { font-size: 14px; font-weight: 600; } .season .meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; }
+  /* form */
+  .form { display: grid; gap: 14px; max-width: 720px; }
+  .field label.l { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px; }
+  .field .ctl { height: 32px; width: 100%; border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 0 10px; font-size: 13px; background: var(--surface-2); color: var(--text-primary); }
+  .field .ctl[disabled] { background: var(--surface-1); color: var(--text-muted); }
+  .field .help { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .dates .ctl { min-width: 0; }
+  .two { display: grid; gap: 12px; } @container (min-width: 520px) { .two { grid-template-columns: 1fr 1fr; } }
+  .opt { display: flex; gap: 10px; align-items: flex-start; border: 0.5px solid var(--border-strong); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+  .opt.on { border-color: var(--border-accent); background: var(--bg-accent); }
+  .opt .rd { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--border-strong); margin-top: 2px; flex-shrink: 0; background: var(--surface-2); }
+  .opt.on .rd { border-color: var(--accent-solid); box-shadow: inset 0 0 0 3px var(--surface-2); background: var(--accent-solid); }
+  .opt .ck { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border-strong); margin-top: 2px; flex-shrink: 0; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; }
+  .opt.on .ck { background: var(--accent-solid); border-color: var(--accent-solid); }
+  .opt b { font-size: 13px; font-weight: 600; display: block; } .opt span.d { font-size: 12px; color: var(--text-secondary); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cc { border: 0.5px solid var(--border-strong); border-radius: 14px; padding: 3px 10px; font-size: 12px; background: var(--surface-1); color: var(--text-primary); }
+  .rule { border: 0.5px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; background: var(--surface-0); }
+  .rule .r { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rule .r + .r { margin-top: 8px; padding-top: 8px; border-top: 0.5px solid var(--border); }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* detail */
+  .dhead { display: grid; gap: 8px; }
+  .dhead h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .dhead .meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; }
+  .frozen { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-secondary); background: var(--surface-1); border: 0.5px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  /* board and stats rows (same pattern as the leaderboard and statistics references: a card per row below 640 px of width, a table from 640 px) */
+  .bd-table { display: none; width: 100%; border-collapse: collapse; font-size: 13px; }
+  .bd-table th { font-size: 11px; font-weight: 500; color: var(--text-muted); text-align: right; padding: 0 10px 8px; white-space: nowrap; }
+  .bd-table th:first-child, .bd-table th:nth-child(2) { text-align: left; }
+  .bd-table td { text-align: right; padding: 8px 10px; border-top: 0.5px solid var(--border); }
+  .bd-table td:first-child, .bd-table td:nth-child(2) { text-align: left; } .bd-table td:first-child { width: 84px; padding-left: 4px; }
+  .bd-table tr.me td { background: var(--bg-accent); }
+  .bd-cards { display: flex; flex-direction: column; gap: 8px; }
+  .bd-card { border: 0.5px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); display: grid; grid-template-columns: 56px 1fr; gap: 4px 2px; align-items: center; }
+  .bd-card.me { background: var(--bg-accent); border-color: var(--border-accent); }
+  .bd-card .kv { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .bd-card .kv div { display: flex; gap: 4px; align-items: baseline; font-size: 13px; } .bd-card .kv span { font-size: 12px; color: var(--text-muted); } .bd-card .kv span::after { content: ":"; }
+  .bd-table.st-t th:nth-child(2), .bd-table.st-t td:nth-child(2) { text-align: right; } .bd-table.st-t td:first-child { width: auto; }
+  @container (min-width: 640px) { .bd-table { display: table; } .bd-cards { display: none; } }
+  .rk { display: inline-flex; align-items: center; gap: 6px; } .rk b { font-size: 15px; font-weight: 600; min-width: 18px; text-align: right; }
+  .chg { font-size: 11px; display: inline-flex; align-items: center; gap: 1px; color: var(--text-muted); min-width: 26px; } .chg.up { color: var(--text-success); } .chg.down { color: var(--text-danger); } .chg i { font-size: 12px; }
+  /* links picker */
+  .pick { display: flex; gap: 10px; align-items: flex-start; border-top: 0.5px solid var(--border); padding: 10px 0; }
+  .pick:first-of-type { border-top: none; }
+  .pick .ck { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border-strong); margin-top: 2px; flex-shrink: 0; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; }
+  .pick.on .ck { background: var(--accent-solid); border-color: var(--accent-solid); }
+  .pick .t { font-size: 13px; font-weight: 500; } .pick .d { font-size: 12px; color: var(--text-muted); }
+  .pick .chgtag { margin-left: auto; font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--text-secondary); }
+  /* thread */
+  .cm { display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 10px 0; border-top: 0.5px solid var(--border); }
+  .cm:first-of-type { border-top: none; } .cm .h { font-size: 13px; font-weight: 500; } .cm .h span { font-weight: 400; color: var(--text-muted); font-size: 11px; margin-left: 6px; }
+  .cm .b { font-size: 13px; color: var(--text-primary); } .cm .lk { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: inline-flex; gap: 4px; align-items: center; background: none; border: none; padding: 0; }
+  .composer { display: flex; gap: 8px; margin-top: 10px; } .composer .ctl { flex: 1; height: 32px; border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 0 10px; font-size: 13px; }
+  /* KPI and recap (contract not built: layout only) */
+  .future { border: 0.5px dashed var(--border-strong); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px; color: var(--text-secondary); background: var(--surface-1); display: flex; gap: 8px; }
+  .prog { display: grid; gap: 6px; margin-top: 6px; } .prog .l { display: flex; justify-content: space-between; font-size: 12px; }
+  .meter { height: 8px; border-radius: 4px; background: var(--surface-1); border: 0.5px solid var(--border); overflow: hidden; } .meter i { display: block; height: 100%; background: var(--accent-solid); }
+  .recap { display: grid; gap: 10px; } @container (min-width: 640px) { .recap { grid-template-columns: repeat(3, 1fr); } }
+  .rc { border: 0.5px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface-0); }
+  .rc .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); display: flex; gap: 4px; align-items: center; } .rc .v { font-size: 15px; font-weight: 600; margin-top: 6px; } .rc .s { font-size: 12px; color: var(--text-secondary); }
+  .sec { font-size: 13px; font-weight: 600; margin: 16px 0 8px; }
+  .gt { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note">
+    <b>Design reference for the season screens: CLIENT-SESSION-43 (list, create and edit, detail header), 67 (links and finalise), 68 (statistics and board), 69 (thread) and 70 (KPI and recap, layout only), drawn by CLIENT-SESSION-64</b> from the tokens of <code>client/src/index.css</code>, light theme only.
+    Status chips follow the session status look (dot and label; FINALISED has a lock). Rules drawn from the contract: a season is at most 31 days, you pick dates (the last day is included, read in the group's timezone), a group has at most 2 open seasons and they cannot overlap; <b>edit only while SCHEDULED and not started</b>, <b>cancel while SCHEDULED or ONGOING</b>, <b>links only on a MANUAL season while ONGOING or COMPLETED</b>, <b>finalise only when COMPLETED</b> (it is also done by itself 24 hours after the end).
+    On the board of a <b>FINALISED</b> season the movement (arrow and number) is the move from the rank the season started at (<code>initRank</code>) to the final rank, only for a subject that has both. On other seasons it is the move since the last build, as on the group board.
+    The switches change the frame, not the browser.
+  </div>
+
+  <div class="bar" role="group" aria-label="Screen and width">
+    <div class="grp"><span class="lbl">Width</span>
+      <button class="chip-btn" data-w="375">375</button><button class="chip-btn" data-w="768">768</button><button class="chip-btn on" data-w="1280">1280</button></div>
+    <div class="grp"><span class="lbl">Screen</span>
+      <button class="chip-btn on" data-v="list">Season list</button><button class="chip-btn" data-v="create">Create form</button><button class="chip-btn" data-v="edit">Edit form</button><button class="chip-btn" data-v="detail">Season detail</button></div>
+    <div class="grp"><span class="lbl">Me</span>
+      <button class="chip-btn on" data-r="admin">Owner or admin</button><button class="chip-btn" data-r="member">Member</button></div>
+  </div>
+  <div class="bar" id="opts" role="group" aria-label="Options"></div>
+
+  <div class="frame" id="f"><div id="out"></div></div>
+</div>
+
+<script>
+var S = { w:1280, v:'list', r:'admin', status:'ONGOING', mode:'AUTO', inherit:true, seg:'stats', unfinished:true, none:false, empty:false, limit:false, error:false };
+function av(t, s) { return '<span class="avatar' + (s ? ' s' : '') + '" aria-hidden="true">' + t + '</span>'; }
+function ini(n) { return n.split(' ').map(function(x){ return x[0]; }).join('').slice(0,2).toUpperCase(); }
+function empty(icon, title, text, act) { return '<div class="empty"><i class="ti ' + icon + '" aria-hidden="true"></i><div class="t">' + title + '</div>' + text + (act ? '<div class="act">' + act + '</div>' : '') + '</div>'; }
+function chip(s) { return '<span class="st ' + s + '">' + (s === 'FINALISED' ? '<i class="ti ti-lock" aria-hidden="true"></i>' : '<span class="dot" aria-hidden="true"></span>') + s + '</span>'; }
+function modeTag(m) { return '<span class="tag"><i class="ti ' + (m === 'AUTO' ? 'ti-refresh' : 'ti-list-check') + '" aria-hidden="true"></i>' + (m === 'AUTO' ? 'Auto' : 'Manual') + '</span>'; }
+function lagHint(done) { return done ? '' : '<div class="hint"><i class="ti ti-clock-hour-4" aria-hidden="true"></i><div>Numbers trail the end of a session by up to 24 hours, until the season is finalised.</div></div>'; }
+
+/* ---- option controls per screen ---- */
+function btns(attr, key, items) { return items.map(function(x){ return '<button class="chip-btn' + (String(S[key]) === String(x[0]) ? ' on' : '') + '" data-o="' + key + '" data-val="' + x[0] + '">' + x[1] + '</button>'; }).join(''); }
+function grp(label, html) { return '<div class="grp"><span class="lbl">' + label + '</span>' + html + '</div>'; }
+function opts() {
+  var h = '';
+  if (S.v === 'list') h = grp('List', btns('', 'limit', [[false,'Normal'],[true,'At the limit (2 open)']]) + btns('', 'empty', [[false,'With seasons'],[true,'No season yet']]));
+  if (S.v === 'create' || S.v === 'edit') h = grp('Form', btns('', 'error', [[false,'No error'],[true,'Overlap error']]) + btns('', 'mode', [['AUTO','Auto'],['MANUAL','Manual']]) + btns('', 'inherit', [[true,'Starts from group ranks'],[false,'Does not']]));
+  if (S.v === 'detail') {
+    h = grp('Status', btns('', 'status', [['SCHEDULED','Scheduled'],['ONGOING','Ongoing'],['COMPLETED','Completed'],['FINALISED','Finalised'],['CANCELLED','Cancelled']])) +
+        grp('Mode', btns('', 'mode', [['AUTO','Auto'],['MANUAL','Manual']])) + grp('Ranks', btns('', 'inherit', [[true,'Starts from group ranks'],[false,'Does not']])) +
+        grp('Data', btns('', 'none', [[false,'Counted games'],[true,'Nothing counted']])) +
+        (S.status === 'COMPLETED' ? grp('Finalise', btns('', 'unfinished', [[true,'Unfinished sessions inside'],[false,'None unfinished']])) : '') +
+        grp('Segment', btns('', 'seg', [['stats','Statistics'],['board','Leaderboard'],['sessions','Sessions'],['talk','Discussion'],['kpi','KPI and recap']]));
+  }
+  document.getElementById('opts').innerHTML = h;
+  document.querySelectorAll('[data-o]').forEach(function(b){ b.addEventListener('click', function(){ var v = b.getAttribute('data-val'); S[b.getAttribute('data-o')] = (v === 'true' ? true : v === 'false' ? false : v); render(); }); });
+}
+
+/* ---- 1. list ---- */
+function listView() {
+  var admin = S.r === 'admin';
+  var create = admin ? '<button class="btn primary"' + (S.limit ? ' disabled aria-describedby="lim"' : '') + '><i class="ti ti-plus" aria-hidden="true"></i>Create season</button>' : '';
+  var head = '<div class="card-head"><h3 class="card-title">Seasons</h3>' + create + '</div>' + (admin && S.limit ? '<div class="hint" id="lim"><i class="ti ti-info-circle" aria-hidden="true"></i><div>A group can have at most 2 open seasons. Cancel or finish one to create another.</div></div>' : '');
+  if (S.empty) return '<div class="card">' + head.replace(create, '') + empty('ti-calendar-stats', 'No season yet', 'A season counts the group’s games between two dates, with its own statistics and a final board.', create) + '</div>';
+  var rows = [['November 2026','1 Nov – 30 Nov','ONGOING','AUTO',true,'Starts from the group’s ranks'],['December 2026','1 Dec – 31 Dec','SCHEDULED','AUTO',false,''],['October 2026','1 Oct – 31 Oct','FINALISED','MANUAL',true,'Starts from the group’s ranks'],['Summer cup','1 Aug – 15 Aug','CANCELLED','AUTO',false,'']];
+  return '<div class="card">' + head + '<div class="pills" role="group" aria-label="Filter"><button class="pill on">All</button><button class="pill">Open</button><button class="pill">Finished</button></div>' +
+    rows.map(function(r){ return '<div class="season"><div class="top"><span class="nm">' + r[0] + '</span>' + chip(r[2]) + '</div><div class="meta"><span>' + r[1] + '</span>' + modeTag(r[3]) + (r[4] ? '<span class="tag"><i class="ti ti-arrows-up-down" aria-hidden="true"></i>From the group’s ranks</span>' : '') + '</div></div>'; }).join('') + '</div>';
+}
+
+/* ---- 2. form ---- */
+function formView() {
+  var edit = S.v === 'edit';
+  var h = '<div class="card"><div class="card-head"><h3 class="card-title">' + (edit ? 'Edit season' : 'Create a season') + '</h3>' + (edit ? '<span class="st SCHEDULED"><span class="dot" aria-hidden="true"></span>SCHEDULED</span>' : '') + '</div><div class="form">';
+  if (S.error) h += '<div class="err" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i><div>These dates overlap <b>November 2026</b> (1 Nov – 30 Nov). Pick dates that do not.</div></div>';
+  if (edit) h += '<div class="hint"><i class="ti ti-info-circle" aria-hidden="true"></i><div>A season can be edited until it starts.</div></div>';
+  h += '<div class="field"><label class="l" for="n">Name</label><input class="ctl" id="n" value="' + (edit ? 'December 2026' : '') + '" placeholder="For example November 2026"><div class="help">Shown to the group in the feed when the season is announced.</div></div>' +
+    '<div class="dates"><div class="field"><label class="l" for="s">Start date</label><input class="ctl" type="date" id="s" value="' + (edit ? '2026-12-01' : '2026-11-29') + '"></div><div class="field"><label class="l" for="e">Last day (included)</label><input class="ctl" type="date" id="e" value="' + (edit ? '2026-12-31' : '') + '"></div></div>' +
+    '<div class="help sub" style="margin-top:-8px">Dates are read in the group’s timezone (Asia/Ho_Chi_Minh). A season lasts at most 31 days and cannot start in the past.</div>' +
+    '<div class="field"><span class="l" style="display:block;font-size:12px;font-weight:500;color:var(--text-secondary);margin-bottom:4px">Which sessions count</span><div style="display:grid;gap:8px">' +
+      '<div class="opt' + (S.mode === 'AUTO' ? ' on' : '') + '" role="radio" aria-checked="' + (S.mode === 'AUTO') + '" tabindex="0"><span class="rd"></span><div><b>Automatic</b><span class="d">Every session of the group inside the dates counts.</span></div></div>' +
+      '<div class="opt' + (S.mode === 'MANUAL' ? ' on' : '') + '" role="radio" aria-checked="' + (S.mode === 'MANUAL') + '" tabindex="0"><span class="rd"></span><div><b>Manual</b><span class="d">You pick the sessions that count, once the season has started.</span></div></div></div></div>' +
+    '<div class="opt' + (S.inherit ? ' on' : '') + '" role="checkbox" aria-checked="' + S.inherit + '" tabindex="0"><span class="ck">' + (S.inherit ? '<i class="ti ti-check" aria-hidden="true"></i>' : '') + '</span><div><b>Start from the group’s ranks</b><span class="d">The season board remembers the rank each player and pair had on the group board when the season started, and shows the move when the season is finalised.</span></div></div>' +
+    '<div class="field"><span class="l" style="display:block;font-size:12px;font-weight:500;color:var(--text-secondary);margin-bottom:4px">Statistics shown in this season</span><div class="chips"><span class="cc">Games</span><span class="cc">Won</span><span class="cc">Lost</span><span class="cc">Win rate</span><span class="cc">Pts +/-</span></div><div class="help">Taken from the group’s settings. You can change them for this season only.</div><div style="margin-top:6px"><button class="btn">Change statistics</button></div></div>' +
+    '<div class="field"><span class="l" style="display:block;font-size:12px;font-weight:500;color:var(--text-secondary);margin-bottom:4px">Ranking rule</span><div class="rule"><div class="r"><span><b>Single</b> · Won (high first), then Games (low first)</span></div><div class="r"><span><b>Pairs</b> · Win rate (high first), at least 5 games</span></div></div><div class="help">Taken from the group’s rule. You can change it for this season only.</div><div style="margin-top:6px"><button class="btn">Change rule</button></div></div>' +
+    '<div class="acts"><button class="btn primary">' + (edit ? 'Save changes' : 'Create season') + '</button><button class="btn">Discard</button>' + (edit ? '<button class="btn danger" style="margin-left:auto"><i class="ti ti-ban" aria-hidden="true"></i>Cancel season</button>' : '') + '</div></div></div>';
+  return h;
+}
+
+/* ---- 3. detail ---- */
+function movementFinal(rank, init) {
+  if (init === null || init === undefined) return '<span class="chg"></span>';
+  var d = init - rank;
+  return d > 0 ? '<span class="chg up"><i class="ti ti-arrow-up" aria-hidden="true"></i>' + d + '<span class="sr"> places up since the season started</span></span>' : d < 0 ? '<span class="chg down"><i class="ti ti-arrow-down" aria-hidden="true"></i>' + (-d) + '<span class="sr"> places down since the season started</span></span>' : '<span class="chg"><span class="sr">same rank as the season started</span></span>';
+}
+function movementPrev(rank, prev) {
+  if (prev === null || prev === undefined) return '<span class="chg"></span>';
+  var d = prev - rank;
+  return d > 0 ? '<span class="chg up"><i class="ti ti-arrow-up" aria-hidden="true"></i>' + d + '</span>' : d < 0 ? '<span class="chg down"><i class="ti ti-arrow-down" aria-hidden="true"></i>' + (-d) + '</span>' : '<span class="chg"></span>';
+}
+var P = [['Linh Tran',1,2,3,14,20],['Bao Nguyen',2,1,2,12,19,true],['Minh Khoa',3,3,null,11,18],['An Pham',4,null,5,9,15],['Khoa Le',5,5,1,8,14]];
+function boardRows() {
+  var fin = S.status === 'FINALISED' && S.inherit;
+  var rows = P.map(function(p){ return { n:p[0], rank:p[1], prev:p[2], init:p[3], me:p[6], v:{ wins:p[4], games:p[5], winRate: Math.round(p[4]/p[5]*1000)/10 } }; });
+  function rk(e) { return '<span class="rk"><b class="num">' + e.rank + '</b>' + (fin ? movementFinal(e.rank, e.init) : movementPrev(e.rank, e.prev)) + '</span>'; }
+  function nm(e) { return '<div class="who">' + av(ini(e.n)) + '<span class="nm">' + e.n + '</span>' + (e.me ? '<span class="you">(You)</span>' : '') + '</div>'; }
+  var C = [['wins','Won'],['games','Games'],['winRate','Win rate']];
+  function f(k, v) { return k === 'winRate' ? v + '%' : v; }
+  var started = function(e) { return fin && e.init ? '<div><span>Started</span><b class="num" style="font-weight:500">#' + e.init + '</b></div>' : ''; };
+  var table = '<table class="bd-table"><thead><tr><th scope="col">Rank</th><th scope="col">Player</th>' + C.map(function(c){ return '<th scope="col">' + c[1] + '</th>'; }).join('') + (fin ? '<th scope="col">Started</th>' : '') + '</tr></thead><tbody>' +
+    rows.map(function(e){ return '<tr' + (e.me ? ' class="me"' : '') + '><td>' + rk(e) + '</td><td>' + nm(e) + '</td>' + C.map(function(c){ return '<td class="num">' + f(c[0], e.v[c[0]]) + '</td>'; }).join('') + (fin ? '<td class="num">' + (e.init ? '#' + e.init : '<span class="dash" aria-label="no value">–</span>') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>';
+  var cards = '<div class="bd-cards">' + rows.map(function(e){ return '<div class="bd-card' + (e.me ? ' me' : '') + '"><div>' + rk(e) + '</div>' + nm(e) + '<div class="kv">' + C.map(function(c){ return '<div><span>' + c[1] + '</span><b class="num" style="font-weight:500">' + f(c[0], e.v[c[0]]) + '</b></div>'; }).join('') + started(e) + '</div></div>'; }).join('') + '</div>';
+  return table + cards;
+}
+function statRows() {
+  var C = ['Games','Won','Lost','Win rate'];
+  var d = [['Bao Nguyen',8,4,4,'50%'],['Linh Tran',7,5,2,'71.4%'],['Minh Khoa',6,2,4,'33.3%'],['An Pham',1,0,1,'0%']];
+  var table = '<table class="bd-table st-t"><thead><tr><th scope="col">Member</th>' + C.map(function(c){ return '<th scope="col">' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + d.map(function(r){ return '<tr><td>' + '<div class="who">' + av(ini(r[0])) + '<span class="nm">' + r[0] + '</span></div>' + '</td>' + r.slice(1).map(function(x){ return '<td class="num">' + x + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  var cards = '<div class="bd-cards">' + d.map(function(r){ return '<div class="bd-card" style="grid-template-columns:1fr"><div class="who">' + av(ini(r[0])) + '<span class="nm">' + r[0] + '</span></div><div class="kv" style="grid-column:1">' + C.map(function(c, i){ return '<div><span>' + c + '</span><b class="num" style="font-weight:500">' + r[i+1] + '</b></div>'; }).join('') + '</div></div>'; }).join('') + '</div>';
+  return table + cards;
+}
+function statsSeg() {
+  if (S.none || S.status === 'SCHEDULED') return empty('ti-chart-line', S.status === 'SCHEDULED' ? 'The season has not started' : 'Nothing counted yet', S.status === 'SCHEDULED' ? 'Numbers appear once it starts.' : 'Members appear after a session of the season is counted.');
+  return lagHint(S.status === 'FINALISED' || S.status === 'CANCELLED') + statRows();
+}
+function boardSeg() {
+  var done = S.status === 'FINALISED' || S.status === 'CANCELLED';
+  if (S.none || S.status === 'SCHEDULED') return empty('ti-trophy', 'No board yet', S.status === 'SCHEDULED' ? 'The board appears after the season starts.' : 'It appears after the first ranking game of the season is counted and the nightly build has run.');
+  var top = '<div class="card-head" style="margin-bottom:8px"><div class="sub">' + (done ? 'Final board, ranked 2 Dec, 00:05' : 'Ranked 24 Nov, 05:31 · built every night') + '</div>' + (S.r === 'admin' && !done ? '<button class="btn"><i class="ti ti-refresh" aria-hidden="true"></i>Build now</button>' : '') + '</div>';
+  var note = S.status === 'FINALISED' ? (S.inherit ? '<div class="hint"><i class="ti ti-arrows-up-down" aria-hidden="true"></i><div>The arrow is the move since the season started. A player or pair that was not on the group board then has no arrow.</div></div>' : '<div class="hint"><i class="ti ti-info-circle" aria-hidden="true"></i><div>This season did not start from the group’s ranks, so there is no move to show.</div></div>') : lagHint(done);
+  return top + note + boardRows();
+}
+function sessionsSeg() {
+  if (S.mode === 'AUTO') return empty('ti-refresh', 'Counted automatically', 'Every session of the group inside the dates counts. Nothing to pick.');
+  if (S.status === 'SCHEDULED') return empty('ti-list-check', 'Sessions can be picked once the season starts', '');
+  var frozen = S.status === 'FINALISED' || S.status === 'CANCELLED';
+  var admin = S.r === 'admin' && !frozen;
+  var L = [['Monday night',' 23 Nov, 19:00',true,null],['Saturday doubles','21 Nov, 08:00',true,'remove'],['Club night','17 Nov, 19:00',false,'add'],['Friday friendly','14 Nov, 19:30',true,null]];
+  return (admin ? '<div class="hint"><i class="ti ti-info-circle" aria-hidden="true"></i><div>Sessions of the group that start inside the season. <b>Taking a session out removes its games from the numbers at once.</b> Up to 20 changes per save.</div></div>' : '<div class="frozen"><i class="ti ti-lock" aria-hidden="true"></i>The sessions are frozen with the season.</div>') +
+    L.map(function(x){ var on = x[2] && x[3] !== 'remove' || x[3] === 'add'; return '<div class="pick' + (on ? ' on' : '') + '"><span class="ck" role="checkbox" aria-checked="' + on + '" aria-label="' + x[0] + '">' + (on ? '<i class="ti ti-check" aria-hidden="true"></i>' : '') + '</span><div><div class="t">' + x[0] + '</div><div class="d">' + x[1] + '</div></div>' + (admin && x[3] ? '<span class="chgtag">' + (x[3] === 'add' ? 'Will be added' : 'Will be removed') + '</span>' : '') + '</div>'; }).join('') +
+    (admin ? '<div class="acts" style="margin-top:10px"><button class="btn primary">Save changes (2)</button><button class="btn">Reset</button></div>' : '');
+}
+function talkSeg() {
+  var disabled = S.status === 'CANCELLED';
+  return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span class="sub">2 comments</span><button class="btn" aria-label="Like, 5 likes" aria-pressed="false"><i class="ti ti-heart" aria-hidden="true"></i>5</button></div>' +
+    '<div class="cm">' + av('LT', true) + '<div><div class="h">Linh Tran<span>2 h</span></div><div class="b">Great season so far. Who is joining the final night?</div><button class="lk"><i class="ti ti-heart" aria-hidden="true"></i>3</button></div></div>' +
+    '<div class="cm">' + av('BN', true) + '<div><div class="h">Bao Nguyen<span>1 h</span></div><div class="b">Count me in.</div><button class="lk"><i class="ti ti-heart" aria-hidden="true"></i>1</button></div></div>' +
+    '<div class="composer"><input class="ctl" placeholder="Write a comment" aria-label="Write a comment"' + (disabled ? ' disabled' : '') + '><button class="btn primary"' + (disabled ? ' disabled' : '') + '>Send</button></div>';
+}
+function kpiSeg() {
+  var pl = [['Linh Tran',8,8],['Bao Nguyen',6,8],['Minh Khoa',4,8],['An Pham',1,8]];
+  var recap = S.status === 'FINALISED' ? '<div class="sec">Season recap</div><div class="recap"><div class="rc"><div class="k"><i class="ti ti-trophy" aria-hidden="true"></i>Most points</div><div class="v">Linh Tran</div><div class="s">212 points</div></div><div class="rc"><div class="k"><i class="ti ti-ball-tennis" aria-hidden="true"></i>Most games</div><div class="v">Bao Nguyen</div><div class="s">19 games</div></div><div class="rc"><div class="k"><i class="ti ti-target" aria-hidden="true"></i>Reached the target</div><div class="v">3 of 12 members</div><div class="s">Linh Tran, Bao Nguyen, Khoa Le</div></div></div>' : '<div class="hint" style="margin-top:12px"><i class="ti ti-info-circle" aria-hidden="true"></i><div>The recap appears when the season is finalised.</div></div>';
+  return '<div class="future"><i class="ti ti-hammer" aria-hidden="true"></i><div><b>Layout only.</b> The KPI and recap contract is SESSION-86 and is not built; the numbers and wording here are placeholders for the layout.</div></div>' +
+    '<div class="sec" style="margin-top:0">Target: 8 games each</div>' + pl.map(function(p){ var pct = Math.min(100, Math.round(p[1] / p[2] * 100)); return '<div class="prog"><div class="l"><span class="who">' + av(ini(p[0]), true) + '<span class="nm">' + p[0] + '</span></span><span class="num">' + p[1] + ' of ' + p[2] + (p[1] >= p[2] ? ' · reached' : '') + '</span></div><div class="meter" role="progressbar" aria-valuenow="' + p[1] + '" aria-valuemin="0" aria-valuemax="' + p[2] + '" aria-label="' + p[0] + ' games"><i style="width:' + pct + '%"></i></div></div>'; }).join('') + recap;
+}
+function detailView() {
+  var st = S.status, admin = S.r === 'admin';
+  var acts = '';
+  if (admin) {
+    if (st === 'SCHEDULED') acts = '<button class="btn"><i class="ti ti-pencil" aria-hidden="true"></i>Edit</button><button class="btn danger"><i class="ti ti-ban" aria-hidden="true"></i>Cancel season</button>';
+    if (st === 'ONGOING') acts = '<button class="btn danger"><i class="ti ti-ban" aria-hidden="true"></i>Cancel season</button>';
+    if (st === 'COMPLETED') acts = '<button class="btn primary"' + (S.unfinished ? '' : '') + '><i class="ti ti-lock" aria-hidden="true"></i>Finalise now</button>';
+  }
+  var meta = '<span>1 Nov – 30 Nov 2026</span><span>Asia/Ho_Chi_Minh</span>' + modeTag(S.mode) + (S.inherit ? '<span class="tag"><i class="ti ti-arrows-up-down" aria-hidden="true"></i>From the group’s ranks</span>' : '');
+  var frozen = (st === 'FINALISED' ? '<div class="frozen"><i class="ti ti-lock" aria-hidden="true"></i>Finalised on 2 Dec. The numbers are frozen.</div>' : st === 'CANCELLED' ? '<div class="frozen"><i class="ti ti-ban" aria-hidden="true"></i>This season was cancelled. The numbers are frozen at what was counted.</div>' : st === 'COMPLETED' ? '<div class="frozen"><i class="ti ti-clock-hour-4" aria-hidden="true"></i>It is finalised by itself on 2 Dec, 00:00 (24 hours after it ends). Until then the numbers can still change.</div>' : st === 'SCHEDULED' ? '<div class="frozen"><i class="ti ti-calendar-event" aria-hidden="true"></i>Starts on 1 Dec.</div>' : '');
+  var warn = '';
+  if (admin && st === 'COMPLETED' && S.unfinished) warn = '<div class="warn" role="alert"><b><i class="ti ti-alert-triangle" aria-hidden="true"></i>2 sessions of this season are not finished yet</b>Club night (30 Nov, 20:00) and Late rally (30 Nov, 21:30). If you finalise now they are left out for good. Waiting gives them time to finish; the season finalises by itself later.<div class="acts"><button class="btn amber">Finalise now anyway</button><button class="btn">Wait for the automatic finalise</button></div></div>';
+  var segs = [['stats','Statistics'],['board','Leaderboard']].concat(S.mode === 'MANUAL' ? [['sessions','Sessions']] : [], [['talk','Discussion'],['kpi','KPI and recap']]);
+  var seg = S.seg === 'sessions' && S.mode !== 'MANUAL' ? 'sessions' : S.seg;
+  var pills = '<div class="pills" role="tablist" aria-label="Season">' + segs.map(function(x){ var on = seg === x[0]; return '<button class="pill' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '" data-seg="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  var body = { stats: statsSeg, board: boardSeg, sessions: sessionsSeg, talk: talkSeg, kpi: kpiSeg }[seg]();
+  return '<div class="card"><div class="dhead"><div class="card-head" style="margin:0"><h3>November 2026</h3>' + chip(st) + '</div><div class="meta">' + meta + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + frozen + '</div></div>' +
+    '<div class="card">' + warn + pills + body + '</div>';
+}
+
+function render() {
+  opts();
+  var h = S.v === 'list' ? listView() : S.v === 'detail' ? detailView() : formView();
+  document.getElementById('out').innerHTML = h;
+  document.getElementById('f').style.width = S.w + 'px';
+  document.querySelectorAll('[data-seg]').forEach(function(b){ b.addEventListener('click', function(){ S.seg = b.getAttribute('data-seg'); render(); }); });
+  document.querySelectorAll('[data-w]').forEach(function(b){ b.classList.toggle('on', Number(b.getAttribute('data-w')) === S.w); });
+  document.querySelectorAll('[data-v]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v') === S.v); });
+  document.querySelectorAll('[data-r]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-r') === S.r); });
+}
+document.querySelectorAll('[data-w]').forEach(function(b){ b.addEventListener('click', function(){ S.w = Number(b.getAttribute('data-w')); render(); }); });
+document.querySelectorAll('[data-v]').forEach(function(b){ b.addEventListener('click', function(){ S.v = b.getAttribute('data-v'); render(); }); });
+document.querySelectorAll('[data-r]').forEach(function(b){ b.addEventListener('click', function(){ S.r = b.getAttribute('data-r'); render(); }); });
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SportHub - statistics (design reference for CLIENT-SESSION-41 and 65, drawn by CLIENT-SESSION-64)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.29.0/dist/tabler-icons.min.css">
+<style>
+  /* Tokens copied hex for hex from client/src/index.css (light theme only, owner decision 2026-11-28). */
+  :root {
+    --surface-0: #f7f7f4; --surface-1: #f1efe8; --surface-2: #ffffff;
+    --text-primary: #1a1a18; --text-secondary: #5f5e5a; --text-muted: #6e6d66;
+    --text-accent: #185fa5; --text-danger: #a32d2d; --text-success: #15803d;
+    --bg-accent: #e6f1fb; --bg-success: #e3f4e8; --bg-danger: #fbe9e9;
+    --border: rgba(44,44,42,0.12); --border-strong: rgba(44,44,42,0.24); --border-accent: #378add;
+    --accent-solid: #185fa5; --amber-50: #fbf1de; --amber-800: #7a4f06;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 20px 12px 80px; }
+  button { font-family: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--border-accent); outline-offset: 1px; }
+  .page { max-width: 1280px; margin: 0 auto; }
+  .note { font-size: 13px; color: var(--text-secondary); background: var(--surface-1); border: 0.5px solid var(--border);
+          border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; line-height: 1.5; }
+  .note b { color: var(--text-primary); font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 14px; }
+  .bar .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .bar .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-right: 2px; }
+  .chip-btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-secondary);
+              font-size: 12px; padding: 5px 10px; border-radius: 16px; }
+  .chip-btn.on { background: var(--bg-accent); border-color: var(--border-accent); color: var(--text-accent); font-weight: 500; }
+  h2.sec { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 30px 0 10px; }
+  /* The frame is a size container, so the phone/tablet/desktop switch works inside one page. */
+  .frame { margin: 0 auto; container-type: inline-size; max-width: 100%; }
+  .card { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card + .card { margin-top: 12px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .card-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .sub { font-size: 12px; color: var(--text-muted); }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pill { border: 0.5px solid var(--border-strong); background: var(--surface-2); font-size: 12px; padding: 5px 12px; border-radius: 16px; color: var(--text-secondary); }
+  .pill.on { background: var(--bg-accent); border-color: var(--border-accent); color: var(--text-accent); font-weight: 500; }
+  .hint { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-secondary);
+          background: var(--surface-1); border: 0.5px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; }
+  .hint i { font-size: 14px; margin-top: 1px; color: var(--text-muted); }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--bg-accent); color: var(--text-accent);
+            display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0;
+            border: 1.5px solid var(--surface-2); }
+  .avatar + .avatar { margin-left: -8px; }
+  .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .who .nm { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who .tag { font-size: 11px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 3px; }
+  .dash { color: var(--text-muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  /* totals: label + three numbers, fits a 375px frame as is */
+  .totals { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .totals th { font-size: 11px; font-weight: 500; color: var(--text-muted); text-align: right; padding: 0 0 6px 8px; }
+  .totals th:first-child, .totals td:first-child { text-align: left; padding-left: 0; }
+  .totals td { text-align: right; padding: 7px 0 7px 8px; border-top: 0.5px solid var(--border); }
+  .totals td:first-child { color: var(--text-secondary); }
+  /* shared stat list: a CARD per row on a phone, a TABLE from 640px of frame width */
+  .st-table { display: none; width: 100%; border-collapse: collapse; font-size: 13px; }
+  .st-table th { font-size: 11px; font-weight: 500; color: var(--text-muted); text-align: right; padding: 0 10px 8px; white-space: nowrap; }
+  .st-table th:first-child { text-align: left; padding-left: 0; }
+  .st-table td { text-align: right; padding: 9px 10px; border-top: 0.5px solid var(--border); }
+  .st-table td:first-child { text-align: left; padding-left: 0; }
+  .st-table tr.row { cursor: pointer; }
+  .st-table tr.row:hover td { background: var(--surface-0); }
+  .st-cards { display: flex; flex-direction: column; gap: 8px; }
+  .st-card { border: 0.5px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); width: 100%; text-align: left; }
+  .st-card .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .st-card .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px 10px; }
+  .st-card .kv div { display: flex; flex-direction: column; font-size: 13px; }
+  .st-card .kv span { font-size: 11px; color: var(--text-muted); }
+  @container (min-width: 640px) {
+    .st-table { display: table; }
+    .st-cards { display: none; }
+  }
+  .empty { text-align: center; font-size: 13px; color: var(--text-muted); padding: 22px 8px; }
+  .empty i { display: block; font-size: 24px; margin-bottom: 6px; }
+  .empty .act { margin-top: 10px; }
+  .btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; color: var(--text-primary); }
+  .btn.primary { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
+  /* history */
+  .game { border-top: 0.5px solid var(--border); padding: 10px 0; display: grid; gap: 4px; }
+  .game:first-child { border-top: none; padding-top: 0; }
+  .game .l1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .game .ttl { font-size: 13px; font-weight: 500; }
+  .game .dt { font-size: 11px; color: var(--text-muted); margin-left: auto; }
+  .tone { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; color: var(--text-primary); border: 0.5px solid var(--border-strong); display: inline-flex; gap: 4px; align-items: center; }
+  .tone.win { background: var(--bg-success); } .tone.loss { background: var(--bg-danger); } .tone.draw { background: var(--surface-1); }
+  .badge-rank { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--bg-accent); color: var(--text-accent); display: inline-flex; gap: 3px; align-items: center; }
+  .teams { font-size: 12px; color: var(--text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; } .teams .vs { color: var(--text-muted); font-size: 11px; }
+  .teams b { color: var(--text-primary); font-weight: 600; }
+  .more { display: block; margin: 10px auto 0; }
+  .place { display: flex; justify-content: space-between; font-size: 13px; padding: 7px 0; border-top: 0.5px solid var(--border); }
+  .place:first-of-type { border-top: none; }
+  /* member detail */
+  .back { border: none; background: none; color: var(--text-accent); font-size: 13px; padding: 0; margin-bottom: 10px; display: inline-flex; gap: 4px; align-items: center; }
+  .split { display: grid; gap: 12px; }
+  @container (min-width: 900px) { .split.two { grid-template-columns: 1fr 1fr; align-items: start; } .split > div:not(.card) { display: flex; flex-direction: column; gap: 12px; } .split .card + .card { margin-top: 0; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note">
+    <b>Design reference for CLIENT-SESSION-41 (My statistics) and CLIENT-SESSION-65 (the group's member list and detail).</b>
+    Drawn by CLIENT-SESSION-64 from the tokens of <code>client/src/index.css</code>, light theme only. The same stat list is used by the profile
+    (pairs or partners), the group's member list and the member detail; <b>below 640 px of width it is a card per row</b> (name on top, "label value" pairs below, nothing scrolls sideways), <b>from 640 px a table</b>.
+    A value that is <code>null</code> is an en dash. Labels are the catalog words the client already uses (Games, Won, Lost, Win rate, Win +/-, Pts for, Pts against, Pts +/-) plus <b>Sessions</b>.
+    Use the switches to see each state; the width switch resizes the frame, not the browser.
+  </div>
+
+  <div class="bar" role="group" aria-label="Preview controls">
+    <div class="grp"><span class="lbl">Width</span>
+      <button class="chip-btn" data-w="375">375</button><button class="chip-btn" data-w="768">768</button><button class="chip-btn on" data-w="1280">1280</button></div>
+    <div class="grp"><span class="lbl">State</span>
+      <button class="chip-btn on" data-s="filled">Filled</button>
+      <button class="chip-btn" data-s="none">No counted game yet</button>
+      <button class="chip-btn" data-s="lag">24-hour lag hint</button>
+      <button class="chip-btn" data-s="off">Statistics off</button>
+      <button class="chip-btn" data-s="dash">A stat with no value</button>
+      <button class="chip-btn" data-s="sessions">Sessions column</button></div>
+    <div class="grp"><span class="lbl">Sport</span>
+      <button class="chip-btn on" data-g="partners">Badminton (partners)</button>
+      <button class="chip-btn" data-g="pairs">Football (pairs)</button></div>
+  </div>
+
+  <h2 class="sec">1 · Profile, "My statistics" section</h2>
+  <div class="frame" id="f1"><div id="mine"></div></div>
+
+  <h2 class="sec">2 · Group, Statistics tab, Members segment (list)</h2>
+  <div class="frame" id="f2"><div id="members"></div></div>
+
+  <h2 class="sec">3 · Group, member detail (opened from the list)</h2>
+  <div class="frame" id="f3"><div id="detail"></div></div>
+</div>
+
+<script>
+var LABEL = { games:'Games', wins:'Won', losses:'Lost', winRate:'Win rate', winDiff:'Win +/-', scoreFor:'Pts for', scoreAgainst:'Pts against', scoreDiff:'Pts +/-', sessions:'Sessions' };
+var state = { s:'filled', g:'partners', w:1280 };
+
+function cols() { return state.s === 'sessions' ? ['games','wins','losses','winRate','scoreDiff','sessions'] : ['games','wins','losses','winRate','scoreDiff']; }
+function fmt(k, v) {
+  if (v === null || v === undefined) return '<span class="dash" aria-label="no value">–</span>';
+  if (k === 'winRate') return v + '%';
+  if (k === 'winDiff' || k === 'scoreDiff') return (v > 0 ? '+' : '') + v;
+  return String(v);
+}
+function vals(o) {
+  var out = {};
+  cols().forEach(function(k) { out[k] = (state.s === 'none') ? null : (o[k] === undefined ? null : o[k]); });
+  if (state.s === 'dash' && out.winRate !== null) out.winRate = null;
+  return out;
+}
+function av(t) { return '<span class="avatar" aria-hidden="true">' + t + '</span>'; }
+
+/* one shared list: rows = [{ who:html, tag:html, v:{} , attr:'' }] */
+function statList(rows, opts) {
+  var c = cols();
+  var head = '<tr><th scope="col">' + opts.first + '</th>' + c.map(function(k){ return '<th scope="col">' + LABEL[k] + '</th>'; }).join('') + '</tr>';
+  var table = '<table class="st-table"><thead>' + head + '</thead><tbody>' + rows.map(function(r) {
+    return '<tr class="row"' + (r.attr || '') + '><td>' + r.who + '</td>' + c.map(function(k){ return '<td class="num">' + fmt(k, r.v[k]) + '</td>'; }).join('') + '</tr>';
+  }).join('') + '</tbody></table>';
+  var cards = '<div class="st-cards">' + rows.map(function(r) {
+    var tag = opts.clickable ? 'button' : 'div';
+    return '<' + tag + ' class="st-card"' + (r.attr || '') + '><div class="top">' + r.who + (opts.clickable ? '<i class="ti ti-chevron-right" style="color:var(--text-muted)" aria-hidden="true"></i>' : '') + '</div><div class="kv">' +
+      c.map(function(k){ return '<div><span>' + LABEL[k] + '</span><b class="num" style="font-weight:500">' + fmt(k, r.v[k]) + '</b></div>'; }).join('') + '</div></' + tag + '>';
+  }).join('') + '</div>';
+  return table + cards;
+}
+
+function whoPair(a, b, tag) { return '<div class="who">' + av(a[0]) + av(b[0]) + '<div style="min-width:0"><div class="nm">' + a[1] + ' &amp; ' + b[1] + '</div><div class="tag"><i class="ti ti-users" aria-hidden="true"></i>' + tag + '</div></div></div>'; }
+function whoOne(a, tag) { return '<div class="who">' + av(a[0]) + '<div style="min-width:0"><div class="nm">' + a[1] + '</div>' + (tag ? '<div class="tag">' + tag + '</div>' : '') + '</div></div>'; }
+
+function emptyBlock(icon, text, action) {
+  return '<div class="empty"><i class="ti ' + icon + '" aria-hidden="true"></i>' + text + (action || '') + '</div>';
+}
+function lagHint(asOf) {
+  return '<div class="hint"><i class="ti ti-clock-hour-4" aria-hidden="true"></i><div>Numbers trail the end of a session by up to 24 hours, so a game played today may not be counted yet.' + (asOf ? ' <span class="sub">Updated ' + asOf + '.</span>' : '') + '</div></div>';
+}
+
+/* ---------- 1. My statistics ---------- */
+function renderMine() {
+  var el = document.getElementById('mine'), h = '';
+  var sportPills = '<div class="pills" role="group" aria-label="Sport"><button class="pill on" aria-pressed="true">Badminton</button><button class="pill" aria-pressed="false">Football</button></div>';
+  var head = '<div class="card-head"><h3 class="card-title">My statistics</h3><span class="sub">' + (state.s === 'none' ? '' : 'Updated 24 Nov, 05:31') + '</span></div>';
+  if (state.s === 'off') {
+    el.innerHTML = '<div class="card">' + head + sportPills + emptyBlock('ti-chart-bar-off', 'Statistics are not shown for this sport.<br><span class="sub">Your games are still listed below.</span>') + '</div>' + history();
+    return;
+  }
+  var hint = (state.s === 'lag' || state.s === 'filled' || state.s === 'none') ? lagHint(state.s === 'none' ? '' : '24 Nov, 05:31') : '';
+  if (state.s === 'none') {
+    el.innerHTML = '<div class="card">' + head + sportPills + hint + emptyBlock('ti-chart-line', 'No counted game yet.<br><span class="sub">Your numbers appear after your first game is counted.</span>') + totals() + '</div>' + history();
+    return;
+  }
+  var groupTitle = state.g === 'pairs' ? 'Pairs' : 'Partners';
+  var rows = state.g === 'pairs'
+    ? [ { who: whoPair(['BN','Bao'],['LT','Linh'],'Pair'), v: vals({games:5,wins:3,losses:2,winRate:60,scoreDiff:12,sessions:4}) },
+        { who: whoPair(['BN','Bao'],['MK','Minh'],'Pair'), v: vals({games:3,wins:1,losses:2,winRate:33.3,scoreDiff:-6,sessions:3}) } ]
+    : [ { who: whoOne(['LT','Linh'],'Partner'), v: vals({games:5,wins:3,losses:2,winRate:60,scoreDiff:12,sessions:4}) },
+        { who: whoOne(['MK','Minh'],'Partner'), v: vals({games:3,wins:1,losses:2,winRate:33.3,scoreDiff:-6,sessions:3}) } ];
+  h += '<div class="split two"><div><div class="card">' + head + sportPills + (state.s === 'lag' ? lagHint('24 Nov, 05:31') : hint) + totals() + '</div>' +
+       '<div class="card"><div class="card-head"><h3 class="card-title">Ranking games by place</h3></div>' +
+       '<div class="place"><span>Vietnam, Ha Noi</span><b class="num" style="font-weight:500">8 games</b></div><div class="place"><span>Vietnam</span><b class="num" style="font-weight:500">8 games</b></div></div></div>' +
+       '<div><div class="card"><div class="card-head"><h3 class="card-title">' + groupTitle + '</h3><span class="sub">2 of 2</span></div>' + statList(rows, { first: state.g === 'pairs' ? 'Pair' : 'Partner' }) + '</div>' + history() + '</div></div>';
+  el.innerHTML = h;
+}
+function totals() {
+  var c = cols(), a = { games:8, wins:4, losses:4, winRate:50, scoreDiff:6, sessions:6 }, r = { games:8, wins:4, losses:4, winRate:50, scoreDiff:6, sessions:6 }, n = { games:0, wins:0, losses:0, winRate:null, scoreDiff:0, sessions:0 };
+  function cell(o, k) { if (state.s === 'none') return fmt(k, null); if (state.s === 'dash' && k === 'winRate') return fmt(k, null); return fmt(k, o[k]); }
+  var dashNote = state.s === 'dash' ? '<div class="sub" style="margin-top:8px">A dash means the stat has no value yet (for example a win rate with no game that counts for it). It is never shown as 0.</div>' : '';
+  return '<table class="totals"><thead><tr><th scope="col"><span class="sr" style="position:absolute;left:-9999px">Stat</span></th><th scope="col">All</th><th scope="col">Ranking</th><th scope="col">Normal</th></tr></thead><tbody>' +
+    c.map(function(k){ return '<tr><td>' + LABEL[k] + '</td><td class="num">' + cell(a,k) + '</td><td class="num">' + cell(r,k) + '</td><td class="num">' + cell(n,k) + '</td></tr>'; }).join('') + '</tbody></table>' + dashNote;
+}
+function history() {
+  var games = [
+    { t:'Monday night', d:'20 Nov', rk:true, o:'win', teams:[['Bao, Linh','21 21'],['Minh, An','15 18']] },
+    { t:'Saturday doubles', d:'18 Nov', rk:false, o:'loss', teams:[['Bao, Minh','18'],['Linh, An','21']] },
+    { t:'Club night', d:'15 Nov', rk:true, o:'draw', teams:[['Bao','21'],['Khoa','21']] }
+  ];
+  var tone = { win:'<span class="tone win"><i class="ti ti-trophy" aria-hidden="true"></i>Won</span>', loss:'<span class="tone loss"><i class="ti ti-x" aria-hidden="true"></i>Lost</span>', draw:'<span class="tone draw"><i class="ti ti-equal" aria-hidden="true"></i>Draw</span>' };
+  var body = (state.s === 'none')
+    ? emptyBlock('ti-history', 'No game yet.')
+    : games.map(function(g) {
+        return '<div class="game"><div class="l1">' + tone[g.o] + '<span class="ttl">' + g.t + '</span>' + (g.rk ? '<span class="badge-rank"><i class="ti ti-medal" aria-hidden="true"></i>Ranking</span>' : '') + '<span class="dt">' + g.d + '</span></div>' +
+          '<div class="teams">' + g.teams.map(function(t){ return '<span>' + t[0] + ' <b>' + t[1] + '</b></span>'; }).join('<span class="vs">vs</span>') + '</div></div>';
+      }).join('') + '<button class="btn more">Load more</button>';
+  return '<div class="card"><div class="card-head"><h3 class="card-title">My games</h3><span class="sub">Newest first</span></div>' + body + '</div>';
+}
+
+/* ---------- 2 and 3. Group members ---------- */
+function renderMembers() {
+  var el = document.getElementById('members');
+  var seg = '<div class="pills" role="tablist" aria-label="Statistics"><button class="pill on" role="tab" aria-selected="true">Members</button><button class="pill" role="tab" aria-selected="false">Leaderboard</button><button class="pill" role="tab" aria-selected="false">Seasons</button></div>';
+  var head = '<div class="card-head"><h3 class="card-title">Members</h3><span class="sub">' + (state.s === 'none' ? '' : 'Updated 24 Nov, 05:31') + '</span></div>';
+  if (state.s === 'off') { el.innerHTML = '<div class="card">' + seg + head + emptyBlock('ti-chart-bar-off', 'Statistics are off for this sport.') + '</div>'; return; }
+  if (state.s === 'none') { el.innerHTML = '<div class="card">' + seg + head + lagHint('') + emptyBlock('ti-users', 'No member has a counted game yet.') + '</div>'; return; }
+  var rows = [
+    { who: whoOne(['BN','Bao Nguyen'],''), v: vals({games:8,wins:4,losses:4,winRate:50,scoreDiff:6,sessions:6}), attr:' data-open="1"' },
+    { who: whoOne(['LT','Linh Tran'],''), v: vals({games:7,wins:5,losses:2,winRate:71.4,scoreDiff:21,sessions:5}) },
+    { who: whoOne(['MK','Minh Khoa'],''), v: vals({games:6,wins:2,losses:4,winRate:33.3,scoreDiff:-14,sessions:5}) },
+    { who: whoOne(['AN','An Pham'],'<span class="dash">Joined this week</span>'), v: vals({games:1,wins:0,losses:1,winRate:0,scoreDiff:-3,sessions:1}) }
+  ];
+  el.innerHTML = '<div class="card">' + seg + head + lagHint('24 Nov, 05:31') + statList(rows, { first:'Member', clickable:true }) + '<div class="sub" style="margin-top:10px">Most games first. A member who left or deactivated is not listed.</div></div>';
+}
+function renderDetail() {
+  var el = document.getElementById('detail');
+  if (state.s === 'off' || state.s === 'none' && false) { el.innerHTML = ''; return; }
+  var rows = state.g === 'pairs'
+    ? [ { who: whoPair(['BN','Bao'],['LT','Linh'],'Pair'), v: vals({games:5,wins:3,losses:2,winRate:60,scoreDiff:12,sessions:4}) } ]
+    : [ { who: whoOne(['LT','Linh Tran'],'Partner'), v: vals({games:5,wins:3,losses:2,winRate:60,scoreDiff:12,sessions:4}) },
+        { who: whoOne(['MK','Minh Khoa'],'Partner'), v: vals({games:3,wins:1,losses:2,winRate:33.3,scoreDiff:-6,sessions:3}) } ];
+  var t = vals({games:8,wins:4,losses:4,winRate:50,scoreDiff:6,sessions:6});
+  var tot = '<table class="totals"><tbody>' + cols().map(function(k){ return '<tr><td>' + LABEL[k] + '</td><td class="num">' + fmt(k, t[k]) + '</td></tr>'; }).join('') + '</tbody></table>';
+  var body = state.s === 'none' ? emptyBlock('ti-chart-line', 'This member has no counted game yet.') : '<div class="split two"><div class="card">' + '<div class="card-head"><h3 class="card-title">Totals</h3></div>' + tot + '</div><div class="card"><div class="card-head"><h3 class="card-title">' + (state.g === 'pairs' ? 'Pairs' : 'Partners') + '</h3></div>' + statList(rows, { first: state.g === 'pairs' ? 'Pair' : 'Partner' }) + '</div></div>';
+  el.innerHTML = '<button class="back"><i class="ti ti-arrow-left" aria-hidden="true"></i>Members</button><div class="card" style="margin-bottom:12px"><div class="who">' + av('BN') + '<div><div class="nm" style="font-size:15px;font-weight:600">Bao Nguyen</div><div class="sub">Updated 24 Nov, 05:31</div></div></div></div>' + body;
+}
+
+function render() { renderMine(); renderMembers(); renderDetail(); document.querySelectorAll('.frame').forEach(function(f){ f.style.width = state.w + 'px'; }); }
+document.querySelectorAll('[data-w]').forEach(function(b){ b.addEventListener('click', function(){ state.w = +b.dataset.w; mark('data-w', b); render(); }); });
+document.querySelectorAll('[data-s]').forEach(function(b){ b.addEventListener('click', function(){ state.s = b.dataset.s; mark('data-s', b); render(); }); });
+document.querySelectorAll('[data-g]').forEach(function(b){ b.addEventListener('click', function(){ state.g = b.dataset.g; mark('data-g', b); render(); }); });
+function mark(attr, b) { document.querySelectorAll('[' + attr + ']').forEach(function(x){ x.classList.toggle('on', x === b); }); }
+render();
+</script>
+</body>
+</html>
