@@ -112,18 +112,21 @@ describe('ProposeRankedAction', () => {
       await userEvent.setup().click(trophy()!);
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByText('Propose as a ranked game')).toBeInTheDocument();
-      expect(within(dialog).getAllByTestId('propose-player').map((p) => p.textContent)).toEqual([
-        'Alice',
-        'Bob',
-        'Carol',
-        'Dan',
-      ]);
+      expect(
+        within(dialog)
+          .getAllByTestId('propose-player')
+          .map((p) => p.textContent),
+      ).toEqual(['Alice', 'Bob', 'Carol', 'Dan']);
       expect(within(dialog).queryByRole('combobox')).toBeNull();
       expect(scoreInputs().map((input) => (input as HTMLInputElement).value)).toEqual(['21', '15']);
     });
 
     it('posts the players and the edited score, closes, and replaces the cached record', async () => {
-      const proposed: SessionRecord = { ...normalGame(), status: 'PROPOSED', ranking: { requestedBy: 'b', confirmedBy: ['b'] } };
+      const proposed: SessionRecord = {
+        ...normalGame(),
+        status: 'PROPOSED',
+        ranking: { requestedBy: 'b', confirmedBy: ['b'] },
+      };
       post.mockResolvedValue({ data: { data: proposed } });
       const { queryClient } = renderAction();
       const user = userEvent.setup();
@@ -143,7 +146,20 @@ describe('ProposeRankedAction', () => {
         },
       });
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(queryClient.getQueryData<SessionRecord[]>(['session', 'records', 7])?.[0].status).toBe('PROPOSED');
+      expect(queryClient.getQueryData<SessionRecord[]>(['session', 'records', 7])?.[0].status).toBe(
+        'PROPOSED',
+      );
+    });
+
+    it('refuses equal scores in a sport that allows no draws, with its own message, without calling the server', async () => {
+      renderAction({ record: normalGame(['a', 'b'], ['c', 'd'], [21, 21]) });
+      const user = userEvent.setup();
+      await user.click(trophy()!);
+      await user.click(screen.getByRole('button', { name: 'Propose' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "The scores can't be equal: this sport has no draws.",
+      );
+      expect(post).not.toHaveBeenCalled();
     });
 
     it('refuses a game with no score without calling the server', async () => {
@@ -156,10 +172,22 @@ describe('ProposeRankedAction', () => {
     });
 
     it.each([
-      ['SESSION_RECORD_RANKING_PLAYERS_CHANGED', 'The players of this game changed. Reload it and propose again.'],
-      ['SESSION_RECORD_RANKING_ALREADY_REQUESTED', 'This game is already a ranked game or waiting to become one.'],
-      ['SESSION_RECORD_RANKING_NOT_RANKABLE', "This game can't be a ranked game: both sides need the same number of players and a score with a winner."],
-      ['SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER', 'Only a player named in this game can propose it as a ranked game.'],
+      [
+        'SESSION_RECORD_RANKING_PLAYERS_CHANGED',
+        'The players of this game changed. Reload it and propose again.',
+      ],
+      [
+        'SESSION_RECORD_RANKING_ALREADY_REQUESTED',
+        'This game is already a ranked game or waiting to become one.',
+      ],
+      [
+        'SESSION_RECORD_RANKING_NOT_RANKABLE',
+        "This game can't be a ranked game: both sides need the same number of players and a score with a winner.",
+      ],
+      [
+        'SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER',
+        'Only a player named in this game can propose it as a ranked game.',
+      ],
     ])('shows the localized text of %s and keeps the dialog open', async (code, text) => {
       post.mockRejectedValue(reject(code));
       renderAction();

@@ -1,4 +1,4 @@
-import { IconCheck, IconClock, IconInfoCircle, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCheck, IconInfoCircle, IconX } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { cn } from '@/shared/lib/utils';
@@ -7,7 +7,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { useVerifyRecord } from '../hooks/useRankingActions';
 import { readTeams } from '../recordData';
 import type { RecordSchema } from '../recordSchema';
-import { canConfirmGame, namedPlayers, RANKING_DECLINE_AVAILABLE } from '../rankedGame';
+import {
+  canConfirmGame,
+  isUnscoredRankedGame,
+  namedPlayers,
+  RANKING_DECLINE_AVAILABLE,
+} from '../rankedGame';
 import type { PlayerNames } from '../resultDisplay';
 import type { SessionRecord } from '../resultTypes';
 import { ConfirmRankedDialog } from './ConfirmRankedDialog';
@@ -55,13 +60,29 @@ export function RankedRowActions({
   const waitingNames = players.filter((id) => !confirmed.has(id)).map(nameOf);
   const read = readTeams(record.data, schema);
   const sides: [string[], string[]] =
-    read === null ? [[], []] : [read.teams[0].players.map(nameOf), read.teams[1].players.map(nameOf)];
+    read === null
+      ? [[], []]
+      : [read.teams[0].players.map(nameOf), read.teams[1].players.map(nameOf)];
   const proposer = record.ranking?.requestedBy;
-  const proposerName = proposer === null || proposer === undefined ? t('result.formerPlayer') : nameOf(proposer);
+  const proposerName =
+    proposer === null || proposer === undefined ? t('result.formerPlayer') : nameOf(proposer);
   const confirmable = canConfirmGame({ record, schema, currentUserId, canEdit });
 
-  const statusKey = record.status === 'VERIFIED' ? 'verified' : record.status === 'PREPARED' ? 'prepared' : 'proposed';
-  const details = { name: proposerName, done: confirmedNames.length, total: players.length };
+  // What a ranked game needs to be counted (CLIENT-SESSION-54): every named player confirmed it, and it has a score.
+  const allConfirmed = players.length > 0 && confirmedNames.length === players.length;
+  const hasScore = !isUnscoredRankedGame(record, schema);
+  const counts = allConfirmed && hasScore;
+  const conditions = [
+    {
+      key: 'confirmed',
+      met: allConfirmed,
+      label: t('result.ranking.details.allConfirmed', {
+        done: confirmedNames.length,
+        total: players.length,
+      }),
+    },
+    { key: 'score', met: hasScore, label: t('result.ranking.details.hasScore') },
+  ];
 
   const openDialog = () => {
     verify.reset();
@@ -98,9 +119,14 @@ export function RankedRowActions({
             type="button"
             aria-label={t('result.ranking.detailsButton')}
             title={t('result.ranking.detailsButton')}
-            className={cn(ICON_BUTTON, 'text-text-secondary')}
+            data-warning={!counts}
+            className={cn(ICON_BUTTON, counts ? 'text-text-secondary' : 'text-amber-800')}
           >
-            <IconInfoCircle className="size-3.5" aria-hidden="true" />
+            {counts ? (
+              <IconInfoCircle className="size-3.5" aria-hidden="true" />
+            ) : (
+              <IconAlertTriangle className="size-3.5" aria-hidden="true" />
+            )}
           </button>
         </PopoverTrigger>
         <PopoverContent
@@ -109,19 +135,41 @@ export function RankedRowActions({
           className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border-hairline border-border bg-surface-2 p-3 text-2xs shadow-lg"
           data-testid="ranked-details"
         >
-          <h4 className="mb-1 flex items-center gap-1.5 text-2sm font-semibold text-text-primary">
-            {record.status === 'VERIFIED' ? (
-              <IconCheck className="size-3.5 text-text-success" aria-hidden="true" />
-            ) : (
-              <IconClock className="size-3.5 text-amber-800" aria-hidden="true" />
-            )}
-            {t(`result.ranking.${statusKey}.title`)}
+          <h4 className="mb-1.5 flex items-center gap-1.5 text-2sm font-semibold text-text-primary">
+            {t('result.ranking.details.title')}
           </h4>
-          <p className="text-text-secondary">{t(`result.ranking.${statusKey}.why`, details)}</p>
-          <ul className="mt-2 flex flex-col gap-1.5">
+          {/* What a ranked game needs to be counted: a green check when met, a warning when not. */}
+          <ul className="flex flex-col gap-1" data-testid="ranked-conditions">
+            {conditions.map((condition) => (
+              <li
+                key={condition.key}
+                data-met={condition.met}
+                className="flex items-center gap-1.5 text-text-secondary"
+              >
+                {condition.met ? (
+                  <IconCheck className="size-3.5 shrink-0 text-text-success" aria-hidden="true" />
+                ) : (
+                  <IconAlertTriangle
+                    className="size-3.5 shrink-0 text-amber-800"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{condition.label}</span>
+              </li>
+            ))}
+          </ul>
+          <ul
+            className="mt-2 flex flex-col gap-1.5 border-t-hairline border-border pt-2"
+            data-testid="ranked-players"
+          >
             {players.map((id) => (
               <li key={id} className="flex items-center gap-2">
-                <span className={cn('truncate', id === currentUserId && 'font-semibold text-text-accent')}>
+                <span
+                  className={cn(
+                    'truncate',
+                    id === currentUserId && 'font-semibold text-text-accent',
+                  )}
+                >
                   {nameOf(id)}
                 </span>
                 <span
@@ -130,7 +178,9 @@ export function RankedRowActions({
                     confirmed.has(id) ? 'text-text-success' : 'text-amber-800',
                   )}
                 >
-                  {confirmed.has(id) ? t('result.ranking.confirmedLabel') : t('result.ranking.waitingLabel')}
+                  {confirmed.has(id)
+                    ? t('result.ranking.confirmedLabel')
+                    : t('result.ranking.waitingLabel')}
                 </span>
               </li>
             ))}
@@ -147,9 +197,16 @@ export function RankedRowActions({
         confirmedNames={confirmedNames}
         waitingNames={waitingNames}
         isSaving={verify.isPending}
-        errorMessage={verify.isError ? (getCodedErrorMessage(verify.error) ?? t('result.ranking.confirmError')) : null}
+        errorMessage={
+          verify.isError
+            ? (getCodedErrorMessage(verify.error) ?? t('result.ranking.confirmError'))
+            : null
+        }
         onConfirm={() =>
-          verify.mutate({ sessionId, recordId: record.id }, { onSuccess: () => setDialogOpen(false) })
+          verify.mutate(
+            { sessionId, recordId: record.id },
+            { onSuccess: () => setDialogOpen(false) },
+          )
         }
       />
     </span>

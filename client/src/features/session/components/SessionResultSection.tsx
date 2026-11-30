@@ -1,10 +1,10 @@
 import { IconPencil } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import type { RecordSchema } from '../recordSchema';
-import type { PlayerNames } from '../resultDisplay';
+import { withYouMark, type PlayerNames } from '../resultDisplay';
 import type { SessionRecord } from '../resultTypes';
 import { readTeams } from '../recordData';
 import { buildScoreboard } from '../scoreboard';
@@ -16,7 +16,7 @@ import { RecordGroups } from './RecordGroups';
 import { RankedRowActions } from './RankedRowActions';
 import { ProposeRankedAction } from './ProposeRankedAction';
 import { isRankedGame } from '../resultTypes';
-import { countsForScoreboard, isUnscoredRankedGame } from '../rankedGame';
+import { countsForScoreboard, isNeverCounted, isUnscoredRankedGame } from '../rankedGame';
 import { SessionFormSection } from './SessionFormSection';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
@@ -70,6 +70,12 @@ export function SessionResultSection({
   onUpdate,
 }: SessionResultSectionProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
+  // The caller's name is marked "(you)" in the lists and the ranked-game dialogs; the scoreboard keeps the plain names (it highlights the caller itself).
+  const youMark = t('detail.qualifier.you');
+  const youNames = useMemo(
+    () => withYouMark(names, currentUserId, youMark),
+    [names, currentUserId, youMark],
+  );
   const [open, setOpen] = useState(false);
   const [mineOnly, setMineOnly] = useState(false);
   /** The scoreboard is open until the user folds it; the state lives here so it survives opening and closing the section. */
@@ -116,7 +122,7 @@ export function SessionResultSection({
         sessionId={sessionId}
         record={record}
         schema={schema}
-        names={names}
+        names={youNames}
         locale={locale}
         currentUserId={currentUserId}
         canEdit={canEdit}
@@ -128,7 +134,7 @@ export function SessionResultSection({
         sessionId={sessionId}
         record={record}
         schema={schema}
-        names={names}
+        names={youNames}
         currentUserId={currentUserId}
         canEdit={canEdit}
         copy={copyButton(record)}
@@ -143,11 +149,13 @@ export function SessionResultSection({
           key={record.id}
           schema={schema}
           data={record.data}
-          names={names}
+          names={youNames}
           locale={locale}
           text={{ formerPlayer: t('result.formerPlayer') }}
           actionSlots={rankingEnabled ? 3 : 1}
           neutral={isUnscoredRankedGame(record, schema)}
+          deleted={isNeverCounted(record, schema, windowClosed)}
+          title={t('result.ranking.notCounted')}
           action={rowAction(record)}
         />
       ))}

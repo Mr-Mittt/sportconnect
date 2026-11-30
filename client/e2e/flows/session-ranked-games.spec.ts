@@ -49,7 +49,10 @@ test('Ranked games — groups, confirm a prepared game, propose a normal one (CL
     await expect(dialog).toHaveCount(0);
     await expect(detail.getByRole('button', { name: 'Confirm this ranked game' })).toHaveCount(0);
     await detail.getByRole('button', { name: 'Game details' }).click();
-    await expect(page.getByTestId('ranked-details').getByText('Confirmed by all 2 players. It counts for the leaderboards.')).toBeVisible();
+    const conditions = page.getByTestId('ranked-details').getByTestId('ranked-conditions');
+    await expect(conditions.getByText('All players confirmed (2/2)')).toBeVisible();
+    await expect(conditions.locator('li[data-met="true"]')).toHaveCount(2);
+    await expect(page.getByTestId('ranked-details-warning')).toHaveCount(0);
     await page.keyboard.press('Escape');
   });
 

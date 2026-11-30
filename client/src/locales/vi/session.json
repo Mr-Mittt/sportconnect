@@ -563,10 +563,9 @@
       "rejectedHeading": "Chưa lưu",
       "newGames": "Trận mới",
       "rankedCheckbox": "Đề xuất trận xếp hạng (chờ người chơi xác nhận)",
-      "rankedChip": {
-        "prepared": "Trận xếp hạng · {{done}}/{{total}} đã xác nhận",
-        "proposed": "Trận xếp hạng · {{done}}/{{total}} đã xác nhận",
-        "verified": "Trận xếp hạng · tất cả đã xác nhận"
+      "rankedMissing": {
+        "confirmed": "Tất cả người chơi đã xác nhận ({{done}}/{{total}})",
+        "scored": "Có tỷ số"
       },
       "rankedPlayersOnly": "Chỉ những người chơi trong trận xếp hạng mới đổi hoặc xóa được trận đó.",
       "rankedReset": "Lưu thay đổi sẽ nhờ cả {{total}} người chơi xác nhận lại trận này.",
@@ -591,6 +590,7 @@
       "PLAYER_BOTH_TEAMS": "Một người chơi không thể ở cả hai bên.",
       "SCORE_MISSING": "Hãy nhập điểm.",
       "SCORE_RULE": "Điểm này không hợp lệ.",
+      "SCORES_EQUAL": "Tỷ số không được bằng nhau: môn này không có hòa.",
       "UNREADABLE": "Không đọc được kết quả này.",
       "PLAYERS_MIN_one": "Hãy chọn người chơi.",
       "PLAYERS_MIN_other": "Hãy chọn ít nhất {{count}} người chơi."
@@ -599,6 +599,7 @@
       "confirmButton": "Xác nhận trận xếp hạng",
       "declineButton": "Từ chối trận xếp hạng",
       "detailsButton": "Chi tiết trận đấu",
+      "notCounted": "Không được tính: đã quá 24 giờ để xác nhận trận này.",
       "proposeButton": "Đề xuất thành trận xếp hạng",
       "sizesDiffer": "Không thể là trận xếp hạng: hai bên không có cùng số người chơi",
       "propose": {
@@ -615,18 +616,6 @@
       "confirmedLabel": "Đã xác nhận",
       "waitingLabel": "Đang chờ",
       "confirmError": "Không thể xác nhận. Chỉ người chơi trong trận này mới xác nhận được.",
-      "prepared": {
-        "title": "Trận xếp hạng đã chuẩn bị",
-        "why": "{{name}} đã chuẩn bị trận này. {{done}}/{{total}} người chơi đã xác nhận. Trận chưa được tính cho đến khi cả {{total}} người xác nhận."
-      },
-      "proposed": {
-        "title": "Đang chờ xác nhận",
-        "why": "{{name}} đã đề xuất trận này. {{done}}/{{total}} người chơi đã xác nhận. Cho đến khi cả {{total}} người xác nhận, trận được tính là trận thường."
-      },
-      "verified": {
-        "title": "Trận xếp hạng",
-        "why": "Cả {{total}} người chơi đã xác nhận. Trận được tính vào bảng xếp hạng."
-      },
       "dialog": {
         "summary": "{{name}} đề xuất một trận xếp hạng",
         "versus": "đấu với",
@@ -636,6 +625,11 @@
         "letsGo": "Chơi thôi",
         "saving": "Đang lưu…",
         "decline": "Lần sau nhé"
+      },
+      "details": {
+        "title": "Trận xếp hạng",
+        "allConfirmed": "Tất cả người chơi đã xác nhận ({{done}}/{{total}})",
+        "hasScore": "Đã có tỷ số"
       }
     },
     "groups": {

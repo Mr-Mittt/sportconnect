@@ -81,6 +81,10 @@ interface RecordCardProps {
   actionSlots?: ActionSlots;
   /** CLIENT-SESSION-54: both sides in grey (a ranked game with no score yet: nobody has won). */
   neutral?: boolean;
+  /** CLIENT-SESSION-54: drawn like a deleted row (grey, struck through): a ranked game that will never be counted. */
+  deleted?: boolean;
+  /** Hover text, for the deleted look (why it is struck through). */
+  title?: string;
 }
 
 /**
@@ -103,6 +107,8 @@ export function RecordCard({
   action,
   actionSlots = 1,
   neutral = false,
+  deleted = false,
+  title: rowTitle,
 }: RecordCardProps) {
   const read = readTeams(data, schema);
   if (read === null) return null;
@@ -124,7 +130,7 @@ export function RecordCard({
         data-team={neutral ? 'neutral' : index === 0 ? 'winner' : 'loser'}
         className={cn(
           'flex min-w-0 items-baseline font-medium',
-          neutral ? 'text-text-secondary' : tone.label,
+          deleted ? 'text-text-muted' : neutral ? 'text-text-secondary' : tone.label,
         )}
       >
         {shown.map((name, position) => (
@@ -143,7 +149,10 @@ export function RecordCard({
     return (
       <span
         title={cell.title ?? undefined}
-        className="shrink-0 font-semibold whitespace-pre text-text-primary"
+        className={cn(
+          'shrink-0 font-semibold whitespace-pre',
+          deleted ? 'text-text-muted' : 'text-text-primary',
+        )}
       >
         {cell.text}
       </span>
@@ -153,10 +162,13 @@ export function RecordCard({
   return (
     <li
       className={cn(
+        deleted && 'bg-surface-1 text-text-muted line-through',
         'grid items-center gap-1.5 rounded-lg border-hairline border-border bg-surface-2 px-1.5 py-1.5 text-2xs',
         action === undefined ? COLUMNS : COLUMNS_WITH_ACTION[actionSlots],
       )}
       data-testid="record-card"
+      data-deleted={deleted || undefined}
+      title={deleted ? rowTitle : undefined}
     >
       <span className="flex min-w-0 items-baseline justify-end gap-1.5" data-side="left">
         {team(order[0])}

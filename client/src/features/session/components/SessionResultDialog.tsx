@@ -14,7 +14,7 @@ import {
   emptyRecordData,
   playersOf,
   readTeams,
-  validateRecord,
+  validateForSave,
   winnerFirst,
   type RecordProblem,
 } from '../recordData';
@@ -23,7 +23,7 @@ import type { PlayerNames } from '../resultDisplay';
 import type { SessionRecord } from '../resultTypes';
 import { problemField } from '../recordFields';
 import { buildScoreboard } from '../scoreboard';
-import { teamDisplayOrder, TONE_CLASSES } from '../resultDisplay';
+import { teamDisplayOrder, TONE_CLASSES, withYouMark } from '../resultDisplay';
 import { showableRecords } from '../showableRecords';
 import { ProposeRankedAction } from './ProposeRankedAction';
 import { RecordEditorCells } from './RecordEditor';
@@ -89,7 +89,8 @@ export function SessionResultDialog(props: SessionResultDialogProps) {
         fixedHeightVh={72}
         insetTop={DETAIL_TITLE_BAR}
         insetBottom={DETAIL_COMPOSER}
-        className="max-w-[35rem]"
+        // 3px narrower on each side than the session detail underneath (owner, 2026-11-30): 6px off the width at every size
+        className="w-[calc(100%-2rem-6px)] max-w-[calc(35rem-6px)]"
         aria-describedby={undefined}
       >
         <DialogTitle className="shrink-0 border-b-hairline border-border px-4 py-2">
@@ -130,7 +131,7 @@ function isPreparedRow(row: DraftRow): boolean {
 /** One row's problems, from its current data (the placeholder, a deleted row and an untouched saved row have none). */
 function rowProblems(row: DraftRow, schema: RecordSchema, options: DraftOptions): RecordProblem[] {
   if (row.deleted || isPlaceholder(row, options) || rowStatus(row) === 'unchanged') return [];
-  return validateRecord(schema, row.current);
+  return validateForSave(schema, row.current);
 }
 
 function ResultDialogBody({
@@ -151,6 +152,12 @@ function ResultDialogBody({
   onRequestClose,
 }: ResultDialogBodyProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
+  // The caller's name is marked "(you)" in the player dropdowns and the rows; the scoreboard keeps the plain names.
+  const youMark = t('detail.qualifier.you');
+  const youNames = useMemo(
+    () => withYouMark(names, currentUserId, youMark),
+    [names, currentUserId, youMark],
+  );
   const { t: tErrors } = useTranslation('errors');
   const mutation = useApplyRecordChanges();
 
@@ -229,6 +236,22 @@ function ResultDialogBody({
     row.id !== null &&
     row.isRanked &&
     !(currentUserId !== undefined && namedIds(row).includes(currentUserId));
+  // CLIENT-SESSION-54: what a saved ranked game still lacks to be counted: every named player's confirmation, and a score. Only what is
+  // missing is shown ("All players confirmed (1/4) - Scored"); a game that lacks nothing shows nothing.
+  const missingConditions = (row: DraftRow): string[] => {
+    const read = readTeams(row.current, schema);
+    const total = namedIds(row).length;
+    const missing: string[] = [];
+    if (total === 0 || row.confirmedBy.length < total) {
+      missing.push(
+        t('result.dialog.rankedMissing.confirmed', { done: row.confirmedBy.length, total }),
+      );
+    }
+    if (read === null || read.teams.every((team) => team.scores.every((score) => score === null))) {
+      missing.push(t('result.dialog.rankedMissing.scored'));
+    }
+    return missing;
+  };
   // A ranked game never has sides of different size (SESSION_RECORD_RANKING_NOT_RANKABLE): say so before Save.
   const unequalSides = (row: DraftRow) => {
     if (
@@ -316,7 +339,7 @@ function ResultDialogBody({
             deleted={status === 'deleted'}
             disabled={lockedForCaller(row)}
             playerIds={playerIds}
-            names={names}
+            names={youNames}
             locale={locale}
             problems={shown}
             onChange={(data, fields) => {
@@ -354,12 +377,11 @@ function ResultDialogBody({
           <tr data-row-ranked>
             <td />
             <td colSpan={5} className="pb-1 text-center text-2xs text-text-secondary">
-              <span data-testid="ranked-chip" className="font-medium text-text-primary">
-                {t('result.dialog.rankedChip.' + (row.status ?? 'proposed').toLowerCase(), {
-                  done: row.confirmedBy.length,
-                  total: namedIds(row).length,
-                })}
-              </span>
+              {missingConditions(row).length > 0 && (
+                <span data-testid="ranked-missing" className="font-medium text-amber-800">
+                  {missingConditions(row).join(' - ')}
+                </span>
+              )}
               {lockedForCaller(row) && (
                 <p data-testid="ranked-locked">{t('result.dialog.rankedPlayersOnly')}</p>
               )}
@@ -385,7 +407,7 @@ function ResultDialogBody({
                   sessionId={sessionId}
                   record={initial.find((record) => record.id === row.id) as SessionRecord}
                   schema={schema}
-                  names={names}
+                  names={youNames}
                   locale={locale}
                   currentUserId={currentUserId}
                   canEdit

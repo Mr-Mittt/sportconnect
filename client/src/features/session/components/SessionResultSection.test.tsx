@@ -375,6 +375,63 @@ describe('SessionResultSection', () => {
       expect(sidesOf(3)).toEqual(['winner', 'loser']);
     });
 
+    it('marks the caller "(you)" on the rows and leaves the other players and the scoreboard plain', async () => {
+      renderSection({ records: [game(1, ['a'], ['b'])], currentUserId: 'a' });
+      expect(screen.getByTestId('record-card')).toHaveTextContent('Alice Nguyen (you)');
+      expect(screen.getByTestId('record-card')).toHaveTextContent('Bob Tran');
+      expect(screen.getByTestId('record-card')).not.toHaveTextContent('Bob Tran (you)');
+      cleanup();
+      renderSection({ records: [game(1, ['a'], ['b'])] });
+      expect(screen.getByTestId('record-card')).not.toHaveTextContent('(you)');
+    });
+
+    describe('a ranked game that will never be counted is drawn as deleted (CLIENT-SESSION-54)', () => {
+      const deleted = () =>
+        screen.getAllByTestId('record-card').map((card) => card.getAttribute('data-deleted'));
+
+      it('after the 24 hours: a PREPARED game, and a VERIFIED game with no score; not a PROPOSED, a scored VERIFIED or a normal game', async () => {
+        renderSection({
+          windowClosed: true,
+          canEdit: false,
+          records: [
+            ranked(game(1, ['a'], ['b']), 'PREPARED'),
+            ranked(game(2, ['a'], ['c'], [null, null]), 'VERIFIED'),
+            ranked(game(3, ['a'], ['d']), 'VERIFIED'),
+            { ...game(4, ['b'], ['c']), status: 'PROPOSED', isRanked: false },
+            game(5, ['b'], ['d']),
+          ],
+        });
+        await open(); // collapsed shows only the 3 latest of the ranked group
+        // ranked group first (ids 1, 2, 3, 4), then the normal one (5)
+        expect(deleted()).toEqual(['true', 'true', null, null, null]);
+      });
+
+      it('with the window still open nothing is drawn as deleted: the game can still be confirmed', () => {
+        renderSection({
+          windowClosed: false,
+          records: [
+            ranked(game(1, ['a'], ['b']), 'PREPARED'),
+            ranked(game(2, ['a'], ['c'], [null, null]), 'VERIFIED'),
+          ],
+        });
+        expect(deleted()).toEqual([null, null]);
+      });
+
+      it('the row is struck through, grey, and says why on hover', () => {
+        renderSection({
+          windowClosed: true,
+          canEdit: false,
+          records: [ranked(game(1, ['a'], ['b']), 'PREPARED')],
+        });
+        const card = screen.getByTestId('record-card');
+        expect(card).toHaveClass('line-through');
+        expect(card).toHaveAttribute(
+          'title',
+          'Not counted: the 24 hours to confirm this game have passed.',
+        );
+      });
+    });
+
     it('counts every game in the heading, ranked or not', () => {
       renderSection({ records: [...rankedFive, ...normalFour] });
       expect(screen.getByRole('button', { name: /Results \(9\)/ })).toBeInTheDocument();

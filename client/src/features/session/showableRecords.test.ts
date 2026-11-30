@@ -41,4 +41,8 @@ describe('showableRecords', () => {
   it('still skips a record that fails the schema', () => {
     expect(showableRecords(schema, [record(1, 0, 0)])).toEqual([]);
   });
+
+  it('still shows a stored game with equal scores in a sport that allows no draws (CLIENT-SESSION-54: only saving it is refused)', () => {
+    expect(showableRecords(schema, [record(1, 21, 21)]).map((r) => r.id)).toEqual([1]);
+  });
 });

@@ -46,14 +46,7 @@ export interface RecordUiConfig {
 }
 
 export type ScoreboardColumn =
-  | 'games'
-  | 'wins'
-  | 'losses'
-  | 'winRate'
-  | 'winDiff'
-  | 'scoreFor'
-  | 'scoreAgainst'
-  | 'scoreDiff';
+  'games' | 'wins' | 'losses' | 'winRate' | 'winDiff' | 'scoreFor' | 'scoreAgainst' | 'scoreDiff';
 export type ScoreboardSortKey = ScoreboardColumn | 'name';
 
 export interface ScoreboardSort {
@@ -82,6 +75,13 @@ export interface RecordSchema {
   slots: ScoreSlot[];
   ui: RecordUiConfig;
   scoreboard: ScoreboardConfig;
+  /**
+   * `record.data.allowDraws` (exactly `true`, default `false`, as the server reads it): the sport's games can end in a draw. Without it a game with
+   * equal scores in the ranking slot is not countable, so the client refuses to save one (`validateForSave`).
+   */
+  allowDraws: boolean;
+  /** `record.ranking.scoreSlot` (default 0, as the server reads it): the score slot that decides the winner. */
+  rankingSlot: number;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -109,27 +109,39 @@ export function parseScoreRule(raw: unknown): ScoreRule {
 
 /** True when an integer score satisfies every comparison of the rule. */
 export function scoreSatisfies(rule: ScoreRule, score: number): boolean {
-  return Number.isInteger(score) && rule.every(({ op, value }) => {
-    if (op === '>') return score > value;
-    if (op === '>=') return score >= value;
-    if (op === '<') return score < value;
-    return score <= value;
-  });
+  return (
+    Number.isInteger(score) &&
+    rule.every(({ op, value }) => {
+      if (op === '>') return score > value;
+      if (op === '>=') return score >= value;
+      if (op === '<') return score < value;
+      return score <= value;
+    })
+  );
 }
 
 const STYLES = catalog.COMPETITIVE.styles as Record<
   string,
-  { config: { winnerAlign: { enum: string[]; default: string }; winnerTone: { default: string }; loserTone: { default: string } } }
+  {
+    config: {
+      winnerAlign: { enum: string[]; default: string };
+      winnerTone: { default: string };
+      loserTone: { default: string };
+    };
+  }
 >;
 const TONES = catalog.tones as Tone[];
 
 function parseUi(raw: unknown): RecordUiConfig {
   const ui = isObject(raw) ? raw : {};
-  const requested = typeof ui.id === 'string' && ui.id in STYLES ? ui.id : catalog.COMPETITIVE.defaultStyle;
+  const requested =
+    typeof ui.id === 'string' && ui.id in STYLES ? ui.id : catalog.COMPETITIVE.defaultStyle;
   const style = STYLES[requested].config;
   const config = isObject(ui.config) ? ui.config : {};
   const tone = (value: unknown, fallback: string): Tone =>
-    typeof value === 'string' && (TONES as string[]).includes(value) ? (value as Tone) : (fallback as Tone);
+    typeof value === 'string' && (TONES as string[]).includes(value)
+      ? (value as Tone)
+      : (fallback as Tone);
   return {
     id: requested as RecordStyleId,
     winnerAlign:
@@ -143,8 +155,11 @@ function parseUi(raw: unknown): RecordUiConfig {
 
 const SCOREBOARD = catalog.COMPETITIVE.scoreboard;
 /** SESSION-82: stats of a player's history (like `sessions`): the catalog has them, but one session's scoreboard shows none of them. */
-const HISTORY_ONLY_COLUMNS: readonly string[] = (SCOREBOARD as { historyOnly?: string[] }).historyOnly ?? [];
-const SCOREBOARD_COLUMNS = (SCOREBOARD.columns as string[]).filter((column) => !HISTORY_ONLY_COLUMNS.includes(column)) as ScoreboardColumn[];
+const HISTORY_ONLY_COLUMNS: readonly string[] =
+  (SCOREBOARD as { historyOnly?: string[] }).historyOnly ?? [];
+const SCOREBOARD_COLUMNS = (SCOREBOARD.columns as string[]).filter(
+  (column) => !HISTORY_ONLY_COLUMNS.includes(column),
+) as ScoreboardColumn[];
 const SCOREBOARD_SORT_KEYS = SCOREBOARD.sortKeys as ScoreboardSortKey[];
 export const DEFAULT_SCOREBOARD_COLUMNS = SCOREBOARD.defaultColumns as ScoreboardColumn[];
 const DEFAULT_SCOREBOARD_SORT = SCOREBOARD.defaultSort as ScoreboardSort[];
@@ -158,7 +173,10 @@ function parseScoreboard(raw: unknown, slotCount: number): ScoreboardConfig {
   const columns: ScoreboardColumn[] = [];
   if (Array.isArray(block.columns)) {
     for (const column of block.columns) {
-      if (SCOREBOARD_COLUMNS.includes(column as ScoreboardColumn) && !columns.includes(column as ScoreboardColumn)) {
+      if (
+        SCOREBOARD_COLUMNS.includes(column as ScoreboardColumn) &&
+        !columns.includes(column as ScoreboardColumn)
+      ) {
         columns.push(column as ScoreboardColumn);
       }
     }
@@ -176,7 +194,8 @@ function parseScoreboard(raw: unknown, slotCount: number): ScoreboardConfig {
   const sort: ScoreboardSort[] = [];
   if (Array.isArray(block.sort)) {
     for (const entry of block.sort) {
-      if (!isObject(entry) || !SCOREBOARD_SORT_KEYS.includes(entry.by as ScoreboardSortKey)) continue;
+      if (!isObject(entry) || !SCOREBOARD_SORT_KEYS.includes(entry.by as ScoreboardSortKey))
+        continue;
       if (entry.dir !== 'ASC' && entry.dir !== 'DESC') continue;
       sort.push({ by: entry.by as ScoreboardSortKey, dir: entry.dir });
     }
@@ -219,10 +238,12 @@ function parseSlots(raw: unknown): ScoreSlot[] | null {
 export function parseRecordSchema(raw: unknown): RecordSchema | null {
   if (!isObject(raw) || raw.version !== SUPPORTED_SCHEMA_VERSION) return null;
   const record = raw.record;
-  if (!isObject(record) || !isObject(record.data) || record.data.type !== 'COMPETITIVE') return null;
+  if (!isObject(record) || !isObject(record.data) || record.data.type !== 'COMPETITIVE')
+    return null;
   const players = record.data.playersPerSide;
   if (!isObject(players) || !isInt(players.min) || !isInt(players.max)) return null;
-  if (players.min < 1 || players.max < players.min || players.max > MAX_PLAYERS_PER_SIDE) return null;
+  if (players.min < 1 || players.max < players.min || players.max > MAX_PLAYERS_PER_SIDE)
+    return null;
   const score = record.data.score;
   const slots = score === undefined ? [] : isObject(score) ? parseSlots(score.slot) : null;
   if (slots === null) return null;
@@ -235,7 +256,15 @@ export function parseRecordSchema(raw: unknown): RecordSchema | null {
     slots,
     ui: parseUi(record.UI),
     scoreboard: parseScoreboard(record.scoreboard, slots.length),
+    allowDraws: record.data.allowDraws === true,
+    rankingSlot: parseRankingSlot(record.ranking, slots.length),
   };
+}
+
+/** The server's `rankingSlot`: `record.ranking.scoreSlot` when it is a valid slot index, else 0. */
+function parseRankingSlot(ranking: unknown, slotCount: number): number {
+  const slot = isObject(ranking) ? ranking.scoreSlot : undefined;
+  return isInt(slot) && slot >= 0 && slot < slotCount ? slot : 0;
 }
 
 /** A slot's title in the viewer's language, falling back to the other language, then to "#n". */

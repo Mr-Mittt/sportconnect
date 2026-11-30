@@ -11,6 +11,21 @@ export interface PlayerInfo {
 export type PlayerNames = ReadonlyMap<string, PlayerInfo>;
 
 /** Resolves user ids to a name and avatar from the session's JOINED participants. */
+/**
+ * CLIENT-SESSION-54: the same names with the caller's marked, "Alice Nguyen (you)", for the record lists and the record dialog's
+ * player dropdowns (the scoreboard has its own highlight and keeps the plain names). `mark` is the localized "(you)".
+ */
+export function withYouMark(
+  names: PlayerNames,
+  currentUserId: string | undefined,
+  mark: string,
+): PlayerNames {
+  if (currentUserId === undefined) return names;
+  const me = names.get(currentUserId);
+  if (me === undefined) return names;
+  return new Map([...names, [currentUserId, { ...me, name: `${me.name} ${mark}` }]]);
+}
+
 export function buildPlayerNames(participants: SessionParticipant[]): PlayerNames {
   return new Map(
     participants.map((participant) => [
@@ -51,7 +66,11 @@ export function teamDisplayOrder(schema: Pick<RecordSchema, 'ui'>): [TeamIndex, 
  * are NOT cut here: the line cuts them with an ellipsis only when there is not enough room (a long name or a narrow
  * view). `title` is the full list, one name per line, shown on hover.
  */
-export function formatTeamNames(playerNames: string[]): { names: string[]; more: number | null; title: string } {
+export function formatTeamNames(playerNames: string[]): {
+  names: string[];
+  more: number | null;
+  title: string;
+} {
   return {
     names: playerNames.slice(0, 2),
     more: playerNames.length > 2 ? playerNames.length : null,
@@ -70,6 +89,8 @@ export function formatScoreCell(
   const first = scores[0] ?? null;
   const text = `${first === null ? '-' : first}${slotTitles.length > 1 ? '(...)' : ''}`;
   const title =
-    slotTitles.length > 1 ? slotTitles.map((label, index) => `• ${label}: ${scores[index] ?? '-'}`).join('\n') : null;
+    slotTitles.length > 1
+      ? slotTitles.map((label, index) => `• ${label}: ${scores[index] ?? '-'}`).join('\n')
+      : null;
   return { text, title };
 }

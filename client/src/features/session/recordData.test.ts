@@ -5,6 +5,7 @@ import {
   emptyRecordData,
   playersOf,
   readTeams,
+  validateForSave,
   validateRecord,
   winnerFirst,
   withPlayers,
@@ -261,5 +262,47 @@ describe('winnerFirst', () => {
   it('leaves an unreadable record alone', () => {
     const odd: RecordData = { teams: 'x' };
     expect(winnerFirst(schema, odd)).toBe(odd);
+  });
+});
+
+describe('validateForSave: equal scores in a sport that allows no draws (CLIENT-SESSION-54)', () => {
+  it("refuses equal scores in the ranking slot, on both teams' score cells", () => {
+    expect(codes(validateForSave(schema, record(['a'], ['b'], [21], [21])))).toEqual([
+      'SCORES_EQUAL:0:0',
+      'SCORES_EQUAL:1:0',
+    ]);
+  });
+
+  it('accepts different scores, and a game with no score or one score cell empty is left to validateRecord', () => {
+    expect(validateForSave(schema, record(['a'], ['b'], [21], [18]))).toEqual([]);
+    expect(validateForSave(schema, record(['a'], ['b'], [null], [null]))).toEqual([]);
+    expect(codes(validateForSave(schema, record(['a'], ['b'], [21], [null])))).toEqual([
+      'SCORE_MISSING:1:0',
+    ]);
+  });
+
+  it('accepts equal scores when the sport allows draws', () => {
+    const draws = { ...schema, allowDraws: true };
+    expect(validateForSave(draws, record(['a'], ['b'], [21], [21]))).toEqual([]);
+  });
+
+  it('compares the ranking slot, not the first one', () => {
+    const second = { ...twoSlots, rankingSlot: 1 };
+    // equal main score, different penalty score: not equal in the ranking slot
+    expect(validateForSave(second, record(['a'], ['b'], [2, 5], [2, 3]))).toEqual([]);
+    // different main score, equal ranking slot
+    expect(codes(validateForSave(second, record(['a'], ['b'], [2, 4], [3, 4])))).toEqual([
+      'SCORES_EQUAL:0:1',
+      'SCORES_EQUAL:1:1',
+    ]);
+  });
+
+  it('keeps every problem validateRecord finds, and validateRecord itself never reports equal scores (a stored game must still load)', () => {
+    expect(validateRecord(schema, record(['a'], ['b'], [21], [21]))).toEqual([]);
+    expect(codes(validateForSave(schema, record(['a'], [], [21], [21])))).toEqual([
+      'PLAYERS_MIN:1',
+      'SCORES_EQUAL:0:0',
+      'SCORES_EQUAL:1:0',
+    ]);
   });
 });

@@ -90,6 +90,14 @@ describe('SessionResultDialog: ranked and normal groups (CLIENT-SESSION-54)', ()
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it('is 3px narrower on each side than the session detail (6px off the width, at every size)', () => {
+    renderDialog();
+    const box = screen.getByRole('dialog');
+    expect(box).toHaveClass('w-[calc(100%-2rem-6px)]', 'max-w-[calc(35rem-6px)]');
+    // the base width and max width are replaced, not kept beside the new ones
+    expect(box).not.toHaveClass('w-[calc(100%-2rem)]', 'max-w-md', 'max-w-[35rem]');
+  });
+
   describe('the two groups', () => {
     it('lists the ranked group first, then the normal group, then the new games, whatever the stored order', () => {
       renderDialog();
@@ -125,11 +133,44 @@ describe('SessionResultDialog: ranked and normal groups (CLIENT-SESSION-54)', ()
       expect(screen.queryByText(/Ranked games/)).toBeNull();
     });
 
-    it('shows the status and the confirmations of a saved ranked game', () => {
-      renderDialog();
-      expect(screen.getByTestId('ranked-chip')).toHaveTextContent(
-        'Ranked game · 1 of 2 confirmed',
-      );
+    // CLIENT-SESSION-54: a saved ranked game shows only what it still lacks to be counted, and nothing when it lacks nothing.
+    describe('the status line of a saved ranked game shows only what is missing', () => {
+      const missing = () => screen.queryByTestId('ranked-missing');
+
+      it('a missing confirmation: "All players confirmed (1/2)"', () => {
+        renderDialog([game(11, 'a', 'b', [21, 18], 'PREPARED', ['a'])]);
+        expect(missing()).toHaveTextContent(/^All players confirmed \(1\/2\)$/);
+      });
+
+      it('a missing score: "Scored"', () => {
+        renderDialog([game(11, 'a', 'b', [null, null], 'VERIFIED', ['a', 'b'])]);
+        expect(missing()).toHaveTextContent(/^Scored$/);
+      });
+
+      it('both missing: "All players confirmed (1/2) - Scored"', () => {
+        renderDialog([game(11, 'a', 'b', [null, null], 'PREPARED', ['a'])]);
+        expect(missing()).toHaveTextContent(/^All players confirmed \(1\/2\) - Scored$/);
+      });
+
+      it('nothing missing: nothing is shown', () => {
+        renderDialog([game(11, 'a', 'b', [21, 18], 'VERIFIED', ['a', 'b'])]);
+        expect(missing()).toBeNull();
+      });
+
+      it('a normal game shows no status line', () => {
+        renderDialog([normal]);
+        expect(missing()).toBeNull();
+      });
+
+      it('follows an unsaved score: typing the missing score takes "Scored" away', async () => {
+        renderDialog([game(11, 'a', 'b', [null, null], 'VERIFIED', ['a', 'b'])]);
+        expect(missing()).toHaveTextContent('Scored');
+        const user = userEvent.setup();
+        const row = rows()[0];
+        await user.type(within(row).getByLabelText('Winner, Point'), '21');
+        await user.type(within(row).getByLabelText('Loser, Point'), '15');
+        expect(missing()).toBeNull();
+      });
     });
   });
 
@@ -227,6 +268,31 @@ describe('SessionResultDialog: ranked and normal groups (CLIENT-SESSION-54)', ()
       expect(box).not.toBeChecked();
       expect(box).toBeEnabled();
       expect(screen.queryByTestId('ranked-only-hint')).toBeNull();
+    });
+  });
+
+  describe('the caller is marked "(you)"', () => {
+    it('in the player dropdowns of the rows and in the list of players to pick from; others stay plain', async () => {
+      renderDialog([normal, prepared], 'a');
+      const ranked = rows()[0];
+      expect(within(ranked).getByLabelText('Winner, player 1')).toHaveTextContent(
+        'Alice Nguyen (you)',
+      );
+      expect(within(ranked).getByLabelText('Loser, player 1')).toHaveTextContent('Bob Tran');
+      expect(within(ranked).getByLabelText('Loser, player 1')).not.toHaveTextContent('(you)');
+      const user = userEvent.setup();
+      await user.click(within(rows().at(-1) as HTMLElement).getByLabelText('Winner, player 1'));
+      expect(
+        within(screen.getByRole('listbox')).getByRole('option', { name: /Alice Nguyen \(you\)/ }),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('listbox')).getByRole('option', { name: 'Bob Tran' }),
+      ).toBeInTheDocument();
+    });
+
+    it('not marked when nobody is signed in as a player of the session', () => {
+      renderDialog([normal, prepared], 'z');
+      expect(within(rows()[0]).getByLabelText('Winner, player 1')).not.toHaveTextContent('(you)');
     });
   });
 
@@ -333,8 +399,8 @@ describe('SessionResultDialog: ranked and normal groups (CLIENT-SESSION-54)', ()
         await screen.findByRole('button', { name: 'Collapse Ranked games (2)' }),
       ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Collapse Normal games (1)' })).toBeNull();
-      expect(screen.getAllByTestId('ranked-chip').map((chip) => chip.textContent)).toContain(
-        'Ranked game · 1 of 2 confirmed',
+      expect(screen.getAllByTestId('ranked-missing').map((line) => line.textContent)).toContain(
+        'All players confirmed (1/2)',
       );
       expect(post).toHaveBeenCalledWith(
         '/sessions/7/records/10/ranking-request',
@@ -391,6 +457,64 @@ describe('SessionResultDialog: ranked and normal groups (CLIENT-SESSION-54)', ()
       expect(gamesOf('Alice Nguyen')).toBe('1');
       await user.type(within(rows()[0]).getByLabelText('Winner, Point'), '1');
       expect(screen.queryByTestId('result-scoreboard')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('equal scores in a sport that allows no draws (CLIENT-SESSION-54)', () => {
+    async function fillNewRow(
+      user: ReturnType<typeof userEvent.setup>,
+      ticked: boolean,
+      scores: [string, string],
+    ) {
+      const row = rows().at(-1) as HTMLElement;
+      await user.click(within(row).getByLabelText('Winner, player 1'));
+      await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: /Alice/ }));
+      await user.click(within(row).getByLabelText('Loser, player 1'));
+      await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: /Carol/ }));
+      await user.type(within(row).getByLabelText('Winner, Point'), scores[0]);
+      await user.type(within(row).getByLabelText('Loser, Point'), scores[1]);
+      if (ticked) {
+        await user.click(
+          screen.getAllByRole('checkbox', {
+            name: 'Ranked game: the other players are asked to confirm it',
+          })[0],
+        );
+      }
+    }
+
+    it.each([
+      ['a normal game', false],
+      ['a ranked game', true],
+    ])('%s: the message shows and nothing is sent on Save', async (_label, ticked) => {
+      const user = userEvent.setup();
+      renderDialog([]);
+      await fillNewRow(user, ticked, ['21', '21']);
+      await user.click(save());
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "The scores can't be equal: this sport has no draws.",
+      );
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it('different scores save as usual', async () => {
+      post.mockResolvedValue(okResponse([]));
+      const user = userEvent.setup();
+      renderDialog([]);
+      await fillNewRow(user, false, ['21', '18']);
+      await user.click(save());
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+
+    it('editing a saved game into equal scores is refused too', async () => {
+      const user = userEvent.setup();
+      renderDialog([normal]);
+      const row = rows()[0];
+      const loser = within(row).getByLabelText('Loser, Point');
+      await user.clear(loser);
+      await user.type(loser, '21');
+      await user.click(save());
+      expect(screen.getByRole('alert')).toHaveTextContent("The scores can't be equal");
+      expect(post).not.toHaveBeenCalled();
     });
   });
 });

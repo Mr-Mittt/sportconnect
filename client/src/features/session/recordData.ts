@@ -109,7 +109,9 @@ export type RecordProblemCode =
   /** A score is missing: the other team has this slot filled, or a required slot of a team that has a score. */
   | 'SCORE_MISSING'
   /** A filled score fails its slot's `rule`. */
-  | 'SCORE_RULE';
+  | 'SCORE_RULE'
+  /** Equal scores in the ranking slot of a sport that allows no draws (`validateForSave` only). */
+  | 'SCORES_EQUAL';
 
 /** One thing wrong in a record; the dialog puts the red border on that team's players or that score cell. */
 export interface RecordProblem {
@@ -163,6 +165,24 @@ export function validateRecord(schema: RecordSchema, data: RecordData): RecordPr
         add({ code: 'SCORE_MISSING', team, slot: index });
     });
   });
+  return problems;
+}
+
+/**
+ * CLIENT-SESSION-54: `validateRecord` plus the rule for saving: in a sport that allows no draws (`record.data.allowDraws`, as the server
+ * reads it) the two scores of the ranking slot cannot be equal, for a normal game and a ranked one alike. A stored game with equal scores
+ * is still shown (`validateRecord` is what the list loads with), it just cannot be saved or proposed. Both teams' score cells get the problem.
+ */
+export function validateForSave(schema: RecordSchema, data: RecordData): RecordProblem[] {
+  const problems = validateRecord(schema, data);
+  const read = readTeams(data, schema);
+  if (read === null || schema.allowDraws || schema.slots.length === 0) return problems;
+  const slot = schema.rankingSlot;
+  const first = read.teams[0].scores[slot] ?? null;
+  const second = read.teams[1].scores[slot] ?? null;
+  if (first !== null && second !== null && first === second) {
+    problems.push({ code: 'SCORES_EQUAL', team: 0, slot }, { code: 'SCORES_EQUAL', team: 1, slot });
+  }
   return problems;
 }
 

@@ -5,7 +5,7 @@ import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { useRequestRanking } from '../hooks/useRankingActions';
-import { readTeams, validateRecord, winnerFirst, withScore, type TeamIndex } from '../recordData';
+import { readTeams, validateForSave, winnerFirst, withScore, type TeamIndex } from '../recordData';
 import { slotTitle, type RecordSchema } from '../recordSchema';
 import { namedPlayers } from '../rankedGame';
 import { teamDisplayOrder, type PlayerNames } from '../resultDisplay';
@@ -60,15 +60,17 @@ function ProposeBody({
   const read = readTeams(data, schema);
   const nameOf = (id: string) => names.get(id)?.name ?? t('result.formerPlayer');
   const order = teamDisplayOrder(schema);
-  const problems = validateRecord(schema, data);
+  const problems = validateForSave(schema, data);
   const noScore =
     read !== null && read.teams.every((team) => team.scores.every((score) => score === null));
   const localError = attempted
     ? noScore
       ? t('result.ranking.propose.noScore')
-      : problems.length > 0
-        ? t('result.ranking.propose.scoreInvalid')
-        : null
+      : problems.some((problem) => problem.code === 'SCORES_EQUAL')
+        ? t('result.problem.SCORES_EQUAL')
+        : problems.length > 0
+          ? t('result.ranking.propose.scoreInvalid')
+          : null
     : null;
   const serverError = propose.isError
     ? (getCodedErrorMessage(propose.error) ?? t('result.ranking.propose.error'))

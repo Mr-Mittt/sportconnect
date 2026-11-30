@@ -31,6 +31,21 @@ export function isUnscoredRankedGame(record: SessionRecord, schema: RecordSchema
 }
 
 /**
+ * CLIENT-SESSION-54: a ranked game that will never be counted: its 24 hours have passed (`windowClosed`) and it is still PREPARED
+ * (never confirmed by everyone), or confirmed but without a score (the statistics job ignores both). The Result section draws it as
+ * deleted. A PROPOSED game counts as a normal game, so it is not in this set.
+ */
+export function isNeverCounted(
+  record: SessionRecord,
+  schema: RecordSchema,
+  windowClosed: boolean,
+): boolean {
+  if (!windowClosed) return false;
+  if (record.status === 'PREPARED') return true;
+  return record.status === 'VERIFIED' && isUnscoredRankedGame(record, schema);
+}
+
+/**
  * Whether the caller may confirm this game: it waits for confirmations (PREPARED or PROPOSED), the caller is named in it,
  * has not confirmed its current content yet, and may still change results (a JOINED participant inside the 24-hour
  * window; `canEdit`). The server stays the judge (`SESSION_RECORD_VERIFY_NOT_A_PLAYER`, `..._WINDOW_CLOSED`).
