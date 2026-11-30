@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,7 +22,10 @@ function record(id: number, data: Record<string, unknown>): SessionRecord {
   return { id, data, createdBy: 'a', createdAt: '', updatedBy: null, updatedAt: '' };
 }
 
-function ranked(record: SessionRecord, status: 'PREPARED' | 'PROPOSED' | 'VERIFIED' = 'VERIFIED'): SessionRecord {
+function ranked(
+  record: SessionRecord,
+  status: 'PREPARED' | 'PROPOSED' | 'VERIFIED' = 'VERIFIED',
+): SessionRecord {
   return { ...record, isRanked: true, status, ranking: { requestedBy: 'a', confirmedBy: ['a'] } };
 }
 
@@ -49,21 +53,24 @@ const broken = record(2, {
 
 function renderSection(overrides: Partial<React.ComponentProps<typeof SessionResultSection>> = {}) {
   const onUpdate = vi.fn();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <SessionResultSection
-      schema={schema}
-      records={[good]}
-      isLoading={false}
-      isError={false}
-      names={names}
-      sessionId={1}
-      playerIds={['a', 'b', 'c', 'd', 'e']}
-      locale="en"
-      canEdit
-      windowClosed={false}
-      onUpdate={onUpdate}
-      {...overrides}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <SessionResultSection
+        schema={schema}
+        records={[good]}
+        isLoading={false}
+        isError={false}
+        names={names}
+        sessionId={1}
+        playerIds={['a', 'b', 'c', 'd', 'e']}
+        locale="en"
+        canEdit
+        windowClosed={false}
+        onUpdate={onUpdate}
+        {...overrides}
+      />
+    </QueryClientProvider>,
   );
   return { onUpdate };
 }
@@ -278,7 +285,9 @@ describe('SessionResultSection', () => {
     const rankedFive = [1, 2, 3, 4, 5].map((id) => ranked(game(id, ['a'], ['b'], [20 + id, 10])));
     const normalFour = [6, 7, 8, 9].map((id) => game(id, ['c'], ['d'], [20 + id, 10]));
     const groupTitles = () =>
-      Array.from(document.querySelectorAll('[data-group]')).map((el) => el.getAttribute('data-group'));
+      Array.from(document.querySelectorAll('[data-group]')).map((el) =>
+        el.getAttribute('data-group'),
+      );
 
     it('lists the ranked group first, then the normal group, whatever the order of the records', () => {
       renderSection({ records: [...normalFour, ...rankedFive] });
@@ -291,11 +300,11 @@ describe('SessionResultSection', () => {
       expect(screen.getByText('Normal games (4)').tagName).toBe('P');
       expect(screen.getAllByTestId('record-card')).toHaveLength(6);
       const ranked = document.querySelector('[data-group="ranked"]') as HTMLElement;
-      expect(within(ranked).getAllByTestId('record-card').map((c) => c.children[0].textContent)).toEqual([
-        'Alice Nguyen23',
-        'Alice Nguyen24',
-        'Alice Nguyen25',
-      ]);
+      expect(
+        within(ranked)
+          .getAllByTestId('record-card')
+          .map((c) => c.children[0].textContent),
+      ).toEqual(['Alice Nguyen23', 'Alice Nguyen24', 'Alice Nguyen25']);
     });
 
     it('open: every game, each group has a chevron header, open by default, and folds on its own', async () => {
@@ -306,7 +315,10 @@ describe('SessionResultSection', () => {
       const header = screen.getByRole('button', { name: 'Collapse Ranked games (5)' });
       expect(header).toHaveAttribute('aria-expanded', 'true');
       await user.click(header);
-      expect(screen.getByRole('button', { name: 'Expand Ranked games (5)' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('button', { name: 'Expand Ranked games (5)' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
       expect(screen.getAllByTestId('record-card')).toHaveLength(4);
       expect(screen.getByRole('button', { name: 'Collapse Normal games (4)' })).toBeInTheDocument();
     });
@@ -328,6 +340,17 @@ describe('SessionResultSection', () => {
       renderSection({ records: games, rankingEnabled: false, currentUserId: 'b' });
       await open();
       expect(screen.queryByRole('button', { name: 'Game details' })).toBeNull();
+    });
+
+    it('a normal game gets the propose trophy for a named player only when the sport has ranking on', async () => {
+      const games = [game(1, ['a'], ['b']), game(2, ['c'], ['d'])];
+      renderSection({ records: games, rankingEnabled: true, currentUserId: 'a' });
+      await open();
+      expect(screen.getAllByRole('button', { name: 'Propose as a ranked game' })).toHaveLength(1);
+      cleanup();
+      renderSection({ records: games, rankingEnabled: false, currentUserId: 'a' });
+      await open();
+      expect(screen.queryByRole('button', { name: 'Propose as a ranked game' })).toBeNull();
     });
 
     it('counts every game in the heading, ranked or not', () => {
@@ -473,20 +496,33 @@ describe('SessionResultSection scoreboard (CLIENT-GL-49)', () => {
     },
   };
   const rows = () => screen.getAllByTestId('scoreboard-row');
-  const rowOf = (name: string) => rows().find((row) => within(row).queryByText(name) !== null) as HTMLElement;
-  const cells = (row: HTMLElement) => Array.from(row.querySelectorAll('td')).slice(1).map((cell) => cell.textContent); // after the index
+  const rowOf = (name: string) =>
+    rows().find((row) => within(row).queryByText(name) !== null) as HTMLElement;
+  const cells = (row: HTMLElement) =>
+    Array.from(row.querySelectorAll('td'))
+      .slice(1)
+      .map((cell) => cell.textContent); // after the index
   const index = (row: HTMLElement) => row.querySelector('td')?.textContent;
-  const played = [game(1, ['a'], ['b'], [21, 18]), game(2, ['a'], ['c'], [21, 10]), game(3, ['b'], ['c'], [21, 19])];
+  const played = [
+    game(1, ['a'], ['b'], [21, 18]),
+    game(2, ['a'], ['c'], [21, 10]),
+    game(3, ['b'], ['c'], [21, 19]),
+  ];
 
   it('shows the whole session above the list: a row per joined player, in the configured columns and order', async () => {
     renderSection({ schema: custom, records: played, playerIds: ['a', 'b', 'c', 'd'] });
     await open();
-    const headers = within(screen.getByTestId('result-scoreboard')).getAllByRole('columnheader').map((h) => h.textContent);
+    const headers = within(screen.getByTestId('result-scoreboard'))
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent);
     expect(headers).toEqual(['#', 'Player', 'Games', 'Won', 'Lost', 'Win +/-', 'Points +/-']);
     // the index numbers the rows in the order shown, from 1
     expect(rows().map(index)).toEqual(['1', '2', '3', '4']);
     expect(rows().map((row) => within(row).getByRole('rowheader').textContent)).toEqual([
-      'Alice Nguyen', 'Bob Tran', 'Carolina Fernandez', 'Dan Pham',
+      'Alice Nguyen',
+      'Bob Tran',
+      'Carolina Fernandez',
+      'Dan Pham',
     ]);
     expect(cells(rowOf('Alice Nguyen'))).toEqual(['2', '2', '0', '+2', '+14']);
     expect(cells(rowOf('Carolina Fernandez'))).toEqual(['2', '0', '2', '-2', '-13']);
@@ -499,7 +535,15 @@ describe('SessionResultSection scoreboard (CLIENT-GL-49)', () => {
   });
 
   it('keeps a player who left, as "Former player", with their games', async () => {
-    renderSection({ schema: custom, records: played, playerIds: ['a', 'b'], names: new Map([['a', { name: 'Alice Nguyen', avatarUrl: null }], ['b', { name: 'Bob Tran', avatarUrl: null }]]) });
+    renderSection({
+      schema: custom,
+      records: played,
+      playerIds: ['a', 'b'],
+      names: new Map([
+        ['a', { name: 'Alice Nguyen', avatarUrl: null }],
+        ['b', { name: 'Bob Tran', avatarUrl: null }],
+      ]),
+    });
     await open();
     expect(cells(rowOf('Former player'))).toEqual(['2', '0', '2', '-2', '-13']);
   });
@@ -523,7 +567,9 @@ describe('SessionResultSection scoreboard (CLIENT-GL-49)', () => {
   it('draws the badminton schema as configured: index, player, games, won, lost, win +/-', async () => {
     renderSection({ records: played, playerIds: ['a', 'b', 'c', 'd'] });
     await open();
-    const headers = within(screen.getByTestId('result-scoreboard')).getAllByRole('columnheader').map((h) => h.textContent);
+    const headers = within(screen.getByTestId('result-scoreboard'))
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent);
     expect(headers).toEqual(['#', 'Player', 'Games', 'Won', 'Lost', 'Win +/-']);
     expect(cells(rowOf('Alice Nguyen'))).toEqual(['2', '2', '0', '+2']);
   });
@@ -544,13 +590,17 @@ describe('SessionResultSection scoreboard (CLIENT-GL-49)', () => {
     renderSection({ records: [broken] });
     expect(screen.queryByTestId('result-scoreboard')).not.toBeInTheDocument();
     cleanup();
-    renderSection({ records: played, schema: { ...schema, scoreboard: { ...schema.scoreboard, enabled: false } } });
+    renderSection({
+      records: played,
+      schema: { ...schema, scoreboard: { ...schema.scoreboard, enabled: false } },
+    });
     expect(screen.queryByTestId('result-scoreboard')).not.toBeInTheDocument();
   });
 });
 
 describe('SessionResultSection scoreboard folding and place (CLIENT-GL-49)', () => {
-  const toggle = () => within(screen.getByTestId('result-scoreboard')).getByRole('button', { name: /Scoreboard/ });
+  const toggle = () =>
+    within(screen.getByTestId('result-scoreboard')).getByRole('button', { name: /Scoreboard/ });
   const table = () => within(screen.getByTestId('result-scoreboard')).queryByRole('table');
   const played = [game(1, ['a'], ['b']), game(2, ['a'], ['c'])];
 
@@ -586,7 +636,13 @@ describe('SessionResultSection scoreboard folding and place (CLIENT-GL-49)', () 
   it('sits below the record list, collapsed and open', async () => {
     renderSection({ records: played });
     const after = () =>
-      Boolean(screen.getAllByTestId('record-card').at(-1)!.compareDocumentPosition(screen.getByTestId('result-scoreboard')) & Node.DOCUMENT_POSITION_FOLLOWING);
+      Boolean(
+        screen
+          .getAllByTestId('record-card')
+          .at(-1)!
+          .compareDocumentPosition(screen.getByTestId('result-scoreboard')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
     expect(after()).toBe(true);
     await open();
     expect(after()).toBe(true);

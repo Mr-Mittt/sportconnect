@@ -14,6 +14,7 @@ import { ResultScoreboard } from './ResultScoreboard';
 import { RecordCard, RecordListHeader } from './RecordCard';
 import { RecordGroups } from './RecordGroups';
 import { RankedRowActions } from './RankedRowActions';
+import { ProposeRankedAction } from './ProposeRankedAction';
 import { isRankedGame } from '../resultTypes';
 import { SessionFormSection } from './SessionFormSection';
 import { EmptyHint } from '@/shared/components/EmptyHint';
@@ -106,7 +107,19 @@ export function SessionResultSection({
     canEdit ? <CopyRecordIdButton recordId={record.id} label={t('result.copyId')} /> : undefined;
   // A ranked game's row gets the confirm and details buttons (ranking on); every other row only the copy button.
   const rowAction = (record: SessionRecord) =>
-    rankingEnabled && isRankedGame(record) ? (
+    rankingEnabled && !isRankedGame(record) ? (
+      <ProposeRankedAction
+        i18nOverridePrefix={i18nOverridePrefix}
+        sessionId={sessionId}
+        record={record}
+        schema={schema}
+        names={names}
+        locale={locale}
+        currentUserId={currentUserId}
+        canEdit={canEdit}
+        copy={copyButton(record)}
+      />
+    ) : rankingEnabled && isRankedGame(record) ? (
       <RankedRowActions
         i18nOverridePrefix={i18nOverridePrefix}
         sessionId={sessionId}

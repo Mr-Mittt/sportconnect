@@ -77,7 +77,7 @@ describe('RankedRowActions', () => {
       ['is not named in the game', { currentUserId: 'z' }],
       ['cannot edit (not joined, or the window is closed)', { canEdit: false }],
       ['is anonymous', { currentUserId: undefined }],
-      ['sees a verified game', { record: rankedGame('VERIFIED', ['a', 'b', 'c', 'd']) }],
+      ['sees a verified game (nobody left to confirm)', { record: rankedGame('VERIFIED', ['a']) }],
     ])('nobody who %s', (_label, props) => {
       renderActions(props as Partial<React.ComponentProps<typeof RankedRowActions>>);
       expect(confirmButton()).toBeNull();
