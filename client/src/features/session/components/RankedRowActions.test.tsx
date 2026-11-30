@@ -120,7 +120,7 @@ describe('RankedRowActions', () => {
       renderActions({ record: rankedGame('VERIFIED', ['a', 'b', 'c', 'd']) });
       await userEvent.setup().click(screen.getByRole('button', { name: 'Game details' }));
       const details = await screen.findByTestId('ranked-details');
-      expect(within(details).getByText('Ranking game')).toBeInTheDocument();
+      expect(within(details).getByText('Ranked game')).toBeInTheDocument();
       expect(within(details).getByText('Confirmed by all 4 players. It counts for the leaderboards.')).toBeInTheDocument();
     });
   });

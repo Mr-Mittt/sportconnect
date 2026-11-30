@@ -564,9 +564,9 @@
       "newGames": "New games",
       "rankedCheckbox": "Ranked game: the other players are asked to confirm it",
       "rankedChip": {
-        "prepared": "Prepared ranked game · {{done}} of {{total}} confirmed",
-        "proposed": "Proposed · {{done}} of {{total}} confirmed",
-        "verified": "Ranking game · confirmed by all"
+        "prepared": "Ranked game · {{done}} of {{total}} confirmed",
+        "proposed": "Ranked game · {{done}} of {{total}} confirmed",
+        "verified": "Ranked game · confirmed by all"
       },
       "rankedPlayersOnly": "Only the players in a ranked game can change or delete it.",
       "rankedReset": "Saving a change to this game asks all {{total}} players to confirm it again.",
@@ -624,7 +624,7 @@
         "why": "{{name}} proposed this game. {{done}} of {{total}} players confirmed. Until all {{total}} confirm it counts as a normal game."
       },
       "verified": {
-        "title": "Ranking game",
+        "title": "Ranked game",
         "why": "Confirmed by all {{total}} players. It counts for the leaderboards."
       },
       "dialog": {

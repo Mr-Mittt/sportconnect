@@ -375,8 +375,12 @@ export const sportHandlers: HttpHandler[] = [
     );
   }),
 
-  http.get('/api/sports', () => {
-    return HttpResponse.json(apiResponse(mockSportCatalog, 'Sports retrieved successfully'));
+  http.get('/api/sports', ({ request }) => {
+    // CLIENT-SESSION-54: with `resultsRanked` the sports have statistics on, so a game can be ranked.
+    const catalog = getOverrides(sessionIdFromRequest(request)).resultsRanked
+      ? mockSportCatalog.map((sport) => ({ ...sport, statisticsEnabled: true }))
+      : mockSportCatalog;
+    return HttpResponse.json(apiResponse(catalog, 'Sports retrieved successfully'));
   }),
 
   // ─── ADMIN-2 ───────────────────────────────────────────────────────────────

@@ -1225,6 +1225,16 @@ export async function seedResultsRecordsOnNextLoad(sessionId: string): Promise<v
 }
 
 /**
+ * CLIENT-SESSION-54 — on top of `seedResultsRecordsOnNextLoad`, the sports have statistics on and the session also holds a PREPARED
+ * ranked game (the friend beat the caller 21-12, the friend already confirmed it), so the caller can confirm it and propose the
+ * two normal games.
+ */
+export async function seedResultsRankedOnNextLoad(sessionId: string): Promise<void> {
+  await seedResultsRecordsOnNextLoad(sessionId);
+  await postAdmin(sessionId, 'override/resultsRanked');
+}
+
+/**
  * CLIENT-SESSION-31 — makes `GET /sessions/discover` (and `/discover/counts`) also include 25
  * synthetic discoverable Badminton sessions and page `/discover` for real, so a Discover section
  * shows its "Load more" (client page size 10). Used by the Discover visual-regression spec.

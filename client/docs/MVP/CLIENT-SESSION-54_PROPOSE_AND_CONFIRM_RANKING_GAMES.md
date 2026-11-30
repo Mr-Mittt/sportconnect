@@ -38,3 +38,18 @@ The Result section lists its games in **two groups, Ranked games on top** (PREPA
 - **Check or cross opens a centred confirmation dialog:** "{proposer} proposes a ranked game", the players ("{p1} {p2} vs {p3} {p4}"), **Confirmed:** names, **Declined / still thinking:** names, and the buttons **Wait** (close), **Let's go** (confirm) and **Next time, bro** (decline).
 - **Decline does not exist on the server:** filed as **SESSION-89** (session backlog). Until it ships the client hides the cross and "Next time, bro" (the design keeps them so the layout is final), and the dialog's second list reads "still thinking" only.
 - Reference updated: `design-reference-ranking-game.html` (the Confirm dialog view, the row buttons, the collapsed 3 latest).
+
+## Build log (2026-11-30)
+Built in nine steps on the branch, server contract SESSION-88 (done, `3462244`, `d0a710f`); SESSION-89 (decline) is the open server follow-up.
+
+1. Types, hooks and mocks: `SessionRecord` gains `isRanked`, `status`, `ranking`; `useSessionRecords` reads `GET .../records/ranked` and `/records/normal` and merges them under one cache key; `useRequestRanking` and `useVerifyRecord`; MSW handlers for the two lists, `ranking-request` and `verify`.
+2. The Result section in two groups (`RecordGroups`): ranked on top; collapsed = plain titles with counts over the 3 latest of each group; open = foldable groups.
+3. A ranked row: confirm check, info popover, centred confirmation dialog (`RankedRowActions`, `ConfirmRankedDialog`); the cross and "Next time, bro" are behind `RANKING_DECLINE_AVAILABLE = false` until SESSION-89.
+4. Propose a normal game: trophy on the row, `ProposeRankedDialog` (players read-only, score saved with the proposal), the ten `SESSION_RECORD_*` ranking codes in en/vi.
+5. The record dialog: groups, a Ranked game checkbox on new rows, ranked rows read-only for non-players, the reset warning, no unequal sides.
+6. SCHEDULED access (ranked-only, commands off), grey sides for an unscored ranked game, PREPARED games out of the scoreboard, propose from the record dialog, the `session.record.verification_requested` notification.
+7. Hardening: Storybook stories (`RankedGameActions`, grouped section and dialog stories), the I18N-4 census row, the BASELINE-UPDATE-1 rows, the CLIENT release note, and the e2e flow `e2e/flows/session-ranked-games.spec.ts` (mock override `resultsRanked`).
+
+**Tests run (scoped, as the owner's rule says):** Vitest `src/features/session`, `src/features/notifications`, `src/locales`: 1,289 tests in 88 files, all green; `tsc -b` and `eslint src e2e` clean; Playwright `e2e` project, `session-ranked-games.spec.ts` (new, 1 test) and `session-results.spec.ts` (2 existing tests), one worker, green. **Mutation checks:** about 50 mutants across the steps (button rules, propose rules, dialog rules, access, scoreboard, grey rule, notification), each killed by a named test (two were equivalent mutants; one runner artefact was killed by hand). **Not run:** the full Vitest and Playwright suites, the visual-regression project (baselines wait in BASELINE-UPDATE-1), Storybook itself (the stories only type-check and lint), a keyboard and screen-reader pass, a live server.
+
+**Owner copy review (2026-11-30):** the Vietnamese copy and two English chip lines were edited by the owner after step 7; the tests that pinned the old wording were updated (`SessionResultDialogRanked.test.tsx`, `CreateSessionModalI18n.test.tsx`). Known: `noSportsPrompt` in vi has "cuả" (should be "của").

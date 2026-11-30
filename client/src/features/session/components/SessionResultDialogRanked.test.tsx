@@ -128,7 +128,7 @@ describe('SessionResultDialog: ranked and normal groups (CLIENT-SESSION-54)', ()
     it('shows the status and the confirmations of a saved ranked game', () => {
       renderDialog();
       expect(screen.getByTestId('ranked-chip')).toHaveTextContent(
-        'Prepared ranked game · 1 of 2 confirmed',
+        'Ranked game · 1 of 2 confirmed',
       );
     });
   });
@@ -334,7 +334,7 @@ describe('SessionResultDialog: ranked and normal groups (CLIENT-SESSION-54)', ()
       ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Collapse Normal games (1)' })).toBeNull();
       expect(screen.getAllByTestId('ranked-chip').map((chip) => chip.textContent)).toContain(
-        'Proposed · 1 of 2 confirmed',
+        'Ranked game · 1 of 2 confirmed',
       );
       expect(post).toHaveBeenCalledWith(
         '/sessions/7/records/10/ranking-request',

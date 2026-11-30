@@ -614,6 +614,16 @@ function ensureResultsFriend(state: SessionsSession, request: Request): void {
       logged(state.nextRecordId++, mockUser.id, mockFriend.id, [21, 18]),
       logged(state.nextRecordId++, mockFriend.id, mockUser.id, [21, 15]),
     ];
+    // CLIENT-SESSION-54: the friend prepared a ranked game with the caller in it and already confirmed it.
+    if (getOverrides(sessionIdFromRequest(request)).resultsRanked) {
+      state.recordsState[mockSession.id].push({
+        ...logged(state.nextRecordId++, mockFriend.id, mockUser.id, [21, 12]),
+        createdBy: mockFriend.id,
+        isRanked: true,
+        status: 'PREPARED',
+        ranking: { requestedBy: mockFriend.id, confirmedBy: [mockFriend.id] },
+      });
+    }
   }
   state.participantsState[mockSession.id] = [
     ...rows,

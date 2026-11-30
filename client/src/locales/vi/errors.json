@@ -187,7 +187,7 @@
     "SESSION_RECORD_NOT_LOGGABLE": "Chỉ có thể ghi kết quả khi buổi chơi đang diễn ra hoặc đã hoàn thành.",
     "SESSION_RECORD_WINDOW_CLOSED": "Đã quá 24 giờ để thay đổi kết quả của buổi chơi này.",
     "SESSION_RECORD_NOT_ALLOWED": "Bạn không thể xem hoặc thay đổi kết quả của buổi chơi này.",
-    "SESSION_RECORD_NORMAL_NOT_ALLOWED": "Trước khi buổi chơi bắt đầu, bạn chỉ có thể thêm trận xếp hạng.",
+    "SESSION_RECORD_NORMAL_NOT_ALLOWED": "Trước khi buổi chơi bắt đầu, bạn chỉ có thể đề xuất trận xếp hạng.",
     "SESSION_RECORD_RANKED_PLAYERS_ONLY": "Chỉ những người chơi trong trận xếp hạng mới đổi hoặc xóa được trận đó.",
     "SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED": "Chỉ người đã tham gia buổi chơi mới chuẩn bị hoặc đề xuất được trận xếp hạng.",
     "SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER": "Chỉ người chơi có tên trong trận này mới đề xuất được thành trận xếp hạng.",
