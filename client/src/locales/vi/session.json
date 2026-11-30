@@ -584,7 +584,12 @@
       "PLAYERS_MIN_one": "Hãy chọn người chơi.",
       "PLAYERS_MIN_other": "Hãy chọn ít nhất {{count}} người chơi."
     },
-    "latestHint": "Hiển thị {{count}} trong {{total}} kết quả gần nhất.",
+    "groups": {
+      "ranked": "Trận xếp hạng ({{count}})",
+      "normal": "Trận thường ({{count}})",
+      "collapse": "Thu gọn {{title}}",
+      "expand": "Mở rộng {{title}}"
+    },
     "copyId": "Sao chép id kết quả",
     "myRecords": "Kết quả của tôi",
     "myRecordsEmpty": "Không có kết quả nào có bạn."

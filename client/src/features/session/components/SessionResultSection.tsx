@@ -12,11 +12,9 @@ import { showableRecords } from '../showableRecords';
 import { CopyRecordIdButton } from './CopyRecordIdButton';
 import { ResultScoreboard } from './ResultScoreboard';
 import { RecordCard, RecordListHeader } from './RecordCard';
+import { RecordGroups } from './RecordGroups';
 import { SessionFormSection } from './SessionFormSection';
 import { EmptyHint } from '@/shared/components/EmptyHint';
-
-/** How many of the latest records the section lists. */
-const LATEST_RECORDS = 3;
 
 interface SessionResultSectionProps {
   /** i18next `"namespace:key.path"` prefix that overrides this component's copy (see `useOverridableText`). */
@@ -77,8 +75,6 @@ export function SessionResultSection({
           ),
         )
       : saved;
-  // Collapsed: the 3 latest records and a line saying it is a short list. Open: every record.
-  const latest = shown.slice(-LATEST_RECORDS);
   const emptyText = mineOnly && saved.length > 0 ? t('result.myRecordsEmpty') : t('result.empty');
   const scoreboard =
     schema.scoreboard.enabled && saved.length > 0 ? (
@@ -98,30 +94,43 @@ export function SessionResultSection({
         })}
       />
     ) : null;
-  const renderCards = (list: typeof shown) => (
+  const renderRows = (list: typeof shown) => (
+    <ol className="flex flex-col gap-1.5">
+      {list.map((record) => (
+        <RecordCard
+          key={record.id}
+          schema={schema}
+          data={record.data}
+          names={names}
+          locale={locale}
+          text={{ formerPlayer: t('result.formerPlayer') }}
+          action={
+            canEdit ? <CopyRecordIdButton recordId={record.id} label={t('result.copyId')} /> : undefined
+          }
+        />
+      ))}
+    </ol>
+  );
+  // CLIENT-SESSION-54: two groups, Ranked games on top. Collapsed: plain titles with counts and the 3 latest of each;
+  // open: every game, each group foldable.
+  const renderGroups = (collapsed: boolean) => (
     <div className="flex flex-col gap-1">
       <RecordListHeader
         schema={schema}
         withAction={canEdit}
         text={{ teamWinner: t('result.teamWinner'), teamLoser: t('result.teamLoser') }}
       />
-      <ol className="flex flex-col gap-1.5">
-        {list.map((record) => (
-          <RecordCard
-            key={record.id}
-            schema={schema}
-            data={record.data}
-            names={names}
-            locale={locale}
-            text={{ formerPlayer: t('result.formerPlayer') }}
-            action={
-              canEdit ? (
-                <CopyRecordIdButton recordId={record.id} label={t('result.copyId')} />
-              ) : undefined
-            }
-          />
-        ))}
-      </ol>
+      <RecordGroups
+        records={shown}
+        collapsed={collapsed}
+        text={{
+          ranked: (count) => t('result.groups.ranked', { count }),
+          normal: (count) => t('result.groups.normal', { count }),
+          collapseGroup: (title) => t('result.groups.collapse', { title }),
+          expandGroup: (title) => t('result.groups.expand', { title }),
+        }}
+        renderList={renderRows}
+      />
     </div>
   );
 
@@ -147,14 +156,7 @@ export function SessionResultSection({
               {shown.length === 0 ? (
                 <EmptyHint size="2xs">{emptyText}</EmptyHint>
               ) : (
-                <div className="flex flex-col gap-1">
-                  {renderCards(latest)}
-                  {shown.length > latest.length && (
-                    <EmptyHint size="2xs" className="italic">
-                      {t('result.latestHint', { count: latest.length, total: shown.length })}
-                    </EmptyHint>
-                  )}
-                </div>
+                renderGroups(true)
               )}
               {scoreboard}
             </div>
@@ -192,7 +194,7 @@ export function SessionResultSection({
         {!isLoading && !isError && shown.length === 0 && (
           <EmptyHint size="2xs">{emptyText}</EmptyHint>
         )}
-        {shown.length > 0 && renderCards(shown)}
+        {shown.length > 0 && renderGroups(false)}
         {!isLoading && !isError && scoreboard}
       </SessionFormSection>
     </section>

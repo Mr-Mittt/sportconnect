@@ -21,6 +21,10 @@ function record(id: number, data: Record<string, unknown>): SessionRecord {
   return { id, data, createdBy: 'a', createdAt: '', updatedBy: null, updatedAt: '' };
 }
 
+function ranked(record: SessionRecord, status: 'PREPARED' | 'PROPOSED' | 'VERIFIED' = 'VERIFIED'): SessionRecord {
+  return { ...record, isRanked: true, status, ranking: { requestedBy: 'a', confirmedBy: ['a'] } };
+}
+
 function game(
   id: number,
   first: string[],
@@ -244,14 +248,11 @@ describe('SessionResultSection', () => {
     const shownScores = () =>
       screen.getAllByTestId('record-card').map((c) => c.children[0].textContent);
 
-    it('collapsed lists only the last 3 and says it is a short list', () => {
+    it('collapsed lists only the last 3 of the group', () => {
       renderSection({ records: five });
       expect(screen.getByRole('button', { name: /Results \(5\)/ })).toBeInTheDocument();
       expect(shownScores()).toEqual(['Alice Nguyen23', 'Alice Nguyen24', 'Alice Nguyen25']);
-      expect(screen.getByText('Showing the last 3 of 5 results.')).toHaveClass(
-        'text-center',
-        'italic',
-      );
+      expect(screen.getByText('Normal games (5)')).toBeInTheDocument();
     });
 
     it('open lists every record, in order, and no short-list line', async () => {
@@ -264,13 +265,61 @@ describe('SessionResultSection', () => {
         'Alice Nguyen24',
         'Alice Nguyen25',
       ]);
-      expect(screen.queryByText(/Showing the last/)).toBeNull();
     });
 
     it('with 3 or fewer records collapsed shows them all and no short-list line', () => {
       renderSection({ records: five.slice(0, 3) });
       expect(shownScores()).toEqual(['Alice Nguyen21', 'Alice Nguyen22', 'Alice Nguyen23']);
-      expect(screen.queryByText(/Showing the last/)).toBeNull();
+    });
+  });
+
+  describe('CLIENT-SESSION-54: two groups, ranked games on top', () => {
+    const rankedFive = [1, 2, 3, 4, 5].map((id) => ranked(game(id, ['a'], ['b'], [20 + id, 10])));
+    const normalFour = [6, 7, 8, 9].map((id) => game(id, ['c'], ['d'], [20 + id, 10]));
+    const groupTitles = () =>
+      Array.from(document.querySelectorAll('[data-group]')).map((el) => el.getAttribute('data-group'));
+
+    it('lists the ranked group first, then the normal group, whatever the order of the records', () => {
+      renderSection({ records: [...normalFour, ...rankedFive] });
+      expect(groupTitles()).toEqual(['ranked', 'normal']);
+    });
+
+    it('collapsed: plain text titles with counts and the 3 latest games of each group', () => {
+      renderSection({ records: [...rankedFive, ...normalFour] });
+      expect(screen.getByText('Ranked games (5)').tagName).toBe('P');
+      expect(screen.getByText('Normal games (4)').tagName).toBe('P');
+      expect(screen.getAllByTestId('record-card')).toHaveLength(6);
+      const ranked = document.querySelector('[data-group="ranked"]') as HTMLElement;
+      expect(within(ranked).getAllByTestId('record-card').map((c) => c.children[0].textContent)).toEqual([
+        'Alice Nguyen23',
+        'Alice Nguyen24',
+        'Alice Nguyen25',
+      ]);
+    });
+
+    it('open: every game, each group has a chevron header, open by default, and folds on its own', async () => {
+      renderSection({ records: [...rankedFive, ...normalFour] });
+      await open();
+      expect(screen.getAllByTestId('record-card')).toHaveLength(9);
+      const user = userEvent.setup();
+      const header = screen.getByRole('button', { name: 'Collapse Ranked games (5)' });
+      expect(header).toHaveAttribute('aria-expanded', 'true');
+      await user.click(header);
+      expect(screen.getByRole('button', { name: 'Expand Ranked games (5)' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getAllByTestId('record-card')).toHaveLength(4);
+      expect(screen.getByRole('button', { name: 'Collapse Normal games (4)' })).toBeInTheDocument();
+    });
+
+    it('leaves a group out when it has no games', async () => {
+      renderSection({ records: normalFour });
+      await open();
+      expect(screen.queryByText(/Ranked games/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Collapse Normal games (4)' })).toBeInTheDocument();
+    });
+
+    it('counts every game in the heading, ranked or not', () => {
+      renderSection({ records: [...rankedFive, ...normalFour] });
+      expect(screen.getByRole('button', { name: /Results \(9\)/ })).toBeInTheDocument();
     });
   });
 

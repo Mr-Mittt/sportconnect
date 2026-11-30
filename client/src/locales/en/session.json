@@ -584,7 +584,12 @@
       "PLAYERS_MIN_one": "Select the player.",
       "PLAYERS_MIN_other": "Select at least {{count}} players."
     },
-    "latestHint": "Showing the last {{count}} of {{total}} results.",
+    "groups": {
+      "ranked": "Ranked games ({{count}})",
+      "normal": "Normal games ({{count}})",
+      "collapse": "Collapse {{title}}",
+      "expand": "Expand {{title}}"
+    },
     "copyId": "Copy result id",
     "myRecords": "My results",
     "myRecordsEmpty": "None of the results include you."

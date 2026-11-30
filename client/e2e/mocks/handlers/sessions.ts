@@ -504,7 +504,7 @@ function applyMockRecordChanges(
   let records = [...stored];
   const results: RecordOperationResult[] = [];
   // Operations that need a free slot (adds first, then restores of an update whose record is gone).
-  const pending: Array<{ result: RecordOperationResult; data: SessionRecord['data']; ref: string | null }> = [];
+  const pending: Array<{ result: RecordOperationResult; data: SessionRecord['data']; ref: string | null; isRanked: boolean }> = [];
 
   for (const op of add) {
     const base = { clientRef: op.clientRef, requestedId: null };
@@ -519,7 +519,7 @@ function applyMockRecordChanges(
     }
     const result: RecordOperationResult = { ...base, id: null, status: 'CREATED', errorCode: null, errorParams: null };
     results.push(result);
-    pending.push({ result, data: op.data, ref: op.clientRef });
+    pending.push({ result, data: op.data, ref: op.clientRef, isRanked: op.isRanked === true });
   }
 
   const deleteIds = new Set(remove);
@@ -542,7 +542,7 @@ function applyMockRecordChanges(
     } else {
       const result: RecordOperationResult = { ...base, id: null, status: 'RESTORED', errorCode: null, errorParams: null };
       results.push(result);
-      pending.push({ result, data: op.data, ref: null });
+      pending.push({ result, data: op.data, ref: null, isRanked: false });
     }
   }
 
@@ -570,7 +570,17 @@ function applyMockRecordChanges(
     }
     const id = state.nextRecordId++;
     entry.result.id = id;
-    records.push({ id, data: entry.data, createdBy: mockUser.id, createdAt: now, updatedBy: null, updatedAt: now });
+    records.push({
+      id,
+      data: entry.data,
+      createdBy: mockUser.id,
+      createdAt: now,
+      updatedBy: null,
+      updatedAt: now,
+      isRanked: entry.isRanked,
+      status: entry.isRanked ? 'PREPARED' : 'NORMAL',
+      ranking: entry.isRanked ? { requestedBy: mockUser.id, confirmedBy: [mockUser.id] } : null,
+    });
     if (entry.ref !== null) storedRefs[entry.ref] = id;
   });
 
@@ -596,6 +606,9 @@ function ensureResultsFriend(state: SessionsSession, request: Request): void {
       createdAt: '2026-07-07T18:00:00Z',
       updatedBy: null,
       updatedAt: '2026-07-07T18:00:00Z',
+      isRanked: false,
+      status: 'NORMAL',
+      ranking: null,
     });
     state.recordsState[mockSession.id] = [
       logged(state.nextRecordId++, mockUser.id, mockFriend.id, [21, 18]),
@@ -1677,15 +1690,75 @@ export const sessionHandlers: HttpHandler[] = [
   }),
 
   // CLIENT-GL-38 (SESSION-50): the session's result records and the change-set endpoint.
-  http.get('/api/sessions/:sessionId/records', ({ request, params }) => {
+  // CLIENT-SESSION-54 (SESSION-88): two lists replace the old GET .../records: the ranked games (PREPARED, PROPOSED, VERIFIED)
+  // and the normal games (NORMAL).
+  ...(['ranked', 'normal'] as const).map((kind) =>
+    http.get(`/api/sessions/:sessionId/records/${kind}`, ({ request, params }) => {
+      const unauthorized = requireAuth(request);
+      if (unauthorized) return unauthorized;
+      const state = sessionsSessions.get(sessionIdFromRequest(request));
+      ensureResultsFriend(state, request);
+      const sessionId = Number(params.sessionId);
+      const gate = recordsGate(state, sessionId);
+      if (gate instanceof Response) return gate;
+      const all = state.recordsState[sessionId] ?? [];
+      const list = all.filter((record) => ((record.status ?? 'NORMAL') !== 'NORMAL') === (kind === 'ranked'));
+      return HttpResponse.json(apiResponse(list, 'Records retrieved successfully'));
+    }),
+  ),
+
+  // The proposer sends the game as the confirmation dialog shows it; the mock checks the same sides and a normal game.
+  http.post('/api/sessions/:sessionId/records/:recordId/ranking-request', async ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
     const state = sessionsSessions.get(sessionIdFromRequest(request));
-    ensureResultsFriend(state, request);
     const sessionId = Number(params.sessionId);
     const gate = recordsGate(state, sessionId);
     if (gate instanceof Response) return gate;
-    return HttpResponse.json(apiResponse(state.recordsState[sessionId] ?? [], 'Records retrieved successfully'));
+    const records = state.recordsState[sessionId] ?? [];
+    const record = records.find((candidate) => candidate.id === Number(params.recordId));
+    if (!record) return HttpResponse.json(apiError('Record not found', 'SESSION_RECORD_NOT_FOUND'), { status: 404 });
+    if ((record.status ?? 'NORMAL') !== 'NORMAL') {
+      return HttpResponse.json(apiError('Already requested', 'SESSION_RECORD_RANKING_ALREADY_REQUESTED'), { status: 409 });
+    }
+    const body = (await request.json()) as { playerIds: string[]; data: SessionRecord['data'] };
+    const sides = (data: SessionRecord['data']) =>
+      ((data.teams as Array<{ players: string[] }> | undefined) ?? []).map((team) => [...team.players].sort().join(','));
+    if (sides(body.data).join('|') !== sides(record.data).join('|')) {
+      return HttpResponse.json(apiError('Players changed', 'SESSION_RECORD_RANKING_PLAYERS_CHANGED'), { status: 409 });
+    }
+    const proposed: SessionRecord = {
+      ...record,
+      data: body.data,
+      status: 'PROPOSED',
+      ranking: { requestedBy: mockUser.id, confirmedBy: [mockUser.id] },
+    };
+    state.recordsState[sessionId] = records.map((candidate) => (candidate.id === record.id ? proposed : candidate));
+    return HttpResponse.json(apiResponse(proposed, 'Ranking requested successfully'));
+  }),
+
+  http.post('/api/sessions/:sessionId/records/:recordId/verify', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const state = sessionsSessions.get(sessionIdFromRequest(request));
+    const sessionId = Number(params.sessionId);
+    const gate = recordsGate(state, sessionId);
+    if (gate instanceof Response) return gate;
+    const records = state.recordsState[sessionId] ?? [];
+    const record = records.find((candidate) => candidate.id === Number(params.recordId));
+    if (!record) return HttpResponse.json(apiError('Record not found', 'SESSION_RECORD_NOT_FOUND'), { status: 404 });
+    if (record.status !== 'PREPARED' && record.status !== 'PROPOSED') {
+      return HttpResponse.json(apiError('Not proposed', 'SESSION_RECORD_NOT_PROPOSED'), { status: 409 });
+    }
+    const confirmedBy = [...new Set([...(record.ranking?.confirmedBy ?? []), mockUser.id])];
+    const named = ((record.data.teams as Array<{ players: string[] }> | undefined) ?? []).flatMap((team) => team.players);
+    const verified: SessionRecord = {
+      ...record,
+      status: named.every((id) => confirmedBy.includes(id)) ? 'VERIFIED' : record.status,
+      ranking: { requestedBy: record.ranking?.requestedBy ?? null, confirmedBy },
+    };
+    state.recordsState[sessionId] = records.map((candidate) => (candidate.id === record.id ? verified : candidate));
+    return HttpResponse.json(apiResponse(verified, 'Record confirmed successfully'));
   }),
 
   http.post('/api/sessions/:sessionId/records/changes', async ({ request, params }) => {
@@ -1697,7 +1770,7 @@ export const sessionHandlers: HttpHandler[] = [
     const gate = recordsGate(state, sessionId);
     if (gate instanceof Response) return gate;
     // The mock treats the fixture session as ONGOING for records when its detail does (resultsOngoing).
-    const loggable = gate.status === 'ONGOING' || gate.status === 'COMPLETED' || (getOverrides(sessionIdFromRequest(request)).resultsOngoing && gate.id === mockSession.id);
+    const loggable = gate.status === 'SCHEDULED' || gate.status === 'ONGOING' || gate.status === 'COMPLETED' || (getOverrides(sessionIdFromRequest(request)).resultsOngoing && gate.id === mockSession.id);
     if (!loggable) {
       return HttpResponse.json(apiError('Not loggable', 'SESSION_RECORD_NOT_LOGGABLE'), { status: 409 });
     }
