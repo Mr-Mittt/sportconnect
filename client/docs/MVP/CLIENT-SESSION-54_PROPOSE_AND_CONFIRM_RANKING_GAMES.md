@@ -1,6 +1,6 @@
 # CLIENT-SESSION-54 · Propose a game as a ranking game and confirm it
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-11-30)
 **Type:** Feature · **Depends on:** SESSION-72
 **Filed:** 2026-11-23, `/feature` session "statistic and ranking" (owner specification `modules/session/docs/GROUP_AND_REGION_STATISTIC_RANKING.md`; design `modules/session/docs/STATISTIC_RANKING_DESIGN.md`; BA hand-over `modules/session/docs/STATISTIC_RANKING_DELTA.md`).
 
@@ -53,3 +53,24 @@ Built in nine steps on the branch, server contract SESSION-88 (done, `3462244`, 
 **Tests run (scoped, as the owner's rule says):** Vitest `src/features/session`, `src/features/notifications`, `src/locales`: 1,289 tests in 88 files, all green; `tsc -b` and `eslint src e2e` clean; Playwright `e2e` project, `session-ranked-games.spec.ts` (new, 1 test) and `session-results.spec.ts` (2 existing tests), one worker, green. **Mutation checks:** about 50 mutants across the steps (button rules, propose rules, dialog rules, access, scoreboard, grey rule, notification), each killed by a named test (two were equivalent mutants; one runner artefact was killed by hand). **Not run:** the full Vitest and Playwright suites, the visual-regression project (baselines wait in BASELINE-UPDATE-1), Storybook itself (the stories only type-check and lint), a keyboard and screen-reader pass, a live server.
 
 **Owner copy review (2026-11-30):** the Vietnamese copy and two English chip lines were edited by the owner after step 7; the tests that pinned the old wording were updated (`SessionResultDialogRanked.test.tsx`, `CreateSessionModalI18n.test.tsx`). Known: `noSportsPrompt` in vi has "cuả" (should be "của").
+
+## Changes after the first build (2026-11-30, owner review rounds)
+- The ranked row's **(i) button turns into a warning** while a condition is unmet; the details popover is titled "Ranked game" (no icon) and lists the two conditions to be counted ("All players confirmed (x/total)", "Has score"), each a green check or a warning, over the confirmed or waiting list.
+- The caller reads **"(you)"** in the Result section rows and in the record dialog's player dropdowns and rows (the scoreboard keeps plain names).
+- The record dialog's ranked status line shows **only what is missing** ("All players confirmed (1/2) - Scored", one of them, or nothing). A ranked game that can no longer be counted after the 24 hours (PREPARED, or VERIFIED with no score) is drawn **as deleted** in the Result section (the dialog cannot be opened after the window, so it has no such state).
+- A **PREPARED** game is not counted in the scoreboard (section and dialog); a ranked game with no score is grey on both sides; the record dialog is 6px narrower (3px a side).
+- **Equal scores are refused** in a sport that allows no draws (`record.data.allowDraws`, ranking slot `record.ranking.scoreSlot`, both read as the server does), for normal and ranked games: the record dialog, the propose dialog and the chat commands (`validateForSave`); a stored equal-score game still loads.
+- Wording: "ranked game" everywhere in English. The owner reviewed and edited the en and vi copy.
+
+## Summary (closed 2026-11-30)
+**Built:** the nine steps of the build log above and the changes after it; the contract is SESSION-88 (server, done) and SESSION-89 (decline) is the one open server follow-up (`RANKING_DECLINE_AVAILABLE` flips the red cross and "Next time, bro" on).
+
+**Consumer census (final).** Updated here: `resultTypes.ts`, `useSessionRecords` (two lists merged under one key), `useApplyRecordChanges` (unchanged, the response still holds every record), `resultDraft.ts` and `useResultDraft`, `resultAccess.ts` (SCHEDULED), `useSessionResultData`, `SessionDetailModal`, `SessionResultSection`, `SessionResultDialog`, `RecordCard`, `RecordEditor`, `PlayerSelect`, `useRecordCommands`, `recordCommand`, `recordData`, `recordSchema`, the e2e mock handlers and overrides, the notification type and text, the sport catalog entry (`statisticsEnabled`). Compatible as-is: `showableRecords` (it loads with `validateRecord`), the scoreboard code (it counts what it is given). Deferred: SESSION-89 (server decline); the visual baselines (BASELINE-UPDATE-1).
+
+**Tests run (scoped, the owner's rule):** Vitest `src/features/session`, `src/features/notifications`, `src/locales`: 1,318 tests in 88 files, green; `tsc -b` and `eslint src e2e` clean; Playwright `e2e` project, one worker: `session-ranked-games.spec.ts` (new) and `session-results.spec.ts` (2), green. About 70 mutants across the steps, each killed by a named test except equivalent ones (a game with one side scored is never shown). **Not run:** the full Vitest and Playwright suites, the visual-regression project, Storybook itself (the stories only compile and lint), a keyboard and screen-reader pass, a live server.
+
+**Test changes (the client equivalent of the IT report).** New: `RankedRowActions.test.tsx`, `ProposeRankedAction.test.tsx`, `SessionResultDialogRanked.test.tsx`, `e2e/flows/session-ranked-games.spec.ts`, `RankedGameActions.stories.tsx`. Updated: `SessionResultSection.test.tsx`, `resultDraft.test.ts`, `resultAccess.test.ts`, `useRecordCommands.test.tsx`, `recordCommand.test.ts`, `recordData.test.ts`, `recordSchema.test.ts`, `showableRecords.test.ts`, `notificationText.test.ts`, `CreateSessionModalI18n.test.tsx` (the owner's vi wording), the section and dialog stories, the e2e mocks (`resultsRanked` override).
+
+**Known gaps, said plainly:** the approved design file `design-reference-ranking-game.html` still shows the first popover (the conditions list, the (i) warning, "(you)" and the deleted look were built from the owner's later messages); the scoreboard counts a VERIFIED game that has no score (the server ignores it in statistics); a SCHEDULED session has no e2e case; the Vietnamese copy is the owner's edit of mine; `noSportsPrompt` in vi has the typo "cuả".
+
+**Release:** the SERVER release (SESSION-88, `GET /records` removed) must go out with this; both release notes say so.

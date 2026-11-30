@@ -20,7 +20,7 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 | 2 | SPORT-19 | Admin: the sport's statistics switch (**DONE 2026-11-29**) | none |
 | 3 | CLIENT-SESSION-60 | The group's statistics switch in the group settings (**DONE 2026-11-29**) | none |
 | 4 | CLIENT-SESSION-61 | The stats catalog mirror (with `sessions`, single-only) (**DONE 2026-11-29**) | none (its old dependency on 41 is dropped) |
-| 5 | CLIENT-SESSION-54 | Propose and confirm ranking games | none |
+| 5 | CLIENT-SESSION-54 | Propose and confirm ranking games (**DONE 2026-11-30**; it also built CLIENT-SESSION-57) | none |
 | 6 | CLIENT-SESSION-41 | My statistics and my games (Profile section) | 61, 64 |
 | 7 | CLIENT-SESSION-65 | The group's Statistics tab: Members list and member detail | 41, 60, 64 |
 | 8 | CLIENT-SESSION-42 | Leaderboards: group, region, country, the refresh countdown | 65, 64 |

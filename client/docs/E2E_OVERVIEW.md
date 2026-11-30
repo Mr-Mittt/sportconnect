@@ -234,6 +234,7 @@ e2e/
     matches-journey.spec.ts   # CLIENT-SESSION-1/CLIENT-SESSION-4/CLIENT-SESSION-5/CLIENT-SESSION-6/CLIENT-SESSION-8/CLIENT-SESSION-9/CLIENT-SESSION-17/CLIENT-SESSION-22/CLIENT-SESSION-23
     session-form-layout.spec.ts # CLIENT-SESSION-34
     session-results.spec.ts   # CLIENT-GL-38, CLIENT-GL-39
+    session-ranked-games.spec.ts   # CLIENT-SESSION-54
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
@@ -1490,6 +1491,18 @@ resolve caused real `toHaveScreenshot` stability-check flakiness during developm
 Windows noise) → waits for `document.fonts.ready` → full-page screenshot compared against
 `e2e/visual/__screenshots__/groups-{state}-{width}.png`. Same known-Windows-noise caveat as
 `app-home-feed.spec.ts` above.
+
+### `e2e/flows/session-ranked-games.spec.ts` (CLIENT-SESSION-54, 1 `test()`: 5 steps)
+
+`overrides.resultsRanked` (seed `seedResultsRankedOnNextLoad`, on top of the results seed) turns the sports' statistics on (`GET /api/sports`) and adds a PREPARED ranked game the fixture friend prepared with the caller in it, next to the two normal games. The mock server answers `GET .../records/ranked` and `/records/normal`, `POST .../ranking-request` and `POST .../verify` like SESSION-88.
+
+| Step | What it does | Why it exists |
+|---|---|---|
+| 1. groups | "Results (3)", "Ranked games (1)" above "Normal games (2)"; the Confirm button is there | Two groups, ranked first, counted in the heading. |
+| 2. folding | Expand the section: each group has a Collapse header; fold and unfold the ranked one | Foldable groups, open by default. |
+| 3. confirm | Confirm this ranked game → the centred dialog ("Priya Shah proposes a ranked game", Wait, Let's go) → Let's go → the button is gone; Game details lists both conditions green and no warning | The confirmation dialog, the verify call and the conditions list. |
+| 4. propose | Propose as a ranked game on a normal game → the dialog (players read-only) → Propose → "Ranked games (2)", "Normal games (1)" | The propose call and the move between groups. |
+| 5. record dialog | Update → the same two group headers and an unticked Ranked game checkbox | The dialog's groups and the new-row checkbox. |
 
 ### `e2e/visual/app-session-results.spec.ts` (CLIENT-GL-38, `visual-regression` project, 6 `test()`s)
 
