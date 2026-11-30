@@ -56,5 +56,37 @@
   "ranking": "Ranking",
   "loadMore": "Load more",
   "loadingMore": "Loading…",
-  "loadMoreError": "Could not load more. Try again."
+  "loadMoreError": "Could not load more. Try again.",
+  "group": {
+    "segments": {
+      "ariaLabel": "Statistics",
+      "members": "Members",
+      "leaderboard": "Leaderboard",
+      "seasons": "Seasons"
+    },
+    "membersTitle": "Members",
+    "openMember": "Open the statistics of {{name}}",
+    "back": "Members",
+    "backAria": "Back to the members' statistics",
+    "totals": "Totals",
+    "noSport": {
+      "title": "This group has no sport",
+      "hint": "A group needs a sport before it has statistics."
+    },
+    "off": {
+      "groupTitle": "Statistics are off for this group",
+      "groupMemberHint": "An owner or admin can turn them on in the group settings.",
+      "groupAdminHint": "Turn them on to count the group's games, rank the members and run seasons.",
+      "goToSettings": "Go to group settings",
+      "sportTitle": "Statistics are off for this sport",
+      "sportHint": "Nothing is counted for this group while its sport has statistics switched off."
+    },
+    "noGame": {
+      "title": "No counted game yet",
+      "hint": "Members appear here after the group's first counted game."
+    },
+    "memberNoGame": "This member has no counted game yet.",
+    "error": "Could not load the group's statistics.",
+    "memberError": "Could not load this member's statistics."
+  }
 }

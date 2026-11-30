@@ -56,5 +56,37 @@
   "ranking": "Xếp hạng",
   "loadMore": "Xem thêm",
   "loadingMore": "Đang tải…",
-  "loadMoreError": "Không thể tải thêm. Hãy thử lại."
+  "loadMoreError": "Không thể tải thêm. Hãy thử lại.",
+  "group": {
+    "segments": {
+      "ariaLabel": "Thống kê",
+      "members": "Thành viên",
+      "leaderboard": "Bảng xếp hạng",
+      "seasons": "Mùa giải"
+    },
+    "membersTitle": "Thành viên",
+    "openMember": "Mở thống kê của {{name}}",
+    "back": "Thành viên",
+    "backAria": "Quay lại thống kê thành viên",
+    "totals": "Tổng hợp",
+    "noSport": {
+      "title": "Nhóm này chưa có môn thể thao",
+      "hint": "Nhóm cần có môn thể thao thì mới có thống kê."
+    },
+    "off": {
+      "groupTitle": "Thống kê đang tắt cho nhóm này",
+      "groupMemberHint": "Chủ nhóm hoặc quản trị viên có thể bật trong phần cài đặt nhóm.",
+      "groupAdminHint": "Hãy bật để tính các trận của nhóm, xếp hạng thành viên và tổ chức mùa giải.",
+      "goToSettings": "Đến cài đặt nhóm",
+      "sportTitle": "Thống kê đang tắt cho môn này",
+      "sportHint": "Nhóm sẽ không được tính gì khi môn này đang tắt thống kê."
+    },
+    "noGame": {
+      "title": "Chưa có trận nào được tính",
+      "hint": "Thành viên sẽ xuất hiện ở đây sau trận đầu tiên của nhóm được tính."
+    },
+    "memberNoGame": "Thành viên này chưa có trận nào được tính.",
+    "error": "Không thể tải thống kê của nhóm.",
+    "memberError": "Không thể tải thống kê của thành viên này."
+  }
 }

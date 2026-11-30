@@ -1,14 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { COLUMNS, group, player, split } from '../statisticsTestData';
+import { COLUMNS, group, player } from '@/features/profile/statistics/statisticsTestData';
 import { StatsGroupList } from './StatsGroupList';
 
 const meta = {
-  title: 'Profile/Statistics/StatsGroupList',
+  title: 'Shared/StatsGroupList',
   component: StatsGroupList,
   args: {
     kind: 'partners',
     columns: COLUMNS,
-    rows: [group('a', 'Linh Tran', 5, 3), group('b', 'Minh Khoa', 3, 1)],
+    rows: [group('a', 'Linh Tran', 5, 3), group('b', 'Minh Khoa', 3, 1)].map((entry) => ({
+      players: entry.players,
+      values: entry.values.all,
+    })),
     total: 25,
     hasNextPage: true,
     isFetchingNextPage: false,
@@ -39,7 +42,7 @@ export const Pairs: Story = {
     rows: [
       {
         players: [player('me', 'Bao Nguyen'), player('x', 'Linh Tran')],
-        values: split({ games: 5, wins: 3, losses: 2, winRate: 0.6, scoreDiff: 12, sessions: 4 }),
+        values: { games: 5, wins: 3, losses: 2, winRate: 0.6, scoreDiff: 12, sessions: 4 },
       },
     ],
   },

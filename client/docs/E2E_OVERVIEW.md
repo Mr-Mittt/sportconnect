@@ -236,6 +236,7 @@ e2e/
     session-results.spec.ts   # CLIENT-GL-38, CLIENT-GL-39
     session-ranked-games.spec.ts   # CLIENT-SESSION-54
     profile-statistics.spec.ts   # CLIENT-SESSION-41
+    group-statistics.spec.ts     # CLIENT-SESSION-65
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
@@ -268,6 +269,7 @@ e2e/
     app-session-detail-modal.spec.ts  # CLIENT-SESSION-12/CLIENT-SESSION-23
     app-session-results.spec.ts       # CLIENT-GL-38
     app-profile-statistics.spec.ts    # CLIENT-SESSION-41
+    app-group-statistics.spec.ts      # CLIENT-SESSION-65
     app-discover-panel.spec.ts  # CLIENT-SESSION-31
     app-discover-modal.spec.ts  # CLIENT-SESSION-31
     discoverClip.ts           # CLIENT-SESSION-31 — shared helpers (clipAround, settle, pinDiscoverCountsToDate), not a spec
@@ -1517,6 +1519,22 @@ The Profile page's **Statistics** tab. `mockUser` holds a Badminton profile (spo
 | 3. partners | "20 of 25", 40 name nodes (table and cards both list each row), Load more → "25 of 25", the button is gone | Page-number paging to the total. |
 | 4. games | 20 games; the outcome words (Won, Draw), the Ranking badge, "Untitled session"; Load more twice by cursor → 45, the button is gone | Cursor paging, the outcome and ranking marks, the title fallback. |
 | 5. statistics off | Pickleball pill → "Statistics are not shown for this sport.", no Totals table, "No game yet."; Badminton again → the numbers return | The off state follows the Profile sport pill. |
+
+### `e2e/flows/group-statistics.spec.ts` (CLIENT-SESSION-65, 2 `test()`s)
+
+The group's **Statistics** tab. `mockGroup` ("Friday Night Football", member only, Badminton) has statistics on and 24 members (2 pages: 20 + 4); `mockOwnedGroup` ("Weekend Tennis Ladder", the test user owns it) has them off. Handlers in `e2e/mocks/handlers/stats.ts` (`/api/sessions/group/:groupId/stats` and `.../stats/members/:userId`).
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| members list: 1. tabs and list | the tab order Posts, Sessions, Statistics, Chat, Members, Settings; "20 of 24", the 24-hour note, no segment control | The tab, paging header, hidden segment control. |
+| 2. columns and Load more | the first card carries the group's five columns in order (no points difference); Load more → "24 of 24", the button is gone | The group's own columns, page paging. |
+| 3. member detail | a card opens Member 3: name, totals (games 24, win rate 63%), partners "20 of 22", Load more → "22 of 22" | The tappable card (the bug this flow found), the detail and its paging. |
+| 4. back | Back to the members' statistics → "24 of 24" | The list survives the detail. |
+| owner, statistics off | "Statistics are off for this group", the turn-on hint, no list, "Go to group settings" opens the Settings tab | The off state and the link to Settings. |
+
+### `e2e/visual/app-group-statistics.spec.ts` (CLIENT-SESSION-65, `visual-regression` project, 3 `test()`s)
+
+Full page: `groups — statistics tab @ <w>px` → `group-statistics-<w>.png` (375, 768, 1280). The group's Members list with 20 of 24 members; the "Updated" time is masked. New baselines, generated on Linux (BASELINE-UPDATE-1).
 
 ### `e2e/visual/app-profile-statistics.spec.ts` (CLIENT-SESSION-41, `visual-regression` project, 3 `test()`s)
 

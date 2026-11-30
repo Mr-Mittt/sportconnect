@@ -60,6 +60,7 @@ import { GroupSettingsTab } from './components/GroupSettingsTab';
 import { GroupSpaceSwitcher } from './components/GroupSpaceSwitcher';
 import { GroupSessionShortcut } from './components/GroupSessionShortcut';
 import { GroupSessionsTab } from './components/GroupSessionsTab';
+import { GroupStatisticsTab } from './statistics/components/GroupStatisticsTab';
 import { GroupTabs, type GroupTabKey } from './components/GroupTabs';
 import { InviteFriendModal } from './components/InviteFriendModal';
 import { JoinGroupModal } from './components/JoinGroupModal';
@@ -270,7 +271,10 @@ export function GroupsPage() {
     data.groups.find((group) => group.id === selectedGroupId)?.sportId,
   );
   // CLIENT-SESSION-60: the "Statistics and leaderboard" section of the settings tab (one switch, saved at once; hidden while the group's sport has statistics off).
-  const statisticsSetting = useGroupStatisticsSetting(selectedGroupId ?? undefined, activeGroupTab === 'settings');
+  const statisticsSetting = useGroupStatisticsSetting(
+    selectedGroupId ?? undefined,
+    activeGroupTab === 'settings',
+  );
   const guardedSetActiveGroupTab = (tab: GroupTabKey) =>
     settingsGuard.guard(() => setActiveGroupTab(tab));
   const guardedSelectGroupAndShowPosts = (groupId: number | null, groupSportId?: number | null) =>
@@ -506,7 +510,10 @@ export function GroupsPage() {
   const activeCommentsPost = activeCommentsPostQuery.data ?? null;
   // CLIENT-GL-50 part 2: who an `@` can tag. The post box makes a post in the selected group (its members), the comments follow the open post.
   const composerMentionSource = usePostMentionSource(selectedGroupId, selectedGroupId !== null);
-  const commentMentionSource = usePostMentionSource(activeCommentsPost?.groupId ?? null, activeCommentsPostId !== null);
+  const commentMentionSource = usePostMentionSource(
+    activeCommentsPost?.groupId ?? null,
+    activeCommentsPostId !== null,
+  );
   const activeCommentsPostSportKey =
     activeCommentsPost !== null ? sportKeyForId(activeCommentsPost.sportId) : undefined;
   const activeCommentsPostSport =
@@ -735,7 +742,7 @@ export function GroupsPage() {
               />
             ) : (
               <div
-                className="border-hairline flex gap-3.5 rounded-xl border-border bg-surface-2 p-3.5"
+                className="border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5"
                 style={activeGroupTab === 'chat' ? { height: groupChatBoxHeight } : undefined}
               >
                 <GroupTabs activeTab={activeGroupTab} onChange={guardedSetActiveGroupTab} />
@@ -802,13 +809,26 @@ export function GroupsPage() {
                       isParticipationActionPending={discoverModalData.isParticipationActionPending}
                     />
                   )}
+                  {activeGroupTab === 'statistics' && (
+                    <GroupStatisticsTab
+                      key={selectedGroup.id}
+                      groupId={selectedGroup.id}
+                      currentUserRole={selectedGroup.currentUserRole}
+                      onOpenSettings={() => guardedSetActiveGroupTab('settings')}
+                    />
+                  )}
                   {activeGroupTab === 'chat' && (
                     // CLIENT-GROUP-UI-1: the session shortcut sits right above the chat window, inside the box's computed height: only
                     // the message list gives up room for it (the window keeps its own scroll and the composer stays in view).
                     <div className="flex h-full flex-col gap-3.5">
                       {renderSessionShortcut(selectedGroup)}
                       <div className="min-h-0 flex-1">
-                        <GroupChatTab key={selectedGroup.id} groupId={selectedGroup.id} currentUserId={user.id} className="min-h-40" />
+                        <GroupChatTab
+                          key={selectedGroup.id}
+                          groupId={selectedGroup.id}
+                          currentUserId={user.id}
+                          className="min-h-40"
+                        />
                       </div>
                     </div>
                   )}
@@ -865,7 +885,9 @@ export function GroupsPage() {
                       onSavePermission={settingsGuard.saveSettings}
                       isSavingPermission={settingsGuard.isSavingSettings}
                       isSavePermissionError={settingsGuard.isSettingsSaveError}
-                      savePermissionErrorText={getCodedErrorMessage(settingsGuard.settingsSaveError)}
+                      savePermissionErrorText={getCodedErrorMessage(
+                        settingsGuard.settingsSaveError,
+                      )}
                       sessionsConfig={sessionsConfig}
                       statisticsSetting={statisticsSetting}
                     />

@@ -5,7 +5,7 @@ import { EmptyHint } from '@/shared/components/EmptyHint';
 import { formatShortDate } from '@/shared/lib/statsFormat';
 import { cn } from '@/shared/lib/utils';
 import type { StatsGame, StatsOutcome } from '@/shared/types/statistics';
-import { LoadMoreButton } from './LoadMoreButton';
+import { LoadMoreButton } from '@/shared/components/stats/LoadMoreButton';
 
 const OUTCOME_STYLE: Record<StatsOutcome, { icon: typeof IconTrophy; className: string }> = {
   WIN: { icon: IconTrophy, className: 'bg-bg-success' },

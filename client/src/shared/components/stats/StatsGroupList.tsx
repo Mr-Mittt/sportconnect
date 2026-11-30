@@ -1,14 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import { StatsPlayers } from '@/shared/components/stats/StatsPlayers';
-import { StatsTable } from '@/shared/components/stats/StatsTable';
-import type { StatsGroup } from '@/shared/types/statistics';
-import type { StatsGroupKind } from '../useMyStatistics';
+import type { StatsEntry, StatsGroupKind } from '@/shared/types/statistics';
 import { LoadMoreButton } from './LoadMoreButton';
+import { StatsPlayers } from './StatsPlayers';
+import { StatsTable } from './StatsTable';
 
 interface StatsGroupListProps {
   kind: StatsGroupKind;
   columns: readonly string[];
-  rows: StatsGroup[];
+  rows: StatsEntry[];
   total: number;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
@@ -17,9 +16,9 @@ interface StatsGroupListProps {
 }
 
 /**
- * CLIENT-SESSION-41: the player's pairs (a team of the sport's size, the player included) or partners (one teammate each), most
- * played first, in the shared statistics table. "n of total" says how many are shown; Load more fetches the next page. The `all` figures
- * are what the list shows (ranking and normal are in the totals).
+ * CLIENT-SESSION-41, shared with the group's member detail (CLIENT-SESSION-65): a player's pairs (a team of the sport's size, the player included) or partners (one teammate each), most
+ * played first, in the shared statistics table. "n of total" says how many are shown; Load more fetches the next page. One map of values per row
+ * (the profile passes its `all` figures: ranking and normal are in its totals).
  */
 export function StatsGroupList({
   kind,
@@ -52,7 +51,7 @@ export function StatsGroupList({
         rows={rows.map((group, index) => ({
           key: `${group.players.map((player) => player.id).join('-')}-${index}`,
           who: <StatsPlayers players={group.players} />,
-          values: group.values.all,
+          values: group.values,
         }))}
       />
       <LoadMoreButton

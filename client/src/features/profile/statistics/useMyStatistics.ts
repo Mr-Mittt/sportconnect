@@ -1,14 +1,15 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { apiClient } from '@/app/apiClient';
 import type { ApiResponse } from '@/shared/types/api';
-import type { PlayerStatisticsResponse, StatsGroup } from '@/shared/types/statistics';
+import type {
+  PlayerStatisticsResponse,
+  StatsGroup,
+  StatsGroupKind,
+} from '@/shared/types/statistics';
 import { statisticsKeys } from './statisticsKeys';
 
 /** How many pairs or partners one page holds (the server accepts 1 to 50). */
 export const STATISTICS_PAGE_SIZE = 20;
-
-/** Which list a sport's grouping fills: a team (football: `pairs`), a teammate (badminton: `partners`), or none. */
-export type StatsGroupKind = 'pairs' | 'partners';
 
 /** The one filled list of a page and the number the player has in all. */
 function listOf(page: PlayerStatisticsResponse, kind: StatsGroupKind): StatsGroup[] {

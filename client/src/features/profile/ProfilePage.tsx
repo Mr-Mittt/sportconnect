@@ -245,7 +245,7 @@ export function ProfilePage() {
         )}
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[2.1fr_0.9fr]">
           <div className="min-w-0">
-            <div className="border-hairline flex gap-3.5 rounded-xl border-border bg-surface-2 p-3.5">
+            <div className="border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5">
               <ProfileTabs
                 activeTab={activeTab}
                 onChange={(tab) => settingsGuard.guard(() => setActiveTab(tab))}

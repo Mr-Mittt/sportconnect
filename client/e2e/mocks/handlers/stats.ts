@@ -7,7 +7,12 @@ import type {
   StatsGroup,
   StatsPlayer,
 } from '../../../src/shared/types/statistics.ts';
-import { mockUser } from '../fixtures.ts';
+import type {
+  GroupMemberStatisticsResponse,
+  GroupStatisticsMember,
+  GroupStatisticsResponse,
+} from '../../../src/shared/types/groupStatistics.ts';
+import { mockGroup, mockOwnedGroup, mockUser } from '../fixtures.ts';
 
 /*
  * CLIENT-SESSION-41 (SESSION-73): `GET /api/stats/me` and `GET /api/stats/me/games`, answering like the real read API.
@@ -95,6 +100,24 @@ function game(index: number): StatsGame {
   };
 }
 
+const GROUP_COLUMNS = ['games', 'wins', 'losses', 'winRate', 'sessions'];
+const GROUP_MEMBER_TOTAL = 24;
+const MEMBER_PARTNER_TOTAL = 22;
+
+function groupMember(index: number): GroupStatisticsMember {
+  const games = 40 - index;
+  return {
+    member: player(`group-member-${index}`, `Member ${index}`),
+    values: {
+      games,
+      wins: Math.floor(games / 2),
+      losses: games - Math.floor(games / 2),
+      winRate: 0.5,
+      sessions: games - 5,
+    },
+  };
+}
+
 export const statsHandlers: HttpHandler[] = [
   http.get('/api/stats/me', ({ request }) => {
     const unauthorized = requireAuth(request);
@@ -160,5 +183,100 @@ export const statsHandlers: HttpHandler[] = [
     return HttpResponse.json(
       apiResponse<StatsGamesPage>({ games, nextCursor: hasMore && last ? last.recordId : null }),
     );
+  }),
+
+  // CLIENT-SESSION-65 (SESSION-73): the group's members' statistics. The group the test user only belongs to (`mockGroup`, Badminton)
+  // has statistics on and 24 members with a counted game (so a second page of 20 + 4 exists); every other group answers the member
+  // refusal. A group's columns are its own list (here without `scoreDiff`).
+  http.get('/api/sessions/group/:groupId/stats', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    if (Number(params.groupId) === mockOwnedGroup.id) {
+      // The group the test user owns has statistics off: nothing is counted, no columns.
+      const off: GroupStatisticsResponse = {
+        sportId: mockOwnedGroup.sportId ?? 0,
+        columns: [],
+        members: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20, last: true },
+        asOf: null,
+      };
+      return HttpResponse.json(apiResponse(off));
+    }
+    if (Number(params.groupId) !== mockGroup.id) {
+      return HttpResponse.json(apiError('Not a member', 'SESSION_GROUP_MEMBER_REQUIRED'), {
+        status: 403,
+      });
+    }
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const size = Number(url.searchParams.get('size') ?? 20);
+    const all = Array.from({ length: GROUP_MEMBER_TOTAL }, (_, index) => groupMember(index + 1));
+    const content = all.slice(page * size, page * size + size);
+    const body: GroupStatisticsResponse = {
+      sportId: BADMINTON_ID,
+      columns: GROUP_COLUMNS,
+      members: {
+        content,
+        totalElements: GROUP_MEMBER_TOTAL,
+        totalPages: Math.ceil(GROUP_MEMBER_TOTAL / size),
+        number: page,
+        size,
+        last: (page + 1) * size >= GROUP_MEMBER_TOTAL,
+      },
+      asOf: '2026-11-24T05:31:00Z',
+    };
+    return HttpResponse.json(apiResponse(body));
+  }),
+
+  http.get('/api/sessions/group/:groupId/stats/members/:userId', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    if (Number(params.groupId) !== mockGroup.id) {
+      return HttpResponse.json(apiError('Not a member', 'SESSION_GROUP_MEMBER_REQUIRED'), {
+        status: 403,
+      });
+    }
+    const userId = String(params.userId);
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const size = Number(url.searchParams.get('size') ?? 20);
+    const index = Number(userId.replace('group-member-', ''));
+    const member = player(userId, Number.isInteger(index) ? `Member ${index}` : null);
+    // A member with no row: null values, empty lists, no update time.
+    if (userId === 'group-member-none') {
+      const none: GroupMemberStatisticsResponse = {
+        sportId: BADMINTON_ID,
+        columns: GROUP_COLUMNS,
+        member: player(userId, 'No Row Member'),
+        totals: {},
+        pairs: [],
+        pairsTotal: 0,
+        partners: [],
+        partnersTotal: 0,
+        asOf: null,
+      };
+      return HttpResponse.json(apiResponse(none));
+    }
+    const partners = Array.from({ length: MEMBER_PARTNER_TOTAL }, (_, n) => ({
+      players: [player(`partner-of-${index}-${n + 1}`, `Partner ${n + 1}`)],
+      values: {
+        games: 20 - n,
+        wins: 10 - Math.floor(n / 2),
+        losses: 10 - Math.ceil(n / 2),
+        winRate: 0.5,
+        sessions: 10,
+      },
+    }));
+    const body: GroupMemberStatisticsResponse = {
+      sportId: BADMINTON_ID,
+      columns: GROUP_COLUMNS,
+      member,
+      totals: { games: 24, wins: 15, losses: 9, winRate: 0.625, sessions: 12 },
+      pairs: [],
+      pairsTotal: 0,
+      partners: partners.slice(page * size, page * size + size),
+      partnersTotal: MEMBER_PARTNER_TOTAL,
+      asOf: '2026-11-24T05:31:00Z',
+    };
+    return HttpResponse.json(apiResponse(body));
   }),
 ];

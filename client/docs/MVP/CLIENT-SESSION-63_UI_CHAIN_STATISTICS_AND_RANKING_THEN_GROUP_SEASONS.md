@@ -22,7 +22,7 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 | 4 | CLIENT-SESSION-61 | The stats catalog mirror (with `sessions`, single-only) (**DONE 2026-11-29**) | none (its old dependency on 41 is dropped) |
 | 5 | CLIENT-SESSION-54 | Propose and confirm ranking games (**DONE 2026-11-30**; it also built CLIENT-SESSION-57) | none |
 | 6 | CLIENT-SESSION-41 | My statistics and my games (Profile section) (**DONE 2026-11-30**: a Statistics tab; the shared `StatsTable` exists now) | 61, 64 |
-| 7 | CLIENT-SESSION-65 | The group's Statistics tab: Members list and member detail | 41, 60, 64 |
+| 7 | CLIENT-SESSION-65 | The group's Statistics tab: Members list and member detail (**DONE 2026-12-01**: `SegmentTabs`, `StatsEmptyState`, clickable `StatsTable` rows, the responsive tab bar) | 41, 60, 64 |
 | 8 | CLIENT-SESSION-42 | Leaderboards: group, region, country, the refresh countdown | 65, 64 |
 | 9 | CLIENT-SESSION-66 | The group's own ranking rule editor | 42 |
 | 10 | CLIENT-SESSION-62 | The group's own list of stats in the settings | 61, 60 |

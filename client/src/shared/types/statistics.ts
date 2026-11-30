@@ -81,3 +81,12 @@ export interface StatsGamesPage {
   games: StatsGame[];
   nextCursor: number | null;
 }
+
+/** Which list a sport's grouping fills: a team (football: `pairs`), a teammate (badminton: `partners`). */
+export type StatsGroupKind = 'pairs' | 'partners';
+
+/** A pair or a partner with one map of values: the shape `StatsGroupList` shows (the profile's `all` figures, a group's only figures). */
+export interface StatsEntry {
+  players: StatsPlayer[];
+  values: StatValues;
+}

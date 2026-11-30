@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/app/authStore';
 import { useLocaleStore } from '@/app/localeStore';
 import { sportIdForKey } from '@/features/feed/sportIdMap';
+import { StatsEmptyState } from '@/shared/components/stats/StatsEmptyState';
+import { StatsGroupList } from '@/shared/components/stats/StatsGroupList';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
 import { useProfileActiveSport } from '../../useProfileActiveSport';
@@ -11,20 +13,9 @@ import { useMyGames } from '../useMyGames';
 import { useMyStatistics } from '../useMyStatistics';
 import { GamesHistory } from './GamesHistory';
 import { PlacesCard } from './PlacesCard';
-import { StatsGroupList } from './StatsGroupList';
 import { TotalsTable } from './TotalsTable';
 
 const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
-
-function EmptyBlock({ icon, title, hint }: { icon: ReactNode; title: string; hint?: string }) {
-  return (
-    <div className="px-2 py-5 text-center text-2sm text-text-muted">
-      <div className="mb-1.5 flex justify-center">{icon}</div>
-      <p>{title}</p>
-      {hint !== undefined && <p className="mt-0.5 text-2xs">{hint}</p>}
-    </div>
-  );
-}
 
 /**
  * CLIENT-SESSION-41: the Profile's **Statistics** tab (`design-reference-statistics.html`, "My statistics"). It follows the Profile page's
@@ -83,7 +74,7 @@ export function StatisticsTab() {
     );
   } else if (stats.columns.length === 0) {
     summary = (
-      <EmptyBlock
+      <StatsEmptyState
         icon={<IconChartBarOff className="size-6" aria-hidden="true" />}
         title={t('off.title')}
         hint={t('off.hint')}
@@ -93,7 +84,7 @@ export function StatisticsTab() {
     summary = (
       <>
         {lagHint}
-        <EmptyBlock
+        <StatsEmptyState
           icon={<IconChartLine className="size-6" aria-hidden="true" />}
           title={t('noGame.title')}
           hint={t('noGame.hint')}
@@ -130,7 +121,10 @@ export function StatisticsTab() {
             <StatsGroupList
               kind={mine.kind}
               columns={stats.columns}
-              rows={mine.rows}
+              rows={mine.rows.map((group) => ({
+                players: group.players,
+                values: group.values.all,
+              }))}
               total={mine.total}
               hasNextPage={mine.hasNextPage}
               isFetchingNextPage={mine.isFetchingNextPage}

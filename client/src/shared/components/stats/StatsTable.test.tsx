@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { StatsPlayers } from './StatsPlayers';
 import { StatsTable, type StatsRow } from './StatsTable';
 
@@ -110,5 +111,87 @@ describe('StatsTable', () => {
     );
     expect(within(screen.getByTestId('stats-cards')).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getAllByText('Former player')).toHaveLength(2);
+  });
+
+  // CLIENT-SESSION-65: a row that opens something
+  describe('clickable rows', () => {
+    function openable(onOpen: (key: string) => void): StatsRow[] {
+      return rows().map((row) => ({
+        ...row,
+        onOpen: () => onOpen(row.key),
+        openLabel: `Open ${row.key}`,
+      }));
+    }
+
+    it('a table row opens once when its name button is clicked, and once when the row itself is clicked', async () => {
+      const onOpen = vi.fn();
+      render(
+        <StatsTable
+          columns={columns}
+          rows={openable(onOpen)}
+          subject="player"
+          firstColumnLabel="Player"
+          ariaLabel="Players"
+        />,
+      );
+      const table = within(screen.getByTestId('stats-table'));
+      await userEvent
+        .setup()
+        .click(table.getAllByRole('button', { hidden: true, name: 'Open a' })[0]);
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onOpen).toHaveBeenLastCalledWith('a');
+      await userEvent.setup().click(table.getAllByRole('row', { hidden: true })[2]);
+      expect(onOpen).toHaveBeenCalledTimes(2);
+      expect(onOpen).toHaveBeenLastCalledWith('b');
+    });
+
+    it('a card opens once when its name button is clicked (the card has no click handler of its own)', async () => {
+      const onOpen = vi.fn();
+      render(
+        <StatsTable
+          columns={columns}
+          rows={openable(onOpen)}
+          subject="player"
+          firstColumnLabel="Player"
+          ariaLabel="Players"
+        />,
+      );
+      const cards = within(screen.getByTestId('stats-cards'));
+      await userEvent.setup().click(cards.getByRole('button', { name: 'Open b' }));
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onOpen).toHaveBeenLastCalledWith('b');
+    });
+
+    it('opens from the keyboard (Enter on the focused button) once', async () => {
+      const onOpen = vi.fn();
+      render(
+        <StatsTable
+          columns={columns}
+          rows={openable(onOpen)}
+          subject="player"
+          firstColumnLabel="Player"
+          ariaLabel="Players"
+        />,
+      );
+      const button = within(screen.getByTestId('stats-cards')).getByRole('button', {
+        name: 'Open a',
+      });
+      button.focus();
+      await userEvent.setup().keyboard('{Enter}');
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('a row without onOpen has no button and is not a click target', () => {
+      render(
+        <StatsTable
+          columns={columns}
+          rows={rows()}
+          subject="player"
+          firstColumnLabel="Player"
+          ariaLabel="Players"
+        />,
+      );
+      expect(screen.queryAllByRole('button', { hidden: true })).toHaveLength(0);
+    });
   });
 });
