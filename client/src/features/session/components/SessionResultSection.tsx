@@ -13,6 +13,8 @@ import { CopyRecordIdButton } from './CopyRecordIdButton';
 import { ResultScoreboard } from './ResultScoreboard';
 import { RecordCard, RecordListHeader } from './RecordCard';
 import { RecordGroups } from './RecordGroups';
+import { RankedRowActions } from './RankedRowActions';
+import { isRankedGame } from '../resultTypes';
 import { SessionFormSection } from './SessionFormSection';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
@@ -34,6 +36,10 @@ interface SessionResultSectionProps {
   currentUserId?: string;
   /** The JOINED participants: every one of them gets a scoreboard row. */
   playerIds: string[];
+  /** The session, for the confirm call of a ranked game's row. */
+  sessionId: number;
+  /** The sport's statistics switch is on: ranked games carry their confirm and details buttons. */
+  rankingEnabled?: boolean;
   onUpdate: () => void;
 }
 
@@ -57,6 +63,8 @@ export function SessionResultSection({
   windowClosed,
   currentUserId,
   playerIds,
+  sessionId,
+  rankingEnabled = false,
   onUpdate,
 }: SessionResultSectionProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
@@ -94,6 +102,24 @@ export function SessionResultSection({
         })}
       />
     ) : null;
+  const copyButton = (record: SessionRecord) =>
+    canEdit ? <CopyRecordIdButton recordId={record.id} label={t('result.copyId')} /> : undefined;
+  // A ranked game's row gets the confirm and details buttons (ranking on); every other row only the copy button.
+  const rowAction = (record: SessionRecord) =>
+    rankingEnabled && isRankedGame(record) ? (
+      <RankedRowActions
+        i18nOverridePrefix={i18nOverridePrefix}
+        sessionId={sessionId}
+        record={record}
+        schema={schema}
+        names={names}
+        currentUserId={currentUserId}
+        canEdit={canEdit}
+        copy={copyButton(record)}
+      />
+    ) : (
+      copyButton(record)
+    );
   const renderRows = (list: typeof shown) => (
     <ol className="flex flex-col gap-1.5">
       {list.map((record) => (
@@ -104,9 +130,8 @@ export function SessionResultSection({
           names={names}
           locale={locale}
           text={{ formerPlayer: t('result.formerPlayer') }}
-          action={
-            canEdit ? <CopyRecordIdButton recordId={record.id} label={t('result.copyId')} /> : undefined
-          }
+          actionSlots={rankingEnabled ? 3 : 1}
+          action={rowAction(record)}
         />
       ))}
     </ol>
@@ -118,6 +143,7 @@ export function SessionResultSection({
       <RecordListHeader
         schema={schema}
         withAction={canEdit}
+        actionSlots={rankingEnabled ? 3 : 1}
         text={{ teamWinner: t('result.teamWinner'), teamLoser: t('result.teamLoser') }}
       />
       <RecordGroups

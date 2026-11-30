@@ -36,6 +36,7 @@ const meta = {
     isLoading: false,
     isError: false,
     names,
+    sessionId: 1,
     playerIds: ['a', 'b', 'c', 'd'],
     locale: 'en',
     canEdit: true,

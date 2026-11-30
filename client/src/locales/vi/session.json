@@ -584,6 +584,36 @@
       "PLAYERS_MIN_one": "Hãy chọn người chơi.",
       "PLAYERS_MIN_other": "Hãy chọn ít nhất {{count}} người chơi."
     },
+    "ranking": {
+      "confirmButton": "Xác nhận trận xếp hạng",
+      "declineButton": "Từ chối trận xếp hạng",
+      "detailsButton": "Chi tiết trận",
+      "confirmedLabel": "Đã xác nhận",
+      "waitingLabel": "Đang chờ",
+      "confirmError": "Không thể xác nhận. Chỉ người chơi trong trận này mới xác nhận được.",
+      "prepared": {
+        "title": "Trận xếp hạng đã chuẩn bị",
+        "why": "{{name}} đã chuẩn bị trận này. {{done}}/{{total}} người chơi đã xác nhận. Trận chưa được tính cho đến khi cả {{total}} người xác nhận."
+      },
+      "proposed": {
+        "title": "Đang chờ xác nhận",
+        "why": "{{name}} đã đề xuất trận này. {{done}}/{{total}} người chơi đã xác nhận. Cho đến khi cả {{total}} người xác nhận, trận được tính là trận thường."
+      },
+      "verified": {
+        "title": "Trận xếp hạng",
+        "why": "Cả {{total}} người chơi đã xác nhận. Trận được tính vào bảng xếp hạng."
+      },
+      "dialog": {
+        "summary": "{{name}} đề xuất một trận xếp hạng",
+        "versus": "đấu với",
+        "confirmed": "Đã xác nhận",
+        "thinking": "Từ chối / còn đang cân nhắc",
+        "wait": "Đợi đã",
+        "letsGo": "Làm thôi",
+        "saving": "Đang lưu…",
+        "decline": "Lần sau nhé"
+      }
+    },
     "groups": {
       "ranked": "Trận xếp hạng ({{count}})",
       "normal": "Trận thường ({{count}})",

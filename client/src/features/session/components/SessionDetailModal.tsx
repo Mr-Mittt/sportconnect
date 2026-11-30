@@ -1003,6 +1003,8 @@ export function SessionDetailModal({
                     windowClosed={result.access.windowClosed}
                     currentUserId={currentUserId}
                     playerIds={result.playerIds}
+                    sessionId={session.id}
+                    rankingEnabled={result.rankingEnabled}
                     onUpdate={() => setIsResultDialogOpen(true)}
                   />
                 )}

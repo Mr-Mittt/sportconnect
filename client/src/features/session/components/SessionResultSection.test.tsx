@@ -56,6 +56,7 @@ function renderSection(overrides: Partial<React.ComponentProps<typeof SessionRes
       isLoading={false}
       isError={false}
       names={names}
+      sessionId={1}
       playerIds={['a', 'b', 'c', 'd', 'e']}
       locale="en"
       canEdit
@@ -315,6 +316,18 @@ describe('SessionResultSection', () => {
       await open();
       expect(screen.queryByText(/Ranked games/)).toBeNull();
       expect(screen.getByRole('button', { name: 'Collapse Normal games (4)' })).toBeInTheDocument();
+    });
+
+    it('a ranked game gets the details button only when the sport has ranking on, a normal game never', async () => {
+      const games = [ranked(game(1, ['a'], ['b']), 'PROPOSED'), game(2, ['c'], ['d'])];
+      renderSection({ records: games, rankingEnabled: true, currentUserId: 'b' });
+      await open();
+      expect(screen.getAllByRole('button', { name: 'Game details' })).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: 'Confirm this ranked game' })).toHaveLength(1);
+      cleanup();
+      renderSection({ records: games, rankingEnabled: false, currentUserId: 'b' });
+      await open();
+      expect(screen.queryByRole('button', { name: 'Game details' })).toBeNull();
     });
 
     it('counts every game in the heading, ranked or not', () => {

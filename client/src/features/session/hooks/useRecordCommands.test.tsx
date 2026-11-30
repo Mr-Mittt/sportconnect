@@ -53,6 +53,7 @@ function resultData(overrides: Partial<SessionResultData> = {}): SessionResultDa
     isLoading: false,
     isError: false,
     isForbidden: false,
+    rankingEnabled: false,
     names: new Map([
       ['u-bao', { name: 'Bao', avatarUrl: null }],
       ['u-an', { name: 'An', avatarUrl: null }],

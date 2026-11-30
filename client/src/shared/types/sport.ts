@@ -46,6 +46,8 @@ export interface SportCatalogEntry {
   /** SPORT-4: threaded through from `SportResponse.iconUrl` — previously
    * dropped here. */
   iconUrl: string | null;
+  /** CLIENT-SESSION-54: the sport's statistics and ranking switch (`SportResponse.statisticsEnabled`); absent reads as off. */
+  statisticsEnabled?: boolean;
 }
 
 /** 1:1 with `UserSportProfileResponse` (`modules/sport/sport-api`) — the raw

@@ -13,8 +13,14 @@ import type { RecordData } from '../resultTypes';
 
 const ROW_GRID = 'grid items-center gap-1.5 px-1.5';
 const COLUMNS = 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]';
-/** The same columns plus a narrow trailing one for a row's action button. */
-const COLUMNS_WITH_ACTION = 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_1.5rem]';
+/** The same columns plus a trailing one for a row's action buttons: one button wide, or (CLIENT-SESSION-54) three when a row can carry the ranking buttons. */
+const COLUMNS_WITH_ACTION = {
+  1: 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_1.5rem]',
+  3: 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_4.5rem]',
+} as const;
+
+/** How many buttons wide the trailing action column is. */
+export type ActionSlots = keyof typeof COLUMNS_WITH_ACTION;
 
 /**
  * The Winner / Loser labels above the list, in the schema's tones, aligned like the teams below them: the left label
@@ -24,11 +30,13 @@ export function RecordListHeader({
   schema,
   text,
   withAction = false,
+  actionSlots = 1,
 }: {
   schema: RecordSchema;
   text: { teamWinner: string; teamLoser: string };
   /** The rows below carry a trailing action button: keep the columns lined up. */
   withAction?: boolean;
+  actionSlots?: ActionSlots;
 }) {
   const order = teamDisplayOrder(schema);
   const label = (index: TeamIndex, align: 'text-right' | 'text-left') => (
@@ -47,7 +55,7 @@ export function RecordListHeader({
     <div
       className={cn(
         ROW_GRID,
-        withAction ? COLUMNS_WITH_ACTION : COLUMNS,
+        withAction ? COLUMNS_WITH_ACTION[actionSlots] : COLUMNS,
         'border-hairline border-transparent',
       )}
       data-testid="record-list-header"
@@ -70,6 +78,7 @@ interface RecordCardProps {
   text: { formerPlayer: string };
   /** A trailing button for this row (CLIENT-GL-39: copy the record id); the list header gets `withAction` too. */
   action?: ReactNode;
+  actionSlots?: ActionSlots;
 }
 
 /**
@@ -83,7 +92,7 @@ interface RecordCardProps {
  * together, nothing is shortened in advance. A score is the first slot's value, "-" when missing, and "(...)" after it
  * when the sport has several score slots; hovering shows every slot as a bullet ("- label: score").
  */
-export function RecordCard({ schema, data, names, locale, text, action }: RecordCardProps) {
+export function RecordCard({ schema, data, names, locale, text, action, actionSlots = 1 }: RecordCardProps) {
   const read = readTeams(data, schema);
   if (read === null) return null;
   const order = teamDisplayOrder(schema);
@@ -131,7 +140,7 @@ export function RecordCard({ schema, data, names, locale, text, action }: Record
     <li
       className={cn(
         'grid items-center gap-1.5 rounded-lg border-hairline border-border bg-surface-2 px-1.5 py-1.5 text-2xs',
-        action === undefined ? COLUMNS : COLUMNS_WITH_ACTION,
+        action === undefined ? COLUMNS : COLUMNS_WITH_ACTION[actionSlots],
       )}
       data-testid="record-card"
     >

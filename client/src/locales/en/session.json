@@ -584,6 +584,36 @@
       "PLAYERS_MIN_one": "Select the player.",
       "PLAYERS_MIN_other": "Select at least {{count}} players."
     },
+    "ranking": {
+      "confirmButton": "Confirm this ranked game",
+      "declineButton": "Decline this ranked game",
+      "detailsButton": "Game details",
+      "confirmedLabel": "Confirmed",
+      "waitingLabel": "Waiting",
+      "confirmError": "Could not confirm. Only a player named in this game can confirm it.",
+      "prepared": {
+        "title": "Prepared ranked game",
+        "why": "{{name}} prepared this game. {{done}} of {{total}} players confirmed. It is not counted until all {{total}} confirm."
+      },
+      "proposed": {
+        "title": "Waiting for confirmation",
+        "why": "{{name}} proposed this game. {{done}} of {{total}} players confirmed. Until all {{total}} confirm it counts as a normal game."
+      },
+      "verified": {
+        "title": "Ranking game",
+        "why": "Confirmed by all {{total}} players. It counts for the leaderboards."
+      },
+      "dialog": {
+        "summary": "{{name}} proposes a ranked game",
+        "versus": "vs",
+        "confirmed": "Confirmed",
+        "thinking": "Declined / still thinking",
+        "wait": "Wait",
+        "letsGo": "Let's go",
+        "saving": "Saving…",
+        "decline": "Next time, bro"
+      }
+    },
     "groups": {
       "ranked": "Ranked games ({{count}})",
       "normal": "Normal games ({{count}})",
