@@ -101,6 +101,7 @@
     "sessionGroupCancelled": " cancelled ",
     "sessionDetailsUpdated": " updated ",
     "sessionRecordChanged": " updated the result of ",
+    "sessionRecordVerificationRequested": " asked you to confirm a ranked game in ",
     "friendRequestCreated": " wants to be your friend",
     "friendRequestAccepted": " is now your friend"
   }

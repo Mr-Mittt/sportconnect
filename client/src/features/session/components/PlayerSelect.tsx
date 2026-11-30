@@ -24,6 +24,8 @@ interface PlayerSelectProps {
   edited?: boolean;
   /** A row marked for deletion: gray, struck through, not interactive. */
   deleted?: boolean;
+  /** CLIENT-SESSION-54: not editable (a ranked game the caller is not a player of), without the struck-through look. */
+  disabled?: boolean;
   /** Text for an empty slot; blank once the record has any input. */
   placeholder: string;
   clearLabel: string;
@@ -59,6 +61,7 @@ export function PlayerSelect({
   invalid = false,
   edited = false,
   deleted = false,
+  disabled = false,
   placeholder,
   clearLabel,
   ariaLabel,
@@ -87,7 +90,7 @@ export function PlayerSelect({
         aria-controls={listId}
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
-        disabled={deleted}
+        disabled={deleted || disabled}
         data-edited={edited || undefined}
         onClick={() => setOpen((current) => !current)}
         className={cn(
@@ -96,6 +99,7 @@ export function PlayerSelect({
           edited && 'border-border-accent ring-3 ring-bg-accent',
           invalid && 'border-2 border-text-danger',
           deleted && 'cursor-default bg-surface-1 text-text-muted line-through',
+          disabled && !deleted && 'cursor-default bg-surface-1 text-text-muted',
         )}
       >
         <IconChevronDown

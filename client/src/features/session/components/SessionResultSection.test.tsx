@@ -353,6 +353,28 @@ describe('SessionResultSection', () => {
       expect(screen.queryByRole('button', { name: 'Propose as a ranked game' })).toBeNull();
     });
 
+    it('a ranked game with no score yet is grey on both sides; a proposed or scored game keeps the winner and loser colours', () => {
+      const prepared = ranked(game(1, ['a'], ['b'], [null, null]), 'PREPARED');
+      const scoredPrepared = ranked(game(2, ['c'], ['d'], [21, 15]), 'PREPARED');
+      const proposed: SessionRecord = {
+        ...game(3, ['a'], ['c']),
+        status: 'PROPOSED',
+        isRanked: false,
+        ranking: { requestedBy: 'a', confirmedBy: ['a'] },
+      };
+      const normalNoScore = game(4, ['b'], ['d'], [null, null]);
+      renderSection({ records: [prepared, scoredPrepared, proposed, normalNoScore] });
+      const sidesOf = (index: number) =>
+        Array.from(screen.getAllByTestId('record-card')[index].querySelectorAll('[data-team]')).map(
+          (el) => el.getAttribute('data-team'),
+        );
+      // the ranked group lists the prepared, scored-prepared and proposed games first, then the normal one
+      expect(sidesOf(0)).toEqual(['neutral', 'neutral']);
+      expect(sidesOf(1)).toEqual(['winner', 'loser']);
+      expect(sidesOf(2)).toEqual(['winner', 'loser']);
+      expect(sidesOf(3)).toEqual(['winner', 'loser']);
+    });
+
     it('counts every game in the heading, ranked or not', () => {
       renderSection({ records: [...rankedFive, ...normalFour] });
       expect(screen.getByRole('button', { name: /Results \(9\)/ })).toBeInTheDocument();
@@ -584,6 +606,37 @@ describe('SessionResultSection scoreboard (CLIENT-GL-49)', () => {
     await open();
     expect(screen.getByRole('columnheader', { name: 'Hiệu số điểm' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Games' })).toBeInTheDocument(); // a column the sport did not retitle keeps the client default
+  });
+
+  it('does not count a PREPARED ranked game; a proposed, verified or normal game counts', async () => {
+    const pre = ranked(game(1, ['a'], ['b'], [21, 18]), 'PREPARED');
+    const proposed: SessionRecord = {
+      ...game(2, ['a'], ['c'], [21, 10]),
+      status: 'PROPOSED',
+      isRanked: false,
+    };
+    renderSection({
+      schema: custom,
+      records: [
+        pre,
+        proposed,
+        ranked(game(3, ['b'], ['c'], [21, 19]), 'VERIFIED'),
+        game(4, ['d'], ['c'], [21, 5]),
+      ],
+      playerIds: ['a', 'b', 'c', 'd'],
+    });
+    await open();
+    // games per player: a only in the prepared game (0) and the proposed one (1); b in prepared + verified (1); c in proposed, verified, normal (3); d (1)
+    const gamesOf = (name: string) => cells(rowOf(name))[0];
+    expect(gamesOf('Alice Nguyen')).toBe('1');
+    expect(gamesOf('Bob Tran')).toBe('1');
+    expect(gamesOf('Carolina Fernandez')).toBe('3');
+    expect(gamesOf('Dan Pham')).toBe('1');
+  });
+
+  it('hides the scoreboard when every game is still PREPARED', () => {
+    renderSection({ schema: custom, records: [ranked(game(1, ['a'], ['b']), 'PREPARED')] });
+    expect(screen.queryByTestId('result-scoreboard')).not.toBeInTheDocument();
   });
 
   it('is not shown without a valid record, or when the sport switches it off', async () => {

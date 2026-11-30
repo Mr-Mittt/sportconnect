@@ -45,7 +45,7 @@ export function useSessionResultData(
   const rankingEnabled = catalog.data.find((sport) => sport.id === session?.sportId)?.statisticsEnabled === true;
   const schema = useMemo(() => parseRecordSchema(rawSchema.data), [rawSchema.data]);
   const access: ResultAccess =
-    session === undefined ? { visible: false } : getResultAccess(session, schema !== null, new Date());
+    session === undefined ? { visible: false } : getResultAccess(session, schema !== null, new Date(), rankingEnabled);
   const recordsQuery = useSessionRecords(sessionId ?? undefined, access.visible);
   const isForbidden = recordsQuery.isError && getApiError(recordsQuery.error).category === 'FORBIDDEN';
   const names = useMemo(() => buildPlayerNames(participants), [participants]);

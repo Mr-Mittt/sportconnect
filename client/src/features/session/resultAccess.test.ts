@@ -16,8 +16,35 @@ describe('getResultAccess', () => {
     expect(getResultAccess(session(), false, at('2026-08-01T22:00:00Z'))).toEqual({ visible: false });
   });
 
-  it.each(['PREPARING', 'SCHEDULED', 'CANCELLED'] as const)('is hidden for a %s session', (status) => {
+  it.each(['PREPARING', 'CANCELLED'] as const)('is hidden for a %s session', (status) => {
     expect(getResultAccess(session({ status }), true, at('2026-08-01T22:00:00Z'))).toEqual({ visible: false });
+  });
+
+  describe('a SCHEDULED session (CLIENT-SESSION-54)', () => {
+    it('is hidden when the sport has ranking off: nothing can be logged before the start', () => {
+      expect(getResultAccess(session({ status: 'SCHEDULED' }), true, at('2026-08-01T10:00:00Z'), false)).toEqual({ visible: false });
+      expect(getResultAccess(session({ status: 'SCHEDULED' }), true, at('2026-08-01T10:00:00Z'))).toEqual({ visible: false });
+    });
+
+    it('is visible, ranked-only and editable for a JOINED caller when the sport has ranking on', () => {
+      expect(getResultAccess(session({ status: 'SCHEDULED' }), true, at('2026-08-01T10:00:00Z'), true)).toEqual({
+        visible: true,
+        canEdit: true,
+        windowClosed: false,
+        rankedOnly: true,
+      });
+    });
+
+    it('is read-only for a caller who has not joined, and still hidden without a schema', () => {
+      expect(
+        getResultAccess(session({ status: 'SCHEDULED', callerParticipation: null }), true, at('2026-08-01T10:00:00Z'), true),
+      ).toMatchObject({ visible: true, canEdit: false });
+      expect(getResultAccess(session({ status: 'SCHEDULED' }), false, at('2026-08-01T10:00:00Z'), true)).toEqual({ visible: false });
+    });
+
+    it('does not mark an ONGOING or COMPLETED session ranked-only', () => {
+      expect(getResultAccess(session({ status: 'ONGOING' }), true, at('2026-08-01T22:00:00Z'), true)).not.toHaveProperty('rankedOnly');
+    });
   });
 
   it.each(['ONGOING', 'COMPLETED'] as const)('is visible and editable for a JOINED caller of a %s session', (status) => {

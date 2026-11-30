@@ -16,6 +16,7 @@ import { RecordGroups } from './RecordGroups';
 import { RankedRowActions } from './RankedRowActions';
 import { ProposeRankedAction } from './ProposeRankedAction';
 import { isRankedGame } from '../resultTypes';
+import { countsForScoreboard, isUnscoredRankedGame } from '../rankedGame';
 import { SessionFormSection } from './SessionFormSection';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
@@ -85,8 +86,10 @@ export function SessionResultSection({
         )
       : saved;
   const emptyText = mineOnly && saved.length > 0 ? t('result.myRecordsEmpty') : t('result.empty');
+  // The scoreboard counts every game except a PREPARED one (still waiting for confirmations).
+  const counted = saved.filter(countsForScoreboard);
   const scoreboard =
-    schema.scoreboard.enabled && saved.length > 0 ? (
+    schema.scoreboard.enabled && counted.length > 0 ? (
       <ResultScoreboard
         i18nOverridePrefix={i18nOverridePrefix}
         schema={schema}
@@ -96,7 +99,7 @@ export function SessionResultSection({
         onOpenChange={setScoreboardOpen}
         rows={buildScoreboard({
           schema,
-          records: saved,
+          records: counted,
           joinedIds: playerIds,
           names,
           formerPlayerLabel: t('result.formerPlayer'),
@@ -144,6 +147,7 @@ export function SessionResultSection({
           locale={locale}
           text={{ formerPlayer: t('result.formerPlayer') }}
           actionSlots={rankingEnabled ? 3 : 1}
+          neutral={isUnscoredRankedGame(record, schema)}
           action={rowAction(record)}
         />
       ))}

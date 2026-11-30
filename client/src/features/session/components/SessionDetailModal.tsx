@@ -1236,6 +1236,8 @@ export function SessionDetailModal({
             names={result.names}
             locale={result.locale}
             currentUserId={currentUserId}
+            rankedOnly={result.access.visible && result.access.rankedOnly === true}
+            rankingEnabled={result.rankingEnabled}
           />
         )}
       {session !== undefined && (

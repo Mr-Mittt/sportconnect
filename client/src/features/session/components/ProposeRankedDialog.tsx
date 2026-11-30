@@ -22,6 +22,8 @@ interface ProposeRankedDialogProps {
   schema: RecordSchema;
   names: PlayerNames;
   locale: 'en' | 'vi';
+  /** Called with the server's PROPOSED record once the proposal went through. */
+  onProposed?: (record: SessionRecord) => void;
 }
 
 /**
@@ -48,6 +50,7 @@ function ProposeBody({
   schema,
   names,
   locale,
+  onProposed,
 }: ProposeRankedDialogProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
   const propose = useRequestRanking();
@@ -58,7 +61,8 @@ function ProposeBody({
   const nameOf = (id: string) => names.get(id)?.name ?? t('result.formerPlayer');
   const order = teamDisplayOrder(schema);
   const problems = validateRecord(schema, data);
-  const noScore = read !== null && read.teams.every((team) => team.scores.every((score) => score === null));
+  const noScore =
+    read !== null && read.teams.every((team) => team.scores.every((score) => score === null));
   const localError = attempted
     ? noScore
       ? t('result.ranking.propose.noScore')
@@ -80,7 +84,12 @@ function ProposeBody({
         recordId: record.id,
         body: { playerIds: namedPlayers({ data }, schema), data: winnerFirst(schema, data) },
       },
-      { onSuccess: () => onOpenChange(false) },
+      {
+        onSuccess: (proposed) => {
+          onProposed?.(proposed);
+          onOpenChange(false);
+        },
+      },
     );
   };
 
@@ -126,8 +135,12 @@ function ProposeBody({
 
   return (
     <DialogContent centered className="max-w-[26rem] p-4" aria-describedby={undefined}>
-      <DialogTitle className="mb-2 text-center text-2sm font-semibold">{t('result.ranking.propose.title')}</DialogTitle>
-      <p className="mb-3 text-center text-2xs text-text-secondary">{t('result.ranking.propose.intro')}</p>
+      <DialogTitle className="mb-2 text-center text-2sm font-semibold">
+        {t('result.ranking.propose.title')}
+      </DialogTitle>
+      <p className="mb-3 text-center text-2xs text-text-secondary">
+        {t('result.ranking.propose.intro')}
+      </p>
       <div className="mb-1 grid grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(0,1fr)] items-center gap-2 rounded-lg border-hairline border-border p-2">
         {side(order[0])}
         {scores(order[0])}
@@ -137,18 +150,30 @@ function ProposeBody({
         {scores(order[1])}
         {side(order[1])}
       </div>
-      <p className="mb-2 text-center text-3xs text-text-muted">{t('result.ranking.propose.readOnly')}</p>
+      <p className="mb-2 text-center text-3xs text-text-muted">
+        {t('result.ranking.propose.readOnly')}
+      </p>
       {error !== null && (
-        <p role="alert" className="mb-2 rounded-lg border-hairline border-text-danger bg-bg-danger px-2 py-1.5 text-2xs text-text-danger">
+        <p
+          role="alert"
+          className="mb-2 rounded-lg border-hairline border-text-danger bg-bg-danger px-2 py-1.5 text-2xs text-text-danger"
+        >
           {error}
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={propose.isPending}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onOpenChange(false)}
+          disabled={propose.isPending}
+        >
           {t('result.ranking.propose.cancel')}
         </Button>
         <Button variant="primary" size="sm" onClick={submit} disabled={propose.isPending}>
-          {propose.isPending ? t('result.ranking.propose.proposing') : t('result.ranking.propose.submit')}
+          {propose.isPending
+            ? t('result.ranking.propose.proposing')
+            : t('result.ranking.propose.submit')}
         </Button>
       </div>
     </DialogContent>

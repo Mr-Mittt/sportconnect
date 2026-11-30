@@ -1,7 +1,8 @@
-import { IconArrowBackUp, IconX } from '@tabler/icons-react';
+import { IconArrowBackUp, IconChevronDown, IconChevronRight, IconX } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
+import { Checkbox } from '@/shared/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { cn } from '@/shared/lib/utils';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
@@ -12,6 +13,7 @@ import { isPlaceholder, rowStatus, type DraftOptions, type DraftRow } from '../r
 import {
   emptyRecordData,
   playersOf,
+  readTeams,
   validateRecord,
   winnerFirst,
   type RecordProblem,
@@ -23,6 +25,7 @@ import { problemField } from '../recordFields';
 import { buildScoreboard } from '../scoreboard';
 import { teamDisplayOrder, TONE_CLASSES } from '../resultDisplay';
 import { showableRecords } from '../showableRecords';
+import { ProposeRankedAction } from './ProposeRankedAction';
 import { RecordEditorCells } from './RecordEditor';
 import { ResultScoreboard } from './ResultScoreboard';
 
@@ -47,6 +50,10 @@ interface SessionResultDialogProps {
   locale: 'en' | 'vi';
   /** The caller: their scoreboard row is highlighted. */
   currentUserId?: string;
+  /** CLIENT-SESSION-54: the session has not started, so only a ranked game can be added: new rows are ranked and the checkbox is fixed. */
+  rankedOnly?: boolean;
+  /** CLIENT-SESSION-54: the sport's statistics switch is on, so a saved normal game can be proposed from here. */
+  rankingEnabled?: boolean;
 }
 
 /**
@@ -110,6 +117,16 @@ interface ResultDialogBodyProps extends SessionResultDialogProps {
   onRequestClose: () => void;
 }
 
+/**
+ * A row that is, or after Save will be, a PREPARED ranked game: a new ranked row, a saved ranked row that was edited (an edit sends
+ * it back to PREPARED), or one stored as PREPARED. The scoreboard does not count it.
+ */
+function isPreparedRow(row: DraftRow): boolean {
+  return (
+    row.isRanked && (row.id === null || rowStatus(row) === 'edited' || row.status === 'PREPARED')
+  );
+}
+
 /** One row's problems, from its current data (the placeholder, a deleted row and an untouched saved row have none). */
 function rowProblems(row: DraftRow, schema: RecordSchema, options: DraftOptions): RecordProblem[] {
   if (row.deleted || isPlaceholder(row, options) || rowStatus(row) === 'unchanged') return [];
@@ -126,6 +143,8 @@ function ResultDialogBody({
   names,
   locale,
   currentUserId,
+  rankedOnly = false,
+  rankingEnabled = false,
   onDirtyChange,
   confirmDiscard,
   onConfirmDiscardChange,
@@ -136,8 +155,13 @@ function ResultDialogBody({
   const mutation = useApplyRecordChanges();
 
   const options = useMemo<DraftOptions>(
-    () => ({ emptyData: () => emptyRecordData(schema), maxRecords: schema.maxRecords, playersOf }),
-    [schema],
+    () => ({
+      emptyData: () => emptyRecordData(schema),
+      maxRecords: schema.maxRecords,
+      playersOf,
+      newRowsRanked: rankedOnly,
+    }),
+    [schema, rankedOnly],
   );
   const initial = useMemo(() => showableRecords(schema, records), [schema, records]);
   const draft = useResultDraft(initial, options);
@@ -149,7 +173,7 @@ function ResultDialogBody({
       showableRecords(
         schema,
         draft.rows
-          .filter((row) => !row.deleted && !isPlaceholder(row, options))
+          .filter((row) => !row.deleted && !isPlaceholder(row, options) && !isPreparedRow(row))
           .map((row) => ({
             id: row.id ?? -row.number,
             data: row.current,
@@ -174,6 +198,8 @@ function ResultDialogBody({
   );
 
   const [scoreboardOpen, setScoreboardOpen] = useState(true);
+  const [rankedOpen, setRankedOpen] = useState(true);
+  const [normalOpen, setNormalOpen] = useState(true);
   const [touched, setTouched] = useState<Record<string, string[]>>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
@@ -196,6 +222,32 @@ function ResultDialogBody({
       count: schema.playersPerSide.min,
     });
 
+  // CLIENT-SESSION-54: a saved ranked game is read-only for anyone who is not a player named in it (the server refuses their update
+  // and delete with SESSION_RECORD_RANKED_PLAYERS_ONLY).
+  const namedIds = (row: DraftRow) => playersOf(row.initial ?? row.current);
+  const lockedForCaller = (row: DraftRow) =>
+    row.id !== null &&
+    row.isRanked &&
+    !(currentUserId !== undefined && namedIds(row).includes(currentUserId));
+  // A ranked game never has sides of different size (SESSION_RECORD_RANKING_NOT_RANKABLE): say so before Save.
+  const unequalSides = (row: DraftRow) => {
+    if (
+      !row.isRanked ||
+      row.deleted ||
+      rowStatus(row) === 'unchanged' ||
+      isPlaceholder(row, options)
+    )
+      return false;
+    const read = readTeams(row.current, schema);
+    if (read === null) return false;
+    const [first, second] = read.teams;
+    return (
+      first.players.length > 0 &&
+      second.players.length > 0 &&
+      first.players.length !== second.players.length
+    );
+  };
+
   const rejectionText = (row: DraftRow): string | null => {
     if (row.rejection === null) return null;
     return tErrors(`codes.${row.rejection.code}`, {
@@ -205,7 +257,9 @@ function ResultDialogBody({
   };
 
   const save = () => {
-    const invalid = draft.rows.some((row) => rowProblems(row, schema, options).length > 0);
+    const invalid = draft.rows.some(
+      (row) => rowProblems(row, schema, options).length > 0 || unequalSides(row),
+    );
     if (invalid) {
       setSubmitAttempted(true);
       return;
@@ -239,6 +293,210 @@ function ResultDialogBody({
       },
     );
   };
+
+  const renderRow = (row: DraftRow) => {
+    const status = rowStatus(row);
+    const placeholder = isPlaceholder(row, options);
+    const rejected = rejectionText(row);
+    const shown = visibleProblems(row);
+    const messages = [...new Set(shown.map(problemText))];
+    return (
+      <Fragment key={row.key}>
+        <tr
+          data-row-status={placeholder ? 'placeholder' : status}
+          data-testid={status === 'deleted' ? 'deleted-record' : undefined}
+        >
+          <td className="py-1 text-center align-middle text-2xs font-semibold text-text-muted">
+            {t('result.dialog.rowNumber', { n: row.number })}
+          </td>
+          <RecordEditorCells
+            schema={schema}
+            data={status === 'deleted' ? (row.initial ?? row.current) : row.current}
+            initialData={row.initial}
+            deleted={status === 'deleted'}
+            disabled={lockedForCaller(row)}
+            playerIds={playerIds}
+            names={names}
+            locale={locale}
+            problems={shown}
+            onChange={(data, fields) => {
+              draft.edit(row.key, data);
+              setTouched((current) => ({
+                ...current,
+                [row.key]: [...new Set([...(current[row.key] ?? []), ...fields])],
+              }));
+            }}
+            text={{
+              teamWinner: t('result.teamWinner'),
+              teamLoser: t('result.teamLoser'),
+              addPlayer: t('result.picker.addPlayer'),
+              clearPlayer: t('result.picker.clear'),
+              formerPlayer: t('result.formerPlayer'),
+              slotLabel: (team, n) => t('result.picker.slotLabel', { team, n }),
+              scoreLabel: (team, slot) => t('result.score.label', { team, slot }),
+            }}
+          />
+          <td className="py-1 text-center align-middle">
+            {!lockedForCaller(row) && (
+              <RowAction
+                row={row}
+                status={status}
+                placeholder={placeholder}
+                onDelete={() => draft.remove(row.key)}
+                onUndo={() => draft.undo(row.key)}
+                deleteLabel={t('result.row.delete', { n: row.number })}
+                undoLabel={t('result.row.undo', { n: row.number })}
+              />
+            )}
+          </td>
+        </tr>
+        {row.id !== null && row.isRanked && (
+          <tr data-row-ranked>
+            <td />
+            <td colSpan={5} className="pb-1 text-center text-2xs text-text-secondary">
+              <span data-testid="ranked-chip" className="font-medium text-text-primary">
+                {t('result.dialog.rankedChip.' + (row.status ?? 'proposed').toLowerCase(), {
+                  done: row.confirmedBy.length,
+                  total: namedIds(row).length,
+                })}
+              </span>
+              {lockedForCaller(row) && (
+                <p data-testid="ranked-locked">{t('result.dialog.rankedPlayersOnly')}</p>
+              )}
+              {!lockedForCaller(row) && status === 'edited' && (
+                <p role="status" data-testid="ranked-reset" className="text-amber-800">
+                  {t('result.dialog.rankedReset', { total: namedIds(row).length })}
+                </p>
+              )}
+            </td>
+          </tr>
+        )}
+        {row.id !== null &&
+          !row.isRanked &&
+          rankingEnabled &&
+          !rankedOnly &&
+          status === 'unchanged' &&
+          initial.some((record) => record.id === row.id) && (
+            <tr data-row-propose>
+              <td />
+              <td colSpan={5} className="pb-1">
+                <ProposeRankedAction
+                  i18nOverridePrefix={i18nOverridePrefix}
+                  sessionId={sessionId}
+                  record={initial.find((record) => record.id === row.id) as SessionRecord}
+                  schema={schema}
+                  names={names}
+                  locale={locale}
+                  currentUserId={currentUserId}
+                  canEdit
+                  labelled
+                  onProposed={draft.refreshRecord}
+                />
+              </td>
+            </tr>
+          )}
+        {row.id === null && (
+          <tr data-row-ranked-toggle>
+            <td />
+            <td colSpan={5} className="pb-1">
+              <label className="flex items-center justify-center gap-2 text-2xs text-text-primary">
+                <Checkbox
+                  checked={row.isRanked}
+                  disabled={rankedOnly}
+                  onCheckedChange={(checked) => draft.setRanked(row.key, checked)}
+                  aria-label={t('result.dialog.rankedCheckbox')}
+                />
+                {t('result.dialog.rankedCheckbox')}
+              </label>
+            </td>
+          </tr>
+        )}
+        {unequalSides(row) && (
+          <tr data-row-message>
+            <td />
+            <td colSpan={5} className="pb-1 text-center text-2xs text-text-danger">
+              <p role="alert">{t('result.dialog.sidesDiffer')}</p>
+            </td>
+          </tr>
+        )}
+        {(messages.length > 0 || rejected !== null) && (
+          <tr data-row-message>
+            <td />
+            <td colSpan={5} className="pb-1 text-center text-2xs text-text-danger">
+              <div role="alert">
+                {messages.map((message) => (
+                  <p key={message}>{message}</p>
+                ))}
+                {rejected !== null && <p data-testid="row-rejection">{rejected}</p>}
+              </div>
+            </td>
+          </tr>
+        )}
+      </Fragment>
+    );
+  };
+
+  const groupHeader = (
+    key: 'ranked' | 'normal',
+    title: string,
+    open: boolean,
+    toggle: () => void,
+  ) => (
+    <tr key={'group-' + key} data-group={key}>
+      <td colSpan={6} className="pt-1.5">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={
+            open ? t('result.groups.collapse', { title }) : t('result.groups.expand', { title })
+          }
+          onClick={toggle}
+          className="flex w-full items-center gap-1 rounded-md px-1 py-1 text-left text-2xs font-medium text-text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+        >
+          {open ? (
+            <IconChevronDown className="size-3.5 text-text-secondary" aria-hidden="true" />
+          ) : (
+            <IconChevronRight className="size-3.5 text-text-secondary" aria-hidden="true" />
+          )}
+          {title}
+        </button>
+      </td>
+    </tr>
+  );
+  // Ranked games on top, normal games below (each foldable, open by default), then the rows still to be saved, which land in
+  // the group of their kind once saved (CLIENT-SESSION-54).
+  const savedRows = draft.rows.filter((row) => row.id !== null);
+  const newRows = draft.rows.filter((row) => row.id === null);
+  const rankedRows = savedRows.filter((row) => row.isRanked);
+  const normalRows = savedRows.filter((row) => !row.isRanked);
+  const groupedRows = (
+    <>
+      {rankedRows.length > 0 &&
+        groupHeader(
+          'ranked',
+          t('result.groups.ranked', { count: rankedRows.length }),
+          rankedOpen,
+          () => setRankedOpen(!rankedOpen),
+        )}
+      {rankedOpen && rankedRows.map(renderRow)}
+      {normalRows.length > 0 &&
+        groupHeader(
+          'normal',
+          t('result.groups.normal', { count: normalRows.length }),
+          normalOpen,
+          () => setNormalOpen(!normalOpen),
+        )}
+      {normalOpen && normalRows.map(renderRow)}
+      {newRows.length > 0 && (
+        <tr data-group="new">
+          <td colSpan={6} className="px-1 pt-2 pb-0.5 text-2xs font-medium text-text-secondary">
+            {t('result.dialog.newGames')}
+          </td>
+        </tr>
+      )}
+      {newRows.map(renderRow)}
+    </>
+  );
 
   const wholeRequestError = mutation.isError
     ? (getCodedErrorMessage(mutation.error) ?? t('result.dialog.saveError'))
@@ -308,81 +566,16 @@ function ResultDialogBody({
               <th scope="col" aria-hidden="true" className={STICKY_HEAD} />
             </tr>
           </thead>
-          <tbody>
-            {draft.rows.map((row) => {
-              const status = rowStatus(row);
-              const placeholder = isPlaceholder(row, options);
-              const rejected = rejectionText(row);
-              const shown = visibleProblems(row);
-              const messages = [...new Set(shown.map(problemText))];
-              return (
-                <Fragment key={row.key}>
-                  <tr
-                    data-row-status={placeholder ? 'placeholder' : status}
-                    data-testid={status === 'deleted' ? 'deleted-record' : undefined}
-                  >
-                    <td className="py-1 text-center align-middle text-2xs font-semibold text-text-muted">
-                      {t('result.dialog.rowNumber', { n: row.number })}
-                    </td>
-                    <RecordEditorCells
-                      schema={schema}
-                      data={status === 'deleted' ? (row.initial ?? row.current) : row.current}
-                      initialData={row.initial}
-                      deleted={status === 'deleted'}
-                      playerIds={playerIds}
-                      names={names}
-                      locale={locale}
-                      problems={shown}
-                      onChange={(data, fields) => {
-                        draft.edit(row.key, data);
-                        setTouched((current) => ({
-                          ...current,
-                          [row.key]: [...new Set([...(current[row.key] ?? []), ...fields])],
-                        }));
-                      }}
-                      text={{
-                        teamWinner: t('result.teamWinner'),
-                        teamLoser: t('result.teamLoser'),
-                        addPlayer: t('result.picker.addPlayer'),
-                        clearPlayer: t('result.picker.clear'),
-                        formerPlayer: t('result.formerPlayer'),
-                        slotLabel: (team, n) => t('result.picker.slotLabel', { team, n }),
-                        scoreLabel: (team, slot) => t('result.score.label', { team, slot }),
-                      }}
-                    />
-                    <td className="py-1 text-center align-middle">
-                      <RowAction
-                        row={row}
-                        status={status}
-                        placeholder={placeholder}
-                        onDelete={() => draft.remove(row.key)}
-                        onUndo={() => draft.undo(row.key)}
-                        deleteLabel={t('result.row.delete', { n: row.number })}
-                        undoLabel={t('result.row.undo', { n: row.number })}
-                      />
-                    </td>
-                  </tr>
-                  {(messages.length > 0 || rejected !== null) && (
-                    <tr data-row-message>
-                      <td />
-                      <td colSpan={5} className="pb-1 text-center text-2xs text-text-danger">
-                        <div role="alert">
-                          {messages.map((message) => (
-                            <p key={message}>{message}</p>
-                          ))}
-                          {rejected !== null && <p data-testid="row-rejection">{rejected}</p>}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-          </tbody>
+          <tbody>{groupedRows}</tbody>
         </table>
       </div>
 
       <div className="flex shrink-0 flex-col gap-2 border-t-hairline border-border bg-surface-2 px-3 py-2.5">
+        {rankedOnly && (
+          <p data-testid="ranked-only-hint" className="text-center text-2xs text-amber-800 italic">
+            {t('result.dialog.rankedOnlyHint')}
+          </p>
+        )}
         {draft.tooManyChanges && (
           <p className="text-2xs text-text-danger">
             {t('result.dialog.tooManyChanges', { max: 50 })}

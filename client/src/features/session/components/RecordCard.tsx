@@ -79,6 +79,8 @@ interface RecordCardProps {
   /** A trailing button for this row (CLIENT-GL-39: copy the record id); the list header gets `withAction` too. */
   action?: ReactNode;
   actionSlots?: ActionSlots;
+  /** CLIENT-SESSION-54: both sides in grey (a ranked game with no score yet: nobody has won). */
+  neutral?: boolean;
 }
 
 /**
@@ -92,7 +94,16 @@ interface RecordCardProps {
  * together, nothing is shortened in advance. A score is the first slot's value, "-" when missing, and "(...)" after it
  * when the sport has several score slots; hovering shows every slot as a bullet ("- label: score").
  */
-export function RecordCard({ schema, data, names, locale, text, action, actionSlots = 1 }: RecordCardProps) {
+export function RecordCard({
+  schema,
+  data,
+  names,
+  locale,
+  text,
+  action,
+  actionSlots = 1,
+  neutral = false,
+}: RecordCardProps) {
   const read = readTeams(data, schema);
   if (read === null) return null;
   const order = teamDisplayOrder(schema);
@@ -110,8 +121,11 @@ export function RecordCard({ schema, data, names, locale, text, action, actionSl
     return (
       <span
         title={title}
-        data-team={index === 0 ? 'winner' : 'loser'}
-        className={cn('flex min-w-0 items-baseline font-medium', tone.label)}
+        data-team={neutral ? 'neutral' : index === 0 ? 'winner' : 'loser'}
+        className={cn(
+          'flex min-w-0 items-baseline font-medium',
+          neutral ? 'text-text-secondary' : tone.label,
+        )}
       >
         {shown.map((name, position) => (
           <span key={position} className="flex min-w-0 items-baseline">

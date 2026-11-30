@@ -139,6 +139,7 @@ export function RecordEditorCells({
                 invalid={!deleted && invalid}
                 edited={!deleted && edited}
                 deleted={deleted}
+                disabled={disabled}
                 placeholder={hasInput ? '' : text.addPlayer}
                 clearLabel={text.clearPlayer}
                 ariaLabel={text.slotLabel(labelOf(team), index + 1)}

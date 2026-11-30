@@ -92,6 +92,11 @@ describe('useRecordCommands', () => {
       { wrapper },
     );
     expect(cannotEdit.result.current).toBeUndefined();
+    const rankedOnly = renderHook(
+      () => useRecordCommands(9, resultData({ access: { visible: true, canEdit: true, windowClosed: false, rankedOnly: true } })),
+      { wrapper },
+    );
+    expect(rankedOnly.result.current).toBeUndefined();
     const hidden = renderHook(() => useRecordCommands(9, resultData({ access: { visible: false } })), { wrapper });
     expect(hidden.result.current).toBeUndefined();
     const noSchema = renderHook(() => useRecordCommands(9, resultData({ schema: null })), { wrapper });

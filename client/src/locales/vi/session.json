@@ -560,7 +560,18 @@
       "saved": "Đã lưu kết quả",
       "rowNumber": "#{{n}}",
       "newGame": "Mới",
-      "rejectedHeading": "Chưa lưu"
+      "rejectedHeading": "Chưa lưu",
+      "newGames": "Trận mới",
+      "rankedCheckbox": "Trận xếp hạng: những người chơi khác sẽ được nhờ xác nhận",
+      "rankedChip": {
+        "prepared": "Trận xếp hạng đã chuẩn bị · {{done}}/{{total}} đã xác nhận",
+        "proposed": "Đã đề xuất · {{done}}/{{total}} đã xác nhận",
+        "verified": "Trận xếp hạng · tất cả đã xác nhận"
+      },
+      "rankedPlayersOnly": "Chỉ những người chơi trong trận xếp hạng mới đổi hoặc xóa được trận đó.",
+      "rankedReset": "Lưu thay đổi sẽ nhờ cả {{total}} người chơi xác nhận lại trận này.",
+      "rankedOnlyHint": "Trước khi buổi chơi bắt đầu, chỉ có thể chuẩn bị trận xếp hạng.",
+      "sidesDiffer": "Trận xếp hạng cần cùng số người chơi ở mỗi bên."
     },
     "row": {
       "delete": "Xóa kết quả {{n}}",
