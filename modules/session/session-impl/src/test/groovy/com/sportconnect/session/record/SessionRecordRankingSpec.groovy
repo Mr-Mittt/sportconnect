@@ -752,6 +752,41 @@ class SessionRecordRankingSpec extends Specification {
         [proposer] as Set             | true  | game([proposer], [p2])       | [proposer, p2] | "SESSION_RECORD_PLAYER_NOT_JOINED"
     }
 
+    def "a ranked game cannot be prepared with sides of different size, scored or not, and a ranked game cannot be edited into them"() {
+        when: "prepared"
+        def prepared = service.applyChanges(SESSION_ID, proposer, addRanked(game([proposer, p2], [p3], s1, s2), [proposer, p2, p3]))
+
+        then:
+        prepared.results[0].status.name() == "REJECTED"
+        prepared.results[0].errorCode == "SESSION_RECORD_RANKING_NOT_RANKABLE"
+        prepared.results[0].errorParams == [reason: "TEAM_SIZES_DIFFER"]
+        savedRecords.isEmpty()
+        sent.isEmpty()
+
+        when: "a ranked game is edited into them"
+        stored = record(game([proposer, p2], [p3, p4], 21, 18), RankingStatus.PREPARED, true)
+        def edited = service.applyChanges(SESSION_ID, p2, update(game([proposer, p2], [p3], 21, 10), [proposer, p2, p3]))
+
+        then:
+        edited.results[0].status.name() == "REJECTED"
+        edited.results[0].errorParams == [reason: "TEAM_SIZES_DIFFER"]
+        stored.revision == 1
+        stored.data.teams[1].players.size() == 2
+
+        when: "a normal game may still be edited into them (it is only a normal game)"
+        stored = record(game([proposer, p2], [p3, p4], 21, 18))
+        def normal = service.applyChanges(SESSION_ID, p2, update(game([proposer, p2], [p3], 21, 10), [proposer, p2, p3]))
+
+        then:
+        normal.results[0].status.name() == "UPDATED"
+        stored.revision == 2
+
+        where:
+        s1   | s2
+        21   | 10
+        null | null
+    }
+
     def "a SCHEDULED session takes only prepared ranked games: a normal add, the update of a normal game and its restore are refused"() {
         given:
         current = session(SessionStatus.SCHEDULED, NOW.plus(Duration.ofHours(1)))

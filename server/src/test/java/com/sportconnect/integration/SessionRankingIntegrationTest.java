@@ -580,6 +580,39 @@ class SessionRankingIntegrationTest extends RedisBaseIT {
     // ---- the two lists ----------------------------------------------------------------------------------
 
     @Test
+    void aRankedGameWithSidesOfDifferentSize_cannotBePreparedOrEditedInto_butANormalOneCanBeEdited() throws Exception {
+        Long sessionId = ongoing();
+        Map<String, Object> unequal = Map.of("teams", List.of(
+                Map.of("players", List.of(aliceId.toString(), bobId.toString()), "scores", List.of(21)),
+                Map.of("players", List.of(carolId.toString()), "scores", List.of(10))));
+
+        MvcResult refused = changeSet(sessionId, aliceId, Map.of("clientRef", UUID.randomUUID().toString(),
+                "playerIds", doublesPlayers(aliceId, bobId, carolId), "data", unequal, "isRanked", true))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode outcome = objectMapper.readTree(refused.getResponse().getContentAsString()).path("data").path("results").get(0);
+        assertThat(outcome.path("status").asText()).isEqualTo("REJECTED");
+        assertThat(outcome.path("errorCode").asText()).isEqualTo("SESSION_RECORD_RANKING_NOT_RANKABLE");
+        assertThat(outcome.path("errorParams").path("reason").asText()).isEqualTo("TEAM_SIZES_DIFFER");
+        assertThat(recordRepository.count()).isZero();
+
+        Long ranked = prepareGame(sessionId, aliceId, 21, 17);
+        Map<String, Object> update = Map.of("id", ranked, "playerIds", doublesPlayers(aliceId, bobId, carolId), "data", unequal);
+        as(aliceId, post("/api/sessions/{id}/records/changes", sessionId)
+                .content(toJson(Map.of("add", List.of(), "update", List.of(update), "delete", List.of()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.results[0].status").value("REJECTED"))
+                .andExpect(jsonPath("$.data.results[0].errorParams.reason").value("TEAM_SIZES_DIFFER"));
+        assertThat(recordRepository.findById(ranked).orElseThrow().getRevision()).isEqualTo(1);
+
+        Long normal = addGame(sessionId, aliceId, 21, 18);
+        Map<String, Object> normalUpdate = Map.of("id", normal, "playerIds", doublesPlayers(aliceId, bobId, carolId), "data", unequal);
+        as(aliceId, post("/api/sessions/{id}/records/changes", sessionId)
+                .content(toJson(Map.of("add", List.of(), "update", List.of(normalUpdate), "delete", List.of()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.results[0].status").value("UPDATED"));
+    }
+
+    @Test
     void theRankedListHoldsPreparedProposedAndVerifiedGames_theNormalListOnlyNormalOnes() throws Exception {
         Long sessionId = ongoing();
         Long normal = addGame(sessionId, aliceId, 21, 18);

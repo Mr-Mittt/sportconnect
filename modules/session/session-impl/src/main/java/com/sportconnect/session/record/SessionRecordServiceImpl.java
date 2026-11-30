@@ -219,8 +219,13 @@ public class SessionRecordServiceImpl implements SessionRecordService {
                     addRejections.set(i, PROPOSER_NOT_JOINED);
                 } else if (!rankingAvailable) {
                     addRejections.set(i, RANKING_NOT_AVAILABLE);
-                } else if (!reader.orElseThrow().read(schema, add.getData()).valid()) {
-                    addRejections.set(i, INVALID);   // a ranked game has to read as a game: its players are asked to confirm it
+                } else {
+                    RecordFacts facts = reader.orElseThrow().read(schema, add.getData());
+                    if (!facts.valid()) {
+                        addRejections.set(i, INVALID);   // a ranked game has to read as a game: its players are asked to confirm it
+                    } else if (hasUnequalSides(facts)) {
+                        addRejections.set(i, UNEQUAL_SIDES);
+                    }
                 }
             }
         }
@@ -252,6 +257,8 @@ public class SessionRecordServiceImpl implements SessionRecordService {
                 }
             } else if (!RecordStatusRules.mayChangeRanked(namedPlayers(schema, reader, row), callerId)) {
                 updateRejections.set(i, RANKED_PLAYERS_ONLY);
+            } else if (reader.isPresent() && hasUnequalSides(reader.get().read(schema, updates.get(i).getData()))) {
+                updateRejections.set(i, UNEQUAL_SIDES);   // a ranked game cannot be edited into sides of different size
             }
         }
         Map<Long, Rejection> deleteRejections = new HashMap<>();
@@ -502,6 +509,8 @@ public class SessionRecordServiceImpl implements SessionRecordService {
     private static final Rejection RANKED_PLAYERS_ONLY = new Rejection("SESSION_RECORD_RANKED_PLAYERS_ONLY", null);
     /** SESSION-88: only a JOINED participant can prepare a ranked game (the proposal rule of SESSION-72). */
     private static final Rejection PROPOSER_NOT_JOINED = new Rejection("SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED", null);
+    /** SESSION-88: a ranked game prepared or edited with sides of different size cannot be ranked, ever (owner, 2026-11-30). */
+    private static final Rejection UNEQUAL_SIDES = new Rejection("SESSION_RECORD_RANKING_NOT_RANKABLE", Map.of("reason", "TEAM_SIZES_DIFFER"));
     /** SESSION-88: the sport has statistics off or no score to rank. */
     private static final Rejection RANKING_NOT_AVAILABLE = new Rejection("SESSION_RECORD_RANKING_NOT_AVAILABLE", null);
 
@@ -685,6 +694,11 @@ public class SessionRecordServiceImpl implements SessionRecordService {
         }
         log.info("Record {} of session {} confirmed by {}", recordId, sessionId, callerId);
         return toDtos(List.of(record)).get(0);
+    }
+
+    /** A readable game whose two sides do not have the same number of players: it can never be a ranked game. */
+    private static boolean hasUnequalSides(RecordFacts facts) {
+        return facts.valid() && "TEAM_SIZES_DIFFER".equals(facts.notRankableReason());
     }
 
     /** Whether a ranked game can be prepared or proposed for this sport: statistics are on and the schema defines a score. */
