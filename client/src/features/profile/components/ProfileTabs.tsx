@@ -1,9 +1,9 @@
-import { IconMessage2, IconPhotoHeart, IconSettings } from '@tabler/icons-react';
+import { IconChartBar, IconMessage2, IconPhotoHeart, IconSettings } from '@tabler/icons-react';
 import { useRef } from 'react';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 
-export type ProfileTabKey = 'posts' | 'memories' | 'settings';
+export type ProfileTabKey = 'posts' | 'memories' | 'statistics' | 'settings';
 
 interface ProfileTabsProps {
   activeTab: ProfileTabKey;
@@ -15,6 +15,7 @@ interface ProfileTabsProps {
 const TABS: { key: ProfileTabKey; Icon: typeof IconMessage2 }[] = [
   { key: 'posts', Icon: IconMessage2 },
   { key: 'memories', Icon: IconPhotoHeart },
+  { key: 'statistics', Icon: IconChartBar },
   { key: 'settings', Icon: IconSettings },
 ];
 

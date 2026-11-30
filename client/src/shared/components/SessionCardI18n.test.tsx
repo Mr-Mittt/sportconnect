@@ -58,7 +58,7 @@ describe('SessionCard i18n', () => {
     expect(screen.getByText('Buổi chơi Basketball')).toBeInTheDocument();
     expect(screen.getByText('Chưa có địa điểm')).toBeInTheDocument();
     expect(screen.getByText('Chưa có mức phí')).toBeInTheDocument();
-    expect(screen.getByText('3/10 người tham gia')).toBeInTheDocument();
+    expect(screen.getByText('3/10 tham gia')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buổi chơi Basketball — Xem chi tiết' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buổi chơi Basketball — Tham gia' })).toBeInTheDocument();
   });

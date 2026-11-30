@@ -174,7 +174,7 @@ export function RankedRowActions({
                 </span>
                 <span
                   className={cn(
-                    'ml-auto flex shrink-0 items-center gap-0.5 text-3xs',
+                    'ml-auto flex shrink-0 items-center gap-0.5 text-2xs',
                     confirmed.has(id) ? 'text-text-success' : 'text-amber-800',
                   )}
                 >

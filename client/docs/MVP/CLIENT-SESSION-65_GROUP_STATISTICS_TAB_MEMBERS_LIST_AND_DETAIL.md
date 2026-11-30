@@ -17,3 +17,6 @@ The empty state "Statistics are off for this group" (with the owner's turn-on ac
 
 ## Delta 2026-11-29 (from CLIENT-SESSION-61, done)
 Build the columns with `columnsFor(columns, 'player' | 'combo')` and label them with `statColumnLabel(key)` from `shared/lib/statsCatalog.ts`: a pair, partner or team row (the `pairs` and `partners` lists, the PARTNER board) never shows the single-only `sessions` stat, and the label is "Sessions" / "Số buổi". 
+
+## Delta 2026-11-30 (from CLIENT-SESSION-41, done)
+The shared statistics table exists: `StatsTable`, `StatsPlayers` and `StatValue` in `src/shared/components/stats/` (rows of `{ key, who, values }`, the sport's `columns`, `subject` `'player'` or `'combo'` for the single-only `sessions` stat, a card per row below 640px of its own width and a table from 640px, a dash for a null), with the formats in `src/shared/lib/statsFormat.ts` (`formatStatValue`: a `winRate` ratio as a percentage, the differences signed). Build the group's Members list and member detail on them; do not rebuild a table. Its tests (columns in order, a combo hiding `sessions`, the dash, the card and table forms) are in `StatsTable.test.tsx`. The profile's i18n namespace is `statistics` (`src/locales/{en,vi}/statistics.json`): add the screen's own strings there or in the screen's namespace, and reuse the shared keys (`noValue`, `groups.formerPlayer`).

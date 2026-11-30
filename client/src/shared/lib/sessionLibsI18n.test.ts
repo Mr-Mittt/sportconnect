@@ -32,8 +32,8 @@ describe('session libs — Vietnamese', () => {
 
   it('translates participant counts (capped and uncapped)', async () => {
     await i18n.changeLanguage('vi');
-    expect(formatParticipantCount(3, 9999)).toBe('3 người tham gia');
-    expect(formatParticipantCount(1, 10)).toBe('1/10 người tham gia');
+    expect(formatParticipantCount(3, 9999)).toBe('3 tham gia');
+    expect(formatParticipantCount(1, 10)).toBe('1/10 tham gia');
   });
 
   it('pluralizes participant counts in English', () => {

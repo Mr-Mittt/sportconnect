@@ -37,6 +37,7 @@ import { PostsTab } from './components/PostsTab';
 import { ProfileTabs, type ProfileTabKey } from './components/ProfileTabs';
 import { SettingsUnsavedChangesDialog } from './components/SettingsUnsavedChangesDialog';
 import { SportProfileSettingsTab } from './components/SportProfileSettingsTab';
+import { StatisticsTab } from './statistics/components/StatisticsTab';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { SportProfileStatusConfirmDialog } from './components/SportProfileStatusConfirmDialog';
 import { useDeactivateSportProfile } from './useDeactivateSportProfile';
@@ -252,6 +253,7 @@ export function ProfilePage() {
               <div className="min-w-0 flex-1">
                 {activeTab === 'posts' && <PostsTab />}
                 {activeTab === 'memories' && <MemoriesTab />}
+                {activeTab === 'statistics' && <StatisticsTab />}
                 {activeTab === 'settings' && (
                   <SportProfileSettingsTab
                     activeProfile={settingsTabData.activeProfile}

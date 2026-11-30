@@ -1,0 +1,60 @@
+{
+  "title": "My statistics",
+  "updated": "Updated {{time}}",
+  "lag": "Numbers trail the end of a session by up to 24 hours, so a game played today may not be counted yet.",
+  "noGame": {
+    "title": "No counted game yet.",
+    "hint": "Your numbers appear after your first game is counted."
+  },
+  "off": {
+    "title": "Statistics are not shown for this sport.",
+    "hint": "Your games are still listed below."
+  },
+  "noSport": "Add a sport above to see its statistics.",
+  "loading": "Loading statistics…",
+  "error": "Could not load your statistics.",
+  "retry": "Try again",
+  "noValue": "No value",
+  "totals": {
+    "ariaLabel": "Totals",
+    "stat": "Stat",
+    "all": "All",
+    "ranked": "Ranking",
+    "normal": "Normal"
+  },
+  "groups": {
+    "pairs": "Pairs",
+    "partners": "Partners",
+    "pair": "Pair",
+    "partner": "Partner",
+    "count": "{{shown}} of {{total}}",
+    "formerPlayer": "Former player",
+    "ranked": "Ranking games",
+    "all": "All games",
+    "normal": "Normal games"
+  },
+  "places": {
+    "title": "Ranking games by place",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "board": "View board",
+    "boardSoon": "Boards are coming soon."
+  },
+  "history": {
+    "title": "My games",
+    "newest": "Newest first",
+    "empty": "No game yet.",
+    "untitled": "Untitled session",
+    "vs": "vs",
+    "error": "Could not load your games."
+  },
+  "outcome": {
+    "WIN": "Won",
+    "LOSS": "Lost",
+    "DRAW": "Draw"
+  },
+  "ranking": "Ranking",
+  "loadMore": "Load more",
+  "loadingMore": "Loading…",
+  "loadMoreError": "Could not load more. Try again."
+}

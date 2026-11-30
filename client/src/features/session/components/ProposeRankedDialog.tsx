@@ -152,7 +152,7 @@ function ProposeBody({
         {scores(order[1])}
         {side(order[1])}
       </div>
-      <p className="mb-2 text-center text-3xs text-text-muted">
+      <p className="mb-2 text-center text-2xs text-text-muted">
         {t('result.ranking.propose.readOnly')}
       </p>
       {error !== null && (

@@ -1,0 +1,60 @@
+{
+  "title": "Thống kê của tôi",
+  "updated": "Cập nhật {{time}}",
+  "lag": "Số liệu chậm sau khi buổi chơi kết thúc tối đa 24 giờ, nên trận chơi hôm nay có thể chưa được tính.",
+  "noGame": {
+    "title": "Chưa có trận nào được tính.",
+    "hint": "Số liệu của bạn sẽ xuất hiện sau khi trận đầu tiên được tính."
+  },
+  "off": {
+    "title": "Môn này không hiển thị thống kê.",
+    "hint": "Các trận của bạn vẫn được liệt kê bên dưới."
+  },
+  "noSport": "Hãy thêm một môn thể thao ở trên để xem thống kê.",
+  "loading": "Đang tải thống kê…",
+  "error": "Không thể tải thống kê của bạn.",
+  "retry": "Thử lại",
+  "noValue": "Chưa có giá trị",
+  "totals": {
+    "ariaLabel": "Tổng hợp",
+    "stat": "Chỉ số",
+    "all": "Tất cả",
+    "ranked": "Xếp hạng",
+    "normal": "Thường"
+  },
+  "groups": {
+    "pairs": "Cặp đấu",
+    "partners": "Đồng đội",
+    "pair": "Cặp",
+    "partner": "Đồng đội",
+    "count": "{{shown}}/{{total}}",
+    "formerPlayer": "Người chơi cũ",
+    "ranked": "Trận xếp hạng",
+    "all": "Tất cả trận",
+    "normal": "Trận thường"
+  },
+  "places": {
+    "title": "Trận xếp hạng theo khu vực",
+    "games_one": "{{count}} trận",
+    "games_other": "{{count}} trận",
+    "board": "Xem bảng xếp hạng",
+    "boardSoon": "Bảng xếp hạng sắp ra mắt."
+  },
+  "history": {
+    "title": "Các trận của tôi",
+    "newest": "Mới nhất trước",
+    "empty": "Chưa có trận nào.",
+    "untitled": "Buổi chơi chưa đặt tên",
+    "vs": "đấu với",
+    "error": "Không thể tải các trận của bạn."
+  },
+  "outcome": {
+    "WIN": "Thắng",
+    "LOSS": "Thua",
+    "DRAW": "Hòa"
+  },
+  "ranking": "Xếp hạng",
+  "loadMore": "Xem thêm",
+  "loadingMore": "Đang tải…",
+  "loadMoreError": "Không thể tải thêm. Hãy thử lại."
+}

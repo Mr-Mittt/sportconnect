@@ -33,10 +33,10 @@ describe('ProfileTabs', () => {
     expect(onChange).toHaveBeenLastCalledWith('posts');
   });
 
-  it('renders Posts, Memories, Settings in order', () => {
+  it('renders Posts, Memories, Statistics, Settings in order', () => {
     render(<ProfileTabs activeTab="posts" onChange={() => {}} />);
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Posts', 'Memories', 'Settings']);
+    expect(tabs).toEqual(['Posts', 'Memories', 'Statistics', 'Settings']);
   });
 
   // CLIENT-I18N-6: set and restore the locale explicitly — don't rely on a global reset.
@@ -45,6 +45,7 @@ describe('ProfileTabs', () => {
         render(<ProfileTabs activeTab="posts" onChange={() => {}} />);
     expect(screen.getByRole('tablist', { name: 'Các mục hồ sơ' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Bài viết' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Thống kê' })).toBeInTheDocument();
     await i18n.changeLanguage('en');
   });
 

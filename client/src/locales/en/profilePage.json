@@ -4,6 +4,7 @@
     "ariaLabel": "Profile sections",
     "posts": "Posts",
     "memories": "Memories",
+    "statistics": "Statistics",
     "settings": "Settings"
   },
   "posts": { "empty": "No posts yet for this sport." },
