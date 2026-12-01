@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { useLocaleStore } from '@/app/localeStore';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
 import type { LeaderboardKind } from '@/shared/types/leaderboard';
+import { useGroupRankingRules } from '@/features/groups/sessionConfig/rankingHooks';
 import { useLeaderboard } from '../useLeaderboard';
 import { BoardError, BoardLoading, BoardNeverBuilt } from './BoardStates';
 import { BuildNowButton } from './BuildNowButton';
 import { KindPills } from './KindPills';
 import { LeaderboardBoard } from './LeaderboardBoard';
+import { RankingRulePopup } from './RankingRulePopup';
 import { WiderBoardsModal } from './WiderBoardsModal';
 
 interface GroupLeaderboardProps {
@@ -19,6 +21,8 @@ interface GroupLeaderboardProps {
   canBuild: boolean;
   /** The group's own statistics switch is off: the last board built is shown and a note says it is not updated. */
   groupOff: boolean;
+  /** An owner or admin's "Change" in the Ranking rule popup: opens the Settings tab on this kind's ranking part. */
+  onChangeRanking?: (kind: LeaderboardKind) => void;
 }
 
 /**
@@ -27,13 +31,15 @@ interface GroupLeaderboardProps {
  * entries share a rank, and the way to the wider boards (the region's and the country's, in a modal). A board never built is "No board yet".
  * While the group's switch is off the last board built stays readable (a note says it is not updated, and Build now is not offered).
  */
-export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff }: GroupLeaderboardProps) {
+export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff, onChangeRanking }: GroupLeaderboardProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
   const [kind, setKind] = useState<LeaderboardKind>('SINGLE');
   const [wideOpen, setWideOpen] = useState(false);
   const board = useLeaderboard({ type: 'group', groupId }, kind);
   const rankedAt = board.board?.rankedAt ?? null;
+  const rules = useGroupRankingRules(groupId, true);
+  const ownRule = rules.data?.find((rule) => rule.kind === kind) ?? null;
 
   let body;
   if (board.isLoading) body = <BoardLoading />;
@@ -65,7 +71,15 @@ export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff }: Group
               ? t('board.notRanked')
               : `${t('board.ranked', { date: formatUpdatedAt(rankedAt, locale) })} · ${t('board.builtNightly')}`}
         </p>
-        {canBuild && !groupOff && <BuildNowButton groupId={groupId} />}
+        <div className="flex items-start gap-2">
+          <RankingRulePopup
+            kind={kind}
+            sort={board.board?.sort ?? []}
+            own={ownRule}
+            onChange={canBuild && onChangeRanking !== undefined ? () => onChangeRanking(kind) : undefined}
+          />
+          {canBuild && !groupOff && <BuildNowButton groupId={groupId} />}
+        </div>
       </div>
       {groupOff && (
         <div className="border-hairline mb-3 flex items-start gap-2 rounded-lg border-border bg-surface-1 px-2.5 py-2 text-2xs text-text-secondary">

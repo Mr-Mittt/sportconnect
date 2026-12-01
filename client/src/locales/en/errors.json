@@ -203,6 +203,11 @@
     "SESSION_RECURRENCE_NOT_FOUND": "This configuration no longer exists.",
     "SESSION_RANKING_COOLDOWN": "The board was built recently. Try again in {{retryAfterSeconds}} seconds.",
     "SESSION_RANKING_IN_PROGRESS": "The board is being built. Try again in a moment.",
-    "SESSION_GROUP_STATISTICS_OFF": "Statistics are off for this group, so its board cannot be built."
+    "SESSION_GROUP_STATISTICS_OFF": "Statistics are off for this group, so its board cannot be built.",
+    "SESSION_GROUP_STATS_CONFIG_INVALID": "The list of stats is not valid.",
+    "SESSION_GROUP_STAT_IN_USE": "That stat is used by the group's ranking rule. Change or remove the rule first.",
+    "SESSION_RANKING_SORT_INVALID": "The ranking order is not valid.",
+    "SESSION_RANKING_REQUIRE_INVALID": "The ranking conditions are not valid.",
+    "SESSION_RANKING_KIND_INVALID": "That board does not exist."
   }
 }

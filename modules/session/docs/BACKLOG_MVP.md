@@ -50,6 +50,7 @@
 | 29 | [SESSION-86](MVP/SESSION-86_SEASON_KPI_AND_RECAP.md) | Season KPI (a games-per-player target with progress) and the season recap (most points, most games, who reached the target), split off SESSION-55; client part in CLIENT-SESSION-43 | `TODO` |
 | 30 | [SESSION-87](MVP/SESSION-87_INDIVIDUAL_HEAD_TO_HEAD_FOR_THE_GROUP_AND_THE_SEASON.md) | Individual head-to-head: every player against every opponent counted from every game, singles and doubles (a doubles game updates four matchups), for the group's all-time document and for a season's; the read side is SESSION-76 | `TODO` |
 | 31 | [SESSION-89](MVP/SESSION-89_DECLINE_A_RANKED_GAME.md) | A named player can decline a prepared or proposed ranked game (the client's red cross and "Next time, bro"; confirm is the only answer today) | `TODO` |
+| 32 | [SESSION-90](MVP/SESSION-90_MEMBER_READS_THE_SPORTS_DEFAULT_RANKING_RULE.md) | A member reads the sport's default ranking rule of their group (`GET .../leaderboard/rules/default`, through the group's stat list), so CLIENT-SESSION-73 can fill a ranking part's slots on Reset to default | `TODO` |
 
 ---
 

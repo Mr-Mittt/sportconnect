@@ -184,12 +184,12 @@ test('Settings save shows the specific error and keeps the draft', async ({ page
   await openMembersTab(page, 'Settings');
   await page.getByRole('button', { name: 'Permission', exact: true }).click(); // CLIENT-GROUP-SESSION-4: sections start collapsed
 
-  const inviteToggle = page.getByRole('button', { name: /Allow member invites/ });
+  const inviteToggle = page.getByRole('switch', { name: /Allow member invites/ });
   await inviteToggle.click();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByRole('alert')).toHaveText('Only the group owner can do this.');
-  await expect(inviteToggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(inviteToggle).toBeChecked();
 });
 
 test('Privacy toggle failure shows the specific error', async ({ page }) => {
@@ -197,7 +197,7 @@ test('Privacy toggle failure shows the specific error', async ({ page }) => {
   await openMembersTab(page, 'Settings');
   await page.getByRole('button', { name: 'General', exact: true }).click(); // CLIENT-GROUP-SESSION-4: sections start collapsed
 
-  await page.getByRole('button', { name: 'Private', exact: true }).click();
+  await page.getByRole('switch', { name: 'Private group' }).click();
 
   await expect(page.getByRole('alert')).toHaveText('Only the group owner or an admin can do this.');
 });

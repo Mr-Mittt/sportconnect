@@ -8,6 +8,7 @@ import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { isGroupManager } from '@/shared/lib/groupRole';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
 import { useGroupSessionSettings } from '../../sessionConfig/hooks';
+import type { LeaderboardKind } from '@/shared/types/leaderboard';
 import { GroupLeaderboard } from '@/features/leaderboard/components/GroupLeaderboard';
 import { useGroupStatistics } from '../useGroupStatistics';
 import { MemberDetail } from './MemberDetail';
@@ -20,6 +21,8 @@ interface GroupStatisticsTabProps {
   currentUserRole: string | null | undefined;
   /** Opens the group's Settings tab (where the statistics switch and its confirmation live). */
   onOpenSettings: () => void;
+  /** CLIENT-SESSION-62: the Leaderboard's "Change" (owner or admin): open the Settings tab on this kind's ranking part. */
+  onChangeRanking?: (kind: LeaderboardKind) => void;
   /** The group's sport, for the wider boards of the Leaderboard segment (CLIENT-SESSION-42). */
   sportId?: number | null;
 }
@@ -41,6 +44,7 @@ export function GroupStatisticsTab({
   groupId,
   currentUserRole,
   onOpenSettings,
+  onChangeRanking,
   sportId,
 }: GroupStatisticsTabProps) {
   const { t } = useTranslation('statistics');
@@ -111,6 +115,7 @@ export function GroupStatisticsTab({
         sportId={sportId}
         canBuild={manager}
         groupOff={switchState === false}
+        onChangeRanking={onChangeRanking}
       />,
     );
   }

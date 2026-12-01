@@ -52,6 +52,8 @@ function without(draft: GroupInfoDraft, key: GroupInfoKey): GroupInfoDraft {
 export function useSettingsUnsavedGuard(
   groupId: number | undefined,
   isSettingsTabActive: boolean,
+  /** CLIENT-SESSION-62: the Statistics or a Ranking part holds unsaved changes (they report to `useSettingsDirtyStore`); it counts as leaving with unsaved changes. */
+  hasPartChanges = false,
 ) {
   const [settingsDraft, setSettingsDraft] = useState<UpdateGroupSettingsPayload>({});
   const [infoDraft, setInfoDraft] = useState<GroupInfoDraft>({});
@@ -92,7 +94,14 @@ export function useSettingsUnsavedGuard(
     savedInfo !== undefined &&
     ((infoDraft.rules !== undefined && infoDraft.rules !== (savedInfo.rules ?? '')) ||
       (infoDraft.schedule !== undefined && infoDraft.schedule !== (savedInfo.schedule ?? '')));
-  const hasUnsavedChanges = hasSettingsChanges || hasInfoChanges;
+  /** The Permission toggles whose draft differs from the saved value ("Check unsaved changes" makes exactly these blink). */
+  const changedSettings =
+    savedSettings === undefined
+      ? []
+      : (Object.keys(settingsDraft) as Array<keyof UpdateGroupSettingsPayload>).filter(
+          (key) => settingsDraft[key] !== undefined && settingsDraft[key] !== savedSettings[key],
+        );
+  const hasUnsavedChanges = hasSettingsChanges || hasInfoChanges || hasPartChanges;
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -158,6 +167,11 @@ export function useSettingsUnsavedGuard(
         // The failure shows through `settingsSaveError`; the draft stays so the user can retry.
       },
     );
+  }
+
+  /** CLIENT-SESSION-62: the Permission section's Undo: drop the toggles' draft (the saved values show again). */
+  function undoSettings() {
+    setSettingsDraft({});
   }
 
   function discard() {
@@ -226,6 +240,10 @@ export function useSettingsUnsavedGuard(
       failedInfoField !== null ? { key: failedInfoField, text: getCodedErrorMessage(updateGeneralDataMutation.error) } : null,
     /** A Permission toggle is dirty (the Permission Save button). */
     hasSettingsChanges,
+    changedSettings,
+    /** A rules/schedule field has a draft that is not saved (it saves on blur; a failed save leaves it dirty). */
+    hasInfoChanges,
+    undoSettings,
     saveSettings,
     isSavingSettings: updateSettingsMutation.isPending,
     isSettingsSaveError: updateSettingsMutation.isError,

@@ -121,6 +121,25 @@
  * 2px active border is the one approved exception). Tailwind has no 0.5px step,
  * so this is the canonical utility — don't write border-[0.5px] inline.
  */
+/* CLIENT-SESSION-62: the box that "Check unsaved changes" points at blinks a few times (a static ring where the user asks for less motion). */
+@keyframes settings-blink {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--color-border-accent);
+  }
+}
+@utility settings-blink {
+  border-radius: 0.5rem;
+  animation: settings-blink 0.6s ease-in-out 3;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--color-border-accent);
+  }
+}
+
 @utility border-hairline {
   border-width: 0.5px;
 }

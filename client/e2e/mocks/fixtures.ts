@@ -1371,6 +1371,8 @@ export const mockResultSchema: Record<string, unknown> = {
     scoreboard: {
       enabled: true,
       columns: ['games', 'wins', 'losses', 'winDiff'],
+      // CLIENT-SESSION-62: badminton groups by PARTNER, so it has a Pair / Đôi board and a Pair ranking part in the group settings.
+      groupBy: [{ by: 'PARTNER' }],
       sort: [
         { by: 'games', dir: 'DESC' },
         { by: 'wins', dir: 'DESC' },
@@ -1381,10 +1383,34 @@ export const mockResultSchema: Record<string, unknown> = {
   },
 };
 
+/** CLIENT-SESSION-62: the same schema without a `groupBy`: a sport with only the Single board (Pickleball here), so its group settings have no Pair ranking part. */
+export const mockResultSchemaSingleOnly: Record<string, unknown> = {
+  ...mockResultSchema,
+  record: {
+    ...(mockResultSchema.record as Record<string, unknown>),
+    scoreboard: { ...((mockResultSchema.record as { scoreboard: Record<string, unknown> }).scoreboard), groupBy: undefined },
+  },
+};
+
+/**
+ * CLIENT-SESSION-62: Pickleball's schema with the sport's stats list the group-settings mock reports (handlers/groups.ts SPORT_STAT_COLUMNS), so "Reset to default"
+ * lands on what the server would say. Only the stats-config spec serves it (page.route), other specs keep the schema above.
+ */
+export const mockResultSchemaStatsListDefault: Record<string, unknown> = {
+  ...mockResultSchemaSingleOnly,
+  record: {
+    ...(mockResultSchemaSingleOnly.record as Record<string, unknown>),
+    scoreboard: {
+      ...((mockResultSchemaSingleOnly.record as { scoreboard: Record<string, unknown> }).scoreboard),
+      columns: ['games', 'wins', 'losses', 'winRate', 'scoreFor', 'sessions'],
+    },
+  },
+};
+
 /** Badminton (1) and Pickleball (3) log results; every other sport has no result schema (data: null). */
 export const mockResultSchemas: Record<number, Record<string, unknown>> = {
   1: mockResultSchema,
-  3: mockResultSchema,
+  3: mockResultSchemaSingleOnly,
 };
 
 /**

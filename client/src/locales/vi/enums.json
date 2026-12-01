@@ -77,7 +77,8 @@
     "dayPhrase": {
       "WEEKLY": "{{day}}",
       "MONTHLY": "ngày {{day}}"
-    }
+    },
+    "GROUP_STATS_CONFIG_CHANGED": "{{name}} đã đổi danh sách thống kê của nhóm"
   },
   "notifications": {
     "someone": "Ai đó",

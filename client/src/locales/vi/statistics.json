@@ -125,6 +125,19 @@
       "gold": "Huy chương vàng",
       "silver": "Huy chương bạc",
       "bronze": "Huy chương đồng"
+    },
+    "rule": {
+      "button": "Quy tắc xếp hạng",
+      "title": "Xếp hạng theo ({{kind}})",
+      "none": "Chưa có quy tắc xếp hạng nào: bảng chưa được xếp hạng.",
+      "high": "cao trước",
+      "low": "thấp trước",
+      "listedFrom_one": "Tính từ {{count}} trận",
+      "listedFrom_other": "Tính từ {{count}} trận",
+      "sportRule": "quy tắc của môn",
+      "groupRule": "do nhóm đặt",
+      "change": "Thay đổi",
+      "changeHint": "Mở Cài đặt, Thống kê và bảng xếp hạng, Xếp hạng."
     }
   },
   "wide": {

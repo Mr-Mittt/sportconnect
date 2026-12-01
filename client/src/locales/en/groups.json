@@ -46,10 +46,8 @@
   "unsaved": {
     "title": "Unsaved changes",
     "body": "You have unsaved changes to this group's settings. Discard them, or save before leaving?",
-    "saveError": "Couldn't save settings. Please try again.",
     "discard": "Discard changes",
-    "saving": "Saving…",
-    "save": "Save changes"
+    "check": "Check unsaved changes"
   },
   "retry": "Retry",
   "loadGroupsError": "Couldn't load your groups.",
@@ -288,6 +286,99 @@
       "body": "You will no longer see this group's posts and sessions.",
       "stay": "Stay",
       "confirm": "Leave"
+    },
+    "privateGroup": "Private group",
+    "statsList": {
+      "title": "Statistics",
+      "hint": "Shared by every board",
+      "reason": {
+        "SPORT_DISABLED": "Turned off by the sport",
+        "OPERAND_DISABLED": "Needs a stat the sport turned off",
+        "NOT_IN_LIST": "Not in the sport's list: you can add it"
+      },
+      "sessions": {
+        "caption": "A session counts for a member when:",
+        "joined": "they joined it",
+        "atLeast1Game": "they played at least one game",
+        "combine": "Combine",
+        "OR": "Either",
+        "AND": "Both"
+      },
+      "save": "Save",
+      "saving": "Saving…",
+      "back": "Back",
+      "fine": "Counts sessions from now on and is announced in the group. A stat the group's own ranking rule names cannot be turned off until the rule changes.",
+      "offNote": "Statistics are off for this group. What was counted stays shown; the lists below are read-only until you turn them on.",
+      "saveDialog": {
+        "title": "Save the list of stats?",
+        "body": "The group counts these stats from now on, and a post tells the group.",
+        "confirm": "Save"
+      },
+      "resetDialog": {
+        "title": "Reset to the default list?",
+        "body": "The list is filled in with the sport's stats. Nothing is saved until you press Save.",
+        "confirm": "Reset to default"
+      },
+      "errors": {
+        "generic": "Could not save the list of stats.",
+        "inUse": "{{stat}} is used by the {{kind}} ranking rule of this group. Change or remove the rule first.",
+        "invalid": {
+          "COLUMNS_INVALID": "The list of stats is not valid.",
+          "STAT_UNKNOWN": "{{stat}} is not a known stat.",
+          "STAT_DISABLED_BY_SPORT": "{{stat}} is turned off by the sport.",
+          "STAT_NOT_CONFIGURABLE": "{{stat}} has no settings.",
+          "WHEN_INVALID": "Pick what makes a session count.",
+          "COMBINE_INVALID": "Pick either or both.",
+          "OTHER": "The list of stats is not valid."
+        }
+      },
+      "resetDefault": "Reset to default"
+    },
+    "ranking": {
+      "title": "Ranking · {{kind}}",
+      "kind": {
+        "SINGLE": "Single",
+        "PARTNER": "Pair"
+      },
+      "orderedBy": "Ordered by",
+      "sourceOwn": "this group's own rule",
+      "sourceSport": "the sport's rule",
+      "sourceNone": "(this group has none)",
+      "noRuleKnown": "No board is built for this yet: the sport has no ranking rule, or this group collects none of its stats.",
+      "slotAria": "Ranking key {{n}}",
+      "dirAria": "Direction {{n}}",
+      "high": "High first",
+      "low": "Low first",
+      "listedFrom": "Listed from",
+      "games": "games",
+      "minAria": "Minimum games",
+      "weighted": "This rule has a weighted score that cannot be shown here. Saving replaces it with the keys above.",
+      "noKey": "Pick at least one key.",
+      "minInvalid": "Enter a number above 0.",
+      "save": "Save",
+      "saving": "Saving…",
+      "fine": "Applies at the next build, which starts soon after you save. Up to four keys, each used once.",
+      "error": "Could not save the ranking rule.",
+      "errors": {
+        "STAT_NOT_COLLECTED": "{{stat}} is not one of the group's collected stats.",
+        "STAT_NOT_FOR_KIND": "{{stat}} applies to a single player only, so a Pair ranking cannot use it.",
+        "OTHER": "The ranking rule is not valid."
+      },
+      "resetDialog": {
+        "title": "Reset to the default rule?",
+        "body": "The sport's rule will apply. Nothing changes until you press Save.",
+        "confirm": "Reset to default"
+      },
+      "resetDefault": "Reset to default",
+      "inheritNote": "The sport's rule will apply once you save. Undo to keep this group's own rule.",
+      "clearAria": "Clear key {{n}}"
+    },
+    "undo": "Undo",
+    "undoDialog": {
+      "title": "Undo your changes?",
+      "body": "Every unsaved change in this part is rolled back.",
+      "back": "Back",
+      "confirm": "Undo changes"
     }
   },
   "chat": {

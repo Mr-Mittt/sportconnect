@@ -73,6 +73,7 @@ import { useGroupsPageData } from './useGroupsPageData';
 import { useInviteFriendModalData } from './useInviteFriendModalData';
 import { useJoinGroupModalData } from './useJoinGroupModalData';
 import { useSettingsUnsavedGuard } from './useSettingsUnsavedGuard';
+import { selectAnyPartDirty, useSettingsDirtyStore, type CheckTarget } from '@/app/settingsDirtyStore';
 import { useGroupSessionsConfigData } from './sessionConfig/useGroupSessionsConfigData';
 import { useGroupStatisticsSetting } from './sessionConfig/useGroupStatisticsSetting';
 
@@ -264,9 +265,12 @@ export function GroupsPage() {
   // (tab/group switch here; in-app nav + browser close/refresh inside the
   // hook itself). `guard()` below wraps every action that would navigate
   // away from the currently viewed Settings tab.
+  // CLIENT-SESSION-62: the Statistics and Ranking parts report their unsaved changes to one registry; they count as leaving with unsaved changes.
+  const anyPartDirty = useSettingsDirtyStore(selectAnyPartDirty);
   const settingsGuard = useSettingsUnsavedGuard(
     selectedGroupId ?? undefined,
     activeGroupTab === 'settings',
+    anyPartDirty,
   );
   // CLIENT-GROUP-SESSION-4: the Sessions section of the settings tab (regular sessions ON/OFF, the mode, the configurations); each action saves at once.
   const sessionsConfig = useGroupSessionsConfigData(
@@ -279,6 +283,30 @@ export function GroupsPage() {
     selectedGroupId ?? undefined,
     activeGroupTab === 'settings',
   );
+  // CLIENT-SESSION-62: the Leaderboard's "Change" opens the Settings tab on the ranking part of the board's kind.
+  const statsFocusPart = useGroupsPageStore((state) => state.statsFocusPart);
+  const requestStatsFocus = useGroupsPageStore((state) => state.requestStatsFocus);
+  const clearStatsFocus = useGroupsPageStore((state) => state.clearStatsFocus);
+  // "Check unsaved changes" in the leave dialog: stay, open the first part with unsaved changes and make its box blink.
+  const checkUnsavedChanges = () => {
+    settingsGuard.cancelLeave();
+    const dirty = useSettingsDirtyStore.getState().dirty;
+    const target: CheckTarget | null = settingsGuard.hasSettingsChanges
+      ? 'permission'
+      : dirty.statistics
+        ? 'statistics'
+        : dirty.rankingSingle
+          ? 'rankingSingle'
+          : dirty.rankingPair
+            ? 'rankingPair'
+            : settingsGuard.hasInfoChanges
+              ? 'general'
+              : null;
+    if (target === null) return;
+    if (target === 'permission' || target === 'general') useSettingsDirtyStore.getState().requestOpen(target);
+    else requestStatsFocus(target);
+    useSettingsDirtyStore.getState().blink(target);
+  };
   const guardedSetActiveGroupTab = (tab: GroupTabKey) =>
     settingsGuard.guard(() => setActiveGroupTab(tab));
   const guardedSelectGroupAndShowPosts = (groupId: number | null, groupSportId?: number | null) =>
@@ -820,6 +848,10 @@ export function GroupsPage() {
                       currentUserRole={selectedGroup.currentUserRole}
                       sportId={selectedGroup.sportId}
                       onOpenSettings={() => guardedSetActiveGroupTab('settings')}
+                      onChangeRanking={(kind) => {
+                        requestStatsFocus(kind === 'PARTNER' ? 'rankingPair' : 'rankingSingle');
+                        guardedSetActiveGroupTab('settings');
+                      }}
                     />
                   )}
                   {activeGroupTab === 'chat' && (
@@ -888,6 +920,8 @@ export function GroupsPage() {
                       groupInfoFieldError={settingsGuard.infoFieldError}
                       hasUnsavedPermissionChanges={settingsGuard.hasSettingsChanges}
                       onSavePermission={settingsGuard.saveSettings}
+                      onUndoPermission={settingsGuard.undoSettings}
+                      changedPermissionFields={settingsGuard.changedSettings}
                       isSavingPermission={settingsGuard.isSavingSettings}
                       isSavePermissionError={settingsGuard.isSettingsSaveError}
                       savePermissionErrorText={getCodedErrorMessage(
@@ -895,6 +929,8 @@ export function GroupsPage() {
                       )}
                       sessionsConfig={sessionsConfig}
                       statisticsSetting={statisticsSetting}
+                      statsFocusPart={statsFocusPart}
+                      onStatsFocusHandled={clearStatsFocus}
                     />
                   )}
                 </div>
@@ -1160,9 +1196,7 @@ export function GroupsPage() {
           isOpen={settingsGuard.isLeaveDialogOpen}
           onCancel={settingsGuard.cancelLeave}
           onDiscard={settingsGuard.discard}
-          onSave={settingsGuard.save}
-          isSaving={settingsGuard.isSaving}
-          isSaveError={settingsGuard.isSaveError}
+          onCheck={checkUnsavedChanges}
         />
         <CreateSessionModal
           key={createSessionModalData.isCreateModalOpen ? 'open' : 'closed'}

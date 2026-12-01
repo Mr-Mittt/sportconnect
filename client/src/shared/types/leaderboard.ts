@@ -52,3 +52,29 @@ export type LeaderboardScope =
   | { type: 'group'; groupId: number }
   | { type: 'region'; regionId: number; sportId: number }
   | { type: 'country'; countryId: number; sportId: number };
+
+/** One precondition of a ranking rule (`require`): a player or pair must meet it to be listed. */
+export interface RankingRequire {
+  key: string;
+  op: '>=' | '>' | '<=' | '<' | '=';
+  value: number;
+}
+
+/** Mirrors `RankingRuleResponse` (`GET /api/sessions/group/{groupId}/leaderboard/rules`: the rules the group set for itself; a kind with none follows the sport's). */
+export interface RankingRule {
+  sportId: number;
+  scopeType: string;
+  scopeId: number | null;
+  kind: LeaderboardKind;
+  sort: LeaderboardSortItem[];
+  require: RankingRequire[];
+  version: number | null;
+  updatedAt: string | null;
+}
+
+/** `PUT /api/sessions/group/{groupId}/leaderboard/rules`: `scopeType` and `scopeId` are ignored by the server (the rule is this group's). */
+export interface RankingRulePayload {
+  kind: LeaderboardKind;
+  sort: LeaderboardSortItem[];
+  require: RankingRequire[];
+}

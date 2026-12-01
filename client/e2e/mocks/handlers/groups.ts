@@ -34,7 +34,14 @@ import {
   mockSentInvitation,
   mockUser,
 } from '../fixtures.ts';
-import type { GroupSessionRecurrence, GroupSessionSettings, RecurrenceMode } from '../../../src/features/groups/sessionConfig/types.ts';
+import type {
+  EffectiveStatsConfig,
+  GroupSessionRecurrence,
+  GroupSessionSettings,
+  GroupStatsConfig,
+  RecurrenceMode,
+} from '../../../src/features/groups/sessionConfig/types.ts';
+import type { RankingRule, RankingRulePayload } from '../../../src/shared/types/leaderboard.ts';
 import { matchesName } from '../../../src/shared/lib/nameMatch.ts';
 import { getOverrides } from '../overrides.ts';
 import { createSessionStore, sessionIdFromRequest } from '../sessionStore.ts';
@@ -48,8 +55,36 @@ function apiError(message: string): ApiResponse<null> {
 }
 
 /** A coded failure in the C12 shape: `errorCode` is what the client turns into its own en/vi copy. */
-function codedError(status: number, errorCode: string, message: string): Response {
-  return HttpResponse.json({ ...apiError(message), errorCode }, { status });
+function codedError(status: number, errorCode: string, message: string, errorParams?: Record<string, unknown>): Response {
+  return HttpResponse.json({ ...apiError(message), errorCode, ...(errorParams ? { errorParams } : {}) }, { status });
+}
+
+/*
+ * CLIENT-SESSION-62 (SESSION-84, SESSION-54): the group's own list of stats and ranking rules. The sport lists games, wins, losses, win rate, points for and
+ * sessions; it turns Points against off (so Pts +/- is off through its operand) and does not list Wins +/-. A group's own list (`statsConfig`) replaces the
+ * sport's; `{}` clears it. Removing a stat a group's own ranking rule names is a 409 `SESSION_GROUP_STAT_IN_USE`.
+ */
+const STAT_CATALOG = ['games', 'wins', 'losses', 'winRate', 'winDiff', 'scoreFor', 'scoreAgainst', 'scoreDiff', 'sessions'];
+const SPORT_STAT_COLUMNS = ['games', 'wins', 'losses', 'winRate', 'scoreFor', 'sessions'];
+const SPORT_STAT_OFF: Record<string, 'SPORT_DISABLED' | 'OPERAND_DISABLED'> = { scoreAgainst: 'SPORT_DISABLED', scoreDiff: 'OPERAND_DISABLED' };
+
+function effectiveStats(settings: GroupSessionSettings): EffectiveStatsConfig | null {
+  if (settings.statisticsEnabled === null) return null;
+  const columns = STAT_CATALOG.filter((key) => (settings.statsConfig?.columns ?? SPORT_STAT_COLUMNS).includes(key));
+  const off: EffectiveStatsConfig['off'] = {};
+  for (const key of STAT_CATALOG) {
+    if (SPORT_STAT_OFF[key]) off[key] = SPORT_STAT_OFF[key];
+    else if (!columns.includes(key)) off[key] = 'NOT_IN_LIST';
+  }
+  return {
+    columns,
+    config: columns.includes('sessions') ? { sessions: settings.statsConfig?.config?.sessions ?? { when: ['joined'], combine: 'OR' } } : {},
+    off,
+  };
+}
+
+function withEffective(settings: GroupSessionSettings): GroupSessionSettings {
+  return { ...settings, statsConfig: settings.statsConfig ?? null, effectiveStatsConfig: effectiveStats(settings) };
 }
 
 function requireAuth(request: Request): Response | null {
@@ -89,6 +124,8 @@ interface GroupsSession {
   groupInvitationsState: Record<number, GroupInvitation[]>;
   // CLIENT-GROUP-SESSION-4: a group's regular-session settings and configurations (both modes), keyed by groupId; a group with no entry is OFF, weekly, with none.
   groupSessionSettingsState: Record<number, GroupSessionSettings>;
+  // CLIENT-SESSION-62: a group's own ranking rules (groupId -> rules); none means the sport's rule follows.
+  groupRankingRulesState: Record<number, RankingRule[]>;
   groupSessionRecurrencesState: Record<number, GroupSessionRecurrence[]>;
   // CLIENT-GROUP-SESSION-6: scheduled regular sessions per group and configuration (groupId -> recurrenceId -> how many), what the count endpoint reports and
   // `cancelScheduled` empties. Only these two configurations of mockOwnedGroup have any.
@@ -145,6 +182,7 @@ function defaultGroupsSession(): GroupsSession {
       [mockOwnedGroup.id]: { ...mockGroupSessionSettings },
       [mockGroup.id]: { ...mockGroupSessionSettings, groupId: mockGroup.id, statisticsEnabled: true },
     },
+    groupRankingRulesState: {},
     groupSessionRecurrencesState: {
       [mockOwnedGroup.id]: mockGroupSessionRecurrences.map((recurrence) => ({ ...recurrence })),
       [mockGroup.id]: [{ ...mockGroupSessionRecurrences[0], groupId: mockGroup.id }],
@@ -495,7 +533,7 @@ export const groupHandlers: HttpHandler[] = [
     const state = groupsSessions.get(sessionIdFromRequest(request));
     if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
     const settings = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0, statisticsEnabled: null };
-    return HttpResponse.json(apiResponse(settings));
+    return HttpResponse.json(apiResponse(withEffective(settings)));
   }),
 
   http.put('/api/sessions/group/:groupId/settings', async ({ request, params }) => {
@@ -506,14 +544,33 @@ export const groupHandlers: HttpHandler[] = [
     const role = callerRole(state, groupId);
     if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
     if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
-    const body = (await request.json()) as { enabled?: boolean; mode?: RecurrenceMode; cancelScheduled?: boolean; statisticsEnabled?: boolean };
+    const body = (await request.json()) as { enabled?: boolean; mode?: RecurrenceMode; cancelScheduled?: boolean; statisticsEnabled?: boolean; statsConfig?: GroupStatsConfig };
     const current = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0, statisticsEnabled: null };
     // CLIENT-SESSION-60 (SESSION-78): a change of the switch is refused while the group's sport has statistics off (the stored value is null).
     if (body.statisticsEnabled !== undefined && current.statisticsEnabled === null) {
       return codedError(409, 'SESSION_GROUP_STATISTICS_NOT_AVAILABLE', 'Statistics are not available for this group');
     }
+    // CLIENT-SESSION-62: a change of the group's own list of stats. `{}` clears it; a stat the sport turned off is refused; a stat the group's own ranking rule names cannot leave.
+    let statsConfig = current.statsConfig ?? null;
+    if (body.statsConfig !== undefined) {
+      const requested = body.statsConfig;
+      if (requested.columns === undefined) {
+        statsConfig = null;
+      } else {
+        const disabled = requested.columns.find((key) => SPORT_STAT_OFF[key] !== undefined);
+        if (disabled !== undefined) return codedError(400, 'SESSION_GROUP_STATS_CONFIG_INVALID', 'Stat turned off by the sport', { reason: 'STAT_DISABLED_BY_SPORT', detail: disabled });
+        const unknown = requested.columns.find((key) => !STAT_CATALOG.includes(key));
+        if (unknown !== undefined) return codedError(400, 'SESSION_GROUP_STATS_CONFIG_INVALID', 'Unknown stat', { reason: 'STAT_UNKNOWN', detail: unknown });
+        for (const rule of state.groupRankingRulesState[groupId] ?? []) {
+          const used = rule.sort.flatMap((item) => ('key' in item ? [item.key] : [])).find((key) => !requested.columns!.includes(key));
+          if (used !== undefined) return codedError(409, 'SESSION_GROUP_STAT_IN_USE', 'The stat is used by the ranking rule', { detail: used, kind: rule.kind });
+        }
+        statsConfig = requested;
+      }
+    }
     const updated: GroupSessionSettings = {
       ...current,
+      statsConfig,
       statisticsEnabled: body.statisticsEnabled ?? current.statisticsEnabled,
       enabled: body.enabled ?? current.enabled,
       mode: body.mode ?? current.mode,
@@ -527,7 +584,54 @@ export const groupHandlers: HttpHandler[] = [
       state.groupScheduledRegularSessions[groupId] = {};
     }
     state.groupSessionSettingsState[groupId] = updated;
-    return HttpResponse.json(apiResponse(updated, 'Settings updated'));
+    return HttpResponse.json(apiResponse(withEffective(updated), 'Settings updated'));
+  }),
+
+  // CLIENT-SESSION-62 (SESSION-54 slice B): the group's own ranking rules. Read is any member's; write is the owner's or an admin's. A key the group's list does not
+  // hold is 400 `SESSION_RANKING_SORT_INVALID` (`STAT_NOT_COLLECTED`); a single-player-only stat on the PARTNER kind is `STAT_NOT_FOR_KIND`.
+  http.get('/api/sessions/group/:groupId/leaderboard/rules', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    return HttpResponse.json(apiResponse(state.groupRankingRulesState[groupId] ?? []));
+  }),
+
+  http.put('/api/sessions/group/:groupId/leaderboard/rules', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const body = (await request.json()) as RankingRulePayload;
+    const settings = state.groupSessionSettingsState[groupId];
+    const collected = (settings ? effectiveStats(settings)?.columns : undefined) ?? [];
+    for (const item of body.sort) {
+      if (!('key' in item)) continue;
+      if (!collected.includes(item.key)) return codedError(400, 'SESSION_RANKING_SORT_INVALID', 'Stat not collected', { reason: 'STAT_NOT_COLLECTED', detail: item.key });
+      if (body.kind === 'PARTNER' && item.key === 'sessions') return codedError(400, 'SESSION_RANKING_SORT_INVALID', 'Stat not for this kind', { reason: 'STAT_NOT_FOR_KIND', detail: item.key });
+    }
+    const rules = state.groupRankingRulesState[groupId] ?? [];
+    const previous = rules.find((rule) => rule.kind === body.kind);
+    const saved: RankingRule = { sportId: 1, scopeType: 'GROUP', scopeId: groupId, kind: body.kind, sort: body.sort, require: body.require ?? [], version: (previous?.version ?? 0) + 1, updatedAt: new Date().toISOString() };
+    state.groupRankingRulesState[groupId] = [...rules.filter((rule) => rule.kind !== body.kind), saved];
+    return HttpResponse.json(apiResponse(saved, 'Ranking rule saved'));
+  }),
+
+  http.delete('/api/sessions/group/:groupId/leaderboard/rules', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const kind = new URL(request.url).searchParams.get('kind');
+    state.groupRankingRulesState[groupId] = (state.groupRankingRulesState[groupId] ?? []).filter((rule) => rule.kind !== kind);
+    return HttpResponse.json(apiResponse(null, 'Ranking rule removed'));
   }),
 
   http.get('/api/sessions/group/:groupId/recurrences', ({ request, params }) => {

@@ -40,7 +40,7 @@ test('Settings tab: every section starts collapsed, and opening one leaves the o
     await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('data-state', 'closed');
   }
   await expect(page.getByText('DEFAULT')).toBeHidden();
-  await expect(page.getByRole('button', { name: /Allow member invites/ })).toBeHidden();
+  await expect(page.getByRole('switch', { name: /Allow member invites/ })).toBeHidden();
   await expect(page.getByText('Regular sessions', { exact: true })).toBeHidden();
   // Leave and Delete are not in a section: always there.
   await expect(page.getByRole('button', { name: 'Delete Group' })).toBeVisible();
@@ -48,7 +48,7 @@ test('Settings tab: every section starts collapsed, and opening one leaves the o
   await page.getByRole('button', { name: 'General', exact: true }).click();
   await expect(page.getByText('DEFAULT')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Permission', exact: true })).toHaveAttribute('data-state', 'closed');
-  await expect(page.getByRole('button', { name: /Allow member invites/ })).toBeHidden();
+  await expect(page.getByRole('switch', { name: /Allow member invites/ })).toBeHidden();
 
   await page.getByRole('button', { name: 'General', exact: true }).click();
   await expect(page.getByText('DEFAULT')).toBeHidden();
@@ -57,7 +57,7 @@ test('Settings tab: every section starts collapsed, and opening one leaves the o
 test('Group Settings tab — Permission has its own Save, rules/schedule save on blur, and the unsaved-changes guard', async ({ page }) => {
   await openSettings(page, OWNED);
   const permissionTrigger = page.getByRole('button', { name: 'Permission', exact: true });
-  const inviteToggle = () => page.getByRole('button', { name: /Allow member invites/ });
+  const inviteToggle = () => page.getByRole('switch', { name: /Allow member invites/ });
   const rulesField = () => page.getByLabel('Rules');
   const saveButton = () => page.getByRole('button', { name: 'Save' });
   await page.getByRole('button', { name: 'General', exact: true }).click();
@@ -66,7 +66,7 @@ test('Group Settings tab — Permission has its own Save, rules/schedule save on
   await test.step('1. Save sits in the Permission section, disabled until a toggle changes; it saves just the toggles', async () => {
     await expect(saveButton()).toBeDisabled();
     await inviteToggle().click();
-    await expect(inviteToggle()).toHaveAttribute('aria-pressed', 'true');
+    await expect(inviteToggle()).toBeChecked();
     await expect(saveButton()).toBeEnabled();
 
     const request = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith(`/api/groups/${mockOwnedGroup.id}/settings`));
@@ -88,7 +88,7 @@ test('Group Settings tab — Permission has its own Save, rules/schedule save on
     await page.getByRole('button', { name: 'General', exact: true }).click();
     await page.getByRole('button', { name: 'Permission', exact: true }).click();
     await expect(rulesField()).toHaveValue('No slide tackles.');
-    await expect(inviteToggle()).toHaveAttribute('aria-pressed', 'true');
+    await expect(inviteToggle()).toBeChecked();
   });
 
   await test.step('3. typing and switching tab at once saves the field and raises no dialog', async () => {
@@ -101,7 +101,7 @@ test('Group Settings tab — Permission has its own Save, rules/schedule save on
     await expect(page.getByRole('tab', { name: 'Posts', selected: true })).toBeVisible();
   });
 
-  await test.step('4. a rules save that fails shows under the field, and leaving then asks Discard/Save', async () => {
+  await test.step('4. a rules save that fails shows under the field, and leaving then asks Discard/Check unsaved changes', async () => {
     await page.getByRole('tab', { name: 'Settings' }).click();
     await page.getByRole('button', { name: 'General', exact: true }).click();
     await page.route(new RegExp(`/api/groups/${mockOwnedGroup.id}/generalData$`), (route) =>
@@ -122,7 +122,7 @@ test('Group Settings tab — Permission has its own Save, rules/schedule save on
     await page.unroute(new RegExp(`/api/groups/${mockOwnedGroup.id}/generalData$`));
   });
 
-  await test.step('5. navigating away in-app with an unsaved Permission edit prompts the dialog; Save proceeds', async () => {
+  await test.step('5. navigating away in-app with an unsaved Permission edit prompts the dialog; Check unsaved changes stays and blinks the changed toggle, Save then lets it go', async () => {
     await page.getByRole('tab', { name: 'Settings' }).click();
     await page.getByRole('button', { name: 'Permission', exact: true }).click();
     await inviteToggle().click(); // false again, unsaved
@@ -133,8 +133,23 @@ test('Group Settings tab — Permission has its own Save, rules/schedule save on
     await expect(dialog).toBeVisible();
     await expect(page).toHaveURL('/groups'); // blocked: the navigation has not happened yet
 
-    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    // the dialog does not save: Check unsaved changes closes it, stays, and the toggle that holds the change blinks
+    await dialog.getByRole('button', { name: 'Check unsaved changes' }).click();
     await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL('/groups');
+    await expect(page.locator('[data-blink="true"]')).toHaveCount(1);
+    await expect(page.locator('[data-blink="true"]')).toContainText('Allow member invites');
+
+    // Undo asks first, then rolls the toggle back
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo changes' }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+
+    // an edit saved with the blue Save button lets the user leave without a prompt
+    await inviteToggle().click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Home' }).click();
     await expect(page).toHaveURL('/');
   });
 });
@@ -146,7 +161,7 @@ test('Settings tab — a member sees no Save, no editable rules and no toggles',
 
   await expect(page.getByRole('button', { name: 'Save' })).toBeHidden();
   await expect(page.getByLabel('Rules')).toBeHidden();
-  await expect(page.getByRole('button', { name: /Allow member invites/ })).toBeHidden();
+  await expect(page.getByRole('switch', { name: /Allow member invites/ })).toBeHidden();
   await expect(page.getByText('Only the owner can change these.')).toBeVisible();
 });
 
@@ -187,7 +202,7 @@ test('Sessions section — the list: configurations by day, collapsed, with thei
   await page.getByRole('button', { name: 'Sessions', exact: true }).click();
 
   await test.step('1. the switch, the mode and an Add button', async () => {
-    await expect(page.getByRole('button', { name: 'Regular sessions: On' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Regular sessions', checked: true })).toBeVisible();
     await expect(page.getByLabel('Recurrence')).toHaveValue('WEEKLY');
     await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeEnabled();
   });
@@ -276,7 +291,7 @@ test('Sessions section — turning generation off and on asks first, and off can
   });
 
   await test.step('1. OFF: three choices, "Hold on" changes nothing', async () => {
-    await page.getByRole('button', { name: 'Regular sessions: On' }).click();
+    await page.getByRole('switch', { name: 'Regular sessions', checked: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Turn off regular sessions?' });
     await expect(
       dialog.getByText('By switching this feature OFF, your regular sessions will stop being generated. The sessions already scheduled will stay here. Is that OK?'),
@@ -287,47 +302,47 @@ test('Sessions section — turning generation off and on asks first, and off can
 
     await dialog.getByRole('button', { name: "Hold on, don't turn off" }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Regular sessions: On' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Regular sessions', checked: true })).toBeVisible();
     expect(puts).toHaveLength(0);
   });
 
   await test.step('2. "No, cancel the remaining sessions and turn off" sends cancelScheduled: true; everything below the switch goes', async () => {
-    await page.getByRole('button', { name: 'Regular sessions: On' }).click();
+    await page.getByRole('switch', { name: 'Regular sessions', checked: true }).click();
     const request = page.waitForRequest((r) => r.method() === 'PUT' && settingsUrl(mockOwnedGroup.id).test(r.url()));
     await page.getByRole('dialog').getByRole('button', { name: 'No, cancel the remaining sessions and turn off' }).click();
     expect((await request).postDataJSON()).toEqual({ enabled: false, cancelScheduled: true });
 
-    await expect(page.getByRole('button', { name: 'Regular sessions: Off' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Regular sessions', checked: false })).toBeVisible();
     await expect(page.getByLabel('Recurrence')).toBeHidden();
     await expect(page.getByRole('button', { name: /Tuesday/ })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeHidden();
   });
 
   await test.step('3. ON: "Let me check again" changes nothing, "Got it, turn on" turns it on', async () => {
-    await page.getByRole('button', { name: 'Regular sessions: Off' }).click();
+    await page.getByRole('switch', { name: 'Regular sessions', checked: false }).click();
     const dialog = page.getByRole('dialog', { name: 'Turn on regular sessions?' });
     await expect(
       dialog.getByText("By switching this feature ON, your regular sessions will be generated automatically from the group's recurrence configurations. Are you ready?"),
     ).toBeVisible();
     await dialog.getByRole('button', { name: 'Let me check again' }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Regular sessions: Off' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Regular sessions', checked: false })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Regular sessions: Off' }).click();
+    await page.getByRole('switch', { name: 'Regular sessions', checked: false }).click();
     const request = page.waitForRequest((r) => r.method() === 'PUT' && settingsUrl(mockOwnedGroup.id).test(r.url()));
     await dialog.getByRole('button', { name: 'Got it, turn on' }).click();
     expect((await request).postDataJSON()).toEqual({ enabled: true });
 
-    await expect(page.getByRole('button', { name: 'Regular sessions: On' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Regular sessions', checked: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Tuesday \(2\)/ })).toBeVisible();
   });
 
   await test.step('4. OFF keeping the scheduled sessions sends cancelScheduled: false', async () => {
-    await page.getByRole('button', { name: 'Regular sessions: On' }).click();
+    await page.getByRole('switch', { name: 'Regular sessions', checked: true }).click();
     const request = page.waitForRequest((r) => r.method() === 'PUT' && settingsUrl(mockOwnedGroup.id).test(r.url()));
     await page.getByRole('dialog').getByRole('button', { name: 'Yes, keep them and turn off' }).click();
     expect((await request).postDataJSON()).toEqual({ enabled: false, cancelScheduled: false });
-    await expect(page.getByRole('button', { name: 'Regular sessions: Off' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Regular sessions', checked: false })).toBeVisible();
   });
 });
 
@@ -355,12 +370,12 @@ test('Sessions section — failures show the coded message and change nothing', 
     await page.route(settingsUrl(mockOwnedGroup.id), (route) =>
       route.request().method() === 'PUT' ? route.fulfill(failure(403, 'SESSION_GROUP_ADMIN_REQUIRED')) : route.fallback(),
     );
-    await page.getByRole('button', { name: 'Regular sessions: On' }).click();
+    await page.getByRole('switch', { name: 'Regular sessions', checked: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Yes, keep them and turn off' }).click();
 
     await expect(page.getByRole('alert')).toHaveText('Only the group owner or an admin can do that.');
     await expect(page.getByText('English server prose')).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Regular sessions: On' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Regular sessions', checked: true })).toBeVisible();
     await page.unroute(settingsUrl(mockOwnedGroup.id));
   });
 

@@ -1,7 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/app/apiClient';
 import type { Group, GroupInfo, GroupSettings } from '@/features/feed/types';
+import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
 import { makeSessionsConfigData, makeStatisticsSettingData } from '../sessionConfig/fixtures';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
@@ -104,7 +108,7 @@ describe('GroupSettingsTab', () => {
       expect(screen.getByRole('button', { name })).toHaveAttribute('data-state', 'closed');
     }
     // Nothing of a section's content shows until it is opened.
-    expect(screen.queryByText('Privacy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Private group')).not.toBeInTheDocument();
     expect(screen.queryByText('Allow member posts')).not.toBeInTheDocument();
     expect(screen.queryByText('Regular sessions')).not.toBeInTheDocument();
   });
@@ -115,12 +119,12 @@ describe('GroupSettingsTab', () => {
 
     await user.click(screen.getByRole('button', { name: 'General' }));
     expect(screen.getByRole('button', { name: 'General' })).toHaveAttribute('data-state', 'open');
-    expect(screen.getByText('Privacy')).toBeInTheDocument();
+    expect(screen.getByText('Private group')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Permission' })).toHaveAttribute('data-state', 'closed');
     expect(screen.queryByText('Allow member posts')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'General' }));
-    expect(screen.queryByText('Privacy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Private group')).not.toBeInTheDocument();
   });
 
   // CLIENT-GROUP-UI-1 (owner, 2026-11-22): a section's title is told from its content by a line under the title and by the
@@ -157,7 +161,7 @@ describe('GroupSettingsTab', () => {
   it('member: privacy is read-only, no Delete button, Leave is enabled', async () => {
     await renderExpanded({ role: 'group_member' });
 
-    expect(screen.queryByRole('button', { name: 'Public' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Private group' })).not.toBeInTheDocument();
     expect(screen.getByText('Public')).toBeInTheDocument();
     expect(screen.getAllByText('Only the owner and admins can change this.').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Delete Group' })).not.toBeInTheDocument();
@@ -168,7 +172,7 @@ describe('GroupSettingsTab', () => {
     const onUpdatePrivacy = vi.fn();
     const { user } = await renderExpanded({ role: 'group_admin', onUpdatePrivacy });
 
-    await user.click(screen.getByRole('button', { name: 'Private' }));
+    await user.click(screen.getByRole('switch', { name: 'Private group' }));
     expect(onUpdatePrivacy).toHaveBeenCalledWith(true);
     expect(screen.queryByRole('button', { name: 'Delete Group' })).not.toBeInTheDocument();
   });
@@ -177,7 +181,7 @@ describe('GroupSettingsTab', () => {
     const onRequestDelete = vi.fn();
     const { user } = await renderExpanded({ role: 'group_owner', onRequestDelete });
 
-    expect(screen.getByRole('button', { name: 'Public' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Private group', checked: false })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Leave Group' })).toBeDisabled();
     expect(screen.getByText('Transfer ownership to another member before you can leave.')).toBeInTheDocument();
 
@@ -265,7 +269,7 @@ describe('GroupSettingsTab', () => {
   it('member: the three GroupSettings toggles are read-only text, no Save button', async () => {
     await renderExpanded({ role: 'group_member' });
 
-    expect(screen.queryByRole('button', { name: 'Allow member posts: On' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Allow member posts' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.getByText('Only the owner can change these.')).toBeInTheDocument();
   });
@@ -299,7 +303,7 @@ describe('GroupSettingsTab', () => {
 
     // allowMemberPosts starts true — button's accessible name distinguishes
     // it from the other two toggles' identical "On"/"Off" visible text.
-    await user.click(screen.getByRole('button', { name: 'Allow member posts: On' }));
+    await user.click(screen.getByRole('switch', { name: 'Allow member posts', checked: true }));
     expect(onUpdateSetting).toHaveBeenCalledWith('allowMemberPosts', false);
   });
 
@@ -309,6 +313,41 @@ describe('GroupSettingsTab', () => {
 
     rerender(<GroupSettingsTab {...baseProps} hasUnsavedPermissionChanges group={group()} currentUserRole="group_owner" />);
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('owner: Save is the primary (blue) button and Undo sits on its left, disabled until there are changes', async () => {
+    const { rerender } = await renderExpanded({ role: 'group_owner', onUndoPermission: vi.fn() });
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('bg-accent-solid');
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toBeDisabled();
+    expect(undo.compareDocumentPosition(screen.getByRole('button', { name: 'Save' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    rerender(<GroupSettingsTab {...baseProps} onUndoPermission={vi.fn()} hasUnsavedPermissionChanges group={group()} currentUserRole="group_owner" />);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  });
+
+  it('owner: Undo asks first; only Undo changes calls onUndoPermission, Back does not', async () => {
+    const onUndoPermission = vi.fn();
+    const { user } = await renderExpanded({ role: 'group_owner', onUndoPermission, hasUnsavedPermissionChanges: true });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Back' }));
+    expect(onUndoPermission).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Undo changes' }));
+    expect(onUndoPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Check unsaved changes request opens the Permission section and makes the changed toggle blink, not the others', async () => {
+    const { user } = await renderExpanded({ role: 'group_owner', hasUnsavedPermissionChanges: true, changedPermissionFields: ['allowMemberInvites'] });
+    await user.click(screen.getByRole('button', { name: 'Permission' })); // fold it
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    act(() => {
+      useSettingsDirtyStore.getState().requestOpen('permission');
+      useSettingsDirtyStore.getState().blink('permission');
+    });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    const blinkRow = (name: string) => screen.getByRole('switch', { name }).closest('[class*="border-hairline-t"]');
+    expect(blinkRow('Allow member invites')).toHaveClass('settings-blink');
+    expect(blinkRow('Allow member posts')).not.toHaveClass('settings-blink');
   });
 
   it('owner: clicking Save calls onSavePermission', async () => {
@@ -414,6 +453,15 @@ describe('GroupSettingsTab', () => {
 
   // CLIENT-SESSION-60: the "Statistics and leaderboard" section, after Sessions; hidden while the group's sport has statistics off.
   describe('Statistics and leaderboard section (CLIENT-SESSION-60)', () => {
+    // CLIENT-SESSION-62: the opened section also holds the stats list and ranking parts, which read the settings and rules (queries that never answer here).
+    beforeEach(() => {
+      vi.spyOn(apiClient, 'get').mockReturnValue(new Promise(() => {}));
+    });
+    afterEach(() => vi.restoreAllMocks());
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>
+    );
+
     it('is not rendered while the switch is null, undefined, or the settings are not known', () => {
       for (const statisticsEnabled of [null, undefined]) {
         const { unmount } = render(
@@ -423,7 +471,8 @@ describe('GroupSettingsTab', () => {
             currentUserRole="group_owner"
             statisticsSetting={makeStatisticsSettingData({ statisticsEnabled })}
           />,
-        );
+        { wrapper },
+      );
         expect(screen.queryByRole('button', { name: 'Statistics and leaderboard' })).not.toBeInTheDocument();
         unmount();
       }
@@ -438,6 +487,7 @@ describe('GroupSettingsTab', () => {
           currentUserRole="group_owner"
           statisticsSetting={makeStatisticsSettingData({ statisticsEnabled: false })}
         />,
+        { wrapper },
       );
 
       const sections = screen.getAllByRole('button', { name: /^(General|Permission|Sessions|Statistics and leaderboard)$/ });
@@ -451,7 +501,7 @@ describe('GroupSettingsTab', () => {
       expect(title).toHaveAttribute('data-state', 'closed');
 
       await user.click(title);
-      expect(screen.getByRole('button', { name: 'Statistics and leaderboard: Off' })).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Statistics and leaderboard', checked: false })).toBeInTheDocument();
     });
 
     it('a member sees the state read-only, an owner can change it', async () => {
@@ -463,6 +513,7 @@ describe('GroupSettingsTab', () => {
           currentUserRole="group_member"
           statisticsSetting={makeStatisticsSettingData({ statisticsEnabled: true })}
         />,
+        { wrapper },
       );
       await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard' }));
       expect(screen.queryByRole('button', { name: /Statistics and leaderboard: / })).not.toBeInTheDocument();
@@ -476,9 +527,10 @@ describe('GroupSettingsTab', () => {
           currentUserRole="group_owner"
           statisticsSetting={makeStatisticsSettingData({ statisticsEnabled: true })}
         />,
+        { wrapper },
       );
       await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard' }));
-      expect(screen.getByRole('button', { name: 'Statistics and leaderboard: On' })).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Statistics and leaderboard', checked: true })).toBeInTheDocument();
     });
   });
 });

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { sportKeyForId } from '@/features/feed/sportIdMap';
 import type { GroupTabKey } from '@/features/groups/components/GroupTabs';
+import type { StatsConfigPart } from '@/features/groups/sessionConfig/components/GroupStatsConfigSections';
 import type { SportKey } from '@/shared/types/sport';
 
 interface GroupsPageState {
@@ -30,6 +31,13 @@ interface GroupsPageState {
    */
   activeGroupTab: GroupTabKey;
   setActiveGroupTab: (tab: GroupTabKey) => void;
+  /**
+   * CLIENT-SESSION-62: a part of the Settings tab's statistics section to open (the Leaderboard's "Change" asks for a ranking part). A one-shot request,
+   * not saved: the settings tab opens the section and the part, then clears it.
+   */
+  statsFocusPart: StatsConfigPart | null;
+  requestStatsFocus: (part: StatsConfigPart) => void;
+  clearStatsFocus: () => void;
   /** Just sets this page's own `activeSport`. `GroupsPage.tsx` additionally
    * decides, on its own, whether a sport switch should also deselect the
    * currently open group (`guardedSetActiveSport`) — that decision lives in
@@ -73,6 +81,9 @@ export const useGroupsPageStore = create<GroupsPageState>()(
       selectedGroupSportId: null,
       activeGroupTab: 'posts',
       setActiveGroupTab: (tab) => set({ activeGroupTab: tab }),
+      statsFocusPart: null,
+      requestStatsFocus: (part) => set({ statsFocusPart: part }),
+      clearStatsFocus: () => set({ statsFocusPart: null }),
       setActiveSport: (sport) => set({ activeSport: sport }),
       selectGroup: (groupId, groupSportId = null) =>
         set((state) => {

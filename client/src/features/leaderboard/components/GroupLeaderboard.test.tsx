@@ -31,6 +31,7 @@ function route(options: { single?: unknown; partner?: unknown } = {}) {
         return ok(options.single ?? board());
       }
       if (url === '/users/me') return ok({ id: 'me', countryId: null, regionId: null });
+    if (url === '/sessions/group/7/leaderboard/rules') return ok([]);
       throw new Error('unexpected ' + url);
     });
 }
@@ -132,5 +133,30 @@ describe('GroupLeaderboard', () => {
     await screen.findByTestId('leaderboard-board');
     expect(screen.queryByRole('button', { name: /Wider boards/ })).toBeNull();
     void TIED_ENTRIES;
+  });
+
+  // CLIENT-SESSION-62: the Ranking rule popup and its Change
+  it('the Ranking rule popup is there for everyone; Change only for an owner or admin, and it names the board kind', async () => {
+    const onChangeRanking = vi.fn();
+    route();
+    renderBoard({ canBuild: false, onChangeRanking });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ranking rule' }));
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+  });
+
+  it('an owner or admin: Change calls onChangeRanking with the kind shown (Single, then Pairs)', async () => {
+    const onChangeRanking = vi.fn();
+    route();
+    renderBoard({ canBuild: true, onChangeRanking });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ranking rule' }));
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    expect(onChangeRanking).toHaveBeenLastCalledWith('SINGLE');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Pairs' }));
+    await user.click(await screen.findByRole('button', { name: 'Ranking rule' }));
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    expect(onChangeRanking).toHaveBeenLastCalledWith('PARTNER');
   });
 });

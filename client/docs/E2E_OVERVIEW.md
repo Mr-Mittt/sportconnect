@@ -238,6 +238,7 @@ e2e/
     profile-statistics.spec.ts   # CLIENT-SESSION-41
     group-statistics.spec.ts     # CLIENT-SESSION-65, 42
     leaderboard.spec.ts          # CLIENT-SESSION-42
+    group-stats-config.spec.ts   # CLIENT-SESSION-62
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
@@ -1551,6 +1552,26 @@ The leaderboards. `mockGroup` ("Friday Night Football", member) has a board of 2
 | place board | Profile place row opens the region board in a modal; Pairs; the country row | The modal. |
 
 `e2e/flows/group-statistics.spec.ts` also covers the members list (me first with (You), the "Member name" search finding a page-2 member, accents and no-match) and, in a third `test()`, the tab rail narrowing between 768 and 1280px.
+
+### `e2e/flows/group-stats-config.spec.ts` (CLIENT-SESSION-62, 2 `test()`s, 10 steps in the first)
+
+The group's stats list and ranking rules in the Settings tab's "Statistics and leaderboard" section, and the Leaderboard's "Ranking rule" popup. `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball: a Single board only; the test user owns it, switch off at first) is the owner's group; `mockGroup` ("Friday Night Football", Badminton: groups by PARTNER, so a Pair part; member) the reader's. The mock sport lists games, wins, losses, win rate, points for and sessions, turns Points against off (so Pts +/- is off by its operand) and does not list Wins +/-. Handlers: `e2e/mocks/handlers/groups.ts` (`statsConfig`, `effectiveStatsConfig`, `/leaderboard/rules`); the PARTNER `groupBy` is in `mocks/fixtures.ts`.
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| owner: 1. switches | the Permission "Allow member posts" and General "Private group" are `role=switch`, the old "Label: On" button names are gone | Every Settings toggle is a switch. |
+| 2. parts | turn statistics on: Statistics and Ranking · Single, both collapsed, no Pair part for Pickleball | The part list follows the sport's groupBy. |
+| 3. statistics | nine switches; Pts against and Pts +/- disabled with their reasons; Win +/- can be added; Save disabled | Stat reasons. |
+| 4. save | turn Win +/- on, the blue Save asks first (the group is told), saved, Save disabled again, Reset to default enabled | One Save with a confirmation. |
+| 5. ranking | four slots, Won then Games (Low first), a chosen slot has a red cross that clears it (no None option), 0 games is refused ("above 0"), listed from 5 games, a stat is taken by one slot only, Save; source becomes the group's own | The four-slot editor. |
+| 6. in use | turn Won off while the rule names it: 409 in plain words; Undo (asked first) rolls the change back | `SESSION_GROUP_STAT_IN_USE`, Undo. |
+| 7. reset the rule | Reset to default after a confirmation only changes the form (a note says the sport's rule will apply); Save removes the group's own rule: source is the sport's, Reset disabled | Reset is a draft change, Save removes the rule. |
+| 8. popup | Leaderboard, Ranking rule shows the order; Change opens the Settings tab with Ranking · Single open | The popup and its navigation. |
+| 9. reset the list | Reset to default (the page serves the sport's own list through `page.route`) fills the form, Save clears the group's own list, Reset disabled | Reset to default = the sport's stats and config. |
+| 10. leave guard | switch a stat, fold the part, click another group tab: the dialog says "Discard them, or save before leaving?"; Check unsaved changes stays, opens the part again and blinks exactly the changed row; Undo, then leaving is free | One leave guard for all the Save buttons, blinking the changed content. |
+| member | Statistics, Ranking · Single and Ranking · Pair (Badminton) are read-only: no switches, no Save, disabled slots, no Sessions in the Pair slot; the popup has no Change | The reader's view and the Pair part. |
+
+`group-settings` step 5 now ends the Permission edit with Check unsaved changes (the changed toggle blinks), Undo (asked first) and the blue Save, then leaves without a prompt. `group-settings`, `group-statistics-setting` and `leaderboard` now find the toggles by `role=switch` (their old locators named the pill buttons "Label: On / Off").
 
 ### `e2e/visual/app-leaderboard.spec.ts` (CLIENT-SESSION-42, `visual-regression` project, 6 `test()`s)
 

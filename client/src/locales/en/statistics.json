@@ -125,6 +125,19 @@
       "gold": "Gold medal",
       "silver": "Silver medal",
       "bronze": "Bronze medal"
+    },
+    "rule": {
+      "button": "Ranking rule",
+      "title": "Ranked by ({{kind}})",
+      "none": "No ranking rule is in force yet: the board has not been built.",
+      "high": "high first",
+      "low": "low first",
+      "listedFrom_one": "Listed from {{count}} game",
+      "listedFrom_other": "Listed from {{count}} games",
+      "sportRule": "the sport's rule",
+      "groupRule": "set by this group",
+      "change": "Change",
+      "changeHint": "Opens Settings, Statistics and leaderboard, Ranking."
     }
   },
   "wide": {

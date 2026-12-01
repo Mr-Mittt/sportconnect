@@ -24,8 +24,8 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 | 6 | CLIENT-SESSION-41 | My statistics and my games (Profile section) (**DONE 2026-11-30**: a Statistics tab; the shared `StatsTable` exists now) | 61, 64 |
 | 7 | CLIENT-SESSION-65 | The group's Statistics tab: Members list and member detail (**DONE 2026-12-01**: `SegmentTabs`, `StatsEmptyState`, clickable `StatsTable` rows, the responsive tab bar) | 41, 60, 64 |
 | 8 | CLIENT-SESSION-42 | Leaderboards: group, region, country, the refresh countdown (**DONE 2026-12-01**: `LeaderboardBoard`, `useLeaderboard`, the region/country modal; the "All" sport pill is gone; CLIENT-SESSION-72 filed for the admin rule screen) | 65, 64 |
-| 9 | CLIENT-SESSION-66 | The group's own ranking rule editor | 42 |
-| 10 | CLIENT-SESSION-62 | The group's own list of stats in the settings | 61, 60 |
+| 9 | CLIENT-SESSION-62 | The group's own list of stats in the settings (moved before 66 by the owner, 2026-12-01: the ranking rule must use the stats the group collects) (**DONE 2026-12-01**: it also built the rule editor and the popup, and made every settings toggle a switch) | 61, 60 |
+| 10 | CLIENT-SESSION-66 | The group's own ranking rule editor (after 62: its keys are the group's collected stats) (**DONE 2026-12-01, folded into CLIENT-SESSION-62**) | 42, 62 |
 
 **Phase 2 · group seasons**
 | # | Ticket | What | Depends on |

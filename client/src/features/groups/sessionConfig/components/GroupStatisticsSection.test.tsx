@@ -26,7 +26,7 @@ describe('GroupStatisticsSection (CLIENT-SESSION-60)', () => {
   it('shows the state, the row text and the hint, including the post and the counting-from-now rule', () => {
     renderSection({ statisticsEnabled: false });
 
-    expect(screen.getByRole('button', { name: 'Statistics and leaderboard: Off' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Statistics and leaderboard', checked: false })).toBeInTheDocument();
     expect(screen.getByText(/Turning it on counts sessions from now on/)).toBeInTheDocument();
     expect(screen.getByText(/Turning it off stops counting and keeps what was counted/)).toBeInTheDocument();
     expect(screen.getByText(/The group sees a post each time/)).toBeInTheDocument();
@@ -36,7 +36,7 @@ describe('GroupStatisticsSection (CLIENT-SESSION-60)', () => {
     const user = userEvent.setup();
     const { onSet } = renderSection({ statisticsEnabled: false });
 
-    await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard: Off' }));
+    await user.click(screen.getByRole('switch', { name: 'Statistics and leaderboard', checked: false }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Turn on statistics and leaderboard?');
     expect(onSet).not.toHaveBeenCalled();
@@ -51,7 +51,7 @@ describe('GroupStatisticsSection (CLIENT-SESSION-60)', () => {
     const user = userEvent.setup();
     const { onSet } = renderSection({ statisticsEnabled: true });
 
-    await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard: On' }));
+    await user.click(screen.getByRole('switch', { name: 'Statistics and leaderboard', checked: true }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Turn off statistics and leaderboard?');
     expect(dialog).toHaveTextContent('What was counted stays visible');
@@ -65,12 +65,12 @@ describe('GroupStatisticsSection (CLIENT-SESSION-60)', () => {
     const user = userEvent.setup();
     const { onSet } = renderSection({ statisticsEnabled: true });
 
-    await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard: On' }));
+    await user.click(screen.getByRole('switch', { name: 'Statistics and leaderboard', checked: true }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onSet).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard: On' }));
+    await user.click(screen.getByRole('switch', { name: 'Statistics and leaderboard', checked: true }));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onSet).not.toHaveBeenCalled();

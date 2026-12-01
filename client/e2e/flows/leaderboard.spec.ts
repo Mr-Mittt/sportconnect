@@ -131,9 +131,9 @@ test('Leaderboard — an owner turns statistics on, builds the board and sees th
   test.setTimeout(90000);
   await openGroupTab(page, OWNED, 'Settings', 'Pickleball');
   await page.getByRole('button', { name: 'Statistics and leaderboard', exact: true }).click();
-  await page.getByRole('button', { name: 'Statistics and leaderboard: Off' }).click();
+  await page.getByRole('switch', { name: 'Statistics and leaderboard', checked: false }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
-  await expect(page.getByRole('button', { name: 'Statistics and leaderboard: On' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Statistics and leaderboard', checked: true })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Statistics', exact: true }).click();
   const tab = page.getByTestId('group-statistics-tab');

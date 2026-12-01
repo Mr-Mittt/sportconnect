@@ -163,7 +163,7 @@ for (const width of breakpoints) {
       await page.getByRole('button', { name, exact: true }).click();
     }
     await page.getByRole('button', { name: /Tuesday \(2\)/ }).click();
-    await expect(page.getByText('Privacy')).toBeVisible();
+    await expect(page.getByText('Private group', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Delete Tuesday at 18:00' })).toBeVisible();
     await waitForContentSettled(page);
     await page.evaluate('document.fonts.ready');

@@ -27,7 +27,7 @@ test('Group statistics setting — the owner turns it on and off, each after a c
   await expect(section).toHaveAttribute('data-state', 'closed');
   await section.click();
 
-  const toggle = page.getByRole('button', { name: `${SECTION}: Off` });
+  const toggle = page.getByRole('switch', { name: SECTION, checked: false });
   await expect(page.getByText(/Turning it on counts sessions from now on/)).toBeVisible();
 
   // On: asks first; cancel changes nothing.
@@ -35,28 +35,28 @@ test('Group statistics setting — the owner turns it on and off, each after a c
   const onDialog = page.getByRole('dialog', { name: 'Turn on statistics and leaderboard?' });
   await expect(onDialog).toContainText('Everyone in the group sees a post');
   await onDialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('button', { name: `${SECTION}: Off` })).toBeVisible();
+  await expect(page.getByRole('switch', { name: SECTION, checked: false })).toBeVisible();
 
   await toggle.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
-  await expect(page.getByRole('button', { name: `${SECTION}: On` })).toBeVisible();
+  await expect(page.getByRole('switch', { name: SECTION, checked: true })).toBeVisible();
 
   // Off: asks first too.
-  await page.getByRole('button', { name: `${SECTION}: On` }).click();
+  await page.getByRole('switch', { name: SECTION, checked: true }).click();
   const offDialog = page.getByRole('dialog', { name: 'Turn off statistics and leaderboard?' });
   await expect(offDialog).toContainText('What was counted stays visible');
   await offDialog.getByRole('button', { name: 'Turn off' }).click();
-  await expect(page.getByRole('button', { name: `${SECTION}: Off` })).toBeVisible();
+  await expect(page.getByRole('switch', { name: SECTION, checked: false })).toBeVisible();
 
   // Turn it on once more and reload: the mock stored it.
-  await page.getByRole('button', { name: `${SECTION}: Off` }).click();
+  await page.getByRole('switch', { name: SECTION, checked: false }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
-  await expect(page.getByRole('button', { name: `${SECTION}: On` })).toBeVisible();
+  await expect(page.getByRole('switch', { name: SECTION, checked: true })).toBeVisible();
   await page.reload();
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: new RegExp(OWNED) }).click();
   await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByRole('button', { name: SECTION, exact: true }).click();
-  await expect(page.getByRole('button', { name: `${SECTION}: On` })).toBeVisible();
+  await expect(page.getByRole('switch', { name: SECTION, checked: true })).toBeVisible();
 });
 
 test('Group statistics setting — a plain member sees the state and cannot change it', async ({ page }) => {

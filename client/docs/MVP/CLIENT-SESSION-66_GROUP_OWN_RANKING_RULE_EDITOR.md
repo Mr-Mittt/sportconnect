@@ -1,6 +1,6 @@
 # CLIENT-SESSION-66 · The group's own ranking rule editor
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-01, folded into CLIENT-SESSION-62)
 **Type:** Feature · **Depends on:** CLIENT-SESSION-42 (the board it changes), CLIENT-SESSION-64 (the design); server: SESSION-54 slice B (done), SESSION-84 (done)
 **Filed:** 2026-11-28, UI chain CLIENT-SESSION-63. Extracted from CLIENT-SESSION-42's "the group's own order (new, owner/admin)" paragraph, which that ticket kept out of its scope.
 
@@ -11,3 +11,15 @@ For the group's owner or admin: see and change **how the group's board is ordere
 **Out of scope:** the sport's and a country's rules (server-only, an admin API), a season's rule (CLIENT-SESSION-43).
 
 **Tests:** hook, editor components with stories, MSW, Vitest, a scoped e2e (edit, save, clear), en and vi. Baselines in `BASELINE-UPDATE-1`.
+
+## Decisions at the pickup (owner, 2026-12-01)
+- **Branch:** built on `feature/sport-19-admin-statistics-switch` (carries CLIENT-SESSION-41, 54, 65 and 42).
+- **Where the editor lives:** **inside the "Statistics and leaderboard" section of the group's Settings tab** (the section CLIENT-SESSION-60 built), not in a dialog on the board.
+- **On the Leaderboard segment:** a button on the right of the board opens a **popup that shows the ranking rule in force** (and where it comes from); for an owner or admin the popup has a **"Change" button that navigates to the Settings tab and opens the Statistics and leaderboard section (un-collapsed)**. A plain member sees the popup read-only.
+- **Design:** none was drawn for the editor, so **a `design-reference-ranking-rule.html` is drawn first** and approved before the build.
+
+## Order change (owner, 2026-12-01, at this ticket's pickup)
+**CLIENT-SESSION-62 (the group's own list of stats) is built first, then this ticket.** The ranking rule must use the stats the group collects: the editor's keys come from `effectiveStatsConfig.columns`, a stat cannot leave the list while the rule names it (409 `SESSION_GROUP_STAT_IN_USE`), and a rule inherited from the sport silently loses keys the group lacks. The pickup decisions above stand. Chain: CLIENT-SESSION-62 is now position 9 and this ticket position 10.
+
+## Closed 2026-12-01: built inside CLIENT-SESSION-62
+The owner moved the group's list of stats before this ticket and, with the settings layout he described (the **Ranking · Single / Cá nhân** and **Ranking · Pair / Đôi** parts in the Settings tab's "Statistics and leaderboard" section, four fixed slots with a dropdown and an ASC / DESC toggle each, "Listed from N games"), the rule editor became part of that ticket. The Leaderboard's **"Ranking rule" popup** (the rule in force and where it comes from, and **Change** for an owner or admin, which opens the Settings tab on that kind's ranking part) is built there too. This ticket's own errors (`SESSION_RANKING_SORT_INVALID`, `SESSION_RANKING_REQUIRE_INVALID`, `SESSION_RANKING_KIND_INVALID`, `SESSION_GROUP_ADMIN_REQUIRED`, `SESSION_GROUP_STATISTICS_OFF`) and their I18N-4 row are covered there. Nothing is left: see `CLIENT-SESSION-62_GROUP_SESSIONS_STAT_CONFIG_FIELD.md` § Summary.

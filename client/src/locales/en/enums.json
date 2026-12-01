@@ -77,7 +77,8 @@
     "dayPhrase": {
       "WEEKLY": "{{day}}",
       "MONTHLY": "the {{day}}"
-    }
+    },
+    "GROUP_STATS_CONFIG_CHANGED": "{{name}} changed the statistics list of the group"
   },
   "notifications": {
     "someone": "Someone",
