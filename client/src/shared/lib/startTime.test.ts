@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { distinctEnd, formatSessionHeaderDateTime, formatSessionTimeRange, formatStartTime } from './startTime';
+import {
+  distinctEnd,
+  formatSessionHeaderDateTime,
+  formatSessionTimeRange,
+  formatStartTime,
+} from './startTime';
 
 describe('formatStartTime', () => {
   // Local-time fixtures on purpose: the formatter renders in the viewer's
@@ -45,7 +50,8 @@ describe('formatSessionHeaderDateTime', () => {
 
 describe('24-hour clock (CLIENT-SESSION-30)', () => {
   const now = new Date(2026, 6, 6, 12, 0);
-  const on = (day: number, hour: number, minute: number) => new Date(2026, 6, day, hour, minute).toISOString();
+  const on = (day: number, hour: number, minute: number) =>
+    new Date(2026, 6, day, hour, minute).toISOString();
 
   it('never renders AM/PM, and zero-pads the hour', () => {
     expect(formatStartTime(on(6, 0, 5), now)).toBe('Today, 00:05');
@@ -56,7 +62,8 @@ describe('24-hour clock (CLIENT-SESSION-30)', () => {
 
 describe('formatSessionTimeRange', () => {
   const now = new Date(2026, 6, 6, 12, 0);
-  const on = (day: number, hour: number, minute: number) => new Date(2026, 6, day, hour, minute).toISOString();
+  const on = (day: number, hour: number, minute: number) =>
+    new Date(2026, 6, day, hour, minute).toISOString();
 
   it('shows only the end clock time when it is the same day as the start', () => {
     expect(formatSessionTimeRange(on(6, 15, 0), on(6, 17, 30), now)).toBe('Today, 15:00 – 17:30');
@@ -64,7 +71,9 @@ describe('formatSessionTimeRange', () => {
   });
 
   it('adds the end date when the end falls on a different day', () => {
-    expect(formatSessionTimeRange(on(6, 22, 0), on(7, 1, 0), now)).toBe('Today, 22:00 – Jul 7, 01:00');
+    expect(formatSessionTimeRange(on(6, 22, 0), on(7, 1, 0), now)).toBe(
+      'Today, 22:00 – Jul 7, 01:00',
+    );
   });
 
   it('shows the start only when there is no end time', () => {
@@ -73,14 +82,19 @@ describe('formatSessionTimeRange', () => {
 });
 
 describe('formatSessionHeaderDateTime with an end', () => {
-  const on = (day: number, hour: number, minute: number) => new Date(2026, 6, day, hour, minute).toISOString();
+  const on = (day: number, hour: number, minute: number) =>
+    new Date(2026, 6, day, hour, minute).toISOString();
 
   it('shows the end clock time on the same day', () => {
-    expect(formatSessionHeaderDateTime(on(6, 18, 0), on(6, 20, 0))).toBe('Mon, Jul 6 · 18:00 – 20:00');
+    expect(formatSessionHeaderDateTime(on(6, 18, 0), on(6, 20, 0))).toBe(
+      'Mon, Jul 6 · 18:00 – 20:00',
+    );
   });
 
   it('shows the end weekday/date too when it crosses midnight', () => {
-    expect(formatSessionHeaderDateTime(on(6, 22, 0), on(7, 1, 0))).toBe('Mon, Jul 6 · 22:00 – Tue, Jul 7 · 01:00');
+    expect(formatSessionHeaderDateTime(on(6, 22, 0), on(7, 1, 0))).toBe(
+      'Mon, Jul 6 · 22:00 – Tue, Jul 7 · 01:00',
+    );
   });
 
   it('treats a null end like an omitted one', () => {
@@ -104,7 +118,9 @@ describe('distinctEnd', () => {
 
   it('compares instants, not the way the two strings are written', () => {
     expect(distinctEnd('2026-07-06T11:00:00Z', '2026-07-06T18:00:00+07:00')).toBeNull();
-    expect(distinctEnd('2026-07-06T11:00:00Z', '2026-07-06T19:00:00+07:00')).toBe('2026-07-06T19:00:00+07:00');
+    expect(distinctEnd('2026-07-06T11:00:00Z', '2026-07-06T19:00:00+07:00')).toBe(
+      '2026-07-06T19:00:00+07:00',
+    );
   });
 });
 

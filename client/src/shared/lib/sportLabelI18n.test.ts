@@ -13,7 +13,10 @@ describe('sport labels', () => {
 
   it('keeps English names byte-identical', () => {
     expect(getSportLabel('badminton')).toBe('Badminton');
-    expect(getSportProfileConfig('pickleball')).toEqual({ label: 'Pickleball', colorRamp: 'coral' });
+    expect(getSportProfileConfig('pickleball')).toEqual({
+      label: 'Pickleball',
+      colorRamp: 'coral',
+    });
   });
 
   it('translates known sports and keeps colorRamp', async () => {

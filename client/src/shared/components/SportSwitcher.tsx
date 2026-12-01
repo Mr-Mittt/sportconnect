@@ -1,4 +1,4 @@
-import { IconLayoutGrid, IconPlus } from '@tabler/icons-react';
+import { IconPlus } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
@@ -8,8 +8,9 @@ import { SportIcon } from './SportIcon';
 interface SportSwitcherProps {
   /** The user's sport profiles — without a synthetic "All" entry; this component adds it. */
   sports: SportProfile[];
-  active: SportKey | 'all';
-  onChange: (key: SportKey | 'all') => void;
+  /** The selected sport; `undefined` only for a caller with no sport profile. There is no "All" pill (CLIENT-SESSION-42, owner 2026-12-01). */
+  active: SportKey | undefined;
+  onChange: (key: SportKey) => void;
   /**
    * SPORT-5: now fired on **every** click, including when the user already holds every
    * catalogue sport. The caller re-reads the catalogue and then opens either the picker or
@@ -26,11 +27,6 @@ interface SportSwitcherProps {
    * before the catalog's first fetch resolves) — hardcoding 3 stopped reflecting reality once the
    * real active catalog shrank to 2 sports (A6). */
   maxSports?: number;
-  /** PROFILE-4: `/profile` has no `'all'` state on its page (`profilePageStore` never holds it) —
-   * editing a per-sport profile has no sane "all" meaning, and the user decided the whole page,
-   * not just the Settings tab, drops it for consistency. Every other caller (Home Feed, Groups,
-   * Matches) is unaffected by the default. */
-  showAllPill?: boolean;
   /** SPORT-10: the caller's *deactivated* sports (soft-deleted profiles), rendered as muted pills
    * after the active ones. Clicking one calls `onInactiveSelect` (not `onChange`) — on `/profile`
    * that opens the Settings-tab Active toggle, everywhere else the reactivate nudge (§2e). A
@@ -107,7 +103,6 @@ export function SportSwitcher({
   maxSports = 3,
   isCheckingCatalog = false,
   isDisabled = false,
-  showAllPill = true,
   inactiveSports = [],
   onInactiveSelect,
   i18nOverridePrefix,
@@ -126,14 +121,6 @@ export function SportSwitcher({
   // pills — already past gap-2's 8px. gap-3.5 (14px) covers that with a ~2px margin.
   return (
     <div role="group" aria-label={t('sportSwitcher.groupAriaLabel')} className="flex flex-wrap gap-3.5">
-      {showAllPill && (
-        <Pill
-          label={t('sportSwitcher.all')}
-          icon={<IconLayoutGrid className="size-4" aria-hidden="true" />}
-          isActive={active === 'all'}
-          onClick={() => onChange('all')}
-        />
-      )}
       {sports.map((sport) => (
         <Pill
           key={sport.key}

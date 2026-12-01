@@ -1386,3 +1386,14 @@ export const mockResultSchemas: Record<number, Record<string, unknown>> = {
   1: mockResultSchema,
   3: mockResultSchema,
 };
+
+/**
+ * CLIENT-SESSION-42: Home Feed and Groups have no "All" sport pill any more, so a page opens on the caller's first sport (Badminton) and a
+ * group or post of another sport is reached by picking its sport pill first. Clicks that pill in the page's "Sport filter" group.
+ */
+export async function pickSportPill(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('group', { name: 'Sport filter' })
+    .getByRole('button', { name, exact: true })
+    .click();
+}

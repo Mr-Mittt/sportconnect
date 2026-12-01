@@ -1,8 +1,7 @@
 import {
   seedAuthenticatedSession,
   seedJoinRequestOnNextLoad,
-  seedZeroSportProfilesOnNextLoad,
-} from '../mocks/fixtures.ts';
+  seedZeroSportProfilesOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -32,6 +31,7 @@ test('Group Members tab — merged approval queue shows both row types, approvin
 }) => {
   await seedAuthenticatedSession(page, '/groups');
   const groupSwitcher = page.getByRole('group', { name: 'Group filter' });
+  await pickSportPill(page, 'Pickleball');
   await groupSwitcher.getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
   await page.getByRole('tab', { name: 'Members' }).click();
 
@@ -93,19 +93,20 @@ test('GroupDiscoveryPanel — Invitations section accepts an invitation and navi
 // (`homeFeedStore`/`groupsPageStore`) — this test still holds as a
 // regression guard, since a group selection must survive Home Feed doing
 // anything at all with its own sport pill.
-test('a group selection on the Groups page survives switching sport on Home Feed, but not an explicit "All" click on the Groups page itself', async ({
+test('a group selection on the Groups page survives switching sport on Home Feed, but not switching to another sport on the Groups page itself', async ({
   page,
 }) => {
   await seedAuthenticatedSession(page, '/groups');
   const sportFilter = page.getByRole('group', { name: 'Sport filter' });
 
+  await pickSportPill(page, 'Pickleball');
   await test.step('open Weekend Tennis Ladder — its own sport pill (Pickleball) is active', async () => {
     await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
     await expect(page.getByRole('tab', { name: 'Posts' })).toBeVisible();
     await expect(sportFilter.getByRole('button', { name: /Pickleball/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  await test.step('switch to "All" on Home Feed, then return to Groups — the group is still open, pill still Pickleball', async () => {
+  await test.step('switch sport on Home Feed (Pickleball, then back to Badminton), then return to Groups — the group is still open, pill still Pickleball', async () => {
     await page.getByRole('button', { name: 'Home' }).click();
     // GroupsPage and HomeFeedPage both render the shared SportSwitcher with
     // the identical accessible name (role="group", aria-label="Sport
@@ -117,15 +118,16 @@ test('a group selection on the Groups page survives switching sport on Home Feed
     // waiting for it first guarantees the click below targets Home Feed's
     // own Sport filter, not the Groups page's leftover one.
     await expect(page.getByRole('heading', { name: 'Home Feed' })).toBeVisible();
-    await page.getByRole('group', { name: 'Sport filter' }).getByRole('button', { name: 'All', exact: true }).click();
+    await pickSportPill(page, 'Pickleball');
+    await pickSportPill(page, 'Badminton');
 
     await page.getByRole('button', { name: 'Groups' }).click();
     await expect(page.getByRole('tab', { name: 'Posts' })).toBeVisible();
     await expect(sportFilter.getByRole('button', { name: /Pickleball/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  await test.step('clicking "All" directly on the Groups page deselects the group', async () => {
-    await sportFilter.getByRole('button', { name: 'All', exact: true }).click();
+  await test.step('clicking another sport pill directly on the Groups page deselects the group', async () => {
+    await sportFilter.getByRole('button', { name: 'Badminton', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Posts' })).not.toBeVisible();
     // GroupDiscoveryPanel's "All groups" state — always present regardless
     // of fixture data, unlike a specific invitation/group row.

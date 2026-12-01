@@ -104,7 +104,10 @@ function feeSide(type: string | undefined, amount: string | undefined): string |
  * the editor's name is missing, a value the code needs is absent or cannot be read (a bad instant, a non-numeric
  * duration, an unknown fee type), or both sides are empty (nothing to say).
  */
-export function fieldChangeEntryText(code: FieldChangeCode, params: Record<string, string> | null | undefined): string | null {
+export function fieldChangeEntryText(
+  code: FieldChangeCode,
+  params: Record<string, string> | null | undefined,
+): string | null {
   const values = params ?? {};
   const name = values.name;
   if (name === undefined || name === '') return null;
@@ -122,7 +125,14 @@ export function fieldChangeEntryText(code: FieldChangeCode, params: Record<strin
   if (before === null || after === null) return null;
   if (before === '' && after === '') return null;
 
-  const shape = before === '' ? 'added' : after === '' ? 'removed' : spec.kind === 'text' ? 'updated' : 'changed';
+  const shape =
+    before === ''
+      ? 'added'
+      : after === ''
+        ? 'removed'
+        : spec.kind === 'text'
+          ? 'updated'
+          : 'changed';
   return i18next.t(`enums:systemEntries.fieldChange.${shape}`, {
     name,
     field: i18next.t(`enums:systemEntries.fieldLabel.${code}`),

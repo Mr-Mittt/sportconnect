@@ -4,13 +4,19 @@ import { digitsOnlyInputProps, phoneNumberInputProps } from './inputGuards';
 
 function key(k: string, mods: Partial<KeyboardEvent<HTMLInputElement>> = {}) {
   const preventDefault = vi.fn();
-  return { event: { key: k, preventDefault, ...mods } as unknown as KeyboardEvent<HTMLInputElement>, preventDefault };
+  return {
+    event: { key: k, preventDefault, ...mods } as unknown as KeyboardEvent<HTMLInputElement>,
+    preventDefault,
+  };
 }
 
 function paste(text: string) {
   const preventDefault = vi.fn();
   return {
-    event: { clipboardData: { getData: () => text }, preventDefault } as unknown as ClipboardEvent<HTMLInputElement>,
+    event: {
+      clipboardData: { getData: () => text },
+      preventDefault,
+    } as unknown as ClipboardEvent<HTMLInputElement>,
     preventDefault,
   };
 }

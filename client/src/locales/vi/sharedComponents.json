@@ -78,7 +78,6 @@
   },
   "sportSwitcher": {
     "groupAriaLabel": "Bộ lọc môn thể thao",
-    "all": "Tất cả",
     "reactivate": "Kích hoạt lại {{sport}}",
     "atCap": "Bạn đã thêm tất cả môn thể thao hiện có",
     "checking": "Đang kiểm tra…",

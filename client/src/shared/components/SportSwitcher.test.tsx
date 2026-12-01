@@ -11,15 +11,15 @@ const threeSports: SportProfile[] = [
 ];
 
 describe('SportSwitcher', () => {
-  it('renders the synthetic All pill first, then one pill per sport, then Add sport', () => {
+  it('renders one pill per sport, then Add sport, and no All pill (CLIENT-SESSION-42)', () => {
     render(
-      <SportSwitcher sports={threeSports} active="all" onChange={() => {}} onAddSport={() => {}} />,
+      <SportSwitcher sports={threeSports} active="football" onChange={() => {}} onAddSport={() => {}} />,
     );
     const labels = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(labels).toEqual(['All', 'Football', 'Basketball', 'Tennis', 'Add sport']);
+    expect(labels).toEqual(['Football', 'Basketball', 'Tennis', 'Add sport']);
   });
 
-  it('clicking a sport pill calls onChange with its key; All calls onChange("all")', async () => {
+  it('clicking a sport pill calls onChange with its key', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(
@@ -32,17 +32,15 @@ describe('SportSwitcher', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Football' }));
     expect(onChange).toHaveBeenCalledWith('football');
-    await user.click(screen.getByRole('button', { name: 'All' }));
-    expect(onChange).toHaveBeenCalledWith('all');
   });
 
   it('is controlled — the active pill follows the prop (aria-pressed), not clicks', async () => {
     const user = userEvent.setup();
     render(
-      <SportSwitcher sports={threeSports} active="all" onChange={() => {}} onAddSport={() => {}} />,
+      <SportSwitcher sports={threeSports} active="football" onChange={() => {}} onAddSport={() => {}} />,
     );
     await user.click(screen.getByRole('button', { name: 'Tennis' }));
-    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Football' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Tennis' })).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -52,7 +50,7 @@ describe('SportSwitcher', () => {
     render(
       <SportSwitcher
         sports={threeSports.slice(0, 2)}
-        active="all"
+        active="football"
         onChange={() => {}}
         onAddSport={onAddSport}
       />,
@@ -74,7 +72,7 @@ describe('SportSwitcher', () => {
     render(
       <SportSwitcher
         sports={threeSports}
-        active="all"
+        active="football"
         onChange={() => {}}
         onAddSport={onAddSport}
       />,
@@ -86,14 +84,13 @@ describe('SportSwitcher', () => {
     expect(onAddSport).toHaveBeenCalledTimes(1);
   });
 
-  it('PROFILE-4: showAllPill={false} hides the All pill entirely', () => {
+  it('never renders an All pill', () => {
     render(
       <SportSwitcher
         sports={threeSports}
         active="football"
         onChange={() => {}}
         onAddSport={() => {}}
-        showAllPill={false}
       />,
     );
     expect(screen.queryByRole('button', { name: 'All' })).not.toBeInTheDocument();
@@ -122,10 +119,9 @@ describe('SportSwitcher', () => {
     render(
       <SportSwitcher
         sports={threeSports}
-        active="all"
+        active="football"
         onChange={() => {}}
         onAddSport={() => {}}
-        showAllPill={false}
         inactiveSports={inactiveSports}
         onInactiveSelect={() => {}}
       />,
@@ -145,7 +141,6 @@ describe('SportSwitcher', () => {
         active="archery"
         onChange={() => {}}
         onAddSport={() => {}}
-        showAllPill={false}
         inactiveSports={inactiveSports}
         onInactiveSelect={() => {}}
       />,
@@ -163,10 +158,9 @@ describe('SportSwitcher', () => {
     render(
       <SportSwitcher
         sports={threeSports}
-        active="all"
+        active="football"
         onChange={onChange}
         onAddSport={() => {}}
-        showAllPill={false}
         inactiveSports={inactiveSports}
         onInactiveSelect={onInactiveSelect}
       />,
@@ -178,10 +172,10 @@ describe('SportSwitcher', () => {
 
   it('renders no extra pills when inactiveSports is omitted (default)', () => {
     render(
-      <SportSwitcher sports={threeSports} active="all" onChange={() => {}} onAddSport={() => {}} />,
+      <SportSwitcher sports={threeSports} active="football" onChange={() => {}} onAddSport={() => {}} />,
     );
     const labels = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(labels).toEqual(['All', 'Football', 'Basketball', 'Tennis', 'Add sport']);
+    expect(labels).toEqual(['Football', 'Basketball', 'Tennis', 'Add sport']);
   });
 
   it('is disabled and says so while the catalogue re-read is in flight', async () => {
@@ -190,7 +184,7 @@ describe('SportSwitcher', () => {
     render(
       <SportSwitcher
         sports={threeSports}
-        active="all"
+        active="football"
         onChange={() => {}}
         onAddSport={onAddSport}
         isCheckingCatalog
@@ -209,7 +203,7 @@ describe('SportSwitcher', () => {
     render(
       <SportSwitcher
         sports={threeSports}
-        active="all"
+        active="football"
         onChange={() => {}}
         onAddSport={onAddSport}
         isDisabled

@@ -39,6 +39,9 @@ interface FeedProps {
    * guarantees that), so the badge is redundant. With "All" sports, posts
    * can span multiple groups/sports again, so the badge stays useful. */
   showSportBadge?: boolean;
+  /** Default `false`. Home Feed passes `true` (CLIENT-SESSION-42, FEED-13): with no "All" pill a personal post (it has no sport) would never
+   * show under a sport pill, so a post with no sport stays visible under every sport. */
+  showSportless?: boolean;
   /** post.groupId -> { groupName, sportId }, for resolving each GROUP_POST/
    * GROUP_BROADCAST's "username > groupname" author line. Missing/unmapped
    * ids render just the username — see PostCard's own doc comment. */
@@ -96,6 +99,7 @@ function PostCardSkeleton() {
 export function Feed({
   posts,
   activeSport,
+  showSportless = false,
   sportsByKey,
   currentUserId,
   onToggleLike,
@@ -148,11 +152,46 @@ export function Feed({
   const visiblePosts =
     activeSport === 'all'
       ? posts
-      : posts.filter((post) => post.sportId === sportIdForKey(activeSport));
+      : posts.filter(
+          (post) =>
+            post.sportId === sportIdForKey(activeSport) || (showSportless && post.sportId === null),
+        );
+
+  // The scroll sentinel and the Load more control; also under an empty filtered list (a sport whose posts are all on a later page).
+  const footer = (
+    <>
+      <div ref={sentinelRef} aria-hidden="true" />
+      {hasMorePosts && isLoadMoreError && (
+        <div className="flex flex-col items-center gap-1.5 self-center">
+          <p className="text-2sm text-text-danger">{t('feed.loadMoreError')}</p>
+          <button
+            type="button"
+            onClick={onLoadMore}
+            className="cursor-pointer rounded-lg border-hairline border-border px-4 py-2 text-2sm font-medium text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+          >
+            {t('feed.retry')}
+          </button>
+        </div>
+      )}
+      {hasMorePosts && !isLoadMoreError && (
+        <button
+          type="button"
+          onClick={onLoadMore}
+          disabled={isFetchingMorePosts}
+          className="cursor-pointer self-center rounded-lg border-hairline border-border px-4 py-2 text-2sm font-medium text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent disabled:cursor-default disabled:opacity-60"
+        >
+          {isFetchingMorePosts ? t('feed.loadingMore') : t('feed.loadMore')}
+        </button>
+      )}
+    </>
+  );
 
   if (visiblePosts.length === 0) {
     return (
-      <EmptyHint className="py-6">{emptyMessage ?? t('feed.emptyMessageDefault')}</EmptyHint>
+      <div className="flex flex-col gap-2.5">
+        <EmptyHint className="py-6">{emptyMessage ?? t('feed.emptyMessageDefault')}</EmptyHint>
+        {footer}
+      </div>
     );
   }
 
@@ -183,29 +222,7 @@ export function Feed({
         );
       })}
 
-      <div ref={sentinelRef} aria-hidden="true" />
-      {hasMorePosts && isLoadMoreError && (
-        <div className="flex flex-col items-center gap-1.5 self-center">
-          <p className="text-2sm text-text-danger">{t('feed.loadMoreError')}</p>
-          <button
-            type="button"
-            onClick={onLoadMore}
-            className="cursor-pointer rounded-lg border-hairline border-border px-4 py-2 text-2sm font-medium text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
-          >
-            {t('feed.retry')}
-          </button>
-        </div>
-      )}
-      {hasMorePosts && !isLoadMoreError && (
-        <button
-          type="button"
-          onClick={onLoadMore}
-          disabled={isFetchingMorePosts}
-          className="cursor-pointer self-center rounded-lg border-hairline border-border px-4 py-2 text-2sm font-medium text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent disabled:cursor-default disabled:opacity-60"
-        >
-          {isFetchingMorePosts ? t('feed.loadingMore') : t('feed.loadMore')}
-        </button>
-      )}
+      {footer}
     </div>
   );
 }

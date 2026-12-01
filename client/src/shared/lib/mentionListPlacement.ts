@@ -80,10 +80,13 @@ export function listStyle(anchor: CaretAnchor | null, rows: number): CSSProperti
   const height = Math.min(rows * LIST_ROW_PX + LIST_GAP_PX, LIST_MAX_PX);
   const left = Math.max(0, Math.min(anchor.left, anchor.wrapWidth - LIST_MIN_WIDTH_PX));
   const flip =
-    window.innerHeight - anchor.viewportBottom < height + LIST_GAP_PX && anchor.viewportTop > height + LIST_GAP_PX;
+    window.innerHeight - anchor.viewportBottom < height + LIST_GAP_PX &&
+    anchor.viewportTop > height + LIST_GAP_PX;
   return {
     left,
     maxWidth: `min(18rem, calc(100% - ${left}px))`,
-    ...(flip ? { bottom: anchor.wrapHeight - anchor.top + LIST_GAP_PX } : { top: anchor.bottom + LIST_GAP_PX }),
+    ...(flip
+      ? { bottom: anchor.wrapHeight - anchor.top + LIST_GAP_PX }
+      : { top: anchor.bottom + LIST_GAP_PX }),
   };
 }

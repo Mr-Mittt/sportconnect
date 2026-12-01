@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { seedAuthenticatedSession, seedJoinRequestOnNextLoad } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedJoinRequestOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -19,6 +19,7 @@ function coded(status: number, errorCode: string, message: string, errorParams?:
 
 async function openMembersTab(page: Page, tab = 'Members') {
   await seedAuthenticatedSession(page, '/groups');
+  await pickSportPill(page, 'Pickleball');
   await page
     .getByRole('group', { name: 'Group filter' })
     .getByRole('button', { name: /Weekend Tennis Ladder/ })
@@ -84,6 +85,8 @@ test('the same failure in vi', async ({ page }) => {
     localStorage.setItem('locale-storage', JSON.stringify({ state: { locale: 'vi' }, version: 0 }));
   });
   await page.reload();
+  // the page is in Vietnamese: the sport filter group has its own name (CLIENT-SESSION-42: no "All" pill, so pick the sport first)
+  await page.getByRole('group', { name: 'Bộ lọc môn thể thao' }).getByRole('button', { name: 'Pickleball', exact: true }).click();
   await page
     .getByRole('group', { name: 'Bộ lọc nhóm' })
     .getByRole('button', { name: /Weekend Tennis Ladder/ })
@@ -157,7 +160,7 @@ test('Create group with a taken name shows the specific error and keeps the form
   await page.getByRole('button', { name: 'Create Group' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create a group' });
   await dialog.locator('#create-group-name').fill('Sunday Runners');
-  await dialog.locator('#create-group-sport').selectOption({ index: 1 });
+  // CLIENT-SESSION-42: the sport is locked to the page's active sport (no Sport select).
   await dialog.getByRole('button', { name: 'Create group' }).click();
 
   await expect(dialog.getByRole('alert')).toHaveText('A group with this name already exists. Pick another name.');

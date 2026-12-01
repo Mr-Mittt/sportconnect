@@ -1,5 +1,5 @@
 import { IconChartBarOff, IconChartLine, IconClockHour4 } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/app/authStore';
 import { useLocaleStore } from '@/app/localeStore';
@@ -8,6 +8,8 @@ import { StatsEmptyState } from '@/shared/components/stats/StatsEmptyState';
 import { StatsGroupList } from '@/shared/components/stats/StatsGroupList';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
+import { WiderBoardsModal } from '@/features/leaderboard/components/WiderBoardsModal';
+import type { StatsScope } from '@/shared/types/statistics';
 import { useProfileActiveSport } from '../../useProfileActiveSport';
 import { useMyGames } from '../useMyGames';
 import { useMyStatistics } from '../useMyStatistics';
@@ -29,6 +31,8 @@ export function StatisticsTab() {
   const locale = useLocaleStore((state) => state.locale);
   const currentUserId = useAuthStore((state) => state.user?.id);
   const { activeSport, isLoading: isSportLoading } = useProfileActiveSport();
+  // CLIENT-SESSION-42: a place's board opens in a modal, for the Profile's active sport.
+  const [boardScope, setBoardScope] = useState<StatsScope | null>(null);
   const sportId = activeSport !== undefined ? sportIdForKey(activeSport) : undefined;
   const mine = useMyStatistics(sportId);
   const history = useMyGames(sportId);
@@ -105,6 +109,16 @@ export function StatisticsTab() {
 
   return (
     <div className="@container" data-testid="statistics-tab">
+      <WiderBoardsModal
+        isOpen={boardScope !== null}
+        onClose={() => setBoardScope(null)}
+        sportId={sportId}
+        place={
+          boardScope === null
+            ? undefined
+            : { countryId: boardScope.countryId, regionId: boardScope.regionId }
+        }
+      />
       <div className="grid gap-3 @min-[56rem]:grid-cols-2 @min-[56rem]:items-start">
         <div className="flex min-w-0 flex-col gap-3">
           <section className={CARD} aria-label={t('title')}>
@@ -114,7 +128,7 @@ export function StatisticsTab() {
             </div>
             {summary}
           </section>
-          {showDetails && <PlacesCard scopes={stats.scopes} />}
+          {showDetails && <PlacesCard scopes={stats.scopes} onOpenBoard={setBoardScope} />}
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           {showDetails && mine.kind !== null && (

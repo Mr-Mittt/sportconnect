@@ -1,0 +1,136 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/app/apiClient';
+import { board, entry, TIED_ENTRIES } from '../leaderboardTestData';
+import { GroupLeaderboard } from './GroupLeaderboard';
+
+const ok = (data: unknown) => ({ data: { success: true, message: '', timestamp: '', data } });
+
+function route(options: { single?: unknown; partner?: unknown } = {}) {
+  return vi
+    .spyOn(apiClient, 'get')
+    .mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
+      if (url === '/sessions/group/7/leaderboard') {
+        if (config?.params?.kind === 'PARTNER')
+          return ok(
+            options.partner ??
+              board(
+                [
+                  entry(1, 1, [
+                    ['a', 'Ann'],
+                    ['b', 'Bea'],
+                  ]),
+                ],
+                {},
+                'PARTNER',
+              ),
+          );
+        if (options.single instanceof Error) throw options.single;
+        return ok(options.single ?? board());
+      }
+      if (url === '/users/me') return ok({ id: 'me', countryId: null, regionId: null });
+      throw new Error('unexpected ' + url);
+    });
+}
+
+function renderBoard(props: Partial<React.ComponentProps<typeof GroupLeaderboard>> = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <GroupLeaderboard groupId={7} sportId={1} canBuild={false} groupOff={false} {...props} />
+    </QueryClientProvider>,
+  );
+}
+
+describe('GroupLeaderboard', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shows when the board was built, the board and the note about equal ranks', async () => {
+    route();
+    renderBoard();
+    expect(await screen.findByTestId('leaderboard-board')).toBeInTheDocument();
+    expect(screen.getByTestId('board-ranked-line')).toHaveTextContent(
+      /^Ranked .* · built every night$/,
+    );
+    expect(screen.getByText(/Equal entries share a rank/)).toBeInTheDocument();
+  });
+
+  it('a board never built (null rankedAt) is "No board yet", not an error', async () => {
+    route({ single: board([], { sort: [], rankedAt: null }) });
+    renderBoard();
+    expect(await screen.findByText('No board yet.')).toBeInTheDocument();
+    expect(screen.getByTestId('board-ranked-line')).toHaveTextContent('Not ranked yet');
+    expect(screen.queryByTestId('leaderboard-board')).toBeNull();
+  });
+
+  it('switches to the pairs board', async () => {
+    const get = route();
+    renderBoard();
+    await screen.findByTestId('leaderboard-board');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Pairs' }));
+    await waitFor(() =>
+      expect(within(screen.getByTestId('board-cards')).getByText(/Ann/)).toBeInTheDocument(),
+    );
+    expect(get).toHaveBeenCalledWith(
+      '/sessions/group/7/leaderboard',
+      expect.objectContaining({ params: expect.objectContaining({ kind: 'PARTNER' }) }),
+    );
+    expect(screen.getByRole('button', { name: 'Pairs' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('Build now is for an owner or admin only', async () => {
+    route();
+    renderBoard({ canBuild: false });
+    await screen.findByTestId('leaderboard-board');
+    expect(screen.queryByRole('button', { name: 'Build now' })).toBeNull();
+  });
+
+  it('an owner or admin sees Build now', async () => {
+    route();
+    renderBoard({ canBuild: true });
+    expect(await screen.findByRole('button', { name: 'Build now' })).toBeEnabled();
+  });
+
+  it("while the group's switch is off the last board stays, a note says it is not updated, and there is no Build now", async () => {
+    route();
+    renderBoard({ canBuild: true, groupOff: true });
+    await screen.findByTestId('leaderboard-board');
+    expect(
+      screen.getByText(/Statistics are off for this group\. The board below is the last one built/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Build now' })).toBeNull();
+  });
+
+  it('a refusal shows the coded text with a retry', async () => {
+    route({
+      single: Object.assign(new Error('x'), {
+        isAxiosError: true,
+        response: {
+          status: 403,
+          data: { message: 'x', errorCode: 'SESSION_GROUP_MEMBER_REQUIRED' },
+        },
+      }),
+    });
+    renderBoard();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Only members of this group can do that.',
+    );
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('offers the wider boards when the group has a sport, and not when it has none', async () => {
+    route();
+    renderBoard({ sportId: 1 });
+    expect(await screen.findByRole('button', { name: /Wider boards/ })).toBeInTheDocument();
+  });
+
+  it('has no wider-boards link for a group with no sport', async () => {
+    route();
+    renderBoard({ sportId: null });
+    await screen.findByTestId('leaderboard-board');
+    expect(screen.queryByRole('button', { name: /Wider boards/ })).toBeNull();
+    void TIED_ENTRIES;
+  });
+});

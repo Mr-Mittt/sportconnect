@@ -37,6 +37,7 @@ import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
 import { NoSportsToAddDialog } from '@/shared/components/NoSportsToAddDialog';
 import { useAddSportLauncher } from '@/shared/hooks/useAddSportLauncher';
 import { useResumableSports } from '@/shared/hooks/useResumableSports';
+import { useResolvedActiveSport } from '@/shared/hooks/useResolvedActiveSport';
 import { useInactiveSportPillSelect } from '@/shared/hooks/useInactiveSportPillSelect';
 import { useInactiveSportNudgeStore } from '@/app/inactiveSportNudgeStore';
 import { ReactivateSportNudgeDialog } from '@/shared/components/ReactivateSportNudgeDialog';
@@ -116,8 +117,11 @@ const noop = () => {};
 export function GroupsPage() {
   const { t } = useTranslation('groups');
   const navigate = useNavigate();
-  const activeSport = useGroupsPageStore((state) => state.activeSport);
+  const storedSport = useGroupsPageStore((state) => state.activeSport);
   const setActiveSport = useGroupsPageStore((state) => state.setActiveSport);
+  // CLIENT-SESSION-42: no "All" pill; the first held sport until the user picks one. `'all'` below only means "this caller has no sport profile".
+  const resolvedSport = useResolvedActiveSport(storedSport, setActiveSport);
+  const activeSport: SportKey | 'all' = resolvedSport ?? 'all';
   // FEED-12: page-local only, unlike HomeFeedPage's URL-driven version —
   // navigating away to `/posts/:id` would unmount this page (and its
   // selected-group state) since that route renders HomeFeedPage, not this
@@ -379,7 +383,7 @@ export function GroupsPage() {
   // picked. Routed through the existing unsaved-Settings-changes guard, same
   // as every other action that can navigate away from a group's Settings
   // tab, so a pending draft isn't discarded silently.
-  const guardedSetActiveSport = (sport: SportKey | 'all') =>
+  const guardedSetActiveSport = (sport: SportKey) =>
     settingsGuard.guard(() => {
       setActiveSport(sport);
       const stillCompatible = selectedGroup !== null && sport === selectedGroupSportKey;
@@ -648,7 +652,7 @@ export function GroupsPage() {
         <div className="mb-3">
           <SportSwitcher
             sports={data.sportProfiles}
-            active={activeSport}
+            active={resolvedSport}
             onChange={guardedSetActiveSport}
             maxSports={sportCatalog.data.length || undefined}
             isCheckingCatalog={addSportLauncher.isCheckingCatalog}
@@ -814,6 +818,7 @@ export function GroupsPage() {
                       key={selectedGroup.id}
                       groupId={selectedGroup.id}
                       currentUserRole={selectedGroup.currentUserRole}
+                      sportId={selectedGroup.sportId}
                       onOpenSettings={() => guardedSetActiveGroupTab('settings')}
                     />
                   )}

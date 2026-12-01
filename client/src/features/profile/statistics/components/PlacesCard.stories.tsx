@@ -23,6 +23,7 @@ const meta = {
       { scope: 'REGION', countryId: 1, regionId: 101, values: { games: 8 } },
       { scope: 'COUNTRY', countryId: 1, regionId: null, values: { games: 12 } },
     ],
+    onOpenBoard: () => {},
   },
   decorators: [
     (Story) => (
@@ -38,7 +39,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The region then the country, each with its game count and a disabled "View board" link (the boards arrive in CLIENT-SESSION-42). */
+/** The region then the country, each with its game count and a "View board" button that opens the place's leaderboard (CLIENT-SESSION-42). */
 export const Filled: Story = {};
 export const OneGame: Story = {
   args: { scopes: [{ scope: 'COUNTRY', countryId: 1, regionId: null, values: { games: 1 } }] },

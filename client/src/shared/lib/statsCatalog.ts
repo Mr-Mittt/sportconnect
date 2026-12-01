@@ -42,7 +42,9 @@ export type StatSubject = 'player' | 'combo';
  * already leaves them out of a pair's or partner's values; this keeps a client-built column list honest too.
  */
 export function columnsFor(columns: readonly string[], subject: StatSubject): string[] {
-  return subject === 'player' ? [...columns] : columns.filter((column) => !isSingleOnlyStat(column));
+  return subject === 'player'
+    ? [...columns]
+    : columns.filter((column) => !isSingleOnlyStat(column));
 }
 
 /** The localized label of a stat (`session:result.scoreboard.columns.<key>`), the key itself for a stat this client has no label for. */

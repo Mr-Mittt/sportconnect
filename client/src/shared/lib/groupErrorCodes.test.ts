@@ -7,7 +7,11 @@ import { getErrorMessage } from './apiError';
 import { getCodedErrorMessage } from './codedErrorMessage';
 
 /** CLIENT-ERR-5: the group module's codes (A11, `ERROR_CODES.md` § group) resolve to localized copy. */
-function coded(status: number, errorCode?: string, errorParams?: Record<string, unknown>): AxiosError {
+function coded(
+  status: number,
+  errorCode?: string,
+  errorParams?: Record<string, unknown>,
+): AxiosError {
   const error = new AxiosError('failed', 'ERR_BAD_REQUEST');
   error.response = {
     status,
@@ -69,17 +73,20 @@ describe('group error codes', () => {
     expect(GROUP_CODES).toHaveLength(29);
   });
 
-  it.each(GROUP_CODES)('%s has en and vi copy and never falls back to the server prose', async (code, status) => {
-    const params = { max: 7 };
-    const en = getErrorMessage(coded(status, code, params));
-    expect(en).not.toBe('English server prose');
-    expect(en).not.toMatch(/^errors:|^codes\./);
-    expect(getCodedErrorMessage(coded(status, code, params))).toBe(en);
-    await i18next.changeLanguage('vi');
-    const vi = getErrorMessage(coded(status, code, params));
-    expect(vi).not.toBe(en);
-    expect(vi).not.toBe('English server prose');
-  });
+  it.each(GROUP_CODES)(
+    '%s has en and vi copy and never falls back to the server prose',
+    async (code, status) => {
+      const params = { max: 7 };
+      const en = getErrorMessage(coded(status, code, params));
+      expect(en).not.toBe('English server prose');
+      expect(en).not.toMatch(/^errors:|^codes\./);
+      expect(getCodedErrorMessage(coded(status, code, params))).toBe(en);
+      await i18next.changeLanguage('vi');
+      const vi = getErrorMessage(coded(status, code, params));
+      expect(vi).not.toBe(en);
+      expect(vi).not.toBe('English server prose');
+    },
+  );
 
   it('interpolates the cap and the pin limit', async () => {
     expect(getErrorMessage(coded(400, 'GROUP_MEMBER_CAPACITY_REACHED', { max: 30 }))).toBe(

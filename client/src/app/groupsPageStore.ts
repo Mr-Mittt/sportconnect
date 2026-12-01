@@ -15,7 +15,7 @@ interface GroupsPageState {
    * on the Groups page (or vice versa) purely because they read/wrote the
    * same field.
    */
-  activeSport: SportKey | 'all';
+  activeSport: SportKey | null;
   /** Which group's feed is selected on the Groups page. null means "All"
    * (the discovery/list view). A UI selection, not fetched data — stays out
    * of TanStack Query per FEED-4's spec. */
@@ -34,7 +34,7 @@ interface GroupsPageState {
    * decides, on its own, whether a sport switch should also deselect the
    * currently open group (`guardedSetActiveSport`) — that decision lives in
    * the page, not here. */
-  setActiveSport: (sport: SportKey | 'all') => void;
+  setActiveSport: (sport: SportKey) => void;
   /**
    * Opening a specific group also drives this page's own sport pill to
    * match — a group is 1:1 with a sport, so this is an unambiguous
@@ -68,7 +68,7 @@ interface GroupsPageState {
 export const useGroupsPageStore = create<GroupsPageState>()(
   persist(
     (set) => ({
-      activeSport: 'all',
+      activeSport: null,
       selectedGroupId: null,
       selectedGroupSportId: null,
       activeGroupTab: 'posts',
@@ -94,6 +94,15 @@ export const useGroupsPageStore = create<GroupsPageState>()(
         selectedGroupSportId: state.selectedGroupSportId,
         activeGroupTab: state.activeGroupTab,
       }),
+      // CLIENT-SESSION-42: the "All" pill was removed; an old session's stored 'all' becomes "not resolved yet" (the first held sport).
+      version: 1,
+      migrate: (persisted) => {
+        const old = persisted as Record<string, unknown> & { activeSport?: string | null };
+        return {
+          ...old,
+          activeSport: old.activeSport === 'all' || old.activeSport === undefined ? null : old.activeSport,
+        } as unknown as GroupsPageState;
+      },
     },
   ),
 );

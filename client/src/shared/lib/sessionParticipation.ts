@@ -28,15 +28,23 @@ export function getParticipationAction(
   session: Pick<Session, 'status' | 'callerParticipation'> & { scheduledStart?: string },
   now: Date = new Date(),
 ): ParticipationAction | null {
-  if (session.status !== 'SCHEDULED' && session.status !== 'ONGOING' && session.status !== 'PREPARING') {
+  if (
+    session.status !== 'SCHEDULED' &&
+    session.status !== 'ONGOING' &&
+    session.status !== 'PREPARING'
+  ) {
     return null;
   }
 
   const status = session.callerParticipation?.status;
-  if (status === undefined || status === 'LEFT') return { kind: 'JOIN', label: i18next.t('session:participation.join') };
-  if (status === 'INVITED') return { kind: 'ACCEPT', label: i18next.t('session:participation.accept') };
-  if (status === 'REQUESTED') return { kind: 'CANCEL', label: i18next.t('session:participation.cancel') };
+  if (status === undefined || status === 'LEFT')
+    return { kind: 'JOIN', label: i18next.t('session:participation.join') };
+  if (status === 'INVITED')
+    return { kind: 'ACCEPT', label: i18next.t('session:participation.accept') };
+  if (status === 'REQUESTED')
+    return { kind: 'CANCEL', label: i18next.t('session:participation.cancel') };
   // JOINED
-  if (session.scheduledStart !== undefined && !canLeaveBeforeStart(session.scheduledStart, now)) return null;
+  if (session.scheduledStart !== undefined && !canLeaveBeforeStart(session.scheduledStart, now))
+    return null;
   return { kind: 'LEAVE', label: i18next.t('session:participation.leave') };
 }

@@ -236,7 +236,8 @@ e2e/
     session-results.spec.ts   # CLIENT-GL-38, CLIENT-GL-39
     session-ranked-games.spec.ts   # CLIENT-SESSION-54
     profile-statistics.spec.ts   # CLIENT-SESSION-41
-    group-statistics.spec.ts     # CLIENT-SESSION-65
+    group-statistics.spec.ts     # CLIENT-SESSION-65, 42
+    leaderboard.spec.ts          # CLIENT-SESSION-42
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
@@ -270,6 +271,7 @@ e2e/
     app-session-results.spec.ts       # CLIENT-GL-38
     app-profile-statistics.spec.ts    # CLIENT-SESSION-41
     app-group-statistics.spec.ts      # CLIENT-SESSION-65
+    app-leaderboard.spec.ts           # CLIENT-SESSION-42
     app-discover-panel.spec.ts  # CLIENT-SESSION-31
     app-discover-modal.spec.ts  # CLIENT-SESSION-31
     discoverClip.ts           # CLIENT-SESSION-31 — shared helpers (clipAround, settle, pinDiscoverCountsToDate), not a spec
@@ -1531,6 +1533,32 @@ The group's **Statistics** tab. `mockGroup` ("Friday Night Football", member onl
 | 3. member detail | a card opens Member 3: name, totals (games 24, win rate 63%), partners "20 of 22", Load more → "22 of 22" | The tappable card (the bug this flow found), the detail and its paging. |
 | 4. back | Back to the members' statistics → "24 of 24" | The list survives the detail. |
 | owner, statistics off | "Statistics are off for this group", the turn-on hint, no list, "Go to group settings" opens the Settings tab | The off state and the link to Settings. |
+
+### `e2e/flows/leaderboard.spec.ts` (CLIENT-SESSION-42, 4 `test()`s)
+
+The leaderboards. `mockGroup` ("Friday Night Football", member) has a board of 24 players (ranks 1, 1, 3 …, the test user at 22 so on page 2) and 4 pairs; `mockOwnedGroup` (owner, the group switch off) keeps its last board; the Profile place rows open region 101 and country 1. Handlers: `e2e/mocks/handlers/leaderboard.ts`. Because Home Feed and Groups have no "All" pill, a Pickleball group is reached with `pickSportPill(page, 'Pickleball')` (`mocks/fixtures.ts`).
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| group board: 1. pills | Members and Leaderboard pills, centred in the card (their centre within 4px of the card's) | The control the owner saw left-aligned. |
+| 2. entries | ranked line, 21 cards (20 + my pinned), ranks 1, 1, 3, 4, rank changes, 3 medals, the rank numbers one column, the medal, the first avatar of an entry without a medal and both stat lines on one x, no Build now for a member | Ties, medals and the alignment the owner asked for. |
+| 3. pinned | one divider "Your place", my row marked (You) at 22 | My place off the loaded page. |
+| 4. Load more | 24 cards, no pinned copy, no button | Cursor paging. |
+| 5. Pairs | 4 cards, two names on the rank's line | The pair format. |
+| 6. Wider boards | this profile has no country: the modal asks for one | The no-country path. |
+| statistics off | the last board, a note, no Build now | A switched-off group. |
+| owner builds | turn statistics on, Build now, "Available again in 60 min", survives a pill switch | The cooldown. |
+| place board | Profile place row opens the region board in a modal; Pairs; the country row | The modal. |
+
+`e2e/flows/group-statistics.spec.ts` also covers the members list (me first with (You), the "Member name" search finding a page-2 member, accents and no-match) and, in a third `test()`, the tab rail narrowing between 768 and 1280px.
+
+### `e2e/visual/app-leaderboard.spec.ts` (CLIENT-SESSION-42, `visual-regression` project, 6 `test()`s)
+
+`groups — leaderboard @ <w>px` → `group-leaderboard-<w>.png` (full page) and `profile — place board modal @ <w>px` → `profile-place-board-<w>.png` (dialog-scoped), at 375, 768, 1280. New baselines, generated on Linux (BASELINE-UPDATE-1).
+
+### CLIENT-SESSION-42: specs reworked because the "All" sport pill is gone
+
+`feed-groups-journey`, `home-feed-journey`, `group-invitations`, `group-errors`, `group-statistics`, `group-statistics-setting`, `group-settings`, `group-recurrence-form`, `group-members`, `group-session-shortcut`, `group-sessions-tab`, `post-tags`, `session-share`, `a11y` and the visual `app-groups` / `app-sport-reactivate`: a page now opens on Badminton, so they pick the Pickleball pill first (`pickSportPill`), the counts are the Badminton view's, the create-group modal has no Sport select, and the deactivated-sport group nudge restores a saved Pickleball view instead of clicking the muted pill.
 
 ### `e2e/visual/app-group-statistics.spec.ts` (CLIENT-SESSION-65, `visual-regression` project, 3 `test()`s)
 

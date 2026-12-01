@@ -107,7 +107,11 @@ const MEMBER_PARTNER_TOTAL = 22;
 function groupMember(index: number): GroupStatisticsMember {
   const games = 40 - index;
   return {
-    member: player(`group-member-${index}`, `Member ${index}`),
+    // the signed-in test user is the 7th member of the server's order (the client moves them first, CLIENT-SESSION-42)
+    member:
+      index === 7
+        ? player(mockUser.id, `${mockUser.firstName} ${mockUser.lastName}`)
+        : player(`group-member-${index}`, `Member ${index}`),
     values: {
       games,
       wins: Math.floor(games / 2),

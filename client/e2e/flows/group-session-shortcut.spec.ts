@@ -1,5 +1,5 @@
 import { installFakeChatSocket } from '../mocks/fakeChatSocket.ts';
-import { mockGroupMembers, seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { mockGroupMembers, seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -16,6 +16,7 @@ const SAM_ITO_ID = mockGroupMembers.find((member) => member.userFullName === 'Sa
 
 test('Group Posts tab: the Session shortcut lists today, collapses, and its plus opens the group-mode form', async ({ page }) => {
   await seedAuthenticatedSession(page, '/groups');
+  await pickSportPill(page, 'Pickleball');
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
 
   const shortcut = page.getByRole('region', { name: "Today's session", exact: true });
@@ -99,6 +100,7 @@ test('Group Posts tab: a group with nothing on today shows only the plus row, an
 
 test('Group session detail: the host cancels it with a reason and it leaves the shortcut', async ({ page }) => {
   await seedAuthenticatedSession(page, '/groups');
+  await pickSportPill(page, 'Pickleball');
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
 
   const list = page.getByRole('region', { name: "Today's group sessions" });
@@ -124,6 +126,7 @@ test('Group Chat tab: the Session shortcut sits above the chat window and the co
   await page.setViewportSize({ width: 1280, height: 1100 });
   await installFakeChatSocket(page);
   await seedAuthenticatedSession(page, '/groups');
+  await pickSportPill(page, 'Pickleball');
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
   await page.getByRole('tab', { name: 'Chat' }).click();
 

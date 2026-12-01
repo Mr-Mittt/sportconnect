@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getBrowserLocales, isGeolocationSupported, requestBrowserPosition } from './detectEnvironment';
+import {
+  getBrowserLocales,
+  isGeolocationSupported,
+  requestBrowserPosition,
+} from './detectEnvironment';
 
 function setNavigatorLanguages(languages: string[] | undefined, language?: string): void {
   Object.defineProperty(navigator, 'languages', { value: languages, configurable: true });
@@ -91,7 +95,12 @@ describe('requestBrowserPosition', () => {
   it('resolves denied on PERMISSION_DENIED', async () => {
     setNavigatorGeolocation({
       getCurrentPosition: (_success: PositionCallback, error: PositionErrorCallback) => {
-        error({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
+        error({
+          code: 1,
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        } as GeolocationPositionError);
       },
     } as unknown as Geolocation);
 
@@ -101,7 +110,12 @@ describe('requestBrowserPosition', () => {
   it('resolves timeout on TIMEOUT', async () => {
     setNavigatorGeolocation({
       getCurrentPosition: (_success: PositionCallback, error: PositionErrorCallback) => {
-        error({ code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
+        error({
+          code: 3,
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        } as GeolocationPositionError);
       },
     } as unknown as Geolocation);
 
@@ -111,7 +125,12 @@ describe('requestBrowserPosition', () => {
   it('resolves unavailable on POSITION_UNAVAILABLE', async () => {
     setNavigatorGeolocation({
       getCurrentPosition: (_success: PositionCallback, error: PositionErrorCallback) => {
-        error({ code: 2, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
+        error({
+          code: 2,
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        } as GeolocationPositionError);
       },
     } as unknown as Geolocation);
 

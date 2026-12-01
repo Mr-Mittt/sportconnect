@@ -70,8 +70,8 @@ New tickets get inserted at the appropriate position when filed, same as before 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | [CLIENT-SESSION-42](MVP/CLIENT-SESSION-42_GROUP_LEADERBOARD_SCREENS.md) | Boards: the group's, the region's and the country's, with the owner/admin refresh countdown (rewritten 2026-11-23; needs SESSION-54, after review gate 2) | `TODO` |
-| 2 | [CLIENT-SESSION-66](MVP/CLIENT-SESSION-66_GROUP_OWN_RANKING_RULE_EDITOR.md) | **UI chain 9/17** · The group's own ranking rule editor | `TODO` |
+| 1 | [CLIENT-SESSION-66](MVP/CLIENT-SESSION-66_GROUP_OWN_RANKING_RULE_EDITOR.md) | **UI chain 9/17** · The group's own ranking rule editor | `TODO` |
+| 2 | [CLIENT-SESSION-72](MVP/CLIENT-SESSION-72_ADMIN_SPORT_RANKING_RULES.md) | Admin: a sport's ranking rules (list, set the default and a country's, remove, rebuild); filed at the pickup of CLIENT-SESSION-42 because the boards stay empty without a rule and there is no screen for it | `TODO` |
 | 3 | [CLIENT-SESSION-62](MVP/CLIENT-SESSION-62_GROUP_SESSIONS_STAT_CONFIG_FIELD.md) | The group's own `sessions` stat config in the group settings screen (owner or admin; "use the sport's setting" by default); depends on SESSION-83 and CLIENT-SESSION-61 | `TODO` |
 | 4 | [CLIENT-GROUP-GEO-1](MVP/CLIENT-GROUP-GEO-1_GROUP_COUNTRY_AND_REGION_FIELDS.md) | Country and region on the group create and edit forms (pre-filled from the owner's profile, the region list follows the country); depends on B25 | `TODO` |
 | 5 | [CLIENT-SESSION-43](MVP/CLIENT-SESSION-43_SEASON_KPI_AND_RECAP_SCREENS.md) | Season management, KPI progress and the season recap | `TODO` |
@@ -99,6 +99,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 27 | [CLIENT-MOBILE-SUPPORT-1](MVP/CLIENT-MOBILE-SUPPORT-1_MOBILE_VIEWPORT_SUPPORT.md) | Mobile viewport support: a **standing collector** (like `BASELINE-UPDATE-1`) for mobile-viewport problems noticed while building other client tickets, each added as a row (after a duplicate check) and solved together later; first points (owner, 2026-11-20, not investigated): less horizontal padding on the main div under the root, horizontal group tabs under the banner (selected = icon + label, the rest icon only), no horizontal scroll from the main navigator | `TODO` |
 | 28 | [CLIENT-SESSION-53](MVP/CLIENT-SESSION-53_SHARE_DIALOG_API_SEARCH_FOR_FRIENDS_AND_GROUP_MEMBERS.md) | Share dialog: search through the API for friends and group members instead of filtering only what is loaded (the group half needs nothing new, the friend half needs U29); follow-up of CLIENT-GROUP-SESSION-3 | `TODO` |
 | 29 | [CLIENT-SESSION-59](MVP/CLIENT-SESSION-59_THE_SCOREBOARD_HAS_NO_DEFAULT_COLUMNS.md) | The scoreboard has no default columns: no `record.scoreboard.columns`, no scoreboard (one config with the server, which collects nothing without it; SESSION-53 rework) | `TODO` |
+| 30 | [FEED-13](MVP/FEED-13_POSTS_WITH_NO_SPORT_AND_THE_SPORT_PILL.md) | Posts with no sport and the sport pill: a stub filed at the pickup of CLIENT-SESSION-42 (the "All" pill is gone, no-sport posts stay visible on Home Feed); the owner fills in the requirements | `TODO` |
 
 #### Removed / Deferred
 
@@ -156,6 +157,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 55 | [CLIENT-SESSION-42](MVP/CLIENT-SESSION-42_GROUP_LEADERBOARD_SCREENS.md) | **UI chain 8/17** · Leaderboards: the group board (Leaderboard segment: Single/Pairs, medals, my pinned row, rank change, Build now with the cooldown) and the region/country board in a modal; the members list with me first and a name search; **the "All" sport pill removed from Home Feed and Groups** (first sport by default, no-sport posts stay on Home); the group tab rail narrows with the card (done 2026-12-01; needs SERVER SESSION-54) | `DONE` |
 | 54 | [CLIENT-SESSION-65](MVP/CLIENT-SESSION-65_GROUP_STATISTICS_TAB_MEMBERS_LIST_AND_DETAIL.md) | **UI chain 7/17** · The group Statistics tab: the members list and the member detail, the responsive tab bar for the group and the Profile, clickable shared `StatsTable` rows, `SegmentTabs`, `StatsEmptyState` (done 2026-12-01; needs SERVER SESSION-73) | `DONE` |
 | 53 | [CLIENT-SESSION-41](MVP/CLIENT-SESSION-41_RESULT_STATISTICS_SCREENS.md) | **UI chain 6/17** · My statistics and my games: a Statistics tab on the Profile page (totals, places, pairs or partners, history; the shared statistics table) (done 2026-11-30; needs SERVER SESSION-73) | `DONE` |
 | 52 | [CLIENT-SESSION-54](MVP/CLIENT-SESSION-54_PROPOSE_AND_CONFIRM_RANKING_GAMES.md) | **UI chain 5/17** · Ranked games (done 2026-11-30): the Result section and the record dialog in a ranked group and a normal group, a ranked row's confirm check, details popover and confirmation dialog, propose a normal game, a Ranked game checkbox, SCHEDULED access (ranked-only), the verification notification, equal scores refused without draws; ships with SERVER SESSION-88; the decline is SESSION-89 | `DONE` |

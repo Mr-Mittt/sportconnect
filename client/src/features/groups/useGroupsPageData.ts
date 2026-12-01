@@ -13,7 +13,9 @@ import { useUserGroups } from '@/features/feed/hooks/useUserGroups';
 import { sportIdForKey } from '@/features/feed/sportIdMap';
 import type { Group, GroupRef, Post } from '@/features/feed/types';
 import { useGroupBroadcasts } from '@/shared/hooks/useGroupBroadcasts';
+import { useResolvedActiveSport } from '@/shared/hooks/useResolvedActiveSport';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
+import type { SportKey } from '@/shared/types/sport';
 import { useTrendingHashtags } from '@/shared/hooks/useTrendingHashtags';
 import { useUpcomingMatches } from '@/shared/hooks/useUpcomingMatches';
 import type { SportProfile } from '@/shared/types/sport';
@@ -121,7 +123,11 @@ export function useGroupsPageData(): {
   retryGroups: () => void;
 } {
   const currentUserId = useAuthStore((state) => state.user?.id);
-  const activeSport = useGroupsPageStore((state) => state.activeSport);
+  const storedSport = useGroupsPageStore((state) => state.activeSport);
+  const setStoredSport = useGroupsPageStore((state) => state.setActiveSport);
+  const resolvedSport = useResolvedActiveSport(storedSport, setStoredSport);
+  // CLIENT-SESSION-42: no "All" pill; `'all'` only means "this caller has no sport profile".
+  const activeSport: SportKey | 'all' = resolvedSport ?? 'all';
   const selectedGroupId = useGroupsPageStore((state) => state.selectedGroupId);
   const selectGroup = useGroupsPageStore((state) => state.selectGroup);
 

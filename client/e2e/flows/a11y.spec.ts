@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -76,6 +76,7 @@ test('groups page — Members tab (owner) — axe reports no critical/serious vi
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await seedAuthenticatedSession(page, '/groups');
+  await pickSportPill(page, 'Pickleball');
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
   await page.getByRole('tab', { name: 'Members' }).click();
   await expect(page.getByRole('region', { name: 'Group administrator' })).toBeVisible();

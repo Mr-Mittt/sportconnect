@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession, seedSoftDeletedSportProfileOnNextLoad } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedSoftDeletedSportProfileOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -114,6 +114,7 @@ for (const width of breakpoints) {
     await seedAuthenticatedSession(page, '/groups');
 
     // "Weekend Tennis Ladder" is a Pickleball group (mockOwnedGroup, sportId 3).
+    await pickSportPill(page, 'Pickleball');
     await page
       .getByRole('group', { name: 'Group filter' })
       .getByRole('button', { name: /Weekend Tennis Ladder/ })

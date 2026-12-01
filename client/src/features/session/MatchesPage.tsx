@@ -125,18 +125,12 @@ export function MatchesPage() {
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <SportSwitcher
           sports={Object.values(data.sportsByKey)}
-          active={data.activeSport ?? 'all'}
-          onChange={(key) => {
-            // 'all' can never actually be clicked (showAllPill={false} drops that pill), but
-            // SportSwitcher's onChange type still allows it — same guard /profile's own
-            // ProfilePage.tsx uses for its identical no-'all' SportSwitcher.
-            if (key !== 'all') data.setActiveSport(key);
-          }}
+          active={data.activeSport}
+          onChange={data.setActiveSport}
           maxSports={sportCatalog.data.length || undefined}
           isCheckingCatalog={addSportLauncher.isCheckingCatalog}
           onAddSport={addSportLauncher.launch}
           isDisabled={!sportProfilesQuery.isReady}
-          showAllPill={false}
           inactiveSports={inactiveSports}
           onInactiveSelect={inactiveSportPill.onInactiveSelect}
         />

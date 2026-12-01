@@ -21,7 +21,8 @@ export function systemEntryText(
   if (isFieldChangeCode(code)) return fieldChangeEntryText(code, params) ?? fallback;
   const path = `systemEntries.${code}`;
   const template: unknown =
-    i18next.getResource(i18next.language, 'enums', path) ?? i18next.getResource('en', 'enums', path);
+    i18next.getResource(i18next.language, 'enums', path) ??
+    i18next.getResource('en', 'enums', path);
   if (typeof template !== 'string') return fallback;
   const values = isGroupSessionCode(code) ? groupSessionParams(params) : (params ?? {});
   // Every `{{placeholder}}` of the sentence needs a param, otherwise i18next would print a hole.
@@ -41,12 +42,20 @@ function isGroupSessionCode(code: string): boolean {
  * mode as a word ("weekly") and the day as a phrase ("Monday", "the 12th"), which depend on the mode and on the language. A value this cannot
  * read is left as it came, so a template with a hole falls back to the stored English text.
  */
-function groupSessionParams(params: Record<string, string> | null | undefined): Record<string, string> {
+function groupSessionParams(
+  params: Record<string, string> | null | undefined,
+): Record<string, string> {
   const values = { ...(params ?? {}) };
   const mode = values.mode;
   if (mode !== 'WEEKLY' && mode !== 'MONTHLY') return values;
   const day = Number(values.day);
-  if (values.day !== undefined && values.day !== '' && Number.isInteger(day) && day >= 1 && day <= (mode === 'WEEKLY' ? 7 : 31)) {
+  if (
+    values.day !== undefined &&
+    values.day !== '' &&
+    Number.isInteger(day) &&
+    day >= 1 &&
+    day <= (mode === 'WEEKLY' ? 7 : 31)
+  ) {
     const label = mode === 'WEEKLY' ? weekdayName(day) : monthDayOrdinal(day);
     values.day = i18next.t(`enums:systemEntries.dayPhrase.${mode}`, { day: label });
   }

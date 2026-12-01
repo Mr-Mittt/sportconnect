@@ -200,6 +200,9 @@
     "SESSION_RECURRENCE_DAY_LIMIT": "Mỗi ngày chỉ có tối đa {{limit}} cấu hình.",
     "SESSION_RECURRENCE_DAY_INVALID": "Ngày này không phù hợp với chu kỳ đã chọn.",
     "SESSION_RECURRENCE_START_REQUIRED": "Hãy chọn giờ bắt đầu.",
-    "SESSION_RECURRENCE_NOT_FOUND": "Cấu hình này không còn tồn tại."
+    "SESSION_RECURRENCE_NOT_FOUND": "Cấu hình này không còn tồn tại.",
+    "SESSION_RANKING_COOLDOWN": "Bảng vừa được xếp hạng. Hãy thử lại sau {{retryAfterSeconds}} giây.",
+    "SESSION_RANKING_IN_PROGRESS": "Bảng đang được xếp hạng. Hãy thử lại sau giây lát.",
+    "SESSION_GROUP_STATISTICS_OFF": "Thống kê của nhóm đang tắt nên không xếp hạng được."
   }
 }

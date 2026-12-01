@@ -7,13 +7,15 @@ interface StatsPlayersProps {
   players: StatsPlayer[];
   /** A small line under the names ("Pair", "Partner"). */
   tag?: string;
+  /** The signed-in user's id: that player's name is followed by "(You)" (the members list, CLIENT-SESSION-42). */
+  meId?: string;
 }
 
 /**
  * CLIENT-SESSION-41: the "who" of a statistics row: one avatar and name, or a pair's two overlapping avatars and "A & B". A player the
  * display lookup does not know (`fullName` null) reads "Former player".
  */
-export function StatsPlayers({ players, tag }: StatsPlayersProps) {
+export function StatsPlayers({ players, tag, meId }: StatsPlayersProps) {
   const { t } = useTranslation('statistics');
   const names = players.map((player) => player.fullName ?? t('groups.formerPlayer'));
   return (
@@ -40,7 +42,17 @@ export function StatsPlayers({ players, tag }: StatsPlayersProps) {
           className="block truncate text-2sm font-medium text-text-primary"
           data-testid="stats-players-name"
         >
-          {names.join(' & ')}
+          {meId === undefined
+            ? names.join(' & ')
+            : players.map((player, index) => (
+                <span key={player.id}>
+                  {index > 0 && ' & '}
+                  {names[index]}
+                  {player.id.toLowerCase() === meId.toLowerCase() && (
+                    <span className="ml-1 font-normal text-text-accent">{t('board.you')}</span>
+                  )}
+                </span>
+              ))}
         </span>
         {tag !== undefined && <span className="block text-2xs text-text-muted">{tag}</span>}
       </span>

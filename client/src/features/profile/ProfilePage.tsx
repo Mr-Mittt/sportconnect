@@ -207,19 +207,18 @@ export function ProfilePage() {
         <div className="mb-4" ref={sportSwitcherRef}>
           <SportSwitcher
             sports={sportProfilesQuery.data}
-            active={activeSport ?? 'all'}
+            active={activeSport}
             onChange={(key) =>
               settingsGuard.guard(() => {
                 // SPORT-10: back to following the active sport for the Settings tab.
                 setSettingsSportOverride(undefined);
-                if (key !== 'all') setStoredActiveSport(key);
+                setStoredActiveSport(key);
               })
             }
             maxSports={sportCatalog.data.length || undefined}
             isCheckingCatalog={addSportLauncher.isCheckingCatalog}
             onAddSport={addSportLauncher.launch}
             isDisabled={!sportProfilesQuery.isReady}
-            showAllPill={false}
             inactiveSports={inactiveSports}
             onInactiveSelect={(key) =>
               // SPORT-10: a deactivated pill opens the Settings tab for that sport (toggle set to

@@ -1,5 +1,5 @@
 import { installFakeChatSocket } from '../mocks/fakeChatSocket.ts';
-import { seedAuthenticatedSession, seedEmptyGroupSessionsOnNextLoad } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedEmptyGroupSessionsOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -51,6 +51,8 @@ const FROZEN_TIME = new Date('2026-07-07T19:00:00');
 const breakpoints = [375, 768, 1280] as const;
 
 async function openGroup(page: import('@playwright/test').Page, groupName: string) {
+  // CLIENT-SESSION-42: no "All" pill; the Pickleball group is reached through its own sport pill.
+  if (groupName === 'Weekend Tennis Ladder') await pickSportPill(page, 'Pickleball');
   const groupSwitcher = page.getByRole('group', { name: 'Group filter' });
   await groupSwitcher.getByRole('button', { name: new RegExp(groupName) }).click();
 }

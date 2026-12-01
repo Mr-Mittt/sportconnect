@@ -16,8 +16,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const AllActive: Story = {
-  args: { sports: threeSports, active: 'all', onChange: () => {}, onAddSport: () => {} },
+export const FootballActive: Story = {
+  args: { sports: threeSports, active: 'football', onChange: () => {}, onAddSport: () => {} },
 };
 
 export const BasketballActive: Story = {
@@ -26,26 +26,25 @@ export const BasketballActive: Story = {
 
 /** At the 3-sport cap the Add pill stays visible (mockup parity) but is aria-disabled. */
 export const AtSportCap: Story = {
-  args: { sports: threeSports, active: 'all', onChange: () => {}, onAddSport: () => {} },
+  args: { sports: threeSports, active: 'football', onChange: () => {}, onAddSport: () => {} },
 };
 
 export const BelowCapTwoSports: Story = {
   args: {
     sports: threeSports.slice(0, 2),
-    active: 'all',
+    active: 'football',
     onChange: () => {},
     onAddSport: () => {},
   },
 };
 
-/** PROFILE-4: `/profile` has no `'all'` state — the pill is hidden entirely. */
+/** CLIENT-SESSION-42: there is no "All" pill on any page. */
 export const NoAllPill: Story = {
   args: {
     sports: threeSports,
     active: 'football',
     onChange: () => {},
     onAddSport: () => {},
-    showAllPill: false,
   },
 };
 
@@ -57,7 +56,6 @@ export const WithDeactivatedSports: Story = {
     active: 'football',
     onChange: () => {},
     onAddSport: () => {},
-    showAllPill: false,
     inactiveSports: [
       { key: 'tennis', label: 'Tennis', iconUrl: '/images/sports/tennis.png', colorRamp: 'purple' },
     ],

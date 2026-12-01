@@ -37,8 +37,7 @@
     "title": "Ranking games by place",
     "games_one": "{{count}} game",
     "games_other": "{{count}} games",
-    "board": "View board",
-    "boardSoon": "Boards are coming soon."
+    "board": "View board"
   },
   "history": {
     "title": "My games",
@@ -87,6 +86,58 @@
     },
     "memberNoGame": "This member has no counted game yet.",
     "error": "Could not load the group's statistics.",
-    "memberError": "Could not load this member's statistics."
+    "memberError": "Could not load this member's statistics.",
+    "searchPlaceholder": "Member name",
+    "searchAria": "Search members by name",
+    "noMatches": "No member matches this name."
+  },
+  "board": {
+    "kindAria": "Board kind",
+    "single": "Single",
+    "pairs": "Pairs",
+    "rank": "Rank",
+    "player": "Player",
+    "pair": "Pair",
+    "you": "(You)",
+    "score": "Score",
+    "up_one": "{{count}} place up since the last build",
+    "up_other": "{{count}} places up since the last build",
+    "down_one": "{{count}} place down since the last build",
+    "down_other": "{{count}} places down since the last build",
+    "same": "Unchanged since the last build",
+    "ranked": "Ranked {{date}}",
+    "builtNightly": "built every night",
+    "notRanked": "Not ranked yet",
+    "buildNow": "Build now",
+    "building": "Building the board",
+    "availableIn": "Available again in {{time}}",
+    "minutes": "{{count}} min",
+    "seconds": "{{count}} s",
+    "emptyTitle": "No board yet.",
+    "emptyHint": "It appears after the first ranking game is counted and the nightly build has run.",
+    "note": "Equal entries share a rank. Ranks are rebuilt every night, and when an owner or admin builds the board now.",
+    "groupOff": "Statistics are off for this group. The board below is the last one built and is not updated.",
+    "wider": "Wider boards: my region and my country",
+    "error": "Could not load the leaderboard.",
+    "buildError": "Could not build the board.",
+    "pinned": "Your place",
+    "medal": {
+      "gold": "Gold medal",
+      "silver": "Silver medal",
+      "bronze": "Bronze medal"
+    }
+  },
+  "wide": {
+    "title": "Leaderboards",
+    "scopeAria": "Board scope",
+    "myRegion": "My region",
+    "myCountry": "My country",
+    "thisPlace": "This place",
+    "emptyTitle": "No board for this place yet.",
+    "noRegion": "Add your region in your profile to see your region's board. Here is your country's.",
+    "noPlace": "Add your country in your profile to see the boards of your place.",
+    "note": "These boards are built every night.",
+    "openAria": "View the board of {{place}}",
+    "close": "Close"
   }
 }

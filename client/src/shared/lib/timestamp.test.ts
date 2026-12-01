@@ -22,7 +22,9 @@ describe('formatTimestamp (CLIENT-GL-51)', () => {
   });
 
   it('keeps the year for an earlier year, even when it is only days ago', () => {
-    expect(formatTimestamp(new Date(2025, 11, 31).toISOString(), new Date(2026, 0, 10))).toBe('Dec 31, 2025');
+    expect(formatTimestamp(new Date(2025, 11, 31).toISOString(), new Date(2026, 0, 10))).toBe(
+      'Dec 31, 2025',
+    );
     expect(formatTimestamp(new Date(2025, 2, 5).toISOString(), NOW)).toBe('Mar 5, 2025');
   });
 
@@ -33,6 +35,8 @@ describe('formatTimestamp (CLIENT-GL-51)', () => {
   });
 
   it('formats a full date and time for the hover', () => {
-    expect(formatFullDateTime(new Date(2026, 10, 9, 21, 30).toISOString())).toMatch(/Nov 9, 2026.*9:30/);
+    expect(formatFullDateTime(new Date(2026, 10, 9, 21, 30).toISOString())).toMatch(
+      /Nov 9, 2026.*9:30/,
+    );
   });
 });

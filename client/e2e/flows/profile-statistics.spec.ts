@@ -30,13 +30,13 @@ test('Profile statistics — totals, partners, places, games, load more, a sport
     await expect(tab.getByTestId('stats-lag-hint')).toBeVisible();
   });
 
-  await test.step('2. the places: the names come from the reference data; the board links are disabled', async () => {
+  await test.step('2. the places: the names come from the reference data; each has a View board button (CLIENT-SESSION-42)', async () => {
     const places = tab.getByRole('region', { name: 'Ranking games by place' });
     await expect(places.getByTestId('place-name').first()).toHaveText('Vietnam, Hanoi');
     await expect(places.getByTestId('place-name').nth(1)).toHaveText('Vietnam');
-    const links = places.getByRole('button', { name: 'View board' });
+    const links = places.getByRole('button', { name: /View the board of/ });
     await expect(links).toHaveCount(2);
-    await expect(links.first()).toBeDisabled();
+    await expect(links.first()).toBeEnabled();
   });
 
   await test.step('3. the partners: 20 of 25, then Load more brings the other 5 and the button goes away', async () => {

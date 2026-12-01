@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
+import { useHomeFeedStore } from '@/app/homeFeedStore';
 import { useAuthStore } from '@/app/authStore';
 import type { PageResponse, Post } from '@/features/feed/types';
 import type { Location } from '@/shared/types/location';
@@ -287,7 +288,9 @@ function staticGetResponse(url: string): { data: unknown } | undefined {
     return { data: { success: true, message: '', data: trendingHashtagsPage(), timestamp: '' } };
   }
   if (url === '/posts/broadcast') {
-    return { data: { success: true, message: '', data: feedPage([fixtureBroadcastPost()]), timestamp: '' } };
+    return {
+      data: { success: true, message: '', data: feedPage([fixtureBroadcastPost()]), timestamp: '' },
+    };
   }
   if (url === '/groups/user/user-1') {
     return { data: { success: true, message: '', data: feedPage([fixtureGroup]), timestamp: '' } };
@@ -317,6 +320,8 @@ function mockFeedGet(posts: Post[]) {
 describe('HomeFeedPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // The page's sport pill is persisted: every test starts unresolved (the first held sport), as a first visit.
+    useHomeFeedStore.setState({ activeSport: null });
     useAuthStore.getState().setSession(testUser, 'access-token');
     mockFeedGet(feedPosts);
   });
@@ -334,8 +339,9 @@ describe('HomeFeedPage', () => {
   it('renders switcher, feed, and all three rail cards from the hook', async () => {
     render(<HomeFeedPage />, { wrapper });
     expect(screen.getByRole('group', { name: 'Sport filter' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
-    expect(getMatchCtas()).toHaveLength(3);
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
+    // CLIENT-SESSION-42: no All pill, the page opens on the first held sport (football): its one match.
+    expect(getMatchCtas()).toHaveLength(1);
     expect(trendingCard().getByText('#fridayrun')).toBeInTheDocument();
     expect(broadcastsCard().getByText('Riverside Ballers')).toBeInTheDocument();
   });
@@ -343,19 +349,35 @@ describe('HomeFeedPage', () => {
   it('sport selection filters feed and matches together; trending/broadcasts unaffected', async () => {
     const user = userEvent.setup();
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
     await user.click(screen.getByRole('button', { name: 'Basketball' }));
     expect(screen.getAllByRole('article')).toHaveLength(1);
     expect(getMatchCtas()).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /Sunday pickup run — View details/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Sunday pickup run — View details/ }),
+    ).toBeInTheDocument();
     // Global cards unchanged (epic open question #1 resolution)
     expect(trendingCard().getByText('#fridayrun')).toBeInTheDocument();
     expect(broadcastsCard().getByText('Riverside Ballers')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'All' }));
-    expect(screen.getAllByRole('article')).toHaveLength(4);
-    expect(getMatchCtas()).toHaveLength(3);
+    // CLIENT-SESSION-42: there is no All pill; the page opens on the first held sport (football) and Football brings it back.
+    await user.click(screen.getByRole('button', { name: 'Football' }));
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+
+  it('a post with no sport stays visible under every sport pill (CLIENT-SESSION-42, FEED-13)', async () => {
+    const user = userEvent.setup();
+    mockFeedGet([
+      ...feedPosts,
+      post({ id: 77, userFullName: 'Casey Personal', sportId: null, content: 'No sport here' }),
+    ]);
+    render(<HomeFeedPage />, { wrapper });
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(3));
+    expect(screen.getByText('No sport here')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Basketball' }));
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.getByText('No sport here')).toBeInTheDocument();
   });
 
   it('like toggle increments through the hook and reverts on second click', async () => {
@@ -370,7 +392,9 @@ describe('HomeFeedPage', () => {
       const staticResponse = staticGetResponse(url);
       if (staticResponse) return staticResponse;
       if (url === '/posts/feed') {
-        return { data: { success: true, message: '', data: feedPage(currentPosts), timestamp: '' } };
+        return {
+          data: { success: true, message: '', data: feedPage(currentPosts), timestamp: '' },
+        };
       }
       throw new Error(`unexpected GET ${url}`);
     });
@@ -389,7 +413,7 @@ describe('HomeFeedPage', () => {
       return { data: { success: true, message: '', data: null, timestamp: '' } };
     });
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
     const likeButton = screen.getAllByRole('button', { name: 'Like' })[0];
     expect(likeButton).toHaveTextContent('14'); // Marcus Lee's post, first in feed order
@@ -415,7 +439,9 @@ describe('HomeFeedPage', () => {
       const staticResponse = staticGetResponse(url);
       if (staticResponse) return staticResponse;
       if (url === '/posts/feed') {
-        return { data: { success: true, message: '', data: feedPage(currentPosts), timestamp: '' } };
+        return {
+          data: { success: true, message: '', data: feedPage(currentPosts), timestamp: '' },
+        };
       }
       throw new Error(`unexpected GET ${url}`);
     });
@@ -433,13 +459,13 @@ describe('HomeFeedPage', () => {
     });
 
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
     const composer = screen.getByRole('textbox', { name: 'Create a post' });
     await user.type(composer, 'Fresh off the pitch!');
     await user.click(screen.getByRole('button', { name: 'Post' }));
 
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(5));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(3));
     expect(screen.getAllByRole('article')[0]).toHaveTextContent('Fresh off the pitch!');
     expect(composer).toHaveTextContent('');
   });
@@ -459,7 +485,7 @@ describe('HomeFeedPage', () => {
     });
 
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
     await user.type(screen.getByRole('textbox', { name: 'Create a post' }), 'half written');
 
     await user.click(screen.getAllByRole('button', { name: /view comments/i })[0]);
@@ -473,7 +499,9 @@ describe('HomeFeedPage', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByText('Leave without posting?')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Create a post' })).toHaveTextContent('half written');
+    expect(screen.getByRole('textbox', { name: 'Create a post' })).toHaveTextContent(
+      'half written',
+    );
   });
 
   // SPORT-5 **reverses** HF-2's aria-disabled-at-the-cap behaviour asserted here before.
@@ -481,7 +509,7 @@ describe('HomeFeedPage', () => {
   it('"Add sport" with every catalogue sport held opens the explanatory dialog (SPORT-5)', async () => {
     const user = userEvent.setup();
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
     const addSport = screen.getByRole('button', { name: 'Add sport' });
     expect(addSport).not.toHaveAttribute('aria-disabled', 'true');
@@ -515,7 +543,7 @@ describe('HomeFeedPage', () => {
     });
 
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
     await user.click(trendingCard().getByRole('button', { name: /^#fridayrun/ }));
 
@@ -557,7 +585,7 @@ describe('HomeFeedPage', () => {
     });
 
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
     await user.click(trendingCard().getByRole('button', { name: /^#fridayrun/ }));
     const hashtagDialog = await screen.findByRole('dialog');
@@ -586,7 +614,12 @@ describe('HomeFeedPage', () => {
     // The shared post (id 500) is deliberately NOT in feedPosts — proves the
     // dialog works from a cold load with no prior feed fetch at all, not
     // just for a post the feed happened to already have.
-    const sharedPost = post({ id: 500, userFullName: 'Someone Else', sportId: 5, content: 'Shared post content' });
+    const sharedPost = post({
+      id: 500,
+      userFullName: 'Someone Else',
+      sportId: 5,
+      content: 'Shared post content',
+    });
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       const staticResponse = staticGetResponse(url);
       if (staticResponse) return staticResponse;
@@ -622,7 +655,12 @@ describe('HomeFeedPage', () => {
   });
 
   it('FEED-12: closing a dialog opened via direct URL returns to a sane page state, not a bare backdrop', async () => {
-    const sharedPost = post({ id: 500, userFullName: 'Someone Else', sportId: 5, content: 'Shared post content' });
+    const sharedPost = post({
+      id: 500,
+      userFullName: 'Someone Else',
+      sportId: 5,
+      content: 'Shared post content',
+    });
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       const staticResponse = staticGetResponse(url);
       if (staticResponse) return staticResponse;
@@ -677,7 +715,7 @@ describe('HomeFeedPage', () => {
     const user = userEvent.setup();
 
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
     expect(screen.queryAllByRole('button', { name: /view details/i })).toHaveLength(0);
     expect(screen.getByText('No upcoming sessions.')).toBeInTheDocument();
 
@@ -689,9 +727,11 @@ describe('HomeFeedPage', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Join a match' }));
-    expect(await screen.findByRole('dialog', { name: 'Discover today session' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('dialog', { name: 'Discover today session' }),
+    ).toBeInTheDocument();
   });
-// CLIENT-MODAL-1: the ticket's confirmed instance, driven through the real UI rather than
+  // CLIENT-MODAL-1: the ticket's confirmed instance, driven through the real UI rather than
   // the hook, because the whole point is that the modal's own `key` remount looked like it
   // already handled this. It clears the child's fields; `isError` is a prop off the page's
   // mutation and survived the remount untouched.
@@ -729,10 +769,12 @@ describe('HomeFeedPage', () => {
       throw new Error(`unexpected GET ${url}`);
     });
     // The real duplicate-sport 400 this bug was found with.
-    vi.spyOn(apiClient, 'post').mockRejectedValue(new Error('Already has a profile for this sport'));
+    vi.spyOn(apiClient, 'post').mockRejectedValue(
+      new Error('Already has a profile for this sport'),
+    );
 
     render(<HomeFeedPage />, { wrapper });
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
     await user.click(screen.getByRole('button', { name: 'Add sport' }));
     const dialog = await screen.findByRole('dialog');
@@ -753,5 +795,4 @@ describe('HomeFeedPage', () => {
     const reopened = await screen.findByRole('dialog');
     expect(within(reopened).queryByRole('alert')).not.toBeInTheDocument();
   });
-
 });

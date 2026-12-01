@@ -78,7 +78,6 @@
   },
   "sportSwitcher": {
     "groupAriaLabel": "Sport filter",
-    "all": "All",
     "reactivate": "Reactivate {{sport}}",
     "atCap": "You have added every sport available",
     "checking": "Checking…",

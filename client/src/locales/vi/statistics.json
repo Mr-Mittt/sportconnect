@@ -37,8 +37,7 @@
     "title": "Trận xếp hạng theo khu vực",
     "games_one": "{{count}} trận",
     "games_other": "{{count}} trận",
-    "board": "Xem bảng xếp hạng",
-    "boardSoon": "Bảng xếp hạng sắp ra mắt."
+    "board": "Xem bảng xếp hạng"
   },
   "history": {
     "title": "Các trận của tôi",
@@ -87,6 +86,58 @@
     },
     "memberNoGame": "Thành viên này chưa có trận nào được tính.",
     "error": "Không thể tải thống kê của nhóm.",
-    "memberError": "Không thể tải thống kê của thành viên này."
+    "memberError": "Không thể tải thống kê của thành viên này.",
+    "searchPlaceholder": "Tên thành viên",
+    "searchAria": "Tìm thành viên theo tên",
+    "noMatches": "Không có thành viên nào khớp với tên này."
+  },
+  "board": {
+    "kindAria": "Loại bảng",
+    "single": "Đơn",
+    "pairs": "Cặp đôi",
+    "rank": "Hạng",
+    "player": "Người chơi",
+    "pair": "Cặp",
+    "you": "(Bạn)",
+    "score": "Điểm xếp hạng",
+    "up_one": "Tăng {{count}} hạng so với lần xếp hạng trước",
+    "up_other": "Tăng {{count}} hạng so với lần xếp hạng trước",
+    "down_one": "Giảm {{count}} hạng so với lần xếp hạng trước",
+    "down_other": "Giảm {{count}} hạng so với lần xếp hạng trước",
+    "same": "Không đổi so với lần xếp hạng trước",
+    "ranked": "Xếp hạng {{date}}",
+    "builtNightly": "cập nhật mỗi đêm",
+    "notRanked": "Chưa có xếp hạng",
+    "buildNow": "Xếp hạng ngay",
+    "building": "Đang xếp hạng",
+    "availableIn": "Dùng lại được sau {{time}}",
+    "minutes": "{{count}} phút",
+    "seconds": "{{count}} giây",
+    "emptyTitle": "Chưa có bảng xếp hạng.",
+    "emptyHint": "Bảng sẽ xuất hiện sau khi trận xếp hạng đầu tiên được tính và lần xếp hạng ban đêm chạy xong.",
+    "note": "Các mục bằng điểm có chung một hạng. Hạng được tính lại mỗi đêm, và khi chủ nhóm hoặc quản trị viên xếp hạng ngay.",
+    "groupOff": "Thống kê của nhóm này đang tắt. Bảng bên dưới là bảng xếp hạng gần nhất và sẽ không được cập nhật.",
+    "wider": "Bảng rộng hơn: khu vực và quốc gia của tôi",
+    "error": "Không tải được bảng xếp hạng.",
+    "buildError": "Không xếp hạng được.",
+    "pinned": "Vị trí của bạn",
+    "medal": {
+      "gold": "Huy chương vàng",
+      "silver": "Huy chương bạc",
+      "bronze": "Huy chương đồng"
+    }
+  },
+  "wide": {
+    "title": "Bảng xếp hạng",
+    "scopeAria": "Phạm vi bảng",
+    "myRegion": "Khu vực của tôi",
+    "myCountry": "Quốc gia của tôi",
+    "thisPlace": "Nơi này",
+    "emptyTitle": "Chưa có bảng xếp hạng cho nơi này.",
+    "noRegion": "Hãy thêm khu vực trong hồ sơ để xem bảng của khu vực. Đây là bảng của quốc gia bạn.",
+    "noPlace": "Hãy thêm quốc gia trong hồ sơ để xem bảng xếp hạng của nơi bạn ở.",
+    "note": "Các bảng này được cập nhật mỗi đêm.",
+    "openAria": "Xem bảng xếp hạng của {{place}}",
+    "close": "Đóng"
   }
 }

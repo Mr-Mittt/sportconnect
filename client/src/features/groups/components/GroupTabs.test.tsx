@@ -132,7 +132,7 @@ describe('GroupTabs', () => {
   it('is a 150px vertical rail from 640px and a wrapping row below it (the classes switch at the sm breakpoint)', () => {
     render(<GroupTabs activeTab="posts" onChange={() => {}} />);
     const list = screen.getByRole('tablist');
-    expect(list).toHaveClass('flex-row', 'flex-wrap', 'sm:w-37.5', 'sm:flex-col');
+    expect(list).toHaveClass('flex-row', 'flex-wrap', 'sm:w-[clamp(7.5rem,24%,9.375rem)]', 'sm:flex-col');
     expect(list).not.toHaveClass('flex-col');
   });
 

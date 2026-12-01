@@ -62,16 +62,19 @@ describe('post error codes', () => {
     expect(POST_CODES).toHaveLength(22);
   });
 
-  it.each(POST_CODES)('%s has en and vi copy and never falls back to the server prose', async (code, status) => {
-    const en = getErrorMessage(coded(status, code));
-    expect(en).not.toBe('English server prose');
-    expect(en).not.toMatch(/^errors:|^codes\./);
-    expect(getCodedErrorMessage(coded(status, code))).toBe(en);
-    await i18next.changeLanguage('vi');
-    const vi = getErrorMessage(coded(status, code));
-    expect(vi).not.toBe(en);
-    expect(vi).not.toBe('English server prose');
-  });
+  it.each(POST_CODES)(
+    '%s has en and vi copy and never falls back to the server prose',
+    async (code, status) => {
+      const en = getErrorMessage(coded(status, code));
+      expect(en).not.toBe('English server prose');
+      expect(en).not.toMatch(/^errors:|^codes\./);
+      expect(getCodedErrorMessage(coded(status, code))).toBe(en);
+      await i18next.changeLanguage('vi');
+      const vi = getErrorMessage(coded(status, code));
+      expect(vi).not.toBe(en);
+      expect(vi).not.toBe('English server prose');
+    },
+  );
 
   it('an unknown POST_ code falls back to category copy, and getCodedErrorMessage stays undefined', () => {
     expect(getCodedErrorMessage(coded(404, 'POST_NOT_A_REAL_CODE'))).toBeUndefined();

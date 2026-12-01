@@ -75,7 +75,8 @@ export function getApiError(error: unknown): ApiError {
   } else if (typeof body === 'object' && body !== null) {
     const envelope = body as Record<string, unknown>;
     if (typeof envelope.message === 'string' && envelope.message) result.message = envelope.message;
-    if (typeof envelope.errorCode === 'string' && envelope.errorCode) result.code = envelope.errorCode;
+    if (typeof envelope.errorCode === 'string' && envelope.errorCode)
+      result.code = envelope.errorCode;
     if (typeof envelope.errorParams === 'object' && envelope.errorParams !== null) {
       result.params = envelope.errorParams as Record<string, unknown>;
     }

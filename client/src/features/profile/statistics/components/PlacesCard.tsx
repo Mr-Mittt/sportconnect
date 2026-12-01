@@ -1,21 +1,20 @@
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocaleStore } from '@/app/localeStore';
-import { useCountries } from '@/shared/hooks/useCountries';
-import { useRegions } from '@/shared/hooks/useRegions';
+import { usePlaceName } from '@/shared/hooks/usePlaceName';
 import type { StatsScope } from '@/shared/types/statistics';
 
 interface PlacesCardProps {
   scopes: StatsScope[];
+  /** "View board" on a row: opens that place's leaderboard (CLIENT-SESSION-42). */
+  onOpenBoard: (scope: StatsScope) => void;
 }
 
 /**
  * CLIENT-SESSION-41: "Ranking games by place": the regions and countries where the player's ranking games were played, most games
  * first (the server's order). The answer carries ids only; the names come from `/api/reference` in the app's language (the country
  * through `Intl.DisplayNames` on its ISO code, the region as its English name or, in Vietnamese, its native name). Each row has a
- * "View board" link that is **disabled** until the boards exist (CLIENT-SESSION-42).
+ * "View board" button that opens the place's leaderboard (CLIENT-SESSION-42).
  */
-export function PlacesCard({ scopes }: PlacesCardProps) {
+export function PlacesCard({ scopes, onOpenBoard }: PlacesCardProps) {
   const { t } = useTranslation('statistics');
   if (scopes.length === 0) return null;
   return (
@@ -29,6 +28,7 @@ export function PlacesCard({ scopes }: PlacesCardProps) {
           <PlaceRow
             key={`${scope.scope}-${scope.countryId}-${scope.regionId ?? 'x'}`}
             scope={scope}
+            onOpenBoard={onOpenBoard}
           />
         ))}
       </ul>
@@ -36,25 +36,15 @@ export function PlacesCard({ scopes }: PlacesCardProps) {
   );
 }
 
-function PlaceRow({ scope }: { scope: StatsScope }) {
+function PlaceRow({
+  scope,
+  onOpenBoard,
+}: {
+  scope: StatsScope;
+  onOpenBoard: (scope: StatsScope) => void;
+}) {
   const { t } = useTranslation('statistics');
-  const locale = useLocaleStore((state) => state.locale);
-  const countries = useCountries();
-  const regions = useRegions(scope.regionId !== null ? scope.countryId : null);
-  const label = useMemo(() => {
-    const country = countries.data.find((candidate) => candidate.id === scope.countryId);
-    const countryName = country
-      ? (new Intl.DisplayNames([locale], { type: 'region' }).of(country.iso2) ?? country.name)
-      : undefined;
-    const region =
-      scope.regionId === null
-        ? undefined
-        : regions.data.find((candidate) => candidate.id === scope.regionId);
-    const regionName = region ? (locale === 'vi' ? region.nativeName : region.name) : undefined;
-    return [countryName, regionName]
-      .filter((part): part is string => part !== undefined)
-      .join(', ');
-  }, [countries.data, regions.data, scope.countryId, scope.regionId, locale]);
+  const label = usePlaceName(scope.countryId, scope.regionId);
   const games = scope.values.games ?? null;
   return (
     <li className="border-hairline-t flex items-center justify-between gap-3 border-border py-2 text-2sm first:border-t-0">
@@ -67,9 +57,9 @@ function PlaceRow({ scope }: { scope: StatsScope }) {
         )}
         <button
           type="button"
-          disabled
-          title={t('places.boardSoon')}
-          className="cursor-not-allowed text-2xs text-text-muted"
+          onClick={() => onOpenBoard(scope)}
+          aria-label={t('wide.openAria', { place: label })}
+          className="cursor-pointer text-2xs text-text-accent underline focus-visible:ring-2 focus-visible:ring-border-accent focus-visible:outline-none"
         >
           {t('places.board')}
         </button>

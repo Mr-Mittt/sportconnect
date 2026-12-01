@@ -24,8 +24,9 @@ describe('formatNameList', () => {
   it('joins names in the active locale (vi)', async () => {
     await i18n.changeLanguage('vi');
     expect(formatNameList(['Sam Ito', 'Priya Shah'])).toBe('Sam Ito và Priya Shah');
-    expect(formatNameList(['Sam Ito', 'Priya Shah', 'Morgan Diaz'])).toBe('Sam Ito, Priya Shah và Morgan Diaz');
+    expect(formatNameList(['Sam Ito', 'Priya Shah', 'Morgan Diaz'])).toBe(
+      'Sam Ito, Priya Shah và Morgan Diaz',
+    );
     await i18n.changeLanguage('en');
   });
-
 });

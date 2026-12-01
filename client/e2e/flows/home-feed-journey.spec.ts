@@ -85,10 +85,11 @@ test('Home Feed journey', async ({ page }) => {
     await expect(page.getByText('SportHub', { exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Sport filter' })).toBeVisible();
-    await expect(page.getByRole('article')).toHaveCount(3);
+    // CLIENT-SESSION-42: no "All" pill, the page opens on the first sport (Badminton): its 2 of the 3 posts.
+    await expect(page.getByRole('article')).toHaveCount(2);
     // CLIENT-SESSION-12: 5 upcoming sessions now exist, capped to maxVisible=4 — see this file's
     // own top comment.
-    await expect(matchCtas).toHaveCount(4);
+    await expect(matchCtas).toHaveCount(3);
     await expect(trending.getByRole('button')).toHaveCount(1);
     await expect(broadcasts.getByRole('button')).toHaveCount(1);
   });
@@ -103,10 +104,10 @@ test('Home Feed journey', async ({ page }) => {
     await expect(broadcasts.getByRole('button')).toHaveCount(1);
   });
 
-  await test.step('3. "All" — filters clear', async () => {
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await expect(page.getByRole('article')).toHaveCount(3);
-    await expect(matchCtas).toHaveCount(4); // CLIENT-SESSION-12 — see step 1's comment.
+  await test.step('3. Badminton pill — back to the first sport', async () => {
+    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(2);
+    await expect(matchCtas).toHaveCount(3); // CLIENT-SESSION-12 — see step 1's comment.
   });
 
   await test.step('4. like toggle — fills and increments, reverts on second click', async () => {
@@ -138,7 +139,7 @@ test('Home Feed journey', async ({ page }) => {
 
     // No navigation — the modal doesn't change the URL.
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('article')).toHaveCount(3);
+    await expect(page.getByRole('article')).toHaveCount(2);
 
     // Same destination, reached from the trending card's row instead.
     const trendingTag = trending.getByRole('button', { name: /^#fridayrun/ });
@@ -179,15 +180,18 @@ test('Home Feed journey', async ({ page }) => {
   });
 
   await test.step('8. delete — the "..." menu only appears on the caller\'s own posts, and removes them', async () => {
+    // Priya Shah's post (Pickleball, not the caller's own) has no menu (CLIENT-SESSION-42: reached through its sport pill).
+    await page.getByRole('button', { name: 'Pickleball', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(1);
+    await expect(page.getByRole('article').first().getByRole('button', { name: 'Post options' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
     const firstArticle = page.getByRole('article').first();
-    // Jordan Lee's own post (first in feed order) has the menu; Priya Shah's does not.
+    // Jordan Lee's own post (first in feed order) has the menu.
     await expect(firstArticle.getByRole('button', { name: 'Post options' })).toBeVisible();
-    const lastArticle = page.getByRole('article').last();
-    await expect(lastArticle.getByRole('button', { name: 'Post options' })).toHaveCount(0);
 
     await firstArticle.getByRole('button', { name: 'Post options' }).click();
     await page.getByRole('menuitem', { name: 'Delete post' }).click();
-    await expect(page.getByRole('article')).toHaveCount(2);
+    await expect(page.getByRole('article')).toHaveCount(1);
   });
 });
 

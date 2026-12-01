@@ -18,7 +18,9 @@ describe('formatCountdownSpan (CLIENT-GL-51)', () => {
   });
 
   it('shows days and hh:mm:ss when a day or more is left', () => {
-    expect(formatCountdownSpan(after(2 * DAY + 3 * HOUR + 4 * MINUTE + 5 * SECOND), NOW)).toBe('2 days, 03:04:05');
+    expect(formatCountdownSpan(after(2 * DAY + 3 * HOUR + 4 * MINUTE + 5 * SECOND), NOW)).toBe(
+      '2 days, 03:04:05',
+    );
   });
 
   it('uses the singular for exactly one day', () => {
@@ -59,22 +61,34 @@ describe('the leave cutoff (SESSION-65)', () => {
     expect(canLeaveBeforeStart(after(-HOUR), NOW)).toBe(false);
   });
 
-  const caller = (status: SessionParticipant['status']) => ({ status } as SessionParticipant);
+  const caller = (status: SessionParticipant['status']) => ({ status }) as SessionParticipant;
   const joined = { status: 'SCHEDULED' as const, callerParticipation: caller('JOINED') };
 
   it('hides the Leave action for a joined participant past the cutoff, in any status', () => {
-    expect(getParticipationAction({ ...joined, scheduledStart: after(10 * MINUTE) }, NOW)).toBeNull();
-    expect(getParticipationAction({ ...joined, status: 'ONGOING', scheduledStart: after(-HOUR) }, NOW)).toBeNull();
-    expect(getParticipationAction({ ...joined, scheduledStart: after(HOUR) }, NOW)?.kind).toBe('LEAVE');
+    expect(
+      getParticipationAction({ ...joined, scheduledStart: after(10 * MINUTE) }, NOW),
+    ).toBeNull();
+    expect(
+      getParticipationAction({ ...joined, status: 'ONGOING', scheduledStart: after(-HOUR) }, NOW),
+    ).toBeNull();
+    expect(getParticipationAction({ ...joined, scheduledStart: after(HOUR) }, NOW)?.kind).toBe(
+      'LEAVE',
+    );
   });
 
   it('leaves cancelling a request and declining an invitation available past the cutoff', () => {
     const late = after(5 * MINUTE);
     expect(
-      getParticipationAction({ status: 'SCHEDULED', callerParticipation: caller('REQUESTED'), scheduledStart: late }, NOW)?.kind,
+      getParticipationAction(
+        { status: 'SCHEDULED', callerParticipation: caller('REQUESTED'), scheduledStart: late },
+        NOW,
+      )?.kind,
     ).toBe('CANCEL');
     expect(
-      getParticipationAction({ status: 'SCHEDULED', callerParticipation: caller('INVITED'), scheduledStart: late }, NOW)?.kind,
+      getParticipationAction(
+        { status: 'SCHEDULED', callerParticipation: caller('INVITED'), scheduledStart: late },
+        NOW,
+      )?.kind,
     ).toBe('ACCEPT');
   });
 

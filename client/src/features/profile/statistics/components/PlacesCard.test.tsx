@@ -1,16 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
 import { PlacesCard } from './PlacesCard';
 
 const ok = (data: unknown) => ({ data: { success: true, message: '', timestamp: '', data } });
 
-function renderCard(scopes: React.ComponentProps<typeof PlacesCard>['scopes']) {
+function renderCard(
+  scopes: React.ComponentProps<typeof PlacesCard>['scopes'],
+  onOpenBoard: React.ComponentProps<typeof PlacesCard>['onOpenBoard'] = () => {},
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PlacesCard scopes={scopes} />
+      <PlacesCard scopes={scopes} onOpenBoard={onOpenBoard} />
     </QueryClientProvider>,
   );
 }
@@ -40,12 +44,20 @@ describe('PlacesCard', () => {
     expect(screen.getByText('1 game')).toBeInTheDocument();
   });
 
-  it('draws a disabled View board link on every row (the boards arrive in CLIENT-SESSION-42)', async () => {
+  it('draws a View board button on every row that opens that place (CLIENT-SESSION-42)', async () => {
     vi.spyOn(apiClient, 'get').mockResolvedValue(ok([]));
-    renderCard([{ scope: 'COUNTRY', countryId: 1, regionId: null, values: { games: 2 } }]);
-    const link = await screen.findByRole('button', { name: 'View board' });
-    expect(link).toBeDisabled();
-    expect(link).toHaveAttribute('title', 'Boards are coming soon.');
+    const onOpenBoard = vi.fn();
+    const scopes = [
+      { scope: 'REGION' as const, countryId: 1, regionId: 101, values: { games: 8 } },
+      { scope: 'COUNTRY' as const, countryId: 1, regionId: null, values: { games: 2 } },
+    ];
+    renderCard(scopes, onOpenBoard);
+    const buttons = await screen.findAllByRole('button', { name: /View the board of/ });
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toBeEnabled();
+    await userEvent.setup().click(buttons[1]);
+    expect(onOpenBoard).toHaveBeenCalledTimes(1);
+    expect(onOpenBoard).toHaveBeenCalledWith(scopes[1]);
   });
 
   it('draws nothing when the player has no ranking game anywhere', () => {
@@ -57,7 +69,7 @@ describe('PlacesCard', () => {
   it('leaves out the games count when the sport does not list the games column', async () => {
     vi.spyOn(apiClient, 'get').mockResolvedValue(ok([]));
     renderCard([{ scope: 'COUNTRY', countryId: 1, regionId: null, values: { wins: 2 } }]);
-    await screen.findByRole('button', { name: 'View board' });
+    await screen.findByRole('button', { name: /View the board of/ });
     expect(screen.queryByText(/^\d+ games?$/)).toBeNull();
   });
 });

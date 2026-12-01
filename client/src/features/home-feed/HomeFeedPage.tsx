@@ -30,6 +30,7 @@ import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
 import { useAddSportLauncher } from '@/shared/hooks/useAddSportLauncher';
 import { useResumableSports } from '@/shared/hooks/useResumableSports';
+import { useResolvedActiveSport } from '@/shared/hooks/useResolvedActiveSport';
 import { useInactiveSportPillSelect } from '@/shared/hooks/useInactiveSportPillSelect';
 import { ReactivateSportNudgeDialog } from '@/shared/components/ReactivateSportNudgeDialog';
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
@@ -82,8 +83,11 @@ const isInsideHomeFeed = (fromPath: string, toPath: string) => isHomeFeedPath(fr
 
 export function HomeFeedPage() {
   const { t } = useTranslation('homeFeed');
-  const activeSport = useHomeFeedStore((state) => state.activeSport);
+  const storedSport = useHomeFeedStore((state) => state.activeSport);
   const setActiveSport = useHomeFeedStore((state) => state.setActiveSport);
+  // CLIENT-SESSION-42: no "All" pill; the first held sport until the user picks one. `'all'` below only means "this caller has no sport profile".
+  const resolvedSport = useResolvedActiveSport(storedSport, setActiveSport);
+  const activeSport: SportKey | 'all' = resolvedSport ?? 'all';
   // Only used to hand off to the Groups page's own state below (`goToGroup`)
   // — Home Feed never reads the Groups page's selection/sport itself.
   const selectGroupOnGroupsPage = useGroupsPageStore((state) => state.selectGroup);
@@ -254,7 +258,7 @@ export function HomeFeedPage() {
         <div className="mb-4" ref={sportSwitcherRef}>
           <SportSwitcher
             sports={data.sportProfiles}
-            active={activeSport}
+            active={resolvedSport}
             onChange={setActiveSport}
             maxSports={sportCatalog.data.length || undefined}
             isCheckingCatalog={addSportLauncher.isCheckingCatalog}
@@ -287,6 +291,7 @@ export function HomeFeedPage() {
             <Feed
               posts={data.posts}
               activeSport={activeSport}
+              showSportless
               sportsByKey={sportsByKey}
               currentUserId={currentUserId}
               onToggleLike={toggleLike}

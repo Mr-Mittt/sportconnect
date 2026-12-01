@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { mockGroup, mockOwnedGroup, seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { mockGroup, mockOwnedGroup, pickSportPill, seedAuthenticatedSession } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -21,6 +21,7 @@ const MEMBER = 'Friday Night Football';
 
 async function openSettings(page: Page, groupName: string) {
   await seedAuthenticatedSession(page, '/groups');
+  if (groupName === OWNED) await pickSportPill(page, 'Pickleball'); // CLIENT-SESSION-42: no "All" pill
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: new RegExp(groupName) }).click();
   await page.getByRole('tab', { name: 'Settings' }).click();
 }

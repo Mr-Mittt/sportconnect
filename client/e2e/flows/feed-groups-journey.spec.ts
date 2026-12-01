@@ -3,8 +3,7 @@ import {
   seedPaginatedFeedOnNextLoad,
   seedSoftDeletedSportProfileOnNextLoad,
   seedZeroSportProfilesOnNextLoad,
-  simulateCreatePostFailOnce,
-} from '../mocks/fixtures.ts';
+  simulateCreatePostFailOnce, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -59,8 +58,9 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     if (await loadMoreButton.isVisible().catch(() => false)) {
       await loadMoreButton.click().catch(() => {});
     }
-    await expect(page.getByRole('article')).toHaveCount(21);
-    await expect(page.getByText('Pickup game this weekend', { exact: false })).toBeVisible();
+    // CLIENT-SESSION-42: the page opens on Badminton (no "All" pill): page 1 holds only the Pickleball post, filtered out for now.
+    await expect(page.getByRole('article')).toHaveCount(20);
+    await expect(page.getByText('Pickup game this weekend', { exact: false })).not.toBeVisible();
     await expect(page.getByRole('button', { name: /load more/i })).not.toBeVisible();
   });
 
@@ -110,7 +110,8 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByRole('article').first()).toContainText(
       'Great match, see everyone next week!',
     );
-    await expect(page.getByRole('article')).toHaveCount(22);
+    // CLIENT-SESSION-42: the Badminton view: the new post (no sport) and the 19 Badminton posts left on page 0; the rest sit on page 1.
+    await expect(page.getByRole('article')).toHaveCount(20);
   });
 
   await test.step('5. switch to a group\'s feed via the group switcher — content changes to that group\'s posts', async () => {
@@ -173,7 +174,7 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     // (still Badminton, from the click above and step 6's Badminton group
     // create) — "Weekend Tennis Ladder" (Pickleball) isn't reachable in that
     // filtered list until the sport pill is reset to "All".
-    await page.getByRole('group', { name: 'Sport filter' }).getByRole('button', { name: 'All', exact: true }).click();
+    await pickSportPill(page, 'Pickleball');
     await groupSwitcher.getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
     await expect(page.getByRole('button', { name: /Broadcast/ })).toBeVisible();
   });
@@ -193,11 +194,12 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByRole('heading', { name: 'Home Feed' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pickleball', exact: true }).click();
+    // The Pickleball post sits on page 1: the empty Pickleball view still offers Load more (or the scroll sentinel fires the same fetch).
     await expect(page.getByRole('article')).toHaveCount(1);
-    await expect(page.getByRole('article')).toContainText('Pickup game this weekend');
+    await expect(page.getByText('Pickup game this weekend', { exact: false })).toBeVisible();
 
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await expect(page.getByRole('article')).toHaveCount(22);
+    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(21);
   });
 });
 
@@ -213,10 +215,10 @@ test('zero sport profiles renders without error', async ({ page, mockSessionId }
   await seedAuthenticatedSession(page);
 
   await expect(page.getByRole('group', { name: 'Sport filter' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'All', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add sport' })).toBeVisible();
-  // No sport pills besides "All" and "Add sport" — zero profiles, not a crash.
-  await expect(page.getByRole('group', { name: 'Sport filter' }).getByRole('button')).toHaveCount(2);
+  // No "All" pill (CLIENT-SESSION-42) and no sport pills besides "Add sport" — zero profiles, not a crash.
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Sport filter' }).getByRole('button')).toHaveCount(1);
 });
 
 /*
@@ -295,9 +297,8 @@ test('a failed create-group does not reappear when the modal is reopened', async
   await page.getByRole('button', { name: 'Create Group' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create a group' });
   await dialog.locator('#create-group-name').fill('Sunday Runners');
-  // No group is selected here, so lockedSport is null and the Sport select IS rendered
-  // (the main journey above reaches this modal with a locked sport and no select at all).
-  await dialog.locator('#create-group-sport').selectOption({ index: 1 });
+  // CLIENT-SESSION-42: the page always has an active sport now (no "All" pill), so the modal's sport is locked to it and there is no Sport select.
+  await expect(dialog.locator('#create-group-sport')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Create group' }).click();
 
   await expect(dialog.getByRole('alert')).toBeVisible();
@@ -333,6 +334,7 @@ test('a failed delete-group does not reappear when the dialog is reopened', asyn
   });
 
   // Settings only exists once a group is selected — same entry group-settings.spec.ts uses.
+  await pickSportPill(page, 'Pickleball');
   await page
     .getByRole('group', { name: 'Group filter' })
     .getByRole('button', { name: /Weekend Tennis Ladder/ })
@@ -460,7 +462,7 @@ test('Home Feed — a deactivated sport pill prompts the reactivate nudge, "Late
   await expect(pickleball).toHaveAttribute('aria-pressed', 'true'); // selection went through
 
   // Switch away and back — no nudge this time (deferred for the session).
-  await filter.getByRole('button', { name: 'All', exact: true }).click();
+  await filter.getByRole('button', { name: 'Badminton', exact: true }).click();
   await pickleball.click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(pickleball).toHaveAttribute('aria-pressed', 'true');
@@ -475,6 +477,17 @@ test('Groups — opening a group linked to a deactivated sport prompts the react
   mockSessionId,
 }) => {
   await seedSoftDeletedSportProfileOnNextLoad(mockSessionId); // Pickleball soft-deleted
+  // CLIENT-SESSION-42: the Groups page's sport pill is Pickleball (a saved view). The muted Pickleball pill cannot be picked now, so the
+  // page is restored on it, as a reload does, instead of choosing it.
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'groups-page-storage',
+      JSON.stringify({
+        state: { activeSport: 'pickleball', selectedGroupId: null, selectedGroupSportId: null, activeGroupTab: 'posts' },
+        version: 1,
+      }),
+    );
+  });
   await seedAuthenticatedSession(page, '/groups');
 
   // Real, reproducible race (not flakiness) — found while investigating this test's own e2e

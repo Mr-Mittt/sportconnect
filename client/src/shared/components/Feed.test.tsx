@@ -92,6 +92,28 @@ describe('Feed', () => {
     expect(screen.queryAllByRole('article')).toHaveLength(0);
   });
 
+  // CLIENT-SESSION-42: with no All pill a sport is always selected; a sport whose posts are all on a later page shows nothing yet and must still be able to load it.
+  it('an empty filtered list still offers Load more (and fires it from the button) while more pages exist', async () => {
+    const onLoadMore = vi.fn();
+    render(<Feed {...baseProps} posts={posts} activeSport="tennis" hasMorePosts onLoadMore={onLoadMore} />);
+    expect(screen.queryAllByRole('article')).toHaveLength(0);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Load more' }));
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('an empty filtered list on the last page has no Load more', () => {
+    render(<Feed {...baseProps} posts={posts} activeSport="tennis" hasMorePosts={false} />);
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
+
+  it('a post with no sport shows under a sport pill only when showSportless is set', () => {
+    const withNone = [...posts, makePost(9, null, 'Casey')];
+    const { rerender } = render(<Feed {...baseProps} posts={withNone} activeSport="basketball" />);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    rerender(<Feed {...baseProps} posts={withNone} activeSport="basketball" showSportless />);
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+
   it('renders loading skeletons while isLoading (not the empty-state message)', () => {
     render(<Feed {...baseProps} posts={[]} activeSport="all" isLoading />);
     expect(screen.queryByText('No posts yet for this sport.')).not.toBeInTheDocument();

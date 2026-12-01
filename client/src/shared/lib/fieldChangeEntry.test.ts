@@ -7,7 +7,8 @@ import { systemEntryText } from './systemEntryText';
 const SIX_PM = new Date(2026, 10, 20, 18, 0).toISOString();
 const SEVEN_PM = new Date(2026, 10, 20, 19, 0).toISOString();
 
-const text = (code: string, params: Record<string, string>) => systemEntryText(code, params, 'stored content');
+const text = (code: string, params: Record<string, string>) =>
+  systemEntryText(code, params, 'stored content');
 
 async function inBoth(code: string, params: Record<string, string>, en: string, vi: string) {
   expect(text(code, params)).toBe(en);
@@ -36,17 +37,25 @@ describe('field change entries (CLIENT-SESSION-51)', () => {
       );
     });
 
-    it.each(fields)('%s reads "updated" with only the new text, never "from ... to"', async (code, en, vi) => {
-      await inBoth(
-        code,
-        { name: 'Alex', old: 'Cash only', new: 'Bring cash' },
-        `Alex updated the ${en} "Bring cash"`,
-        `Alex đã cập nhật ${vi} "Bring cash"`,
-      );
-    });
+    it.each(fields)(
+      '%s reads "updated" with only the new text, never "from ... to"',
+      async (code, en, vi) => {
+        await inBoth(
+          code,
+          { name: 'Alex', old: 'Cash only', new: 'Bring cash' },
+          `Alex updated the ${en} "Bring cash"`,
+          `Alex đã cập nhật ${vi} "Bring cash"`,
+        );
+      },
+    );
 
     it.each(fields)('%s reads "removed" without a value', async (code, en, vi) => {
-      await inBoth(code, { name: 'Alex', old: 'Bring cash', new: '' }, `Alex removed the ${en}`, `Alex đã xóa ${vi}`);
+      await inBoth(
+        code,
+        { name: 'Alex', old: 'Bring cash', new: '' },
+        `Alex removed the ${en}`,
+        `Alex đã xóa ${vi}`,
+      );
     });
   });
 
@@ -146,7 +155,9 @@ describe('field change entries (CLIENT-SESSION-51)', () => {
     });
 
     it('falls back to the stored text for a value it does not know', () => {
-      expect(text('SESSION_VISIBILITY_CHANGED', { name: 'Alex', old: 'public', new: 'secret' })).toBe('stored content');
+      expect(
+        text('SESSION_VISIBILITY_CHANGED', { name: 'Alex', old: 'public', new: 'secret' }),
+      ).toBe('stored content');
     });
   });
 
@@ -178,7 +189,9 @@ describe('field change entries (CLIENT-SESSION-51)', () => {
     });
 
     it('a fee that was not set yet is "added"', () => {
-      expect(text('SESSION_FEE_CHANGED', fee('', '', 'FIXED', '50000'))).toBe('Alex added the fee "50 000 ₫"');
+      expect(text('SESSION_FEE_CHANGED', fee('', '', 'FIXED', '50000'))).toBe(
+        'Alex added the fee "50 000 ₫"',
+      );
     });
   });
 
@@ -192,46 +205,88 @@ describe('field change entries (CLIENT-SESSION-51)', () => {
   });
 
   it('shows a name and a value as written, nothing escaped', () => {
-    expect(text('SESSION_TITLE_CHANGED', { name: "D'Arcy <3", old: '', new: 'Fri "late" <b>run</b> & more' })).toBe(
-      'D\'Arcy <3 added the title "Fri "late" <b>run</b> & more"',
-    );
+    expect(
+      text('SESSION_TITLE_CHANGED', {
+        name: "D'Arcy <3",
+        old: '',
+        new: 'Fri "late" <b>run</b> & more',
+      }),
+    ).toBe('D\'Arcy <3 added the title "Fri "late" <b>run</b> & more"');
   });
 
   describe('keeps the stored English content when the sentence cannot be shown faithfully', () => {
-    it.each(FIELD_CHANGE_CODES.filter((c) => c !== 'SESSION_FEE_CHANGED'))('%s: no name', (code) => {
-      expect(text(code, { old: '1', new: '2' })).toBe('stored content');
-      expect(text(code, { name: '', old: '1', new: '2' })).toBe('stored content');
-    });
+    it.each(FIELD_CHANGE_CODES.filter((c) => c !== 'SESSION_FEE_CHANGED'))(
+      '%s: no name',
+      (code) => {
+        expect(text(code, { old: '1', new: '2' })).toBe('stored content');
+        expect(text(code, { name: '', old: '1', new: '2' })).toBe('stored content');
+      },
+    );
 
-    it.each(FIELD_CHANGE_CODES.filter((c) => c !== 'SESSION_FEE_CHANGED'))('%s: an old or new param is absent', (code) => {
-      expect(text(code, { name: 'Alex', new: '2' })).toBe('stored content');
-      expect(text(code, { name: 'Alex', old: '2' })).toBe('stored content');
-      expect(systemEntryText(code, null, 'stored content')).toBe('stored content');
-    });
+    it.each(FIELD_CHANGE_CODES.filter((c) => c !== 'SESSION_FEE_CHANGED'))(
+      '%s: an old or new param is absent',
+      (code) => {
+        expect(text(code, { name: 'Alex', new: '2' })).toBe('stored content');
+        expect(text(code, { name: 'Alex', old: '2' })).toBe('stored content');
+        expect(systemEntryText(code, null, 'stored content')).toBe('stored content');
+      },
+    );
 
-    it.each(FIELD_CHANGE_CODES.filter((c) => c !== 'SESSION_FEE_CHANGED'))('%s: both sides empty', (code) => {
-      expect(text(code, { name: 'Alex', old: '', new: '' })).toBe('stored content');
-    });
+    it.each(FIELD_CHANGE_CODES.filter((c) => c !== 'SESSION_FEE_CHANGED'))(
+      '%s: both sides empty',
+      (code) => {
+        expect(text(code, { name: 'Alex', old: '', new: '' })).toBe('stored content');
+      },
+    );
 
     it('a start that is not an instant, a duration or mood that is not a number, an approval that is not a boolean', () => {
-      expect(text('SESSION_START_CHANGED', { name: 'Alex', old: 'soon', new: SEVEN_PM })).toBe('stored content');
-      expect(text('SESSION_START_CHANGED', { name: 'Alex', old: '', new: 'soon' })).toBe('stored content');
-      expect(text('SESSION_DURATION_CHANGED', { name: 'Alex', old: '60', new: 'long' })).toBe('stored content');
-      expect(text('SESSION_GAME_MOOD_CHANGED', { name: 'Alex', old: '5', new: 'high' })).toBe('stored content');
-      expect(text('SESSION_AUTO_APPROVE_CHANGED', { name: 'Alex', old: 'false', new: 'maybe' })).toBe('stored content');
+      expect(text('SESSION_START_CHANGED', { name: 'Alex', old: 'soon', new: SEVEN_PM })).toBe(
+        'stored content',
+      );
+      expect(text('SESSION_START_CHANGED', { name: 'Alex', old: '', new: 'soon' })).toBe(
+        'stored content',
+      );
+      expect(text('SESSION_DURATION_CHANGED', { name: 'Alex', old: '60', new: 'long' })).toBe(
+        'stored content',
+      );
+      expect(text('SESSION_GAME_MOOD_CHANGED', { name: 'Alex', old: '5', new: 'high' })).toBe(
+        'stored content',
+      );
+      expect(
+        text('SESSION_AUTO_APPROVE_CHANGED', { name: 'Alex', old: 'false', new: 'maybe' }),
+      ).toBe('stored content');
     });
 
     it('a fee with a missing param, an unknown type, a fixed amount that is not a number, or nothing on both sides', () => {
-      const base = { name: 'Alex', oldFeeType: 'FREE', oldFeeAmountVnd: '', newFeeType: 'SPLIT', newFeeAmountVnd: '' };
+      const base = {
+        name: 'Alex',
+        oldFeeType: 'FREE',
+        oldFeeAmountVnd: '',
+        newFeeType: 'SPLIT',
+        newFeeAmountVnd: '',
+      };
       expect(text('SESSION_FEE_CHANGED', base)).not.toBe('stored content');
       expect(text('SESSION_FEE_CHANGED', { ...base, name: '' })).toBe('stored content');
-      expect(text('SESSION_FEE_CHANGED', { name: 'Alex', oldFeeType: 'FREE', oldFeeAmountVnd: '', newFeeType: 'SPLIT' })).toBe(
+      expect(
+        text('SESSION_FEE_CHANGED', {
+          name: 'Alex',
+          oldFeeType: 'FREE',
+          oldFeeAmountVnd: '',
+          newFeeType: 'SPLIT',
+        }),
+      ).toBe('stored content');
+      expect(text('SESSION_FEE_CHANGED', { ...base, newFeeType: 'DONATION' })).toBe(
         'stored content',
       );
-      expect(text('SESSION_FEE_CHANGED', { ...base, newFeeType: 'DONATION' })).toBe('stored content');
-      expect(text('SESSION_FEE_CHANGED', { ...base, newFeeType: 'FIXED', newFeeAmountVnd: '' })).toBe('stored content');
-      expect(text('SESSION_FEE_CHANGED', { ...base, oldFeeType: '', newFeeType: '' })).toBe('stored content');
-      expect(text('SESSION_FEE_CHANGED', { name: 'Alex', old: '1', new: '2' })).toBe('stored content');
+      expect(
+        text('SESSION_FEE_CHANGED', { ...base, newFeeType: 'FIXED', newFeeAmountVnd: '' }),
+      ).toBe('stored content');
+      expect(text('SESSION_FEE_CHANGED', { ...base, oldFeeType: '', newFeeType: '' })).toBe(
+        'stored content',
+      );
+      expect(text('SESSION_FEE_CHANGED', { name: 'Alex', old: '1', new: '2' })).toBe(
+        'stored content',
+      );
     });
   });
 

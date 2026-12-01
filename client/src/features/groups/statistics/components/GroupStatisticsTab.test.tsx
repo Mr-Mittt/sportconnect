@@ -49,12 +49,18 @@ function renderTab(role: string | null = 'group_member', onOpenSettings = vi.fn(
 describe('GroupStatisticsTab', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('lists the members with the 24-hour note and the update time; no segment control while only Members exists', async () => {
+  it('lists the members with the 24-hour note and the update time; the Members and Leaderboard pills, Members selected', async () => {
     route({});
     renderTab();
     expect(await screen.findByRole('region', { name: 'Members' })).toHaveTextContent('2 of 2');
     expect(screen.getByTestId('stats-lag-hint')).toHaveTextContent(/Updated /);
-    expect(screen.queryByTestId('segment-tabs')).toBeNull();
+    const pills = screen.getByTestId('segment-tabs');
+    expect(pills).toHaveClass('justify-center');
+    expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Leaderboard' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
   });
 
   it("opens a member's detail from a row and comes back with the Back button", async () => {
@@ -164,5 +170,96 @@ describe('GroupStatisticsTab', () => {
     renderTab();
     expect(screen.getByText('Loading statistics…')).toBeInTheDocument();
     expect(within(screen.getByTestId('group-statistics-tab')).queryByRole('region')).toBeNull();
+  });
+
+  // CLIENT-SESSION-42
+  describe('the Leaderboard segment', () => {
+    const board = {
+      sportId: 1,
+      scopeType: 'GROUP',
+      scopeId: 7,
+      kind: 'SINGLE',
+      sort: [{ key: 'wins', dir: 'DESC' }],
+      total: 1,
+      entries: [
+        {
+          rank: 1,
+          prevRank: null,
+          initRank: null,
+          players: [{ id: 'u1', fullName: 'Linh Tran', avatarUrl: null }],
+          values: [9],
+        },
+      ],
+      me: null,
+      nextCursor: null,
+      rankedAt: '2026-11-24T05:31:00Z',
+    };
+
+    function routeBoard(statisticsEnabled: boolean | null) {
+      return vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+        if (url === '/sessions/group/7/settings') return ok(settings(statisticsEnabled));
+        if (url === '/sessions/group/7/leaderboard') return ok(board);
+        if (url === '/sessions/group/7/stats') return ok(groupStats());
+        throw new Error('unexpected ' + url);
+      });
+    }
+
+    it('opens from its pill and shows the group board, not the members list', async () => {
+      routeBoard(true);
+      renderTab();
+      await userEvent.setup().click(await screen.findByRole('tab', { name: 'Leaderboard' }));
+      expect(await screen.findByTestId('group-leaderboard')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Leaderboard' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(screen.queryByRole('region', { name: 'Members' })).toBeNull();
+    });
+
+    it('Build now is offered to an owner or admin and not to a member', async () => {
+      routeBoard(true);
+      renderTab('group_admin');
+      await userEvent.setup().click(await screen.findByRole('tab', { name: 'Leaderboard' }));
+      expect(await screen.findByRole('button', { name: 'Build now' })).toBeInTheDocument();
+    });
+
+    it('a member has no Build now', async () => {
+      routeBoard(true);
+      renderTab('group_member');
+      await userEvent.setup().click(await screen.findByRole('tab', { name: 'Leaderboard' }));
+      await screen.findByTestId('group-leaderboard');
+      expect(screen.queryByRole('button', { name: 'Build now' })).toBeNull();
+    });
+
+    it('with the group\x27s switch off the last board is still shown, with the note and no Build now', async () => {
+      routeBoard(false);
+      renderTab('group_owner');
+      await userEvent.setup().click(await screen.findByRole('tab', { name: 'Leaderboard' }));
+      expect(await screen.findByTestId('leaderboard-board')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Statistics are off for this group. The board below/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Build now' })).toBeNull();
+    });
+
+    it('a sport with statistics off has no Leaderboard pill and no control at all', async () => {
+      routeBoard(null);
+      renderTab();
+      await screen.findByText('Statistics are off for this sport');
+      expect(screen.queryByTestId('segment-tabs')).toBeNull();
+    });
+
+    it('leaving the member detail through the Leaderboard pill closes the detail', async () => {
+      routeBoard(true);
+      renderTab();
+      const user = userEvent.setup();
+      const cards = within(await screen.findByTestId('stats-cards'));
+      await user.click(cards.getByRole('button', { name: 'Open the statistics of Linh Tran' }));
+      await screen.findByTestId('member-detail');
+      await user.click(screen.getByRole('tab', { name: 'Leaderboard' }));
+      expect(await screen.findByTestId('group-leaderboard')).toBeInTheDocument();
+      await user.click(screen.getByRole('tab', { name: 'Members' }));
+      expect(await screen.findByRole('region', { name: 'Members' })).toBeInTheDocument();
+    });
   });
 });

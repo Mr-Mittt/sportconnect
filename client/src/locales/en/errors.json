@@ -200,6 +200,9 @@
     "SESSION_RECURRENCE_DAY_LIMIT": "A day can have up to {{limit}} configurations.",
     "SESSION_RECURRENCE_DAY_INVALID": "That day doesn't fit this recurrence.",
     "SESSION_RECURRENCE_START_REQUIRED": "Pick a start time.",
-    "SESSION_RECURRENCE_NOT_FOUND": "This configuration no longer exists."
+    "SESSION_RECURRENCE_NOT_FOUND": "This configuration no longer exists.",
+    "SESSION_RANKING_COOLDOWN": "The board was built recently. Try again in {{retryAfterSeconds}} seconds.",
+    "SESSION_RANKING_IN_PROGRESS": "The board is being built. Try again in a moment.",
+    "SESSION_GROUP_STATISTICS_OFF": "Statistics are off for this group, so its board cannot be built."
   }
 }

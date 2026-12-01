@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { pickSportPill, seedAuthenticatedSession } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -11,8 +11,9 @@ import { expect, test } from '../mocks/test.ts';
 const MEMBER = 'Friday Night Football';
 const OWNED = 'Weekend Tennis Ladder';
 
-async function openStatistics(page: Page, groupName: string) {
+async function openStatistics(page: Page, groupName: string, sportPill?: string) {
   await seedAuthenticatedSession(page, '/groups');
+  if (sportPill !== undefined) await pickSportPill(page, sportPill);
   await page
     .getByRole('group', { name: 'Group filter' })
     .getByRole('button', { name: new RegExp(groupName) })
@@ -27,7 +28,7 @@ test('Group statistics — the members list, Load more, a member detail and back
   await openStatistics(page, MEMBER);
   const tab = page.getByTestId('group-statistics-tab');
 
-  await test.step('1. the tab is after Sessions; the list shows 20 of 24 members with the 24-hour note; no segment control yet', async () => {
+  await test.step('1. the tab is after Sessions; the list shows 20 of 24 members with the 24-hour note; the Members and Leaderboard pills', async () => {
     const tabs = await page
       .getByRole('tablist', { name: 'Group sections' })
       .getByRole('tab')
@@ -46,7 +47,10 @@ test('Group statistics — the members list, Load more, a member detail and back
     await expect(
       list.getByRole('button', { name: 'Open the statistics of Member 1', exact: true }),
     ).toHaveCount(1); // the table's button (the card list is hidden at this width)
-    await expect(tab.getByTestId('segment-tabs')).toHaveCount(0);
+    await expect(tab.getByTestId('segment-tabs').getByRole('tab')).toHaveText([
+      'Members',
+      'Leaderboard',
+    ]);
   });
 
   await test.step("2. the group's own columns (no points difference) and Load more brings the other 4", async () => {
@@ -57,7 +61,9 @@ test('Group statistics — the members list, Load more, a member detail and back
     for (let index = 0; index < (await stats.count()); index += 1)
       columns.push(await stats.nth(index).getAttribute('data-stat'));
     expect(columns).toEqual(['games', 'wins', 'losses', 'winRate', 'sessions']);
-    await expect(firstCard).toContainText('Games:39');
+    // the signed-in user (7th by games on the server) is moved first and marked (You)
+    await expect(firstCard).toContainText('(You)');
+    await expect(firstCard).toContainText('Games:33');
     await tab.getByRole('button', { name: 'Load more' }).click();
     await expect(tab.getByRole('region', { name: 'Members' })).toContainText('24 of 24');
     await expect(tab.getByRole('button', { name: 'Load more' })).toHaveCount(0);
@@ -83,16 +89,50 @@ test('Group statistics — the members list, Load more, a member detail and back
     await tab.getByRole('button', { name: "Back to the members' statistics" }).click();
     await expect(tab.getByRole('region', { name: 'Members' })).toContainText('24 of 24');
   });
+
+  await test.step('5. the name search, on the Members title line: a member on page 2 is found, accents and case ignored', async () => {
+    const search = tab.getByPlaceholder('Member name');
+    await expect(search).toBeVisible();
+    await search.fill('member 23');
+    const cards = tab.getByTestId('stats-cards').getByRole('listitem');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText('Member 23');
+    await search.fill('zzz');
+    await expect(tab.getByText('No member matches this name.')).toBeVisible();
+    await search.fill('');
+    await expect(tab.getByTestId('stats-cards').getByRole('listitem').first()).toContainText(
+      '(You)',
+    );
+  });
 });
 
 test('Group statistics — a group with statistics off tells an owner so and links to the Settings tab (CLIENT-SESSION-65)', async ({
   page,
 }) => {
-  await openStatistics(page, OWNED);
+  await openStatistics(page, OWNED, 'Pickleball');
   const tab = page.getByTestId('group-statistics-tab');
   await expect(tab.getByText('Statistics are off for this group')).toBeVisible();
   await expect(tab.getByText("Turn them on to count the group's games")).toBeVisible();
   await expect(tab.getByRole('region', { name: 'Members' })).toHaveCount(0);
   await tab.getByRole('button', { name: 'Go to group settings' }).click();
   await expect(page.getByRole('tab', { name: 'Settings', selected: true })).toBeVisible();
+});
+
+test('Group tabs — the tab rail narrows with the card between 768 and 960px instead of staying 150px (owner, 2026-12-01)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openStatistics(page, MEMBER);
+  const rail = page.getByRole('tablist', { name: 'Group sections' });
+  const widths: Record<number, number> = {};
+  for (const viewport of [768, 900, 1280]) {
+    await page.setViewportSize({ width: viewport, height: 900 });
+    await page.waitForTimeout(200);
+    widths[viewport] = (await rail.boundingBox())!.width;
+  }
+  // never under 120px, never over 150px, and narrower where the card is narrower
+  expect(widths[768]).toBeGreaterThanOrEqual(119);
+  expect(widths[768]).toBeLessThan(widths[1280]);
+  expect(widths[900]).toBeLessThanOrEqual(widths[1280]);
+  expect(widths[1280]).toBeLessThanOrEqual(150.5);
 });

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
-import { clockEndTime, clockTime, monthDayOrdinal, recurrenceDayLabel, weekdayName } from './recurrenceDay';
+import {
+  clockEndTime,
+  clockTime,
+  monthDayOrdinal,
+  recurrenceDayLabel,
+  weekdayName,
+} from './recurrenceDay';
 
 /** CLIENT-GROUP-SESSION-4: how a recurrence configuration's day and time read. */
 describe('recurrenceDay', () => {

@@ -8,6 +8,7 @@ import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { isGroupManager } from '@/shared/lib/groupRole';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
 import { useGroupSessionSettings } from '../../sessionConfig/hooks';
+import { GroupLeaderboard } from '@/features/leaderboard/components/GroupLeaderboard';
 import { useGroupStatistics } from '../useGroupStatistics';
 import { MemberDetail } from './MemberDetail';
 import { MembersList } from './MembersList';
@@ -19,12 +20,14 @@ interface GroupStatisticsTabProps {
   currentUserRole: string | null | undefined;
   /** Opens the group's Settings tab (where the statistics switch and its confirmation live). */
   onOpenSettings: () => void;
+  /** The group's sport, for the wider boards of the Leaderboard segment (CLIENT-SESSION-42). */
+  sportId?: number | null;
 }
 
 const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
 
-/** The segments that exist today; CLIENT-SESSION-42 adds the Leaderboard and 43 the Seasons. */
-type SegmentKey = 'members';
+/** The segments that exist today (CLIENT-SESSION-43 adds the Seasons). */
+type SegmentKey = 'members' | 'leaderboard';
 
 /**
  * CLIENT-SESSION-65: the group's **Statistics** tab (`design-reference-group-statistics-tab.html`). Today it holds the Members segment: a list of
@@ -38,6 +41,7 @@ export function GroupStatisticsTab({
   groupId,
   currentUserRole,
   onOpenSettings,
+  sportId,
 }: GroupStatisticsTabProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
@@ -48,8 +52,12 @@ export function GroupStatisticsTab({
   // Nothing is asked while the sport has statistics off (null) or the settings are not known yet; a switched-off group is still asked (what was counted stays shown).
   const stats = useGroupStatistics(groupId, switchState !== undefined && switchState !== null);
 
+  // A sport with statistics off (null) has no board either: only Members (and so no control) then.
   const segments: Array<{ key: SegmentKey; label: string }> = [
     { key: 'members', label: t('group.segments.members') },
+    ...(switchState === null
+      ? []
+      : [{ key: 'leaderboard' as const, label: t('group.segments.leaderboard') }]),
   ];
   const manager = isGroupManager(currentUserRole);
 
@@ -58,7 +66,10 @@ export function GroupStatisticsTab({
       <SegmentTabs
         segments={segments}
         active={segment}
-        onChange={setSegment}
+        onChange={(key) => {
+          setSegment(key);
+          setOpenMemberId(null);
+        }}
         ariaLabel={t('group.segments.ariaLabel')}
       />
       {content}
@@ -89,6 +100,17 @@ export function GroupStatisticsTab({
         icon={<IconChartBarOff className="size-6" aria-hidden="true" />}
         title={t('group.off.sportTitle')}
         hint={t('group.off.sportHint')}
+      />,
+    );
+  }
+
+  if (segment === 'leaderboard') {
+    return wrap(
+      <GroupLeaderboard
+        groupId={groupId}
+        sportId={sportId}
+        canBuild={manager}
+        groupOff={switchState === false}
       />,
     );
   }

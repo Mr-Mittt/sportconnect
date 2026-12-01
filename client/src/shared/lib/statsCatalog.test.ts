@@ -5,7 +5,11 @@ import badmintonRecordSchema from '@/features/session/recordSchema/badminton-rec
 import catalog from '@/features/session/recordSchema/record-ui-v1.json';
 import { columnsFor, isSingleOnlyStat, STAT_IDS, STAT_KEYS, statColumnLabel } from './statsCatalog';
 
-const scoreboard = catalog.COMPETITIVE.scoreboard as { columns: string[]; singleOnly?: string[]; historyOnly?: string[] };
+const scoreboard = catalog.COMPETITIVE.scoreboard as {
+  columns: string[];
+  singleOnly?: string[];
+  historyOnly?: string[];
+};
 
 describe('statsCatalog (CLIENT-SESSION-61)', () => {
   afterEach(async () => {
@@ -25,16 +29,25 @@ describe('statsCatalog (CLIENT-SESSION-61)', () => {
     expect(scoreboard.singleOnly).toEqual(['sessions']);
     for (const key of scoreboard.singleOnly ?? []) expect(STAT_KEYS).toContain(key);
     expect(isSingleOnlyStat('sessions')).toBe(true);
-    for (const key of STAT_KEYS.filter((column) => column !== 'sessions')) expect(isSingleOnlyStat(key)).toBe(false);
+    for (const key of STAT_KEYS.filter((column) => column !== 'sessions'))
+      expect(isSingleOnlyStat(key)).toBe(false);
     expect(isSingleOnlyStat('unknownStat')).toBe(false);
   });
 
   it('keeps every column for a player, in the list’s own order', () => {
-    expect(columnsFor(['sessions', 'games', 'wins'], 'player')).toEqual(['sessions', 'games', 'wins']);
+    expect(columnsFor(['sessions', 'games', 'wins'], 'player')).toEqual([
+      'sessions',
+      'games',
+      'wins',
+    ]);
   });
 
   it('drops the single-only stats for a combo (a pair, a partner or a team), keeping the order', () => {
-    expect(columnsFor(['games', 'sessions', 'wins', 'winRate'], 'combo')).toEqual(['games', 'wins', 'winRate']);
+    expect(columnsFor(['games', 'sessions', 'wins', 'winRate'], 'combo')).toEqual([
+      'games',
+      'wins',
+      'winRate',
+    ]);
     expect(columnsFor(['sessions'], 'combo')).toEqual([]);
     expect(columnsFor([], 'combo')).toEqual([]);
   });
@@ -62,7 +75,9 @@ describe('statsCatalog (CLIENT-SESSION-61)', () => {
     const withConfig = JSON.parse(JSON.stringify(badmintonRecordSchema)) as {
       record: { scoreboard: Record<string, unknown> };
     };
-    withConfig.record.scoreboard.config = { sessions: { when: ['joined', 'atLeast1Game'], combine: 'OR' } };
+    withConfig.record.scoreboard.config = {
+      sessions: { when: ['joined', 'atLeast1Game'], combine: 'OR' },
+    };
 
     expect(parseRecordSchema(withConfig)).not.toBeNull();
     expect(parseRecordSchema(withConfig)).toEqual(parseRecordSchema(badmintonRecordSchema));
