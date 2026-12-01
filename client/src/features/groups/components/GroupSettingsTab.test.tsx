@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor, within, type RenderOptions } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,13 @@ import type { Group, GroupInfo, GroupSettings } from '@/features/feed/types';
 import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
 import { makeSessionsConfigData, makeStatisticsSettingData } from '../sessionConfig/fixtures';
 import { GroupSettingsTab } from './GroupSettingsTab';
+import { mockReferenceReads } from './groupGeoTestHelpers';
+
+// CLIENT-GROUP-GEO-1: the General section reads the reference lists (the group's place), so every render has a query client and the reference routes answer.
+const withQueries = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>
+);
+const render = (ui: React.ReactElement, options: RenderOptions = {}) => rtlRender(ui, { wrapper: withQueries, ...options });
 
 function group(overrides: Partial<Group> = {}): Group {
   return {
@@ -26,6 +33,9 @@ function group(overrides: Partial<Group> = {}): Group {
     createdAt: '2026-07-15T00:00:00',
     updatedAt: '2026-07-15T00:00:00',
     pinnedPosts: null,
+    countryId: 1,
+    regionId: 101,
+    timezone: null,
     ...overrides,
   };
 }
@@ -101,6 +111,14 @@ async function renderExpanded(props: Partial<Parameters<typeof GroupSettingsTab>
 }
 
 describe('GroupSettingsTab', () => {
+  beforeEach(() => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      if (url.startsWith('/reference/')) return { data: { success: true, message: '', timestamp: '', data: [] } } as never;
+      return new Promise(() => {}) as never;
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it('renders General, Permission and Sessions as separate collapsible sections, all collapsed by default', () => {
     render(<GroupSettingsTab {...baseProps} group={group()} currentUserRole="group_owner" />);
 
@@ -348,6 +366,22 @@ describe('GroupSettingsTab', () => {
     const blinkRow = (name: string) => screen.getByRole('switch', { name }).closest('[class*="border-hairline-t"]');
     expect(blinkRow('Allow member invites')).toHaveClass('settings-blink');
     expect(blinkRow('Allow member posts')).not.toHaveClass('settings-blink');
+  });
+
+  it("General shows the group's Location: an owner or admin gets the selects and Save sends the pair; a member reads text (CLIENT-GROUP-GEO-1)", async () => {
+    mockReferenceReads();
+    const onSaveGeo = vi.fn();
+    const owner = await renderExpanded({ role: 'group_owner', onSaveGeo });
+    await screen.findByRole('option', { name: 'Ho Chi Minh City' });
+    await waitFor(() => expect((screen.getByLabelText('Region') as HTMLSelectElement).value).toBe('101'));
+    await owner.user.selectOptions(screen.getByLabelText('Region'), '102');
+    await owner.user.click(within(screen.getByTestId('group-geo-section')).getByRole('button', { name: 'Save' }));
+    expect(onSaveGeo).toHaveBeenCalledWith({ countryId: 1, regionId: 102 });
+    owner.unmount();
+
+    await renderExpanded({ role: 'group_member', onSaveGeo });
+    await waitFor(() => expect(screen.getByTestId('group-geo-text')).toHaveTextContent('Vietnam, Hanoi'));
+    expect(screen.queryByLabelText('Country')).toBeNull();
   });
 
   it('owner: clicking Save calls onSavePermission', async () => {

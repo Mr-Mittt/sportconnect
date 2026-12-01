@@ -66,6 +66,8 @@ export function GeoLocaleLanguageField({
 }
 
 export interface GeoLocaleCountrySelectProps {
+  /** CLIENT-GROUP-GEO-1: the select's id is `${idPrefix}-country` (default `geo-locale`, what sign-up and profile edit use), so two forms on one page do not share ids. */
+  idPrefix?: string;
   countries: CountryResponse[];
   isReferenceError: boolean;
   countryId: number | null;
@@ -79,6 +81,7 @@ export interface GeoLocaleCountrySelectProps {
  * component instead of being paired 1:1 with its control the way every other field here is.
  */
 export function GeoLocaleCountrySelect({
+  idPrefix = 'geo-locale',
   countries,
   isReferenceError,
   countryId,
@@ -97,7 +100,7 @@ export function GeoLocaleCountrySelect({
 
   return (
     <Select
-      id="geo-locale-country"
+      id={`${idPrefix}-country`}
       value={countryId !== null ? String(countryId) : ''}
       onChange={(event) => onCountryChange(event.target.value === '' ? null : Number(event.target.value))}
       disabled={isReferenceError}
@@ -113,6 +116,8 @@ export function GeoLocaleCountrySelect({
 }
 
 export interface GeoLocaleRegionFieldProps {
+  /** The select's id is `${idPrefix}-region` (default `geo-locale`); see {@link GeoLocaleCountrySelectProps.idPrefix}. */
+  idPrefix?: string;
   regions: RegionResponse[];
   /** `regions` is scoped to the currently selected country — `null` means no country picked yet. */
   countryId: number | null;
@@ -124,6 +129,7 @@ export interface GeoLocaleRegionFieldProps {
 }
 
 export function GeoLocaleRegionField({
+  idPrefix = 'geo-locale',
   regions,
   countryId,
   isReferenceError,
@@ -139,9 +145,9 @@ export function GeoLocaleRegionField({
 
   return (
     <div>
-      <Label htmlFor="geo-locale-region">{t('geoLocaleFields.region')}</Label>
+      <Label htmlFor={`${idPrefix}-region`}>{t('geoLocaleFields.region')}</Label>
       <Select
-        id="geo-locale-region"
+        id={`${idPrefix}-region`}
         value={regionId !== null ? String(regionId) : ''}
         onChange={(event) => onRegionChange(event.target.value === '' ? null : Number(event.target.value))}
         disabled={isRegionDisabled}

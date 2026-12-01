@@ -92,6 +92,8 @@ describe('App routing', () => {
     // happen to care about sport data. Default here (any test with its own more specific
     // apiClient.get mock overrides this via its own vi.spyOn call, same composition as before).
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      // CLIENT-GROUP-GEO-1: the Groups page reads the reference lists (the group header's place name) and the owner's profile.
+      if (url.startsWith('/reference/')) return { data: { success: true, message: '', data: [], timestamp: '' } };
       if (url === '/sports') {
         return {
           data: {
@@ -156,6 +158,8 @@ describe('App routing', () => {
     // real too (GET /sports/profiles) — an empty array is fine
     // here, this test only asserts the shell/feed render, not the switcher's cap.
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      // CLIENT-GROUP-GEO-1: the Groups page reads the reference lists (the group header's place name) and the owner's profile.
+      if (url.startsWith('/reference/')) return { data: { success: true, message: '', data: [], timestamp: '' } };
       // SPORT-3: AppShell now always fetches GET /sports (useSportCatalog) — every apiClient.get
       // mock in this file needs a branch for it, or the catch-all fallback below (shaped for a
       // different endpoint) breaks useSportCatalog's `.map()` over what it expects to be an array.
@@ -287,6 +291,8 @@ describe('App routing', () => {
   it('renders the assembled Groups page on /groups for an authenticated user (FEED-4)', async () => {
     vi.spyOn(apiClient, 'post').mockResolvedValue(fixtureAuthResponse);
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      // CLIENT-GROUP-GEO-1: the Groups page reads the reference lists (the group header's place name) and the owner's profile.
+      if (url.startsWith('/reference/')) return { data: { success: true, message: '', data: [], timestamp: '' } };
       // SPORT-3: AppShell now always fetches GET /sports (useSportCatalog) — every apiClient.get
       // mock in this file needs a branch for it, or the catch-all fallback below (shaped for a
       // different endpoint) breaks useSportCatalog's `.map()` over what it expects to be an array.
@@ -420,6 +426,8 @@ describe('App routing', () => {
   it('selecting a group on /groups reveals the post composer', async () => {
     vi.spyOn(apiClient, 'post').mockResolvedValue(fixtureAuthResponse);
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      // CLIENT-GROUP-GEO-1: the Groups page reads the reference lists (the group header's place name) and the owner's profile.
+      if (url.startsWith('/reference/')) return { data: { success: true, message: '', data: [], timestamp: '' } };
       // SPORT-3: AppShell now always fetches GET /sports (useSportCatalog) — every apiClient.get
       // mock in this file needs a branch for it, or the catch-all fallback below (shaped for a
       // different endpoint) breaks useSportCatalog's `.map()` over what it expects to be an array.

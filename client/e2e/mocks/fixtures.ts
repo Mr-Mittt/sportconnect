@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { User } from '../../src/features/auth/types.ts';
 import type {
   Comment,
@@ -191,6 +191,9 @@ export const mockGroup: Group = {
   createdAt: '2026-06-01T10:00:00',
   updatedAt: '2026-06-01T10:00:00',
   pinnedPosts: null,
+  countryId: 1,
+  regionId: 101,
+  timezone: null,
 };
 
 // FEED-10: a second pre-seeded group where the test user is the owner (not
@@ -215,6 +218,9 @@ export const mockOwnedGroup: Group = {
   createdAt: '2026-06-05T10:00:00',
   updatedAt: '2026-06-05T10:00:00',
   pinnedPosts: null,
+  countryId: 1,
+  regionId: 101,
+  timezone: null,
 };
 
 // GRP-2: settings for mockOwnedGroup (the only group the test user owns) —
@@ -1422,4 +1428,13 @@ export async function pickSportPill(page: Page, name: string): Promise<void> {
     .getByRole('group', { name: 'Sport filter' })
     .getByRole('button', { name, exact: true })
     .click();
+}
+
+/**
+ * CLIENT-GROUP-GEO-1: the Create group form needs a country and a region (both required; the default test profile has none to pre-fill from).
+ * Picks Vietnam, then, once its regions have loaded, the given region (default Hanoi) in the form's dialog.
+ */
+export async function fillCreateGroupGeo(dialog: Locator, regionName = 'Hanoi'): Promise<void> {
+  await dialog.getByLabel('Country').selectOption({ label: 'Vietnam' });
+  await dialog.getByLabel('Region').selectOption({ label: regionName });
 }

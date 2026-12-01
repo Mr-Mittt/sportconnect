@@ -55,6 +55,9 @@ function makeGroup(overrides: Partial<Group> & Pick<Group, 'id' | 'groupName' | 
     createdAt: '2026-06-01T10:00:00',
     updatedAt: '2026-06-01T10:00:00',
     pinnedPosts: null,
+    countryId: 1,
+    regionId: 101,
+    timezone: null,
     ...overrides,
   };
 }

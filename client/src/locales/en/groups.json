@@ -10,7 +10,8 @@
     "private": "Private group",
     "error": "Couldn't create the group. Try again.",
     "submitting": "Creating…",
-    "submit": "Create group"
+    "submit": "Create group",
+    "geoHint": "Pre-filled from your profile. You can change it."
   },
   "deleteGroup": {
     "title": "Delete {{groupName}}?",
@@ -378,6 +379,10 @@
       "body": "Every unsaved change in this part is rolled back.",
       "back": "Back",
       "confirm": "Undo changes"
+    },
+    "geo": {
+      "title": "Location",
+      "saveError": "Couldn't save the location. Try again."
     }
   },
   "chat": {

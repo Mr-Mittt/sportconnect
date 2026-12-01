@@ -59,7 +59,9 @@ test('Group Settings tab — Permission has its own Save, rules/schedule save on
   const permissionTrigger = page.getByRole('button', { name: 'Permission', exact: true });
   const inviteToggle = () => page.getByRole('switch', { name: /Allow member invites/ });
   const rulesField = () => page.getByLabel('Rules');
-  const saveButton = () => page.getByRole('button', { name: 'Save' });
+  // CLIENT-GROUP-GEO-1: the General section's Location part has a Save of its own, so the Permission Save is found inside its footer.
+  const permissionFooter = () => page.getByTestId('permission-footer');
+  const saveButton = () => permissionFooter().getByRole('button', { name: 'Save' });
   await page.getByRole('button', { name: 'General', exact: true }).click();
   await permissionTrigger.click();
 
@@ -141,14 +143,14 @@ test('Group Settings tab — Permission has its own Save, rules/schedule save on
     await expect(page.locator('[data-blink="true"]')).toContainText('Allow member invites');
 
     // Undo asks first, then rolls the toggle back
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await permissionFooter().getByRole('button', { name: 'Undo' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Undo changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await expect(saveButton()).toBeDisabled();
 
     // an edit saved with the blue Save button lets the user leave without a prompt
     await inviteToggle().click();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await saveButton().click();
+    await expect(saveButton()).toBeDisabled();
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Home' }).click();
     await expect(page).toHaveURL('/');
   });

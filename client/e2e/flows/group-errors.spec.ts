@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { seedAuthenticatedSession, seedJoinRequestOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedJoinRequestOnNextLoad, pickSportPill, fillCreateGroupGeo } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -160,7 +160,8 @@ test('Create group with a taken name shows the specific error and keeps the form
   await page.getByRole('button', { name: 'Create Group' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create a group' });
   await dialog.locator('#create-group-name').fill('Sunday Runners');
-  // CLIENT-SESSION-42: the sport is locked to the page's active sport (no Sport select).
+  // CLIENT-GROUP-GEO-1: the sport is pre-filled with the page's active sport; the country and region are picked (the default profile has none).
+  await fillCreateGroupGeo(dialog);
   await dialog.getByRole('button', { name: 'Create group' }).click();
 
   await expect(dialog.getByRole('alert')).toHaveText('A group with this name already exists. Pick another name.');

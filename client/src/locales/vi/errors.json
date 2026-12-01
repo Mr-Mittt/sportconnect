@@ -208,6 +208,8 @@
     "SESSION_GROUP_STAT_IN_USE": "Chỉ số đó đang được quy tắc xếp hạng của nhóm dùng. Hãy đổi hoặc xóa quy tắc trước.",
     "SESSION_RANKING_SORT_INVALID": "Thứ tự xếp hạng không hợp lệ.",
     "SESSION_RANKING_REQUIRE_INVALID": "Điều kiện xếp hạng không hợp lệ.",
-    "SESSION_RANKING_KIND_INVALID": "Bảng đó không tồn tại."
+    "SESSION_RANKING_KIND_INVALID": "Bảng đó không tồn tại.",
+    "GROUP_GEO_REQUIRED": "Hãy chọn quốc gia và khu vực cho nhóm: hồ sơ của bạn chưa có.",
+    "GROUP_GEO_INCOMPLETE": "Hãy chọn cả quốc gia và khu vực cho nhóm."
   }
 }

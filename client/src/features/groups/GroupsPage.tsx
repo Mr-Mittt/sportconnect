@@ -11,6 +11,8 @@ import { useLeaveGroup } from '@/features/feed/hooks/useLeaveGroup';
 import { usePost } from '@/features/feed/hooks/usePost';
 import { usePostErrorGuard } from '@/features/feed/postErrors';
 import { useUpdateGroup } from '@/features/feed/hooks/useUpdateGroup';
+import { useMyProfile } from '@/features/profile/useMyProfile';
+import { usePlaceName } from '@/shared/hooks/usePlaceName';
 import { sportIdForKey, sportKeyForId } from '@/features/feed/sportIdMap';
 import { usePostMentionSource } from '@/features/feed/hooks/usePostMentionSource';
 import { useCommentsData } from '@/features/feed/useCommentsData';
@@ -291,7 +293,9 @@ export function GroupsPage() {
   const checkUnsavedChanges = () => {
     settingsGuard.cancelLeave();
     const dirty = useSettingsDirtyStore.getState().dirty;
-    const target: CheckTarget | null = settingsGuard.hasSettingsChanges
+    const target: CheckTarget | null = dirty.groupGeo
+      ? 'groupGeo'
+      : settingsGuard.hasSettingsChanges
       ? 'permission'
       : dirty.statistics
         ? 'statistics'
@@ -303,7 +307,8 @@ export function GroupsPage() {
               ? 'general'
               : null;
     if (target === null) return;
-    if (target === 'permission' || target === 'general') useSettingsDirtyStore.getState().requestOpen(target);
+    if (target === 'groupGeo') useSettingsDirtyStore.getState().requestOpen('general');
+    else if (target === 'permission' || target === 'general') useSettingsDirtyStore.getState().requestOpen(target);
     else requestStatsFocus(target);
     useSettingsDirtyStore.getState().blink(target);
   };
@@ -503,12 +508,22 @@ export function GroupsPage() {
   };
 
   const updateGroupMutation = useUpdateGroup(currentUserId);
+  // CLIENT-GROUP-GEO-1: the country and region have their own update instance, so a geo failure never shows under the Privacy switch (and the reverse).
+  const updateGroupGeoMutation = useUpdateGroup(currentUserId);
+  // ...and the owner's own country and region pre-fill the Create group form.
+  const myProfile = useMyProfile();
+  // ...and the selected group's place is the header's line under its name.
+  const selectedGroupPlace = usePlaceName(selectedGroup?.countryId ?? null, selectedGroup?.regionId ?? null);
   const leaveGroupMutation = useLeaveGroup(currentUserId);
   const deleteGroupMutation = useDeleteGroup(currentUserId);
 
   const handleUpdatePrivacy = (isPrivate: boolean) => {
     if (selectedGroupId === null) return;
     updateGroupMutation.mutate({ groupId: selectedGroupId, payload: { isPrivate } });
+  };
+  const handleSaveGeo = (geo: { countryId: number; regionId: number }) => {
+    if (selectedGroupId === null) return;
+    updateGroupGeoMutation.mutate({ groupId: selectedGroupId, payload: geo });
   };
   const handleLeaveGroup = () => {
     if (selectedGroupId === null) return;
@@ -733,6 +748,7 @@ export function GroupsPage() {
             <GroupCoverBanner
               group={selectedGroup}
               sport={selectedGroupSport}
+              placeLabel={selectedGroupPlace}
               onBack={() => guardedSelectGroupAndShowPosts(null)}
             />
           )}
@@ -903,6 +919,10 @@ export function GroupsPage() {
                       isUpdatingPrivacy={updateGroupMutation.isPending}
                       isUpdatePrivacyError={updateGroupMutation.isError}
                       privacyErrorText={getCodedErrorMessage(updateGroupMutation.error)}
+                      onSaveGeo={handleSaveGeo}
+                      isSavingGeo={updateGroupGeoMutation.isPending}
+                      isSaveGeoError={updateGroupGeoMutation.isError}
+                      saveGeoErrorText={getCodedErrorMessage(updateGroupGeoMutation.error)}
                       onLeave={handleLeaveGroup}
                       isLeaving={leaveGroupMutation.isPending}
                       isLeaveError={leaveGroupMutation.isError}
@@ -1016,7 +1036,8 @@ export function GroupsPage() {
             setIsCreateGroupOpen(false);
           }}
           sportsByKey={sportsByKey}
-          lockedSport={lockedSport}
+          initialSport={lockedSport}
+          initialGeo={{ countryId: myProfile.data?.countryId ?? null, regionId: myProfile.data?.regionId ?? null }}
           initialGroupName={pendingCreateGroupName}
           isSubmitting={createGroupMutation.isPending}
           isError={createGroupMutation.isError}

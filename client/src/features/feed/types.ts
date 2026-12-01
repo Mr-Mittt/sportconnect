@@ -144,6 +144,10 @@ export interface Group {
   createdAt: string; // ISO timestamp
   updatedAt: string; // ISO timestamp
   pinnedPosts: Post[] | null;
+  /** B25 / CLIENT-GROUP-GEO-1: the group's country and region (reference ids, always set) and its timezone (the region's, else the country's; `null` when the reference data has none). */
+  countryId: number;
+  regionId: number;
+  timezone: string | null;
 }
 
 export interface GroupMember {
@@ -247,6 +251,9 @@ export interface CreateGroupPayload {
   groupName: string;
   description?: string;
   isPrivate: boolean;
+  /** CLIENT-GROUP-GEO-1: the create form always sends both (the server accepts both or neither). */
+  countryId: number;
+  regionId: number;
 }
 
 // UpdateGroupRequest — partial update, only non-null fields are applied
@@ -266,6 +273,9 @@ export interface UpdateGroupPayload {
   isPrivate?: boolean;
   rules?: string;
   schedule?: string;
+  /** CLIENT-GROUP-GEO-1 (B25): send both or neither; a region of another country is `REGION_UNKNOWN`. */
+  countryId?: number;
+  regionId?: number;
 }
 
 // UpdateGroupGeneralDataRequest (PUT /api/groups/{groupId}/generalData, B19)

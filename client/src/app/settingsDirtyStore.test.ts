@@ -6,7 +6,7 @@ describe('settingsDirtyStore', () => {
   afterEach(() => {
     vi.useRealTimers();
     useSettingsDirtyStore.setState({
-      dirty: { statistics: false, rankingSingle: false, rankingPair: false },
+      dirty: { groupGeo: false, statistics: false, rankingSingle: false, rankingPair: false },
       blinking: null,
       openRequest: null,
     });
@@ -17,6 +17,13 @@ describe('settingsDirtyStore', () => {
     useSettingsDirtyStore.getState().setDirty('rankingPair', true);
     expect(selectAnyPartDirty(useSettingsDirtyStore.getState())).toBe(true);
     useSettingsDirtyStore.getState().setDirty('rankingPair', false);
+    expect(selectAnyPartDirty(useSettingsDirtyStore.getState())).toBe(false);
+  });
+
+  it('the group location part reports like the others and counts as any part dirty', () => {
+    useSettingsDirtyStore.getState().setDirty('groupGeo', true);
+    expect(selectAnyPartDirty(useSettingsDirtyStore.getState())).toBe(true);
+    useSettingsDirtyStore.getState().setDirty('groupGeo', false);
     expect(selectAnyPartDirty(useSettingsDirtyStore.getState())).toBe(false);
   });
 

@@ -34,6 +34,7 @@ import {
   mockSentInvitation,
   mockUser,
 } from '../fixtures.ts';
+import { mockRegionsByCountryId } from './reference.ts';
 import type {
   EffectiveStatsConfig,
   GroupSessionRecurrence,
@@ -57,6 +58,19 @@ function apiError(message: string): ApiResponse<null> {
 /** A coded failure in the C12 shape: `errorCode` is what the client turns into its own en/vi copy. */
 function codedError(status: number, errorCode: string, message: string, errorParams?: Record<string, unknown>): Response {
   return HttpResponse.json({ ...apiError(message), errorCode, ...(errorParams ? { errorParams } : {}) }, { status });
+}
+
+/**
+ * CLIENT-GROUP-GEO-1 (B25): the group's country and region as the server checks them: both or neither (`GROUP_GEO_INCOMPLETE`), a known country
+ * (`COUNTRY_UNKNOWN`) and a region of that country (`REGION_UNKNOWN`). `null` when the pair is fine or absent.
+ */
+function geoProblem(countryId: number | undefined, regionId: number | undefined): Response | null {
+  if (countryId === undefined && regionId === undefined) return null;
+  if (countryId === undefined || regionId === undefined) return codedError(400, 'GROUP_GEO_INCOMPLETE', 'Send both the country and the region of the group');
+  const regions = mockRegionsByCountryId[countryId];
+  if (regions === undefined) return codedError(400, 'COUNTRY_UNKNOWN', 'Unknown country');
+  if (!regions.some((region) => region.id === regionId)) return codedError(400, 'REGION_UNKNOWN', 'Unknown region');
+  return null;
 }
 
 const sportRule = (sportId: number, kind: 'SINGLE' | 'PARTNER', sort: RankingRule['sort'], require: RankingRule['require']): RankingRule => ({
@@ -244,6 +258,9 @@ export const groupHandlers: HttpHandler[] = [
     if (!body.groupName || body.sportId === undefined) {
       return HttpResponse.json(apiError('Validation failed'), { status: 400 });
     }
+    const geoRefusal = geoProblem(body.countryId, body.regionId);
+    if (geoRefusal) return geoRefusal;
+    if (body.countryId === undefined) return codedError(400, 'GROUP_GEO_REQUIRED', 'The owner\'s profile has no country and region');
     const session = groupsSessions.get(sessionIdFromRequest(request));
     const created: Group = {
       id: session.nextGroupId++,
@@ -261,6 +278,9 @@ export const groupHandlers: HttpHandler[] = [
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       pinnedPosts: null,
+      countryId: body.countryId,
+      regionId: body.regionId!,
+      timezone: null,
     };
     session.userGroupsState = [created, ...session.userGroupsState];
     session.publicGroupsState = [
@@ -365,8 +385,11 @@ export const groupHandlers: HttpHandler[] = [
       return HttpResponse.json(apiError('Group not found'), { status: 404 });
     }
     const body = (await request.json()) as UpdateGroupPayload;
+    const geoRefusal = geoProblem(body.countryId, body.regionId);
+    if (geoRefusal) return geoRefusal;
     const updatedGroup: Group = {
       ...existingGroup,
+      ...(body.countryId !== undefined && body.regionId !== undefined ? { countryId: body.countryId, regionId: body.regionId } : {}),
       ...(body.groupName !== undefined ? { groupName: body.groupName } : {}),
       ...(body.description !== undefined ? { description: body.description } : {}),
       ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
@@ -957,6 +980,9 @@ export const groupHandlers: HttpHandler[] = [
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         pinnedPosts: null,
+        countryId: 1,
+        regionId: 101,
+        timezone: null,
       };
       session.userGroupsState = [joinedGroup, ...session.userGroupsState];
     }

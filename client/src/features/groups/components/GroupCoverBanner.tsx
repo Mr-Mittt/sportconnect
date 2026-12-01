@@ -11,6 +11,8 @@ interface GroupCoverBannerProps {
    * the caller) — undefined falls back to neutral surface styling, same
    * fallback `getRampBadgeClasses` already has for an unknown ramp. */
   sport: SportProfile | undefined;
+  /** CLIENT-GROUP-GEO-1: the group's place ("Vietnam, Hanoi", the app's language) shown beside the member count; empty while the reference data loads. */
+  placeLabel?: string;
   onBack: () => void;
   /** CLIENT-I18N-7: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
@@ -29,6 +31,7 @@ interface GroupCoverBannerProps {
 export function GroupCoverBanner({
   group,
   sport,
+  placeLabel = '',
   onBack,
   i18nOverridePrefix,
 }: GroupCoverBannerProps) {
@@ -52,7 +55,10 @@ export function GroupCoverBanner({
       <div className="flex items-center justify-between px-3.5 py-3">
         <div className="min-w-0">
           <div className="truncate text-base font-medium text-text-primary">{group.groupName}</div>
-          <div className="text-2sm text-text-muted">{t('cover.members', { count: group.memberCount })}</div>
+          <div className="text-2sm text-text-muted">
+            {t('cover.members', { count: group.memberCount })}
+            {placeLabel !== '' && <span data-testid="group-place">{` · ${placeLabel}`}</span>}
+          </div>
         </div>
         <button
           type="button"

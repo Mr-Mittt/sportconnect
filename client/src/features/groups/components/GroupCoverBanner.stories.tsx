@@ -19,6 +19,9 @@ const group: Group = {
   createdAt: '2026-07-15T00:00:00',
   updatedAt: '2026-07-15T00:00:00',
   pinnedPosts: null,
+  countryId: 1,
+  regionId: 101,
+  timezone: null,
 };
 
 const sport: SportProfile = { key: 'football', label: 'Football', iconUrl: '/images/sports/football.png', colorRamp: 'teal' };

@@ -71,7 +71,6 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | # | Ticket | Title | Status |
 |---|---|---|---|
 | 1 | [CLIENT-SESSION-72](MVP/CLIENT-SESSION-72_ADMIN_SPORT_RANKING_RULES.md) | Admin: a sport's ranking rules (list, set the default and a country's, remove, rebuild); filed at the pickup of CLIENT-SESSION-42 because the boards stay empty without a rule and there is no screen for it | `TODO` |
-| 2 | [CLIENT-GROUP-GEO-1](MVP/CLIENT-GROUP-GEO-1_GROUP_COUNTRY_AND_REGION_FIELDS.md) | Country and region on the group create and edit forms (pre-filled from the owner's profile, the region list follows the country); depends on B25 | `TODO` |
 | 3 | [CLIENT-SESSION-43](MVP/CLIENT-SESSION-43_SEASON_KPI_AND_RECAP_SCREENS.md) | Season management, KPI progress and the season recap | `TODO` |
 | 4 | [CLIENT-SESSION-67](MVP/CLIENT-SESSION-67_SEASON_LINKS_AND_FINALISE.md) | **UI chain 13/17** · Season links (manual) and finalise, with the early-finalise warning | `TODO` |
 | 5 | [CLIENT-SESSION-68](MVP/CLIENT-SESSION-68_SEASON_STATISTICS_AND_LEADERBOARD.md) | **UI chain 14/17** · The season statistics and leaderboard, with `initRank` | `TODO` |
@@ -98,6 +97,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 26 | [CLIENT-SESSION-53](MVP/CLIENT-SESSION-53_SHARE_DIALOG_API_SEARCH_FOR_FRIENDS_AND_GROUP_MEMBERS.md) | Share dialog: search through the API for friends and group members instead of filtering only what is loaded (the group half needs nothing new, the friend half needs U29); follow-up of CLIENT-GROUP-SESSION-3 | `TODO` |
 | 27 | [CLIENT-SESSION-59](MVP/CLIENT-SESSION-59_THE_SCOREBOARD_HAS_NO_DEFAULT_COLUMNS.md) | The scoreboard has no default columns: no `record.scoreboard.columns`, no scoreboard (one config with the server, which collects nothing without it; SESSION-53 rework) | `TODO` |
 | 28 | [FEED-13](MVP/FEED-13_POSTS_WITH_NO_SPORT_AND_THE_SPORT_PILL.md) | Posts with no sport and the sport pill: a stub filed at the pickup of CLIENT-SESSION-42 (the "All" pill is gone, no-sport posts stay visible on Home Feed); the owner fills in the requirements | `TODO` |
+| 29 | [HF-23](MVP/HF-23_E2E_GROUP_SESSIONS_TAB_HISTORY_STEP_BREAKS_ON_THE_SECOND_OF_A_MONTH.md) | The group Sessions tab e2e (step 5, History) breaks on the 2nd of every month: no zero day to expand when yesterday is the 1st | `TODO` |
 
 #### Removed / Deferred
 
@@ -155,6 +155,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 59 | [CLIENT-GROUP-GEO-1](MVP/CLIENT-GROUP-GEO-1_GROUP_COUNTRY_AND_REGION_FIELDS.md) | **UI chain 11/17** · Country and region on the group (B25): the Create group form also shows the sport (pre-filled with the active one) and the owner's country and region, the header shows the place, and General has a Location part with Save and Undo | `DONE` 2026-12-02 |
 | 58 | [CLIENT-SESSION-73](MVP/CLIENT-SESSION-73_RESET_TO_DEFAULT_FILLS_THE_SPORTS_RANKING_RULE.md) | Reset to default on a ranking part fills the four slots and the minimum with the sport's rule (follow-up of CLIENT-SESSION-62; server SESSION-90); Save removes the group's own rule when the form is the sport's | `DONE` 2026-12-01 |
 | 57 | [CLIENT-SESSION-66](MVP/CLIENT-SESSION-66_GROUP_OWN_RANKING_RULE_EDITOR.md) | **UI chain 10/17** · The group's own ranking rule editor and the Leaderboard's "Ranking rule" popup: **folded into CLIENT-SESSION-62** (done 2026-12-01; needs SERVER SESSION-54) | `DONE` |
 | 56 | [CLIENT-SESSION-62](MVP/CLIENT-SESSION-62_GROUP_SESSIONS_STAT_CONFIG_FIELD.md) | **UI chain 9/17** · The group's own list of stats and ranking rules in the group settings (Statistics part with a switch per stat, Ranking · Single and Ranking · Pair parts with four slots), every settings toggle a switch, the Leaderboard's "Ranking rule" popup (done 2026-12-01; needs SERVER SESSION-84 and 54) | `DONE` |

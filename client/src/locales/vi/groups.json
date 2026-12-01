@@ -10,7 +10,8 @@
     "private": "Nhóm riêng tư",
     "error": "Không thể tạo nhóm. Vui lòng thử lại.",
     "submitting": "Đang tạo…",
-    "submit": "Tạo nhóm"
+    "submit": "Tạo nhóm",
+    "geoHint": "Được điền sẵn từ hồ sơ của bạn. Bạn có thể thay đổi."
   },
   "deleteGroup": {
     "title": "Xóa {{groupName}}?",
@@ -378,6 +379,10 @@
       "body": "Mọi thay đổi chưa lưu trong phần này sẽ được trả về như cũ.",
       "back": "Quay lại",
       "confirm": "Hoàn tác"
+    },
+    "geo": {
+      "title": "Vị trí",
+      "saveError": "Không lưu được vị trí. Hãy thử lại."
     }
   },
   "chat": {

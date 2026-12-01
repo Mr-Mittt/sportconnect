@@ -38,7 +38,7 @@ const confirmDialog = (name: string) => within(screen.getByRole('dialog', { name
 describe('GroupRankingPart', () => {
   afterEach(() => {
     useSettingsDirtyStore.setState({
-      dirty: { statistics: false, rankingSingle: false, rankingPair: false },
+      dirty: { groupGeo: false, statistics: false, rankingSingle: false, rankingPair: false },
       blinking: null,
     });
   });

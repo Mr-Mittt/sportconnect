@@ -3,7 +3,7 @@ import {
   seedPaginatedFeedOnNextLoad,
   seedSoftDeletedSportProfileOnNextLoad,
   seedZeroSportProfilesOnNextLoad,
-  simulateCreatePostFailOnce, pickSportPill } from '../mocks/fixtures.ts';
+  simulateCreatePostFailOnce, pickSportPill, fillCreateGroupGeo } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -135,13 +135,15 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     // (`groupsPageStore.selectGroup`'s derivation) — deselecting the group
     // just now (the "All" click above) intentionally leaves that sport pill
     // on Badminton (mockGroup's real sportId, SPORT-3), since it's a *group*
-    // deselection, not a *sport* reset. CreateGroupModal therefore opens with
-    // `lockedSport = 'badminton'` and has no manual Sport select to interact
-    // with (`lockedSport === null` gates it) — the group is created as
-    // Badminton directly.
+    // deselection, not a *sport* reset. CreateGroupModal therefore opens with its
+    // Sport select pre-filled with Badminton (CLIENT-GROUP-GEO-1: the select is always
+    // shown, the sport is no longer locked) — the group is created as Badminton, in
+    // the country and region picked here (the default profile has none to pre-fill).
     const dialog = page.getByRole('dialog');
     await dialog.locator('#create-group-name').fill('Sunday Runners');
-    await expect(dialog.locator('#create-group-sport')).toHaveCount(0);
+    await expect(dialog.locator('#create-group-sport')).toHaveValue('badminton');
+    await expect(dialog.getByRole('button', { name: 'Create group' })).toBeDisabled();
+    await fillCreateGroupGeo(dialog);
     await dialog.getByRole('button', { name: 'Create group' }).click();
     await expect(dialog).not.toBeVisible();
 
@@ -297,8 +299,9 @@ test('a failed create-group does not reappear when the modal is reopened', async
   await page.getByRole('button', { name: 'Create Group' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create a group' });
   await dialog.locator('#create-group-name').fill('Sunday Runners');
-  // CLIENT-SESSION-42: the page always has an active sport now (no "All" pill), so the modal's sport is locked to it and there is no Sport select.
-  await expect(dialog.locator('#create-group-sport')).toHaveCount(0);
+  // CLIENT-GROUP-GEO-1: the Sport select is pre-filled with the page's active sport, and the country and region are picked (the default profile has none).
+  await expect(dialog.locator('#create-group-sport')).not.toHaveValue('');
+  await fillCreateGroupGeo(dialog);
   await dialog.getByRole('button', { name: 'Create group' }).click();
 
   await expect(dialog.getByRole('alert')).toBeVisible();

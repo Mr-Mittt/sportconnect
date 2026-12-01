@@ -239,6 +239,7 @@ e2e/
     group-statistics.spec.ts     # CLIENT-SESSION-65, 42
     leaderboard.spec.ts          # CLIENT-SESSION-42
     group-stats-config.spec.ts   # CLIENT-SESSION-62
+    group-geo.spec.ts            # CLIENT-GROUP-GEO-1
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
@@ -1572,6 +1573,24 @@ The group's stats list and ranking rules in the Settings tab's "Statistics and l
 | member | Statistics, Ranking · Single and Ranking · Pair (Badminton) are read-only: no switches, no Save, disabled slots, no Sessions in the Pair slot; the popup has no Change | The reader's view and the Pair part. |
 
 `group-settings` step 5 now ends the Permission edit with Check unsaved changes (the changed toggle blinks), Undo (asked first) and the blue Save, then leaves without a prompt. `group-settings`, `group-statistics-setting` and `leaderboard` now find the toggles by `role=switch` (their old locators named the pill buttons "Label: On / Off").
+
+### `e2e/flows/group-geo.spec.ts` (CLIENT-GROUP-GEO-1, 3 `test()`s)
+
+A group's country and region (B25). `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball, the test user owns it) and `mockGroup` ("Friday Night Football", Badminton, a member) are both in Vietnam, Hanoi; the reference mock has Vietnam (Hanoi, Ho Chi Minh City) and Singapore (no regions). The default test profile has no country, so the pre-fill test routes `GET /api/users/me` itself.
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| create: 1. form | the Create group form shows the active sport, the profile's country and region and the pre-fill hint; another country clears the region and Create waits for a new one | Pre-fill, both required, region follows the country. |
+| create: 2. header | the new group is selected and the header shows " · Vietnam, Hanoi" | The place under the group name. |
+| owner: 1-2 | the header shows the place; General has a Location part with the saved pair and Save and Undo disabled | Display and the clean state. |
+| owner: 3 | Undo asks first and puts the saved region back | Undo. |
+| owner: 4 | a country with no region cannot be saved (both or neither) | The pair rule. |
+| owner: 5 | an unsaved location asks when leaving; Check unsaved changes stays and exactly one field (the Region) blinks | The leave guard and the blink of the changed field. |
+| owner: 6 | a refused region (`REGION_UNKNOWN`) shows its coded line under the part and keeps the draft | Coded error copy. |
+| owner: 7 | Save sends the pair, the header follows, the part is clean and leaving is free | The save path. |
+| member | the header shows the place; General shows it as text, with no selects and no Save | The reader's view. |
+
+`feed-groups-journey` (steps 6 and the failed create) and `group-errors` (create with a taken name) now pick a country and region through `fillCreateGroupGeo` (the default profile has none) and expect the Sport select pre-filled; `group-settings` finds the Permission Save and Undo inside the Permission footer (`permission-footer`), because the Location part has a Save of its own.
 
 ### `e2e/visual/app-leaderboard.spec.ts` (CLIENT-SESSION-42, `visual-regression` project, 6 `test()`s)
 

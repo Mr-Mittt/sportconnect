@@ -24,6 +24,9 @@ function group(overrides: Partial<Group>): Group {
     createdAt: '2026-07-15T00:00:00',
     updatedAt: '2026-07-15T00:00:00',
     pinnedPosts: null,
+    countryId: 1,
+    regionId: 101,
+    timezone: null,
     ...overrides,
   };
 }
@@ -61,7 +64,7 @@ describe('useCreateGroup', () => {
     const { result } = renderHook(() => useCreateGroup('user-1'), { wrapper: wrapper(queryClient) });
 
     act(() =>
-      result.current.mutate({ sportId: 5, groupName: 'New Group', isPrivate: false }),
+      result.current.mutate({ sportId: 5, groupName: 'New Group', isPrivate: false, countryId: 1, regionId: 101 }),
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -69,6 +72,8 @@ describe('useCreateGroup', () => {
       sportId: 5,
       groupName: 'New Group',
       isPrivate: false,
+      countryId: 1,
+      regionId: 101,
     });
   });
 
@@ -83,7 +88,7 @@ describe('useCreateGroup', () => {
     const { result } = renderHook(() => useCreateGroup('user-1'), { wrapper: wrapper(queryClient) });
 
     act(() =>
-      result.current.mutate({ sportId: 5, groupName: 'New Group', isPrivate: false }),
+      result.current.mutate({ sportId: 5, groupName: 'New Group', isPrivate: false, countryId: 1, regionId: 101 }),
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -102,7 +107,7 @@ describe('useCreateGroup', () => {
     const { result } = renderHook(() => useCreateGroup('user-1'), { wrapper: wrapper(queryClient) });
 
     act(() =>
-      result.current.mutate({ sportId: 5, groupName: 'New Group', isPrivate: false }),
+      result.current.mutate({ sportId: 5, groupName: 'New Group', isPrivate: false, countryId: 1, regionId: 101 }),
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));

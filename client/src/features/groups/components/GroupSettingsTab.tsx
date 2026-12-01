@@ -11,6 +11,7 @@ import { ToggleFieldRow } from './ToggleFieldRow';
 import { ChoiceDialog } from '../sessionConfig/components/ChoiceDialog';
 import { GroupSessionsConfigSection } from '../sessionConfig/components/GroupSessionsConfigSection';
 import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
+import { GroupGeoSection } from './GroupGeoSection';
 import { GroupStatisticsSection } from '../sessionConfig/components/GroupStatisticsSection';
 import { GroupStatsConfigSections, type StatsConfigPart } from '../sessionConfig/components/GroupStatsConfigSections';
 import type { GroupSessionsConfigData } from '../sessionConfig/useGroupSessionsConfigData';
@@ -105,6 +106,11 @@ interface GroupSettingsTabProps {
   isUpdatePrivacyError: boolean;
   /** CLIENT-ERR-5: the specific localized line for a coded failure; each falls back to its static line. */
   privacyErrorText?: string;
+  /** CLIENT-GROUP-GEO-1: saves the group's country and region (one `PUT`); the section shows the failure under its own Save. */
+  onSaveGeo?: (geo: { countryId: number; regionId: number }) => void;
+  isSavingGeo?: boolean;
+  isSaveGeoError?: boolean;
+  saveGeoErrorText?: string;
   onLeave: () => void;
   isLeaving: boolean;
   isLeaveError: boolean;
@@ -187,6 +193,10 @@ export function GroupSettingsTab({
   isUpdatingPrivacy,
   isUpdatePrivacyError,
   privacyErrorText,
+  onSaveGeo,
+  isSavingGeo = false,
+  isSaveGeoError = false,
+  saveGeoErrorText,
   onLeave,
   isLeaving,
   isLeaveError,
@@ -274,6 +284,18 @@ export function GroupSettingsTab({
           {!canEdit && (
             <p className="-mt-2.5 text-2xs text-text-muted">{t('settings.ownerAdminOnly')}</p>
           )}
+
+          <GroupGeoSection
+            key={`${group.id}-${group.countryId}-${group.regionId}`}
+            countryId={group.countryId}
+            regionId={group.regionId}
+            canEdit={canEdit && onSaveGeo !== undefined}
+            onSave={(geo) => onSaveGeo?.(geo)}
+            isSaving={isSavingGeo}
+            isError={isSaveGeoError}
+            errorText={saveGeoErrorText}
+            i18nOverridePrefix={i18nOverridePrefix}
+          />
 
           <TextFieldRow
             t={t}
@@ -363,6 +385,7 @@ export function GroupSettingsTab({
               {isOwner && (
                 <div
                   className="border-hairline-t flex items-center justify-between gap-2 border-border pt-3.5"
+                  data-testid="permission-footer"
                 >
                   {isSavePermissionError ? (
                     <p role="alert" className="text-2xs text-text-danger">

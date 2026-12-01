@@ -30,7 +30,7 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 **Phase 2 · group seasons**
 | # | Ticket | What | Depends on |
 |---|---|---|---|
-| 11 | CLIENT-GROUP-GEO-1 | Country and region on the group | none |
+| 11 | CLIENT-GROUP-GEO-1 | Country and region on the group (**DONE 2026-12-02**: the create form also shows the sport) | none |
 | 12 | CLIENT-SESSION-43 | Season management: list, create, edit, cancel, status, announcements | 11, 65, 64 |
 | 13 | CLIENT-SESSION-67 | Season links (MANUAL) and finalise, with the early-finalise warning | 43 |
 | 14 | CLIENT-SESSION-68 | The season's statistics and leaderboard (`initRank`) | 43, 42 |

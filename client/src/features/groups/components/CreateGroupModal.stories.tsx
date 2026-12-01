@@ -15,7 +15,8 @@ const meta = {
     isOpen: true,
     onClose: () => {},
     sportsByKey,
-    lockedSport: null,
+    initialSport: 'football',
+    initialGeo: { countryId: 1, regionId: 101 },
     onSubmit: () => {},
     isSubmitting: false,
     isError: false,
@@ -25,27 +26,26 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** No active sport filter on the Groups page ("All") — shows the sport picker. */
-export const SportPicker: Story = {};
+/** The active sport (Football) and the owner's country and region are pre-filled; every one can be changed. */
+export const PreFilled: Story = {};
 
-/** Opened while Football is the active sport filter — sport is locked, no picker shown. */
-export const LockedSport: Story = {
-  args: { lockedSport: 'football' },
+/** No active sport yet and a profile with no country or region: the selects start empty and Create stays disabled until all are chosen. */
+export const Empty: Story = {
+  args: { initialSport: null, initialGeo: { countryId: null, regionId: null } },
 };
 
 export const Submitting: Story = {
-  args: { lockedSport: 'football', isSubmitting: true },
+  args: { isSubmitting: true },
 };
 
 /** CLIENT-ERR-5: a coded failure (409 `GROUP_NAME_TAKEN`) shows its specific line, not the static one. */
 export const CodedErrorState: Story = {
   args: {
-    lockedSport: 'football',
     isError: true,
     errorText: 'A group with this name already exists. Pick another name.',
   },
 };
 
 export const ErrorState: Story = {
-  args: { lockedSport: 'football', isError: true },
+  args: { isError: true },
 };

@@ -21,6 +21,9 @@ const group: Group = {
   createdAt: '2026-07-15T00:00:00',
   updatedAt: '2026-07-15T00:00:00',
   pinnedPosts: null,
+  countryId: 1,
+  regionId: 101,
+  timezone: null,
 };
 
 const sport: SportProfile = { key: 'football', label: 'Football', iconUrl: '/images/sports/football.png', colorRamp: 'teal' };
@@ -29,6 +32,14 @@ describe('GroupCoverBanner', () => {
   it('renders the group name and member count', () => {
     render(<GroupCoverBanner group={group} sport={sport} onBack={() => {}} />);
     expect(screen.getByText('Riverside Ballers')).toBeInTheDocument();
+    expect(screen.getByText('42 members')).toBeInTheDocument();
+  });
+
+  it("shows the group's place beside the member count, and nothing while it is empty", () => {
+    const { rerender } = render(<GroupCoverBanner group={group} sport={sport} placeLabel="Vietnam, Hanoi" onBack={() => {}} />);
+    expect(screen.getByTestId('group-place')).toHaveTextContent('· Vietnam, Hanoi');
+    rerender(<GroupCoverBanner group={group} sport={sport} placeLabel="" onBack={() => {}} />);
+    expect(screen.queryByTestId('group-place')).toBeNull();
     expect(screen.getByText('42 members')).toBeInTheDocument();
   });
 
