@@ -24,6 +24,26 @@ export function useGroupRankingRules(groupId: number | undefined, enabled: boole
 }
 
 /**
+ * CLIENT-SESSION-73 (SESSION-90): the sport's default ranking rules, `GET /api/sessions/ranking/rules/{sportId}` (any signed-in user, by sport, no group):
+ * the SPORT-scope rule of each board kind that has one, as the admin set it. What "Reset to default" fills a ranking part with. A load error (a sport with
+ * statistics off is 404 `SPORT_NOT_FOUND`) is not shown: the part just has no sport rule to reset to.
+ */
+export function useSportDefaultRankingRules(sportId: number | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: sessionConfigKeys.sportDefaultRules(sportId ?? -1),
+    queryFn: async () => {
+      const response = await apiClient.get<ApiResponse<RankingRule[]>>(
+        `/sessions/ranking/rules/${sportId}`,
+      );
+      return response.data.data;
+    },
+    enabled: enabled && sportId !== null && sportId !== undefined,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/**
  * `PUT /api/sessions/group/{groupId}/leaderboard/rules` (owner or admin): set the group's own sort list (up to four keys) and conditions for one
  * kind. The rules and the group's boards are read again (the server rebuilds the board soon after the save). A failure shows inline, under the part.
  */

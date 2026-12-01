@@ -9,6 +9,7 @@ import {
   useDeleteGroupRankingRule,
   useGroupRankingRules,
   useSaveGroupRankingRule,
+  useSportDefaultRankingRules,
 } from './rankingHooks';
 
 const ok = (data: unknown) => ({ data: { success: true, message: '', timestamp: '', data } });
@@ -68,5 +69,29 @@ describe('ranking rule hooks', () => {
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: sessionConfigKeys.rankingRules(7) });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: leaderboardKeys.group(7) });
+  });
+
+  it("reads a sport's default rules by sport (no group), and nothing while disabled or without a sport", async () => {
+    const { wrapper } = setup();
+    const get = vi
+      .spyOn(apiClient, 'get')
+      .mockResolvedValue(
+        ok([{ kind: 'SINGLE', sort: [{ key: 'wins', dir: 'DESC' }], require: [] }]),
+      );
+    const { result } = renderHook(() => useSportDefaultRankingRules(3, true), { wrapper });
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+    expect(get).toHaveBeenCalledWith('/sessions/ranking/rules/3');
+    renderHook(() => useSportDefaultRankingRules(3, false), { wrapper });
+    renderHook(() => useSportDefaultRankingRules(null, true), { wrapper });
+    renderHook(() => useSportDefaultRankingRules(undefined, true), { wrapper });
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed read (a sport with statistics off is 404) is an error state, not a thrown render', async () => {
+    const { wrapper } = setup();
+    vi.spyOn(apiClient, 'get').mockRejectedValue(new Error('404'));
+    const { result } = renderHook(() => useSportDefaultRankingRules(9, true), { wrapper });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
   });
 });

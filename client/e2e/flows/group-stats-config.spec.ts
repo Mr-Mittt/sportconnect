@@ -136,14 +136,28 @@ test('Group stats config — an owner edits the stats list and the Single rankin
     await expect(list.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
-  await test.step('7. Reset to default asks first and only changes the form; Save then removes the group own rule', async () => {
+  await test.step('7. Reset to default asks first and fills the sport rule; changed, it is the group own rule; unchanged, Save removes the group own rule', async () => {
     const ranking = page.getByTestId('ranking-part-SINGLE');
+    const key = (n: number) => ranking.getByRole('combobox', { name: `Ranking key ${n}` });
+    // the sport's rule (wins, win rate, listed from 3 games) fills the form: nothing is saved yet
     await ranking.getByRole('button', { name: 'Reset to default' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Reset to default' }).click();
-    await expect(ranking.getByTestId('inherit-note')).toBeVisible();
-    await expect(ranking.getByRole('button', { name: 'Save' })).toBeEnabled();
+    await expect(key(1)).toHaveValue('wins');
+    await expect(key(2)).toHaveValue('winRate');
+    await expect(ranking.getByRole('spinbutton', { name: 'Minimum games' })).toHaveValue('3');
+    await expect(ranking.getByText(/this group's own rule/)).toBeVisible();
+    // changed after the reset, it is saved as the group's own rule
+    await ranking.getByRole('spinbutton', { name: 'Minimum games' }).fill('4');
+    await ranking.getByRole('button', { name: 'Save' }).click();
+    await expect(ranking.getByText(/this group's own rule/)).toBeVisible();
+    await expect(ranking.getByRole('spinbutton', { name: 'Minimum games' })).toHaveValue('4');
+    // reset again and save it as it is: it is the sport's rule, so the group's own rule is removed
+    await ranking.getByRole('button', { name: 'Reset to default' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Reset to default' }).click();
+    await expect(ranking.getByRole('spinbutton', { name: 'Minimum games' })).toHaveValue('3');
     await ranking.getByRole('button', { name: 'Save' }).click();
     await expect(ranking.getByText(/this group has none/)).toBeVisible();
+    await expect(key(2)).toHaveValue('winRate');
     await expect(ranking.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
   });
 

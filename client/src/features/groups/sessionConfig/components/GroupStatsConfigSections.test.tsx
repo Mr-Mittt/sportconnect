@@ -25,7 +25,13 @@ const board = (sort: unknown[]) => ({
 });
 
 function route(
-  options: { rules?: unknown[]; eff?: unknown; groupBy?: unknown; sort?: unknown[] } = {},
+  options: {
+    rules?: unknown[];
+    sportRules?: unknown[];
+    eff?: unknown;
+    groupBy?: unknown;
+    sort?: unknown[];
+  } = {},
 ) {
   return vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
     if (url === '/sessions/group/7/settings') {
@@ -40,6 +46,7 @@ function route(
       });
     }
     if (url === '/sessions/group/7/leaderboard/rules') return ok(options.rules ?? []);
+    if (url === '/sessions/ranking/rules/1') return ok(options.sportRules ?? []);
     if (url === '/sessions/group/7/leaderboard')
       return ok(board(options.sort ?? [{ key: 'wins', dir: 'DESC' }]));
     if (url === '/sports/1/result-schema')
@@ -152,17 +159,15 @@ describe('GroupStatsConfigSections', () => {
 
   it('saves the list through the settings PUT with the whole statsConfig, and a Ranking part through the rules PUT', async () => {
     route();
-    const put = vi
-      .spyOn(apiClient, 'put')
-      .mockResolvedValue(
-        ok({
-          groupId: 7,
-          statisticsEnabled: true,
-          effectiveStatsConfig: effective,
-          statsConfig: null,
-          cancelledSessions: 0,
-        }),
-      );
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue(
+      ok({
+        groupId: 7,
+        statisticsEnabled: true,
+        effectiveStatsConfig: effective,
+        statsConfig: null,
+        cancelledSessions: 0,
+      }),
+    );
     renderSections({ focusPart: 'statistics' });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('switch', { name: 'Win +/-' }));
@@ -202,8 +207,24 @@ describe('GroupStatsConfigSections', () => {
     ).toBeInTheDocument();
   });
 
-  it("removing the group's own rule calls DELETE with the kind", async () => {
+  it("Reset to default fills the sport's rule (narrowed to what the group collects); saving it removes the group's own rule (DELETE with the kind)", async () => {
     route({
+      sportRules: [
+        {
+          sportId: 1,
+          scopeType: 'SPORT',
+          scopeId: 0,
+          kind: 'SINGLE',
+          sort: [
+            { key: 'wins', dir: 'DESC' },
+            { key: 'scoreFor', dir: 'DESC' },
+            { key: 'games', dir: 'ASC' },
+          ],
+          require: [{ key: 'games', op: '>=', value: 3 }],
+          version: 2,
+          updatedAt: null,
+        },
+      ],
       rules: [
         {
           sportId: 1,
@@ -228,13 +249,70 @@ describe('GroupStatsConfigSections', () => {
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset to default' }),
     );
-    // Reset to default only changes the form: nothing is removed until Save
+    // Reset to default only changes the form: nothing is removed until Save; the sport's rule fills it (Pts for is not collected here, so it is dropped)
     expect(del).not.toHaveBeenCalled();
+    expect(
+      (within(part).getByRole('combobox', { name: 'Ranking key 1' }) as HTMLSelectElement).value,
+    ).toBe('wins');
+    expect(
+      (within(part).getByRole('combobox', { name: 'Ranking key 2' }) as HTMLSelectElement).value,
+    ).toBe('games');
+    expect(
+      (within(part).getByRole('combobox', { name: 'Ranking key 3' }) as HTMLSelectElement).value,
+    ).toBe('');
+    expect(within(part).getByRole('spinbutton', { name: 'Minimum games' })).toHaveValue(3);
     await user.click(within(part).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(del).toHaveBeenCalledWith('/sessions/group/7/leaderboard/rules', {
         params: { kind: 'SINGLE' },
       }),
     );
+  });
+
+  it("a group with no rule of its own starts from the sport's rule, with its minimum, even before any board was built", async () => {
+    route({
+      sort: [],
+      sportRules: [
+        {
+          sportId: 1,
+          scopeType: 'SPORT',
+          scopeId: 0,
+          kind: 'SINGLE',
+          sort: [{ key: 'wins', dir: 'DESC' }],
+          require: [{ key: 'games', op: '>=', value: 4 }],
+          version: 1,
+          updatedAt: null,
+        },
+      ],
+    });
+    renderSections({ focusPart: 'rankingSingle' });
+    const part = await screen.findByTestId('ranking-part-SINGLE');
+    await waitFor(() =>
+      expect(within(part).getByRole('spinbutton', { name: 'Minimum games' })).toHaveValue(4),
+    );
+    expect(
+      (within(part).getByRole('combobox', { name: 'Ranking key 1' }) as HTMLSelectElement).value,
+    ).toBe('wins');
+    expect(within(part).getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+  });
+
+  it('a sport with no rule for the kind (or no answer) leaves Reset to default disabled', async () => {
+    route({
+      rules: [
+        {
+          sportId: 1,
+          scopeType: 'GROUP',
+          scopeId: 7,
+          kind: 'SINGLE',
+          sort: [{ key: 'games', dir: 'ASC' }],
+          require: [],
+          version: 1,
+          updatedAt: null,
+        },
+      ],
+    });
+    renderSections({ focusPart: 'rankingSingle' });
+    const part = await screen.findByTestId('ranking-part-SINGLE');
+    expect(within(part).getByRole('button', { name: 'Reset to default' })).toBeDisabled();
   });
 });

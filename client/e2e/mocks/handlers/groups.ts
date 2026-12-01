@@ -59,6 +59,26 @@ function codedError(status: number, errorCode: string, message: string, errorPar
   return HttpResponse.json({ ...apiError(message), errorCode, ...(errorParams ? { errorParams } : {}) }, { status });
 }
 
+const sportRule = (sportId: number, kind: 'SINGLE' | 'PARTNER', sort: RankingRule['sort'], require: RankingRule['require']): RankingRule => ({
+  sportId,
+  scopeType: 'SPORT',
+  scopeId: 0,
+  kind,
+  sort,
+  require,
+  version: 1,
+  updatedAt: null,
+});
+
+/** CLIENT-SESSION-73: the sport's default ranking rules by sport id (what `GET /api/sessions/ranking/rules/{sportId}` answers). */
+const SPORT_DEFAULT_RANKING_RULES: Record<number, RankingRule[]> = {
+  1: [
+    sportRule(1, 'SINGLE', [{ key: 'wins', dir: 'DESC' }, { key: 'games', dir: 'ASC' }], []),
+    sportRule(1, 'PARTNER', [{ key: 'wins', dir: 'DESC' }], []),
+  ],
+  3: [sportRule(3, 'SINGLE', [{ key: 'wins', dir: 'DESC' }, { key: 'winRate', dir: 'DESC' }], [{ key: 'games', op: '>=', value: 3 }])],
+};
+
 /*
  * CLIENT-SESSION-62 (SESSION-84, SESSION-54): the group's own list of stats and ranking rules. The sport lists games, wins, losses, win rate, points for and
  * sessions; it turns Points against off (so Pts +/- is off through its operand) and does not list Wins +/-. A group's own list (`statsConfig`) replaces the
@@ -589,6 +609,16 @@ export const groupHandlers: HttpHandler[] = [
 
   // CLIENT-SESSION-62 (SESSION-54 slice B): the group's own ranking rules. Read is any member's; write is the owner's or an admin's. A key the group's list does not
   // hold is 400 `SESSION_RANKING_SORT_INVALID` (`STAT_NOT_COLLECTED`); a single-player-only stat on the PARTNER kind is `STAT_NOT_FOR_KIND`.
+  // CLIENT-SESSION-73 (SESSION-90): a sport's default ranking rules, any signed-in user, by sport. Pickleball (3): wins then win rate, listed from 3 games.
+  // Badminton (1): wins then games (low first) for Single, wins for Pair. Any other sport answers 404 like a sport with statistics off.
+  http.get('/api/sessions/ranking/rules/:sportId', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const rules = SPORT_DEFAULT_RANKING_RULES[Number(params.sportId)];
+    if (rules === undefined) return codedError(404, 'SPORT_NOT_FOUND', 'Sport not found');
+    return HttpResponse.json(apiResponse(rules));
+  }),
+
   http.get('/api/sessions/group/:groupId/leaderboard/rules', ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;

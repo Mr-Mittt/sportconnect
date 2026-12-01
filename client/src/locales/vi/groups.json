@@ -366,11 +366,10 @@
       },
       "resetDialog": {
         "title": "Đặt lại quy tắc mặc định?",
-        "body": "Quy tắc của môn sẽ được áp dụng. Chưa có gì thay đổi cho đến khi bạn nhấn Lưu.",
+        "body": "Biểu mẫu sẽ được điền bằng quy tắc của môn. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.",
         "confirm": "Đặt lại mặc định"
       },
       "resetDefault": "Đặt lại mặc định",
-      "inheritNote": "Quy tắc của môn sẽ được áp dụng sau khi bạn lưu. Hãy hoàn tác để giữ quy tắc riêng của nhóm.",
       "clearAria": "Xóa tiêu chí {{n}}"
     },
     "undo": "Hoàn tác",

@@ -24,8 +24,6 @@ export interface RankingDraft {
   otherRequire: RankingRequire[];
   /** The rule had a weighted-sum key the slots cannot show: saving replaces it with the slots' keys. */
   hadWeightedSum: boolean;
-  /** "Reset to default" was chosen: Save removes the group's own rule, so the sport's applies (the sport's rule is not readable by a member, so no slots are shown). */
-  inherit: boolean;
 }
 
 const emptySlot = (): RankSlot => ({ key: null, dir: 'DESC' });
@@ -48,7 +46,6 @@ export function draftFromRule(
     minGames: games === undefined ? '' : String(games.value),
     otherRequire: require.filter((condition) => !isGamesMin(condition)),
     hadWeightedSum: sort.some((item) => 'sum' in item),
-    inherit: false,
   };
 }
 
@@ -84,7 +81,6 @@ export function parseMinGames(text: string): number | null | 'invalid' {
 
 /** What stops a save: no key at all (a rule needs at least one), or a "listed from" that is not a number. */
 export function rankingProblem(draft: RankingDraft): 'NO_KEY' | 'MIN_GAMES_INVALID' | null {
-  if (draft.inherit) return null; // nothing is sent: the group's own rule is removed
   if (!draft.slots.some((slot) => slot.key !== null)) return 'NO_KEY';
   return parseMinGames(draft.minGames) === 'invalid' ? 'MIN_GAMES_INVALID' : null;
 }
@@ -102,8 +98,6 @@ export function draftToPayload(kind: LeaderboardKind, draft: RankingDraft): Rank
 
 /** Whether the draft differs from the one it started as (the save is enabled only then). */
 export function isRankingDirty(draft: RankingDraft, start: RankingDraft): boolean {
-  if (draft.inherit !== start.inherit) return true;
-  if (draft.inherit) return false;
   if (draft.minGames.trim() !== start.minGames.trim()) return true;
   return draft.slots.some(
     (slot, index) =>
@@ -112,7 +106,43 @@ export function isRankingDirty(draft: RankingDraft, start: RankingDraft): boolea
   );
 }
 
-/** "Reset to default": the form shows that the sport's rule will apply (Save removes the group's own rule). */
-export function resetToSportRule(draft: RankingDraft): RankingDraft {
-  return { ...draft, inherit: true };
+/** A rule as the editor takes it: the sort items and the conditions. */
+export interface RuleSource {
+  sort: LeaderboardSortItem[];
+  require: RankingRequire[];
+}
+
+/**
+ * CLIENT-SESSION-73: the sport's rule of a kind as a group that collects `collected` would follow it, the way the server reads a rule through a group's
+ * list (`retainedFor`): a sort key the group does not collect (or, for a Pair board, a single-only one) is dropped, and so is a condition on a stat the
+ * group does not collect. `null` when no key is left (no rule to reset to), or when the sport has none.
+ */
+export function narrowSportRule(
+  kind: LeaderboardKind,
+  rule: RuleSource | undefined,
+  collected: readonly string[],
+): RuleSource | null {
+  if (rule === undefined) return null;
+  const allowed = new Set(rankingOptions(kind, collected));
+  const sort = rule.sort.filter((item) =>
+    'key' in item ? allowed.has(item.key) : Object.keys(item.sum).every((key) => allowed.has(key)),
+  );
+  if (!sort.some((item) => 'key' in item)) return null;
+  return { sort, require: rule.require.filter((condition) => collected.includes(condition.key)) };
+}
+
+const filledSlots = (draft: RankingDraft) =>
+  draft.slots.filter((slot) => slot.key !== null).map((slot) => `${slot.key}:${slot.dir}`);
+
+/**
+ * Whether two drafts are the same rule: the filled slots in order (stat and direction), the minimum and the other conditions. A draft that had a weighted
+ * score is never the same as one that has none (the slots cannot show it, so saving would replace it).
+ */
+export function sameRule(a: RankingDraft, b: RankingDraft): boolean {
+  if (a.hadWeightedSum || b.hadWeightedSum) return false;
+  return (
+    JSON.stringify(filledSlots(a)) === JSON.stringify(filledSlots(b)) &&
+    a.minGames.trim() === b.minGames.trim() &&
+    JSON.stringify(a.otherRequire) === JSON.stringify(b.otherRequire)
+  );
 }

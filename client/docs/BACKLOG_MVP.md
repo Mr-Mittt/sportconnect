@@ -98,7 +98,6 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 26 | [CLIENT-SESSION-53](MVP/CLIENT-SESSION-53_SHARE_DIALOG_API_SEARCH_FOR_FRIENDS_AND_GROUP_MEMBERS.md) | Share dialog: search through the API for friends and group members instead of filtering only what is loaded (the group half needs nothing new, the friend half needs U29); follow-up of CLIENT-GROUP-SESSION-3 | `TODO` |
 | 27 | [CLIENT-SESSION-59](MVP/CLIENT-SESSION-59_THE_SCOREBOARD_HAS_NO_DEFAULT_COLUMNS.md) | The scoreboard has no default columns: no `record.scoreboard.columns`, no scoreboard (one config with the server, which collects nothing without it; SESSION-53 rework) | `TODO` |
 | 28 | [FEED-13](MVP/FEED-13_POSTS_WITH_NO_SPORT_AND_THE_SPORT_PILL.md) | Posts with no sport and the sport pill: a stub filed at the pickup of CLIENT-SESSION-42 (the "All" pill is gone, no-sport posts stay visible on Home Feed); the owner fills in the requirements | `TODO` |
-| 29 | [CLIENT-SESSION-73](MVP/CLIENT-SESSION-73_RESET_TO_DEFAULT_FILLS_THE_SPORTS_RANKING_RULE.md) | Reset to default on a ranking part fills the four slots and the minimum with the sport's rule (follow-up of CLIENT-SESSION-62; depends on SESSION-90) | `TODO` |
 
 #### Removed / Deferred
 
@@ -156,6 +155,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 58 | [CLIENT-SESSION-73](MVP/CLIENT-SESSION-73_RESET_TO_DEFAULT_FILLS_THE_SPORTS_RANKING_RULE.md) | Reset to default on a ranking part fills the four slots and the minimum with the sport's rule (follow-up of CLIENT-SESSION-62; server SESSION-90); Save removes the group's own rule when the form is the sport's | `DONE` 2026-12-01 |
 | 57 | [CLIENT-SESSION-66](MVP/CLIENT-SESSION-66_GROUP_OWN_RANKING_RULE_EDITOR.md) | **UI chain 10/17** · The group's own ranking rule editor and the Leaderboard's "Ranking rule" popup: **folded into CLIENT-SESSION-62** (done 2026-12-01; needs SERVER SESSION-54) | `DONE` |
 | 56 | [CLIENT-SESSION-62](MVP/CLIENT-SESSION-62_GROUP_SESSIONS_STAT_CONFIG_FIELD.md) | **UI chain 9/17** · The group's own list of stats and ranking rules in the group settings (Statistics part with a switch per stat, Ranking · Single and Ranking · Pair parts with four slots), every settings toggle a switch, the Leaderboard's "Ranking rule" popup (done 2026-12-01; needs SERVER SESSION-84 and 54) | `DONE` |
 | 55 | [CLIENT-SESSION-42](MVP/CLIENT-SESSION-42_GROUP_LEADERBOARD_SCREENS.md) | **UI chain 8/17** · Leaderboards: the group board (Leaderboard segment: Single/Pairs, medals, my pinned row, rank change, Build now with the cooldown) and the region/country board in a modal; the members list with me first and a name search; **the "All" sport pill removed from Home Feed and Groups** (first sport by default, no-sport posts stay on Home); the group tab rail narrows with the card (done 2026-12-01; needs SERVER SESSION-54) | `DONE` |

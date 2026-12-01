@@ -3,7 +3,12 @@ import { useEffect, useState } from 'react';
 import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
 import { statColumnLabel } from '@/shared/lib/statsCatalog';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
-import type { LeaderboardKind, LeaderboardSortItem, RankingRequire, RankingRulePayload } from '@/shared/types/leaderboard';
+import type {
+  LeaderboardKind,
+  LeaderboardSortItem,
+  RankingRequire,
+  RankingRulePayload,
+} from '@/shared/types/leaderboard';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Select } from '@/shared/ui/select';
@@ -14,10 +19,11 @@ import {
   keysTakenElsewhere,
   rankingOptions,
   rankingProblem,
-  resetToSportRule,
+  sameRule,
   setSlotDir,
   setSlotKey,
   type RankingDraft,
+  type RuleSource,
 } from '../rankingDraft';
 import { ChoiceDialog } from './ChoiceDialog';
 
@@ -30,12 +36,14 @@ interface GroupRankingPartProps {
   require: readonly RankingRequire[];
   /** The group has its own rule for this kind (else the sport's follows). */
   hasOwn: boolean;
+  /** CLIENT-SESSION-73: the sport's default rule of this kind as the group would follow it (what Reset to default fills in); `undefined` while it loads, `null` when the sport has none for the kind. */
+  sportRule?: RuleSource | null;
   /** The board has never been built with a rule: no rule in force is known (the sport has none, or the group collects none of its stats). */
   noRuleKnown: boolean;
   canEdit: boolean;
   disabled: boolean;
   onSave: (payload: RankingRulePayload) => void;
-  /** Removes the group's own rule of this kind (what Save sends after "Reset to default"). */
+  /** Removes the group's own rule of this kind (what Save sends when the form is the sport's rule). */
   onReset: (kind: LeaderboardKind) => void;
   isSaving: boolean;
   errorText?: string;
@@ -56,6 +64,7 @@ export function GroupRankingPart({
   sort,
   require,
   hasOwn,
+  sportRule,
   noRuleKnown,
   canEdit,
   disabled,
@@ -70,7 +79,12 @@ export function GroupRankingPart({
   const [draft, setDraft] = useState<RankingDraft>(start);
   const [pending, setPending] = useState<'undo' | 'reset' | null>(null);
   const editable = canEdit && !disabled;
-  const locked = !editable || draft.inherit;
+  const locked = !editable;
+  const sportDraft =
+    sportRule === undefined || sportRule === null
+      ? null
+      : draftFromRule(sportRule.sort, sportRule.require);
+  const matchesSport = sportDraft !== null && sameRule(draft, sportDraft);
   const options = rankingOptions(kind, collected);
   const problem = rankingProblem(draft);
   const dirty = isRankingDirty(draft, start);
@@ -82,38 +96,48 @@ export function GroupRankingPart({
     return () => setDirtyFlag(partId, false);
   }, [dirty, partId, setDirtyFlag]);
 
+  // A form that is the sport's rule is saved as "no rule of its own": the group follows the sport again.
   const save = () => {
-    if (draft.inherit) onReset(kind);
-    else onSave(draftToPayload(kind, draft));
+    if (matchesSport) {
+      if (hasOwn) onReset(kind);
+      return;
+    }
+    onSave(draftToPayload(kind, draft));
   };
   const dialogTexts =
     pending === 'reset'
-      ? { title: 'settings.ranking.resetDialog.title', body: 'settings.ranking.resetDialog.body', confirm: 'settings.ranking.resetDialog.confirm' }
-      : { title: 'settings.undoDialog.title', body: 'settings.undoDialog.body', confirm: 'settings.undoDialog.confirm' };
+      ? {
+          title: 'settings.ranking.resetDialog.title',
+          body: 'settings.ranking.resetDialog.body',
+          confirm: 'settings.ranking.resetDialog.confirm',
+        }
+      : {
+          title: 'settings.undoDialog.title',
+          body: 'settings.undoDialog.body',
+          confirm: 'settings.undoDialog.confirm',
+        };
 
   return (
     <div className="flex flex-col gap-1" data-testid={`ranking-part-${kind}`}>
       <p className="mb-1 text-2xs text-text-secondary">
         {t('settings.ranking.orderedBy')}{' '}
-        <b className="font-semibold text-text-primary">{t(hasOwn ? 'settings.ranking.sourceOwn' : 'settings.ranking.sourceSport')}</b>
+        <b className="font-semibold text-text-primary">
+          {t(hasOwn ? 'settings.ranking.sourceOwn' : 'settings.ranking.sourceSport')}
+        </b>
         {!hasOwn && ' ' + t('settings.ranking.sourceNone')}
       </p>
-      {noRuleKnown && !hasOwn && <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-2xs text-amber-800">{t('settings.ranking.noRuleKnown')}</p>}
-      {draft.inherit && (
-        <p
-          className={`rounded-lg bg-amber-50 px-2.5 py-2 text-2xs text-amber-800 ${blinking ? 'settings-blink' : ''}`}
-          data-testid="inherit-note"
-          data-blink={blinking ? 'true' : undefined}
-        >
-          {t('settings.ranking.inheritNote')}
+      {noRuleKnown && !hasOwn && (
+        <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-2xs text-amber-800">
+          {t('settings.ranking.noRuleKnown')}
         </p>
       )}
-
       {draft.slots.map((slot, index) => {
         const taken = keysTakenElsewhere(draft, index);
-        const chosen = slot.key !== null && !draft.inherit;
-        const slotChanged = slot.key !== start.slots[index]?.key || (slot.key !== null && slot.dir !== start.slots[index]?.dir);
-        const blinkSlot = blinking && !draft.inherit && slotChanged;
+        const chosen = slot.key !== null;
+        const slotChanged =
+          slot.key !== start.slots[index]?.key ||
+          (slot.key !== null && slot.dir !== start.slots[index]?.dir);
+        const blinkSlot = blinking && slotChanged;
         return (
           <div
             key={index}
@@ -124,10 +148,14 @@ export function GroupRankingPart({
             <div className="relative">
               <Select
                 aria-label={t('settings.ranking.slotAria', { n: index + 1 })}
-                value={draft.inherit ? '' : (slot.key ?? '')}
+                value={slot.key ?? ''}
                 disabled={locked}
                 className={chosen && !locked ? 'pr-14' : undefined}
-                onChange={(event) => setDraft(setSlotKey(draft, index, event.target.value === '' ? null : event.target.value))}
+                onChange={(event) =>
+                  setDraft(
+                    setSlotKey(draft, index, event.target.value === '' ? null : event.target.value),
+                  )
+                }
               >
                 {/* an empty slot is blank: there is no "None" to choose, the red cross clears a chosen one */}
                 <option value="" hidden disabled />
@@ -161,7 +189,9 @@ export function GroupRankingPart({
                   disabled={locked || slot.key === null}
                   onClick={() => setDraft(setSlotDir(draft, index, dir))}
                   className={`cursor-pointer px-2.5 text-2xs disabled:cursor-not-allowed disabled:opacity-50 ${
-                    slot.dir === dir ? 'bg-bg-accent font-medium text-text-accent' : 'bg-surface-2 text-text-secondary'
+                    slot.dir === dir
+                      ? 'bg-bg-accent font-medium text-text-accent'
+                      : 'bg-surface-2 text-text-secondary'
                   }`}
                 >
                   {t(dir === 'DESC' ? 'settings.ranking.high' : 'settings.ranking.low')}
@@ -173,8 +203,8 @@ export function GroupRankingPart({
       })}
 
       <div
-        className={`mt-2 flex items-center gap-2 text-2sm ${blinking && !draft.inherit && draft.minGames !== start.minGames ? 'settings-blink' : ''}`}
-        data-blink={blinking && !draft.inherit && draft.minGames !== start.minGames ? 'true' : undefined}
+        className={`mt-2 flex items-center gap-2 text-2sm ${blinking && draft.minGames !== start.minGames ? 'settings-blink' : ''}`}
+        data-blink={blinking && draft.minGames !== start.minGames ? 'true' : undefined}
       >
         <span>{t('settings.ranking.listedFrom')}</span>
         <Input
@@ -191,14 +221,21 @@ export function GroupRankingPart({
         <span>{t('settings.ranking.games')}</span>
       </div>
 
-      {draft.hadWeightedSum && !draft.inherit && <p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-2 text-2xs text-amber-800">{t('settings.ranking.weighted')}</p>}
+      {draft.hadWeightedSum && (
+        <p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-2 text-2xs text-amber-800">
+          {t('settings.ranking.weighted')}
+        </p>
+      )}
       {editable && dirty && problem !== null && (
         <p role="alert" className="mt-1 text-2xs text-text-danger">
           {t(problem === 'NO_KEY' ? 'settings.ranking.noKey' : 'settings.ranking.minInvalid')}
         </p>
       )}
       {errorText !== undefined && (
-        <p role="alert" className="mt-1 rounded-lg bg-bg-danger px-2.5 py-2 text-2xs text-text-danger">
+        <p
+          role="alert"
+          className="mt-1 rounded-lg bg-bg-danger px-2.5 py-2 text-2xs text-text-danger"
+        >
           {errorText}
         </p>
       )}
@@ -206,14 +243,32 @@ export function GroupRankingPart({
       {editable && (
         <div className="mt-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={!hasOwn || draft.inherit || isSaving} onClick={() => setPending('reset')}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={sportDraft === null || matchesSport || isSaving}
+              onClick={() => setPending('reset')}
+            >
               {t('settings.ranking.resetDefault')}
             </Button>
             <span className="flex-1" />
-            <Button type="button" size="sm" variant="outline" disabled={!dirty || isSaving} onClick={() => setPending('undo')}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!dirty || isSaving}
+              onClick={() => setPending('undo')}
+            >
               {t('settings.undo')}
             </Button>
-            <Button type="button" size="sm" variant="primary" disabled={!dirty || problem !== null || isSaving} onClick={save}>
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={!dirty || problem !== null || isSaving}
+              onClick={save}
+            >
               {isSaving ? t('settings.ranking.saving') : t('settings.ranking.save')}
             </Button>
           </div>
@@ -226,14 +281,19 @@ export function GroupRankingPart({
         title={t(dialogTexts.title)}
         body={t(dialogTexts.body)}
         choices={[
-          { key: 'back', label: t('settings.statsList.back'), variant: 'outline', onSelect: () => setPending(null) },
+          {
+            key: 'back',
+            label: t('settings.statsList.back'),
+            variant: 'outline',
+            onSelect: () => setPending(null),
+          },
           {
             key: 'confirm',
             label: t(dialogTexts.confirm),
             variant: 'primary',
             onSelect: () => {
               if (pending === 'undo') setDraft(start);
-              else if (pending === 'reset') setDraft(resetToSportRule(draft));
+              else if (pending === 'reset' && sportDraft !== null) setDraft(sportDraft);
               setPending(null);
             },
           },

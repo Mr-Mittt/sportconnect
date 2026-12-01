@@ -34,8 +34,36 @@ type Story = StoryObj<typeof meta>;
 
 /** The group's own rule: four slots, a dropdown and a High first / Low first toggle each, "Listed from 5 games". */
 export const OwnRule: Story = {};
-/** No rule of its own: the order the board was built with (the sport's), and "Use the sport's rule" is disabled. */
-export const SportRule: Story = { args: { hasOwn: false } };
+/** No rule of its own: the sport's rule shows, and Reset to default is disabled (the form already is it). */
+export const SportRule: Story = {
+  args: {
+    hasOwn: false,
+    sort: [
+      { key: 'wins', dir: 'DESC' },
+      { key: 'winRate', dir: 'DESC' },
+    ],
+    require: [{ key: 'games', op: '>=', value: 3 }],
+    sportRule: {
+      sort: [
+        { key: 'wins', dir: 'DESC' },
+        { key: 'winRate', dir: 'DESC' },
+      ],
+      require: [{ key: 'games', op: '>=', value: 3 }],
+    },
+  },
+};
+/** The group's own rule differs from the sport's: Reset to default fills the form with the sport's (Save then removes the group's own rule). */
+export const OwnRuleWithSportRule: Story = {
+  args: {
+    sportRule: {
+      sort: [
+        { key: 'wins', dir: 'DESC' },
+        { key: 'winRate', dir: 'DESC' },
+      ],
+      require: [{ key: 'games', op: '>=', value: 3 }],
+    },
+  },
+};
 /** The Pair board: no Sessions in the dropdowns (single only). */
 export const PairRanking: Story = { args: { kind: 'PARTNER' } };
 export const NoRuleKnown: Story = {

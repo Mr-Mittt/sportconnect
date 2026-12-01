@@ -5,7 +5,8 @@ import {
   isRankingDirty,
   keysTakenElsewhere,
   parseMinGames,
-  resetToSportRule,
+  narrowSportRule,
+  sameRule,
   rankingOptions,
   rankingProblem,
   setSlotDir,
@@ -89,13 +90,98 @@ describe('rankingDraft', () => {
     expect(rankingProblem({ ...one, minGames: '0' })).toBe('MIN_GAMES_INVALID');
   });
 
-  it('Reset to default marks the sport\x27s rule as applying: dirty, no problem to save, and it is nothing to send', () => {
-    const start = draftFromRule([{ key: 'wins', dir: 'DESC' }], []);
-    const reset = resetToSportRule(start);
-    expect(reset.inherit).toBe(true);
-    expect(isRankingDirty(reset, start)).toBe(true);
-    expect(rankingProblem(reset)).toBeNull();
-    expect(rankingProblem({ ...reset, slots: reset.slots.map((slot) => ({ ...slot, key: null })) })).toBeNull();
+  it('narrowSportRule keeps what the group collects, drops the rest, and is null when no key is left', () => {
+    const rule = {
+      sort: [
+        { key: 'sessions', dir: 'DESC' as const },
+        { key: 'wins', dir: 'DESC' as const },
+        { key: 'scoreFor', dir: 'ASC' as const },
+        { key: 'games', dir: 'ASC' as const },
+      ],
+      require: [
+        { key: 'games', op: '>=' as const, value: 3 },
+        { key: 'scoreFor', op: '>=' as const, value: 10 },
+      ],
+    };
+    const collected = ['games', 'wins', 'sessions'];
+    expect(narrowSportRule('SINGLE', rule, collected)).toEqual({
+      sort: [
+        { key: 'sessions', dir: 'DESC' },
+        { key: 'wins', dir: 'DESC' },
+        { key: 'games', dir: 'ASC' },
+      ],
+      require: [{ key: 'games', op: '>=', value: 3 }],
+    });
+    // a Pair board has no single-only stat (sessions)
+    expect(
+      narrowSportRule('PARTNER', rule, collected)?.sort.map((item) =>
+        'key' in item ? item.key : '',
+      ),
+    ).toEqual(['wins', 'games']);
+    expect(narrowSportRule('SINGLE', rule, ['losses'])).toBeNull();
+    expect(narrowSportRule('SINGLE', undefined, collected)).toBeNull();
+  });
+
+  it('narrowSportRule keeps a weighted score only while every stat it sums is collected', () => {
+    const rule = {
+      sort: [
+        { sum: { wins: 3, games: 1 }, dir: 'DESC' as const },
+        { key: 'wins', dir: 'DESC' as const },
+      ],
+      require: [],
+    };
+    expect(narrowSportRule('SINGLE', rule, ['games', 'wins'])?.sort).toHaveLength(2);
+    expect(narrowSportRule('SINGLE', rule, ['wins'])?.sort).toEqual([{ key: 'wins', dir: 'DESC' }]);
+  });
+
+  it('sameRule compares the filled slots in order with their directions, the minimum and the other conditions', () => {
+    const a = draftFromRule(
+      [
+        { key: 'wins', dir: 'DESC' },
+        { key: 'games', dir: 'ASC' },
+      ],
+      [{ key: 'games', op: '>=', value: 3 }],
+    );
+    const same = draftFromRule(
+      [
+        { key: 'wins', dir: 'DESC' },
+        { key: 'games', dir: 'ASC' },
+      ],
+      [{ key: 'games', op: '>=', value: 3 }],
+    );
+    expect(sameRule(a, same)).toBe(true);
+    expect(sameRule(a, setSlotDir(same, 1, 'DESC'))).toBe(false);
+    expect(sameRule(a, setSlotKey(same, 1, 'losses'))).toBe(false);
+    expect(sameRule(a, { ...same, minGames: '4' })).toBe(false);
+    expect(sameRule(a, { ...same, otherRequire: [{ key: 'wins', op: '>=', value: 1 }] })).toBe(
+      false,
+    );
+    // the order of the slots counts
+    expect(
+      sameRule(
+        a,
+        draftFromRule(
+          [
+            { key: 'games', dir: 'ASC' },
+            { key: 'wins', dir: 'DESC' },
+          ],
+          [{ key: 'games', op: '>=', value: 3 }],
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it('a rule with a weighted score is never the same as one without (the slots cannot show it)', () => {
+    const weighted = draftFromRule(
+      [
+        { sum: { wins: 3 }, dir: 'DESC' },
+        { key: 'wins', dir: 'DESC' },
+      ],
+      [],
+    );
+    const plain = draftFromRule([{ key: 'wins', dir: 'DESC' }], []);
+    expect(sameRule(weighted, plain)).toBe(false);
+    expect(sameRule(weighted, weighted)).toBe(false);
   });
 
   it('is dirty only when a key, a direction (of a filled slot) or the minimum changed', () => {

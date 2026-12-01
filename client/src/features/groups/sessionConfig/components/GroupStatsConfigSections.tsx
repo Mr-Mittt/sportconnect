@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import type { LeaderboardKind } from '@/shared/types/leaderboard';
+import { narrowSportRule } from '../rankingDraft';
 import { settingsErrorText } from '../settingsErrors';
 import { useGroupStatsConfigData } from '../useGroupStatsConfigData';
 import { GroupRankingPart } from './GroupRankingPart';
@@ -67,8 +68,12 @@ export function GroupStatsConfigSections({
   const rankingPart = (kind: LeaderboardKind, part: 'rankingSingle' | 'rankingPair') => {
     const own = data.ruleOf(kind);
     const board = data.boardSortOf(kind);
-    const sort = own?.sort ?? board?.sort ?? [];
-    const require = own?.require ?? [];
+    // the sport's rule as this group would follow it (a key it does not collect is dropped); `undefined` while it loads, `null` when it has none
+    const sportRule = data.sportRulesLoaded
+      ? narrowSportRule(kind, data.sportRuleOf(kind), collected)
+      : undefined;
+    const sort = own?.sort ?? sportRule?.sort ?? board?.sort ?? [];
+    const require = own?.require ?? sportRule?.require ?? [];
     const failed =
       data.ruleError?.kind === kind
         ? (settingsErrorText(t, data.ruleError.error) ?? t('settings.ranking.error'))
@@ -82,13 +87,19 @@ export function GroupStatsConfigSections({
       >
         {/* the part starts again from the rule when it changes (a save, a removal, or the board answering) */}
         <GroupRankingPart
-          key={`${kind}-${own?.version ?? 'sport'}-${JSON.stringify(sort)}`}
+          key={`${kind}-${own?.version ?? 'sport'}-${JSON.stringify([sort, require])}`}
           kind={kind}
           collected={collected}
           sort={sort}
           require={require}
           hasOwn={own !== undefined}
-          noRuleKnown={own === undefined && board !== undefined && board.sort.length === 0}
+          sportRule={sportRule}
+          noRuleKnown={
+            own === undefined &&
+            sportRule === null &&
+            board !== undefined &&
+            board.sort.length === 0
+          }
           canEdit={canEdit}
           disabled={!switchOn}
           onSave={data.saveRule}

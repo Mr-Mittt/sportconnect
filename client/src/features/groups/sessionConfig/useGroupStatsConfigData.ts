@@ -6,6 +6,7 @@ import {
   useDeleteGroupRankingRule,
   useGroupRankingRules,
   useSaveGroupRankingRule,
+  useSportDefaultRankingRules,
 } from './rankingHooks';
 import type { EffectiveStatsConfig, GroupStatsConfig } from './types';
 import { useSportHasPairBoard, useSportScoreboardColumns } from './useSportHasPairBoard';
@@ -26,6 +27,10 @@ export interface GroupStatsConfigData {
   statsError: unknown;
   /** The group's own rule of a kind, or `undefined` (the sport's rule follows). */
   ruleOf: (kind: LeaderboardKind) => RankingRule | undefined;
+  /** CLIENT-SESSION-73: the sport's default rule of a kind, or `undefined` when it has none (or it has not loaded). */
+  sportRuleOf: (kind: LeaderboardKind) => RankingRule | undefined;
+  /** The sport's default rules have loaded: a kind without one then has none to reset to. */
+  sportRulesLoaded: boolean;
   /** The sort the board of a kind was built with (the order in force, the sport's when the group has no rule), once it is read; `undefined` before. */
   boardSortOf: (kind: LeaderboardKind) => ReturnType<typeof useLeaderboard>['board'] | undefined;
   saveRule: (payload: RankingRulePayload) => void;
@@ -53,6 +58,7 @@ export function useGroupStatsConfigData(
   const rules = useGroupRankingRules(groupId, enabled);
   const save = useSaveGroupRankingRule(groupId ?? -1);
   const remove = useDeleteGroupRankingRule(groupId ?? -1);
+  const sportRules = useSportDefaultRankingRules(sportId, enabled);
   const hasPairBoard = useSportHasPairBoard(sportId);
   const sportColumns = useSportScoreboardColumns(sportId);
   const scope = groupId === undefined ? undefined : ({ type: 'group', groupId } as const);
@@ -80,6 +86,8 @@ export function useGroupStatsConfigData(
     isSavingStats: update.isPending,
     statsError: update.isError ? update.error : null,
     ruleOf: (kind) => rules.data?.find((rule) => rule.kind === kind),
+    sportRuleOf: (kind) => sportRules.data?.find((rule) => rule.kind === kind),
+    sportRulesLoaded: sportRules.data !== undefined,
     boardSortOf: (kind) => (kind === 'SINGLE' ? single.board : pair.board),
     saveRule: (payload) => {
       setLastKind(payload.kind);

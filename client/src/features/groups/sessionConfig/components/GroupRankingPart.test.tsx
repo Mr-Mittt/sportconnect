@@ -6,28 +6,27 @@ import { GroupRankingPart } from './GroupRankingPart';
 
 const collected = ['games', 'wins', 'losses', 'winRate', 'sessions'];
 
+const baseProps: React.ComponentProps<typeof GroupRankingPart> = {
+  kind: 'SINGLE',
+  collected,
+  sort: [
+    { key: 'wins', dir: 'DESC' },
+    { key: 'games', dir: 'ASC' },
+  ],
+  require: [{ key: 'games', op: '>=', value: 5 }],
+  hasOwn: true,
+  noRuleKnown: false,
+  canEdit: true,
+  disabled: false,
+  onSave: () => {},
+  onReset: () => {},
+  isSaving: false,
+};
+
 function renderPart(props: Partial<React.ComponentProps<typeof GroupRankingPart>> = {}) {
   const onSave = vi.fn();
   const onReset = vi.fn();
-  const view = render(
-    <GroupRankingPart
-      kind="SINGLE"
-      collected={collected}
-      sort={[
-        { key: 'wins', dir: 'DESC' },
-        { key: 'games', dir: 'ASC' },
-      ]}
-      require={[{ key: 'games', op: '>=', value: 5 }]}
-      hasOwn
-      noRuleKnown={false}
-      canEdit
-      disabled={false}
-      onSave={onSave}
-      onReset={onReset}
-      isSaving={false}
-      {...props}
-    />,
-  );
+  const view = render(<GroupRankingPart {...baseProps} onSave={onSave} onReset={onReset} {...props} />);
   return { onSave, onReset, ...view };
 }
 
@@ -168,40 +167,114 @@ describe('GroupRankingPart', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
-  it("Reset to default asks first, then shows that the sport's rule will apply, saves nothing, and Save removes the group's own rule", async () => {
-    const { onSave, onReset } = renderPart();
+  const SPORT_RULE = {
+    sort: [
+      { key: 'wins', dir: 'DESC' as const },
+      { key: 'winRate', dir: 'DESC' as const },
+    ],
+    require: [{ key: 'games', op: '>=' as const, value: 3 }],
+  };
+
+  const resetToDefault = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Reset to default' }));
+    await user.click(confirmDialog('Reset to the default rule?').getByRole('button', { name: 'Reset to default' }));
+  };
+
+  it("Reset to default asks first, fills the slots, directions and the minimum with the sport's rule, and saves nothing", async () => {
+    const { onSave, onReset } = renderPart({ sportRule: SPORT_RULE });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Reset to default' }));
-    expect(screen.queryByTestId('inherit-note')).toBeNull();
-    await user.click(
-      confirmDialog('Reset to the default rule?').getByRole('button', { name: 'Reset to default' }),
-    );
+    await user.click(confirmDialog('Reset to the default rule?').getByRole('button', { name: 'Reset to default' }));
+    expect(slot(1).value).toBe('wins');
+    expect(slot(2).value).toBe('winRate');
+    expect(slot(3).value).toBe('');
+    expect(dir(2).getByRole('button', { name: 'High first' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('spinbutton', { name: 'Minimum games' })).toHaveValue(3);
+    expect(onSave).not.toHaveBeenCalled();
     expect(onReset).not.toHaveBeenCalled();
-    expect(screen.getByTestId('inherit-note')).toHaveTextContent(
-      "The sport's rule will apply once you save",
-    );
-    expect(slot(1)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it("a form that is the sport's rule is saved as \"no rule of its own\": Save removes the group's own rule", async () => {
+    const { onSave, onReset } = renderPart({ sportRule: SPORT_RULE });
+    const user = userEvent.setup();
+    await resetToDefault(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(onReset).toHaveBeenCalledWith('SINGLE');
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("Undo after Reset to default brings the group's own rule back", async () => {
-    renderPart();
+  it("a Reset that is then changed is the group's own rule: Save sends it, never the removal", async () => {
+    const { onSave, onReset } = renderPart({ sportRule: SPORT_RULE });
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Reset to default' }));
-    await user.click(
-      confirmDialog('Reset to the default rule?').getByRole('button', { name: 'Reset to default' }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await user.click(
-      confirmDialog('Undo your changes?').getByRole('button', { name: 'Undo changes' }),
-    );
-    expect(screen.queryByTestId('inherit-note')).toBeNull();
-    expect(slot(1).value).toBe('wins');
+    await resetToDefault(user);
+    const min = screen.getByRole('spinbutton', { name: 'Minimum games' });
+    await user.clear(min);
+    await user.type(min, '4');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({
+      kind: 'SINGLE',
+      sort: [
+        { key: 'wins', dir: 'DESC' },
+        { key: 'winRate', dir: 'DESC' },
+      ],
+      require: [{ key: 'games', op: '>=', value: 4 }],
+    });
+    expect(onReset).not.toHaveBeenCalled();
   });
 
-  it("without its own rule it says the sport's follows, and Reset to default is disabled", () => {
+  it("Undo after Reset to default brings the group's own rule back", async () => {
+    renderPart({ sportRule: SPORT_RULE });
+    const user = userEvent.setup();
+    await resetToDefault(user);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(confirmDialog('Undo your changes?').getByRole('button', { name: 'Undo changes' }));
+    expect(slot(1).value).toBe('wins');
+    expect(slot(2).value).toBe('games');
+    expect(screen.getByRole('spinbutton', { name: 'Minimum games' })).toHaveValue(5);
+  });
+
+  it('Reset to default is disabled while the sport rule loads, when the sport has none, and once the form already is the sport rule', async () => {
+    const { rerender } = renderPart({ sportRule: undefined });
+    expect(screen.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+    rerender(<GroupRankingPart {...baseProps} sportRule={null} />);
+    expect(screen.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+    rerender(<GroupRankingPart {...baseProps} sportRule={SPORT_RULE} />);
+    const user = userEvent.setup();
+    expect(screen.getByRole('button', { name: 'Reset to default' })).toBeEnabled();
+    await resetToDefault(user);
+    expect(screen.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+  });
+
+  it("a group with no rule of its own can reset too, and a form that already is the sport's rule has nothing to save", () => {
+    renderPart({ hasOwn: false, sort: SPORT_RULE.sort, require: SPORT_RULE.require, sportRule: SPORT_RULE });
+    expect(screen.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(slot(1).value).toBe('wins');
+    expect(screen.getByRole('spinbutton', { name: 'Minimum games' })).toHaveValue(3);
+  });
+
+  it("a group with no rule of its own that changes the form saves it as its own rule", async () => {
+    const { onSave, onReset } = renderPart({ hasOwn: false, sort: SPORT_RULE.sort, require: SPORT_RULE.require, sportRule: SPORT_RULE });
+    const user = userEvent.setup();
+    await user.selectOptions(slot(3), 'losses');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onReset).not.toHaveBeenCalled();
+  });
+
+  it("a sport rule with a weighted score shows the warning after Reset and is never saved as \"the sport's\"", async () => {
+    const weighted = { sort: [{ sum: { wins: 3, games: 1 }, dir: 'DESC' as const }, { key: 'wins', dir: 'DESC' as const }], require: [] };
+    const { onSave, onReset } = renderPart({ sportRule: weighted });
+    const user = userEvent.setup();
+    await resetToDefault(user);
+    expect(screen.getByText(/weighted score that cannot be shown here/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onReset).not.toHaveBeenCalled();
+  });
+
+  it("without its own rule it says the sport's follows, and Reset to default is disabled while the sport's rule is unknown", () => {
     renderPart({ hasOwn: false });
     expect(screen.getByText(/this group has none/).parentElement).toHaveTextContent(
       "Ordered by the sport's rule (this group has none)",

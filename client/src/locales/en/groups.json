@@ -366,11 +366,10 @@
       },
       "resetDialog": {
         "title": "Reset to the default rule?",
-        "body": "The sport's rule will apply. Nothing changes until you press Save.",
+        "body": "The form is filled in with the sport's rule. Nothing is saved until you press Save.",
         "confirm": "Reset to default"
       },
       "resetDefault": "Reset to default",
-      "inheritNote": "The sport's rule will apply once you save. Undo to keep this group's own rule.",
       "clearAria": "Clear key {{n}}"
     },
     "undo": "Undo",
