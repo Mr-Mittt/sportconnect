@@ -173,6 +173,79 @@ describe('GroupStatisticsTab', () => {
   });
 
   // CLIENT-SESSION-42
+  describe('the Seasons segment (CLIENT-SESSION-43)', () => {
+    it('another pill while the season form holds unsaved changes asks "Leave without saving?": Keep editing stays, Leave switches', async () => {
+      vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+        if (url === '/sessions/group/7/settings') return ok(settings(true));
+        if (url === '/sessions/group/7/seasons') return ok({ content: [], totalElements: 0, totalPages: 1, number: 0, size: 20, first: true, last: true, numberOfElements: 0, empty: true });
+        if (url === '/sessions/group/7/seasons/defaults') return ok({ statsConfig: {}, rankingRule: {}, timezone: 'Asia/Ho_Chi_Minh', today: '2026-12-02', maxDays: 31 });
+        if (url === '/sessions/group/7/stats') return ok(groupStats());
+        throw new Error('unexpected ' + url);
+      });
+      renderTab('group_owner');
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('tab', { name: 'Seasons' }));
+      await user.click(await screen.findByRole('button', { name: 'Create season' }));
+      await user.type(await screen.findByLabelText('Name'), 'December');
+      await user.click(screen.getByRole('tab', { name: 'Members' }));
+      const dialog = screen.getByRole('dialog', { name: 'Leave without saving?' });
+      await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+      expect(screen.getByLabelText('Name')).toHaveValue('December');
+      expect(screen.getByRole('tab', { name: 'Seasons' })).toHaveAttribute('aria-selected', 'true');
+      await user.click(screen.getByRole('tab', { name: 'Members' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave' }));
+      expect(await screen.findByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    function routeSeasons(statisticsEnabled: boolean | null) {
+      return vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+        if (url === '/sessions/group/7/settings') return ok(settings(statisticsEnabled));
+        if (url === '/sessions/group/7/seasons') return ok({ content: [], totalElements: 0, totalPages: 1, number: 0, size: 20, first: true, last: true, numberOfElements: 0, empty: true });
+        if (url === '/sessions/group/7/stats') return ok(groupStats());
+        throw new Error('unexpected ' + url);
+      });
+    }
+
+    it('has a Seasons pill that opens the seasons, not the members list', async () => {
+      routeSeasons(true);
+      renderTab();
+      await userEvent.setup().click(await screen.findByRole('tab', { name: 'Seasons' }));
+      expect(await screen.findByTestId('seasons-segment')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Seasons' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByRole('region', { name: 'Members' })).toBeNull();
+    });
+
+    it('an owner or admin can create a season, a member cannot', async () => {
+      routeSeasons(true);
+      const owner = renderTab('group_owner');
+      await userEvent.setup().click(await screen.findByRole('tab', { name: 'Seasons' }));
+      expect(await screen.findByRole('button', { name: 'Create season' })).toBeInTheDocument();
+      expect(owner.onOpenSettings).not.toHaveBeenCalled();
+    });
+
+    it('a member has no Create season', async () => {
+      routeSeasons(true);
+      renderTab('group_member');
+      await userEvent.setup().click(await screen.findByRole('tab', { name: 'Seasons' }));
+      await screen.findByText('No season yet');
+      expect(screen.queryByRole('button', { name: 'Create season' })).toBeNull();
+    });
+
+    it('a season needs the sport\x27s statistics, not the group\x27s switch: with the switch off the Seasons pill is still there', async () => {
+      routeSeasons(false);
+      renderTab('group_owner');
+      await userEvent.setup().click(await screen.findByRole('tab', { name: 'Seasons' }));
+      expect(await screen.findByTestId('seasons-segment')).toBeInTheDocument();
+    });
+
+    it('a sport with statistics off has no Seasons pill', async () => {
+      routeSeasons(null);
+      renderTab();
+      await screen.findByText('Statistics are off for this sport');
+      expect(screen.queryByRole('tab', { name: 'Seasons' })).toBeNull();
+    });
+  });
+
   describe('the Leaderboard segment', () => {
     const board = {
       sportId: 1,

@@ -10,6 +10,9 @@ import { formatUpdatedAt } from '@/shared/lib/statsFormat';
 import { useGroupSessionSettings } from '../../sessionConfig/hooks';
 import type { LeaderboardKind } from '@/shared/types/leaderboard';
 import { GroupLeaderboard } from '@/features/leaderboard/components/GroupLeaderboard';
+import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
+import { LeaveSeasonDialog } from '../../seasons/components/LeaveSeasonDialog';
+import { SeasonsSegment } from '../../seasons/components/SeasonsSegment';
 import { useGroupStatistics } from '../useGroupStatistics';
 import { MemberDetail } from './MemberDetail';
 import { MembersList } from './MembersList';
@@ -29,8 +32,8 @@ interface GroupStatisticsTabProps {
 
 const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
 
-/** The segments that exist today (CLIENT-SESSION-43 adds the Seasons). */
-type SegmentKey = 'members' | 'leaderboard';
+/** The segments: the members, the leaderboard (CLIENT-SESSION-42) and the seasons (CLIENT-SESSION-43). */
+type SegmentKey = 'members' | 'leaderboard' | 'seasons';
 
 /**
  * CLIENT-SESSION-65: the group's **Statistics** tab (`design-reference-group-statistics-tab.html`). Today it holds the Members segment: a list of
@@ -51,17 +54,23 @@ export function GroupStatisticsTab({
   const locale = useLocaleStore((state) => state.locale);
   const [segment, setSegment] = useState<SegmentKey>('members');
   const [openMemberId, setOpenMemberId] = useState<string | null>(null);
+  // CLIENT-SESSION-43: another pill while the season form holds unsaved changes asks "Leave without saving?" first.
+  const seasonFormDirty = useSettingsDirtyStore((state) => state.dirty.seasonForm);
+  const [pendingSegment, setPendingSegment] = useState<SegmentKey | null>(null);
   const settings = useGroupSessionSettings(groupId, true);
   const switchState = settings.data?.statisticsEnabled;
   // Nothing is asked while the sport has statistics off (null) or the settings are not known yet; a switched-off group is still asked (what was counted stays shown).
   const stats = useGroupStatistics(groupId, switchState !== undefined && switchState !== null);
 
-  // A sport with statistics off (null) has no board either: only Members (and so no control) then.
+  // A sport with statistics off (null) has no board and no season either: only Members (and so no control) then. A season needs the sport's statistics, not the group's switch.
   const segments: Array<{ key: SegmentKey; label: string }> = [
     { key: 'members', label: t('group.segments.members') },
     ...(switchState === null
       ? []
-      : [{ key: 'leaderboard' as const, label: t('group.segments.leaderboard') }]),
+      : [
+          { key: 'leaderboard' as const, label: t('group.segments.leaderboard') },
+          { key: 'seasons' as const, label: t('group.segments.seasons') },
+        ]),
   ];
   const manager = isGroupManager(currentUserRole);
 
@@ -71,12 +80,27 @@ export function GroupStatisticsTab({
         segments={segments}
         active={segment}
         onChange={(key) => {
+          if (segment === 'seasons' && key !== 'seasons' && seasonFormDirty) {
+            setPendingSegment(key);
+            return;
+          }
           setSegment(key);
           setOpenMemberId(null);
         }}
         ariaLabel={t('group.segments.ariaLabel')}
       />
       {content}
+      <LeaveSeasonDialog
+        isOpen={pendingSegment !== null}
+        onStay={() => setPendingSegment(null)}
+        onLeave={() => {
+          if (pendingSegment !== null) {
+            setSegment(pendingSegment);
+            setOpenMemberId(null);
+          }
+          setPendingSegment(null);
+        }}
+      />
     </div>
   );
 
@@ -118,6 +142,10 @@ export function GroupStatisticsTab({
         onChangeRanking={onChangeRanking}
       />,
     );
+  }
+
+  if (segment === 'seasons') {
+    return wrap(<SeasonsSegment groupId={groupId} canManage={manager} />);
   }
 
   const offNotice =

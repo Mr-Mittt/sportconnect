@@ -78,7 +78,11 @@
       "WEEKLY": "{{day}}",
       "MONTHLY": "the {{day}}"
     },
-    "GROUP_STATS_CONFIG_CHANGED": "{{name}} changed the statistics list of the group"
+    "GROUP_STATS_CONFIG_CHANGED": "{{name}} changed the statistics list of the group",
+    "GROUP_SEASON_CREATED": "{{by}} created the season {{name}} ({{startDate}} to {{endDate}})",
+    "GROUP_SEASON_STARTED": "The season {{name}} started ({{startDate}} to {{endDate}})",
+    "GROUP_SEASON_FINALISED": "The season {{name}} is finalised ({{startDate}} to {{endDate}})",
+    "GROUP_SEASON_CANCELLED": "{{by}} cancelled the season {{name}} ({{startDate}} to {{endDate}})"
   },
   "notifications": {
     "someone": "Someone",

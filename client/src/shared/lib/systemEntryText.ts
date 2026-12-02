@@ -1,6 +1,7 @@
 import i18next from 'i18next';
 import { fieldChangeEntryText, isFieldChangeCode } from '@/shared/lib/fieldChangeEntry';
 import { monthDayOrdinal, weekdayName } from '@/shared/lib/recurrenceDay';
+import { formatSeasonDay } from '@/shared/lib/seasonDates';
 
 /**
  * CLIENT-GL-51: the en/vi sentence for a server-written entry (a `SESSION_SYSTEM` comment or the group
@@ -24,12 +25,29 @@ export function systemEntryText(
     i18next.getResource(i18next.language, 'enums', path) ??
     i18next.getResource('en', 'enums', path);
   if (typeof template !== 'string') return fallback;
-  const values = isGroupSessionCode(code) ? groupSessionParams(params) : (params ?? {});
+  const values = isGroupSessionCode(code) ? groupSessionParams(params) : isGroupSeasonCode(code) ? groupSeasonParams(params) : (params ?? {});
   // Every `{{placeholder}}` of the sentence needs a param, otherwise i18next would print a hole.
   const missing = [...template.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].some(
     (match) => values[match[1]] === undefined || values[match[1]] === '',
   );
   return missing ? fallback : i18next.t(`enums:${path}`, values);
+}
+
+/** CLIENT-SESSION-43: the season codes of the group feed (`GROUP_SEASON_CREATED`, `_STARTED`, `_FINALISED`, `_CANCELLED`). */
+function isGroupSeasonCode(code: string): boolean {
+  return code.startsWith('GROUP_SEASON_');
+}
+
+/**
+ * Their `startDate` and `endDate` are local dates (`yyyy-MM-dd`, written in the group's timezone at the moment of writing): the sentence shows them as "1 Nov"
+ * and "30 Nov 2026" in the app's language. A value that is not such a date is left as it came.
+ */
+function groupSeasonParams(params: Record<string, string> | null | undefined): Record<string, string> {
+  const values = { ...(params ?? {}) };
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (values.startDate !== undefined && iso.test(values.startDate)) values.startDate = formatSeasonDay(values.startDate, i18next.language, !values.endDate?.startsWith(values.startDate.slice(0, 4)));
+  if (values.endDate !== undefined && iso.test(values.endDate)) values.endDate = formatSeasonDay(values.endDate, i18next.language, true);
+  return values;
 }
 
 /** CLIENT-GROUP-SESSION-4: the group-session configuration codes (a recurrence added, changed or deleted, generation turned on or off, the mode switched). */

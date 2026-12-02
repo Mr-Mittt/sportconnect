@@ -48,7 +48,8 @@
     "title": "Unsaved changes",
     "body": "You have unsaved changes to this group's settings. Discard them, or save before leaving?",
     "discard": "Discard changes",
-    "check": "Check unsaved changes"
+    "check": "Check unsaved changes",
+    "bodySeason": "You have an unsaved season. Discard it, or check it before leaving?"
   },
   "retry": "Retry",
   "loadGroupsError": "Couldn't load your groups.",

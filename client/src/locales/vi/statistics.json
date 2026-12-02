@@ -89,7 +89,115 @@
     "memberError": "Không thể tải thống kê của thành viên này.",
     "searchPlaceholder": "Tên thành viên",
     "searchAria": "Tìm thành viên theo tên",
-    "noMatches": "Không có thành viên nào khớp với tên này."
+    "noMatches": "Không có thành viên nào khớp với tên này.",
+    "seasons": {
+      "title": "Mùa giải",
+      "create": "Tạo mùa giải",
+      "limitHint": "Một nhóm có tối đa 2 mùa giải đang mở. Hãy hủy hoặc kết thúc một mùa để tạo mùa khác.",
+      "filter": {
+        "ariaLabel": "Lọc các mùa giải",
+        "all": "Tất cả",
+        "open": "Đang mở",
+        "finished": "Đã xong"
+      },
+      "empty": {
+        "title": "Chưa có mùa giải",
+        "hint": "Một mùa giải tính các trận của nhóm giữa hai ngày, với thống kê riêng và bảng xếp hạng cuối mùa.",
+        "openTitle": "Không có mùa giải đang mở",
+        "finishedTitle": "Không có mùa giải đã xong"
+      },
+      "status": {
+        "SCHEDULED": "Sắp diễn ra",
+        "ONGOING": "Đang diễn ra",
+        "COMPLETED": "Đã kết thúc",
+        "FINALISED": "Đã chốt",
+        "CANCELLED": "Đã hủy"
+      },
+      "mode": {
+        "AUTO": "Tự động",
+        "MANUAL": "Thủ công"
+      },
+      "fromRanks": "Từ thứ hạng của nhóm",
+      "openSeason": "Mở {{name}}",
+      "loading": "Đang tải các mùa giải…",
+      "error": "Không tải được các mùa giải.",
+      "form": {
+        "createTitle": "Tạo mùa giải",
+        "editTitle": "Sửa mùa giải",
+        "editHint": "Có thể sửa mùa giải cho đến khi nó bắt đầu.",
+        "name": "Tên",
+        "namePlaceholder": "Ví dụ: Tháng 11 năm 2026",
+        "nameHelp": "Hiển thị cho nhóm trong bảng tin khi mùa giải được công bố.",
+        "startDate": "Ngày bắt đầu",
+        "endDate": "Ngày cuối (tính cả ngày này)",
+        "datesHelp": "Ngày được tính theo múi giờ của nhóm ({{timezone}}). Một mùa giải kéo dài tối đa {{max}} ngày: ngày cuối không thể muộn hơn mức đó, và ngày bắt đầu không thể ở trong quá khứ.",
+        "datesHelpNoZone": "Ngày được tính theo múi giờ của nhóm. Một mùa giải kéo dài tối đa {{max}} ngày: ngày cuối không thể muộn hơn mức đó, và ngày bắt đầu không thể ở trong quá khứ.",
+        "which": "Những buổi nào được tính",
+        "autoTitle": "Tự động",
+        "autoDescription": "Mọi buổi của nhóm nằm trong các ngày này đều được tính.",
+        "manualTitle": "Thủ công",
+        "manualDescription": "Bạn chọn những buổi được tính, sau khi mùa giải đã bắt đầu.",
+        "inheritTitle": "Bắt đầu từ thứ hạng của nhóm",
+        "inheritDescription": "Bảng xếp hạng mùa giải nhớ thứ hạng của mỗi người chơi và mỗi cặp trên bảng của nhóm lúc mùa giải bắt đầu.",
+        "statsTitle": "Các chỉ số trong mùa giải này",
+        "ruleTitle": "Quy tắc xếp hạng",
+        "fromGroup": "Các mục này lấy từ cài đặt của nhóm khi mùa giải được tạo.",
+        "noStats": "Chưa có chỉ số nào được tính.",
+        "noRule": "Chưa có quy tắc: không có bảng xếp hạng cho loại này.",
+        "save": "Lưu thay đổi",
+        "create": "Tạo mùa giải",
+        "saving": "Đang lưu…",
+        "discard": "Hủy bỏ",
+        "cancelSeason": "Hủy mùa giải",
+        "loadingDefaults": "Đang tải…",
+        "defaultsError": "Không tải được thông tin ban đầu của mùa giải.",
+        "problems": {
+          "START_IN_PAST": "Ngày bắt đầu không thể ở trong quá khứ.",
+          "END_BEFORE_START": "Ngày cuối không thể trước ngày bắt đầu.",
+          "TOO_LONG": "Một mùa giải kéo dài tối đa {{max}} ngày."
+        },
+        "saveError": "Không lưu được mùa giải. Hãy thử lại.",
+        "overlapHint": "Một mùa giải không được trùng với mùa giải khác của nhóm. Mùa giải đã hủy không được tính."
+      },
+      "rule": {
+        "single": "Cá nhân",
+        "pair": "Đôi",
+        "high": "cao trước",
+        "low": "thấp trước",
+        "then": "rồi",
+        "weighted": "Điểm có trọng số",
+        "listedFrom": "xếp hạng từ {{count}} trận",
+        "otherConditions": "và {{count}} điều kiện khác"
+      },
+      "detail": {
+        "back": "Mùa giải",
+        "backAria": "Quay lại các mùa giải",
+        "edit": "Sửa",
+        "cancel": "Hủy mùa giải",
+        "finalised": "Đã chốt ngày {{date}}. Các số liệu được cố định.",
+        "cancelled": "Mùa giải này đã bị hủy. Các số liệu được giữ nguyên như đã tính.",
+        "completed": "Mùa giải đã kết thúc. Số liệu sẽ là cuối cùng khi mùa giải được chốt.",
+        "notFound": "Mùa giải này không còn nữa.",
+        "linked": "{{count}} buổi đã liên kết"
+      },
+      "cancelDialog": {
+        "title": "Hủy {{name}}?",
+        "body": "Mùa giải sẽ ngừng tính và vẫn có thể xem. Không thể hoàn tác.",
+        "back": "Giữ mùa giải",
+        "confirm": "Hủy mùa giải",
+        "error": "Không hủy được mùa giải. Hãy thử lại."
+      },
+      "errors": {
+        "overlap": "Các ngày này trùng với mùa giải \"{{name}}\" ({{range}}). Hãy chọn các ngày không trùng.",
+        "overlapUnnamed": "Các ngày này trùng với một mùa giải khác ({{range}}). Hãy chọn các ngày không trùng."
+      },
+      "leave": {
+        "title": "Rời đi mà chưa lưu?",
+        "body": "Mùa giải này chưa được lưu. Nếu bạn rời đi bây giờ, những gì đã nhập sẽ bị mất.",
+        "stay": "Tiếp tục chỉnh sửa",
+        "leave": "Rời đi"
+      }
+    }
   },
   "board": {
     "kindAria": "Loại bảng",

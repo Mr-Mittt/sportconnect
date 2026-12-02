@@ -1,16 +1,16 @@
 import { create } from 'zustand';
 
 /** The parts of the group Settings tab that have a Save button of their own (and so can hold unsaved changes). */
-export type DirtyPartId = 'groupGeo' | 'permission' | 'statistics' | 'rankingSingle' | 'rankingPair';
+export type DirtyPartId = 'seasonForm' | 'groupGeo' | 'permission' | 'statistics' | 'rankingSingle' | 'rankingPair';
 
 /** Where "Check unsaved changes" can take the user: a part with a Save button, or the General section (rules and schedule save on blur). */
 export type CheckTarget = DirtyPartId | 'general';
 
 /** The order "Check unsaved changes" looks in: the first part with unsaved changes. */
-export const DIRTY_ORDER: readonly DirtyPartId[] = ['groupGeo', 'permission', 'statistics', 'rankingSingle', 'rankingPair'];
+export const DIRTY_ORDER: readonly DirtyPartId[] = ['seasonForm', 'groupGeo', 'permission', 'statistics', 'rankingSingle', 'rankingPair'];
 
-/** The parts that report their unsaved state here (the Permission draft lives in `useSettingsUnsavedGuard`). CLIENT-GROUP-GEO-1 added the group's country and region. */
-type ReportedPartId = 'groupGeo' | 'statistics' | 'rankingSingle' | 'rankingPair';
+/** The parts that report their unsaved state here (the Permission draft lives in `useSettingsUnsavedGuard`). CLIENT-GROUP-GEO-1 added the group's country and region; CLIENT-SESSION-43 the season form (on the Statistics tab). */
+type ReportedPartId = 'seasonForm' | 'groupGeo' | 'statistics' | 'rankingSingle' | 'rankingPair';
 
 const BLINK_MS = 1800;
 
@@ -34,7 +34,7 @@ let blinkTimer: ReturnType<typeof setTimeout> | undefined;
  * UI state only (never fetched data), not persisted.
  */
 export const useSettingsDirtyStore = create<SettingsDirtyState>((set) => ({
-  dirty: { groupGeo: false, statistics: false, rankingSingle: false, rankingPair: false },
+  dirty: { seasonForm: false, groupGeo: false, statistics: false, rankingSingle: false, rankingPair: false },
   setDirty: (id, value) =>
     set((state) => (state.dirty[id] === value ? state : { dirty: { ...state.dirty, [id]: value } })),
   blinking: null,

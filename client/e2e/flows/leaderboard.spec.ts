@@ -29,9 +29,9 @@ test('Leaderboard — the group board: centred pills, ties, my pinned row, Load 
   await openGroupTab(page, MEMBER, 'Statistics');
   const tab = page.getByTestId('group-statistics-tab');
 
-  await test.step('1. the Members and Leaderboard pills are centred in the card', async () => {
+  await test.step('1. the Members, Leaderboard and Seasons pills are centred in the card', async () => {
     const pills = tab.getByTestId('segment-tabs');
-    await expect(pills.getByRole('tab')).toHaveText(['Members', 'Leaderboard']);
+    await expect(pills.getByRole('tab')).toHaveText(['Members', 'Leaderboard', 'Seasons']);
     const card = await tab.boundingBox();
     const first = await pills.getByRole('tab').first().boundingBox();
     const last = await pills.getByRole('tab').last().boundingBox();

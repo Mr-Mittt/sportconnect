@@ -15,7 +15,8 @@
 // `number` -> `string` flip as its own follow-up ticket.
 import type { ApiResponse } from '@/shared/types/api';
 
-export type PostType = 'USER_FEED' | 'GROUP_POST' | 'GROUP_BROADCAST';
+/** `SEASON_POST` (SESSION-55) anchors a season's thread: it is in no feed (a feed never receives one) and is never shown as a post; mirrored so an unknown value cannot slip through. */
+export type PostType = 'USER_FEED' | 'GROUP_POST' | 'GROUP_BROADCAST' | 'SEASON_POST';
 
 // Swagger docs this as exactly these 3 values (CreatePostRequest.visibility);
 // the backend field itself is a plain String, not a Java enum.

@@ -48,7 +48,8 @@
     "title": "Thay đổi chưa được lưu",
     "body": "Bạn có thay đổi chưa lưu trong cài đặt của nhóm này. Hủy bỏ chúng, hay lưu trước khi rời đi?",
     "discard": "Hủy thay đổi",
-    "check": "Kiểm tra thay đổi"
+    "check": "Kiểm tra thay đổi",
+    "bodySeason": "Bạn có một mùa giải chưa lưu. Hủy bỏ nó, hay kiểm tra trước khi rời đi?"
   },
   "retry": "Thử lại",
   "loadGroupsError": "Không thể tải các nhóm của bạn.",

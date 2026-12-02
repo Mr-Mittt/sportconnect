@@ -240,6 +240,7 @@ e2e/
     leaderboard.spec.ts          # CLIENT-SESSION-42
     group-stats-config.spec.ts   # CLIENT-SESSION-62
     group-geo.spec.ts            # CLIENT-GROUP-GEO-1
+    group-seasons.spec.ts        # CLIENT-SESSION-43
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
@@ -1573,6 +1574,25 @@ The group's stats list and ranking rules in the Settings tab's "Statistics and l
 | member | Statistics, Ranking · Single and Ranking · Pair (Badminton) are read-only: no switches, no Save, disabled slots, no Sessions in the Pair slot; the popup has no Change | The reader's view and the Pair part. |
 
 `group-settings` step 5 now ends the Permission edit with Check unsaved changes (the changed toggle blinks), Undo (asked first) and the blue Save, then leaves without a prompt. `group-settings`, `group-statistics-setting` and `leaderboard` now find the toggles by `role=switch` (their old locators named the pill buttons "Label: On / Off").
+
+### `e2e/flows/group-seasons.spec.ts` (CLIENT-SESSION-43, 2 `test()`s)
+
+The Seasons segment of the group's Statistics tab (`design-reference-season.html`). `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball, the test user owns it, the group's statistics switch off) has one open season (Autumn ladder, ongoing, from the group's ranks) and two finished (Summer cup, finalised; Spring test, cancelled); `mockGroup` ("Friday Night Football", a member) has one ongoing season (Friday ladder). Dates are relative to today. The mock enforces the server's rules (name, not in the past, end not before start, 31 days, at most 2 open seasons, no overlap with a season that is not cancelled, edit only before the start, cancel from scheduled or ongoing).
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| owner: 1. list | the list is newest start first with each status chip; Create season is enabled | The list and one open place used. |
+| owner: 2. filters | Open shows only Autumn ladder, Finished the other two, All again | The status filter reaches the server. |
+| owner: 3. ongoing detail | opens in place with Cancel season and no Edit; Back returns | Actions follow the status. |
+| owner: 4. finalised detail | the frozen note and no action | Final seasons are read-only. |
+| owner: 5. create form | the stat list and rule are read-only with the tip; with a name entered, Back asks "Leave without saving?" (Keep editing keeps the draft), another segment pill asks too, another group tab goes through the page's unsaved-changes dialog worded for the season and Check unsaved changes stays and blinks the form, Discard then Leave returns to the list; a start in the past shows its line and disables Create; a last day beyond 31 days is cut to the limit; the no-overlap hint is shown; valid dates and Manual are accepted | The form rules, the 31-day limit, the read-only decision and the leave guard. |
+| owner: 6. created | the new season opens scheduled and manual with Edit and Cancel season; the group now has 2 open seasons: Create is disabled with the hint | The limit. |
+| owner: 7. overlap | editing into the ongoing season refuses with `These dates overlap with season "Autumn ladder"` and keeps the draft | The coded overlap line naming the season. |
+| owner: 8. edit | a change that does not overlap is saved and the season shows again | The edit path. |
+| owner: 9. cancel | Cancel season asks first (Keep the season changes nothing), confirming cancels it, and Create is enabled again | Cancel and the freed place. |
+| member | the list is readable, there is no Create season, and the detail has no action | The reader's view. |
+
+`group-statistics` (step 1) and `leaderboard` (step 1) now expect the third pill, Seasons.
 
 ### `e2e/flows/group-geo.spec.ts` (CLIENT-GROUP-GEO-1, 3 `test()`s)
 

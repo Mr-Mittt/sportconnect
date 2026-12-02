@@ -48,6 +48,26 @@ describe('systemEntryText (CLIENT-GL-51)', () => {
     expect(systemEntryText(code, params, 'stored content')).toBe(vi);
   });
 
+  // CLIENT-SESSION-43: the season entries of the group feed. The local dates arrive as yyyy-MM-dd and are shown as dates in the app language.
+  it.each([
+    ['GROUP_SEASON_CREATED', { name: 'November', startDate: '2026-11-01', endDate: '2026-11-30', by: 'Bao' }, 'Bao created the season November (Nov 1 to Nov 30, 2026)'],
+    ['GROUP_SEASON_STARTED', { name: 'November', startDate: '2026-11-01', endDate: '2026-11-30' }, 'The season November started (Nov 1 to Nov 30, 2026)'],
+    ['GROUP_SEASON_FINALISED', { name: 'November', startDate: '2026-11-01', endDate: '2026-11-30' }, 'The season November is finalised (Nov 1 to Nov 30, 2026)'],
+    ['GROUP_SEASON_CANCELLED', { name: 'November', startDate: '2026-12-20', endDate: '2027-01-10', by: 'Bao' }, 'Bao cancelled the season November (Dec 20, 2026 to Jan 10, 2027)'],
+  ])('%s reads in English with its dates formatted, and in Vietnamese', async (code, params, en) => {
+    expect(systemEntryText(code, params, 'stored content')).toBe(en);
+    await i18n.changeLanguage('vi');
+    const vi = systemEntryText(code, params, 'stored content');
+    expect(vi).toContain('November');
+    expect(vi).not.toBe(en);
+    expect(vi).not.toContain('2026-');
+  });
+
+  it('a season entry without its dates or name falls back to the stored English text', () => {
+    expect(systemEntryText('GROUP_SEASON_STARTED', { name: 'November' }, 'stored content')).toBe('stored content');
+    expect(systemEntryText('GROUP_SEASON_CREATED', { name: 'November', startDate: '2026-11-01', endDate: '2026-11-30' }, 'stored content')).toBe('stored content'); // no `by`
+  });
+
   // CLIENT-GROUP-SESSION-4: the group-session configuration entries. `mode` and `day` arrive raw and are turned into a word and a phrase.
   it.each([
     [

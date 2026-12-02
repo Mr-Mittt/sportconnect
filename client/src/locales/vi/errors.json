@@ -210,6 +210,19 @@
     "SESSION_RANKING_REQUIRE_INVALID": "Điều kiện xếp hạng không hợp lệ.",
     "SESSION_RANKING_KIND_INVALID": "Bảng đó không tồn tại.",
     "GROUP_GEO_REQUIRED": "Hãy chọn quốc gia và khu vực cho nhóm: hồ sơ của bạn chưa có.",
-    "GROUP_GEO_INCOMPLETE": "Hãy chọn cả quốc gia và khu vực cho nhóm."
+    "GROUP_GEO_INCOMPLETE": "Hãy chọn cả quốc gia và khu vực cho nhóm.",
+    "SESSION_SEASON_NOT_FOUND": "Mùa giải này không còn nữa.",
+    "SESSION_SEASON_DATES_INVALID": "Ngày cuối không thể trước ngày bắt đầu.",
+    "SESSION_SEASON_START_IN_PAST": "Ngày bắt đầu không thể ở trong quá khứ.",
+    "SESSION_SEASON_TOO_LONG": "Một mùa giải kéo dài tối đa 31 ngày.",
+    "SESSION_SEASON_NAME_REQUIRED": "Hãy đặt tên cho mùa giải.",
+    "SESSION_SEASON_TIMEZONE_MISSING": "Khu vực của nhóm chưa có múi giờ nên chưa thể tạo mùa giải.",
+    "SESSION_SEASON_LIMIT": "Một nhóm có tối đa 2 mùa giải đang mở. Hãy hủy hoặc kết thúc một mùa trước.",
+    "SESSION_SEASON_OVERLAP": "Các ngày này trùng với một mùa giải khác ({{startDate}} đến {{endDate}}). Hãy chọn các ngày không trùng.",
+    "SESSION_SEASON_NOT_EDITABLE": "Chỉ có thể sửa mùa giải trước khi nó bắt đầu.",
+    "SESSION_SEASON_NOT_CANCELLABLE": "Chỉ có thể hủy mùa giải sắp diễn ra hoặc đang diễn ra.",
+    "SESSION_SEASON_LINKS_NOT_ALLOWED": "Hiện chưa thể thay đổi các buổi của mùa giải này.",
+    "SESSION_SEASON_SESSION_INVALID": "Buổi đó không thể thuộc mùa giải này.",
+    "SESSION_SEASON_NOT_FINALISABLE": "Chỉ có thể chốt một mùa giải đã kết thúc."
   }
 }

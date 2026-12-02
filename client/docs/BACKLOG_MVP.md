@@ -71,7 +71,6 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | # | Ticket | Title | Status |
 |---|---|---|---|
 | 1 | [CLIENT-SESSION-72](MVP/CLIENT-SESSION-72_ADMIN_SPORT_RANKING_RULES.md) | Admin: a sport's ranking rules (list, set the default and a country's, remove, rebuild); filed at the pickup of CLIENT-SESSION-42 because the boards stay empty without a rule and there is no screen for it | `TODO` |
-| 3 | [CLIENT-SESSION-43](MVP/CLIENT-SESSION-43_SEASON_KPI_AND_RECAP_SCREENS.md) | Season management, KPI progress and the season recap | `TODO` |
 | 4 | [CLIENT-SESSION-67](MVP/CLIENT-SESSION-67_SEASON_LINKS_AND_FINALISE.md) | **UI chain 13/17** · Season links (manual) and finalise, with the early-finalise warning | `TODO` |
 | 5 | [CLIENT-SESSION-68](MVP/CLIENT-SESSION-68_SEASON_STATISTICS_AND_LEADERBOARD.md) | **UI chain 14/17** · The season statistics and leaderboard, with `initRank` | `TODO` |
 | 6 | [CLIENT-SESSION-69](MVP/CLIENT-SESSION-69_SEASON_THREAD_COMMENTS_AND_LIKES.md) | **UI chain 15/17** · The season thread: comments and likes | `TODO` |
@@ -155,6 +154,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 60 | [CLIENT-SESSION-43](MVP/CLIENT-SESSION-43_SEASON_KPI_AND_RECAP_SCREENS.md) | **UI chain 12/17** · Season management: the Seasons segment of the group Statistics tab (list with status chips and filter, create and edit in place, detail header, cancel), the season mirrors and error codes | `DONE` 2026-12-02 |
 | 59 | [CLIENT-GROUP-GEO-1](MVP/CLIENT-GROUP-GEO-1_GROUP_COUNTRY_AND_REGION_FIELDS.md) | **UI chain 11/17** · Country and region on the group (B25): the Create group form also shows the sport (pre-filled with the active one) and the owner's country and region, the header shows the place, and General has a Location part with Save and Undo | `DONE` 2026-12-02 |
 | 58 | [CLIENT-SESSION-73](MVP/CLIENT-SESSION-73_RESET_TO_DEFAULT_FILLS_THE_SPORTS_RANKING_RULE.md) | Reset to default on a ranking part fills the four slots and the minimum with the sport's rule (follow-up of CLIENT-SESSION-62; server SESSION-90); Save removes the group's own rule when the form is the sport's | `DONE` 2026-12-01 |
 | 57 | [CLIENT-SESSION-66](MVP/CLIENT-SESSION-66_GROUP_OWN_RANKING_RULE_EDITOR.md) | **UI chain 10/17** · The group's own ranking rule editor and the Leaderboard's "Ranking rule" popup: **folded into CLIENT-SESSION-62** (done 2026-12-01; needs SERVER SESSION-54) | `DONE` |

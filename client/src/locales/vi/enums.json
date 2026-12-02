@@ -78,7 +78,11 @@
       "WEEKLY": "{{day}}",
       "MONTHLY": "ngày {{day}}"
     },
-    "GROUP_STATS_CONFIG_CHANGED": "{{name}} đã đổi danh sách thống kê của nhóm"
+    "GROUP_STATS_CONFIG_CHANGED": "{{name}} đã đổi danh sách thống kê của nhóm",
+    "GROUP_SEASON_CREATED": "{{by}} đã tạo mùa giải {{name}} ({{startDate}} đến {{endDate}})",
+    "GROUP_SEASON_STARTED": "Mùa giải {{name}} đã bắt đầu ({{startDate}} đến {{endDate}})",
+    "GROUP_SEASON_FINALISED": "Mùa giải {{name}} đã được chốt ({{startDate}} đến {{endDate}})",
+    "GROUP_SEASON_CANCELLED": "{{by}} đã hủy mùa giải {{name}} ({{startDate}} đến {{endDate}})"
   },
   "notifications": {
     "someone": "Ai đó",

@@ -210,6 +210,19 @@
     "SESSION_RANKING_REQUIRE_INVALID": "The ranking conditions are not valid.",
     "SESSION_RANKING_KIND_INVALID": "That board does not exist.",
     "GROUP_GEO_REQUIRED": "Choose the group's country and region: your profile has none.",
-    "GROUP_GEO_INCOMPLETE": "Choose both a country and a region for the group."
+    "GROUP_GEO_INCOMPLETE": "Choose both a country and a region for the group.",
+    "SESSION_SEASON_NOT_FOUND": "This season is not available any more.",
+    "SESSION_SEASON_DATES_INVALID": "The last day cannot be before the start date.",
+    "SESSION_SEASON_START_IN_PAST": "The start date cannot be in the past.",
+    "SESSION_SEASON_TOO_LONG": "A season lasts at most 31 days.",
+    "SESSION_SEASON_NAME_REQUIRED": "Give the season a name.",
+    "SESSION_SEASON_TIMEZONE_MISSING": "The group's region has no timezone yet, so seasons cannot be created for it.",
+    "SESSION_SEASON_LIMIT": "A group can have at most 2 open seasons. Cancel or finish one first.",
+    "SESSION_SEASON_OVERLAP": "These dates overlap with another season ({{startDate}} to {{endDate}}). Pick dates that do not.",
+    "SESSION_SEASON_NOT_EDITABLE": "A season can only be edited before it starts.",
+    "SESSION_SEASON_NOT_CANCELLABLE": "Only a scheduled or ongoing season can be cancelled.",
+    "SESSION_SEASON_LINKS_NOT_ALLOWED": "The sessions of this season cannot be changed now.",
+    "SESSION_SEASON_SESSION_INVALID": "That session cannot be part of this season.",
+    "SESSION_SEASON_NOT_FINALISABLE": "Only a completed season can be finalised."
   }
 }

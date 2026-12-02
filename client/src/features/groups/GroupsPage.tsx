@@ -290,10 +290,22 @@ export function GroupsPage() {
   const requestStatsFocus = useGroupsPageStore((state) => state.requestStatsFocus);
   const clearStatsFocus = useGroupsPageStore((state) => state.clearStatsFocus);
   // "Check unsaved changes" in the leave dialog: stay, open the first part with unsaved changes and make its box blink.
+  // The dialog speaks of the season when the season form is the only thing with unsaved changes.
+  const dirtyParts = useSettingsDirtyStore((state) => state.dirty);
+  const seasonOnlyUnsaved =
+    dirtyParts.seasonForm &&
+    !dirtyParts.groupGeo &&
+    !dirtyParts.statistics &&
+    !dirtyParts.rankingSingle &&
+    !dirtyParts.rankingPair &&
+    !settingsGuard.hasSettingsChanges &&
+    !settingsGuard.hasInfoChanges;
   const checkUnsavedChanges = () => {
     settingsGuard.cancelLeave();
     const dirty = useSettingsDirtyStore.getState().dirty;
-    const target: CheckTarget | null = dirty.groupGeo
+    const target: CheckTarget | null = dirty.seasonForm
+      ? 'seasonForm'
+      : dirty.groupGeo
       ? 'groupGeo'
       : settingsGuard.hasSettingsChanges
       ? 'permission'
@@ -307,6 +319,11 @@ export function GroupsPage() {
               ? 'general'
               : null;
     if (target === null) return;
+    // the season form is on screen already (the Statistics tab): staying is enough, and its card blinks
+    if (target === 'seasonForm') {
+      useSettingsDirtyStore.getState().blink(target);
+      return;
+    }
     if (target === 'groupGeo') useSettingsDirtyStore.getState().requestOpen('general');
     else if (target === 'permission' || target === 'general') useSettingsDirtyStore.getState().requestOpen(target);
     else requestStatsFocus(target);
@@ -1218,6 +1235,7 @@ export function GroupsPage() {
           onCancel={settingsGuard.cancelLeave}
           onDiscard={settingsGuard.discard}
           onCheck={checkUnsavedChanges}
+          subject={seasonOnlyUnsaved ? 'season' : 'settings'}
         />
         <CreateSessionModal
           key={createSessionModalData.isCreateModalOpen ? 'open' : 'closed'}

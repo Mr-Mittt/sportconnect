@@ -89,7 +89,115 @@
     "memberError": "Could not load this member's statistics.",
     "searchPlaceholder": "Member name",
     "searchAria": "Search members by name",
-    "noMatches": "No member matches this name."
+    "noMatches": "No member matches this name.",
+    "seasons": {
+      "title": "Seasons",
+      "create": "Create season",
+      "limitHint": "A group can have at most 2 open seasons. Cancel or finish one to create another.",
+      "filter": {
+        "ariaLabel": "Filter the seasons",
+        "all": "All",
+        "open": "Open",
+        "finished": "Finished"
+      },
+      "empty": {
+        "title": "No season yet",
+        "hint": "A season counts the group's games between two dates, with its own statistics and a final board.",
+        "openTitle": "No open season",
+        "finishedTitle": "No finished season"
+      },
+      "status": {
+        "SCHEDULED": "Scheduled",
+        "ONGOING": "Ongoing",
+        "COMPLETED": "Completed",
+        "FINALISED": "Finalised",
+        "CANCELLED": "Cancelled"
+      },
+      "mode": {
+        "AUTO": "Automatic",
+        "MANUAL": "Manual"
+      },
+      "fromRanks": "From the group's ranks",
+      "openSeason": "Open {{name}}",
+      "loading": "Loading the seasons…",
+      "error": "Couldn't load the seasons.",
+      "form": {
+        "createTitle": "Create a season",
+        "editTitle": "Edit season",
+        "editHint": "A season can be edited until it starts.",
+        "name": "Name",
+        "namePlaceholder": "For example November 2026",
+        "nameHelp": "Shown to the group in the feed when the season is announced.",
+        "startDate": "Start date",
+        "endDate": "Last day (included)",
+        "datesHelp": "Dates are read in the group's timezone ({{timezone}}). A season lasts at most {{max}} days: the last day cannot be later than that, and the start cannot be in the past.",
+        "datesHelpNoZone": "Dates are read in the group's timezone. A season lasts at most {{max}} days: the last day cannot be later than that, and the start cannot be in the past.",
+        "which": "Which sessions count",
+        "autoTitle": "Automatic",
+        "autoDescription": "Every session of the group inside the dates counts.",
+        "manualTitle": "Manual",
+        "manualDescription": "You pick the sessions that count, once the season has started.",
+        "inheritTitle": "Start from the group's ranks",
+        "inheritDescription": "The season board remembers the rank each player and pair had on the group's board when the season started.",
+        "statsTitle": "Statistics shown in this season",
+        "ruleTitle": "Ranking rule",
+        "fromGroup": "These come from the group's settings when the season is created.",
+        "noStats": "No statistic is counted yet.",
+        "noRule": "No rule: no board is built for this kind.",
+        "save": "Save changes",
+        "create": "Create season",
+        "saving": "Saving…",
+        "discard": "Discard",
+        "cancelSeason": "Cancel season",
+        "loadingDefaults": "Loading…",
+        "defaultsError": "Couldn't load what a season starts from.",
+        "problems": {
+          "START_IN_PAST": "The start date cannot be in the past.",
+          "END_BEFORE_START": "The last day cannot be before the start date.",
+          "TOO_LONG": "A season lasts at most {{max}} days."
+        },
+        "saveError": "Couldn't save the season. Try again.",
+        "overlapHint": "A season cannot overlap another season of the group. A cancelled season does not count."
+      },
+      "rule": {
+        "single": "Single",
+        "pair": "Pairs",
+        "high": "high first",
+        "low": "low first",
+        "then": "then",
+        "weighted": "Weighted score",
+        "listedFrom": "listed from {{count}} games",
+        "otherConditions": "and {{count}} other conditions"
+      },
+      "detail": {
+        "back": "Seasons",
+        "backAria": "Back to the seasons",
+        "edit": "Edit",
+        "cancel": "Cancel season",
+        "finalised": "Finalised on {{date}}. The numbers are frozen.",
+        "cancelled": "This season was cancelled. The numbers are frozen at what was counted.",
+        "completed": "The season has ended. Its numbers are final once it is finalised.",
+        "notFound": "This season is not available any more.",
+        "linked": "{{count}} sessions linked"
+      },
+      "cancelDialog": {
+        "title": "Cancel {{name}}?",
+        "body": "The season stops counting and stays readable. This cannot be undone.",
+        "back": "Keep the season",
+        "confirm": "Cancel season",
+        "error": "Couldn't cancel the season. Try again."
+      },
+      "errors": {
+        "overlap": "These dates overlap with season \"{{name}}\" ({{range}}). Pick dates that do not.",
+        "overlapUnnamed": "These dates overlap with another season ({{range}}). Pick dates that do not."
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "body": "This season has not been saved. If you leave now, what you entered will be lost.",
+        "stay": "Keep editing",
+        "leave": "Leave"
+      }
+    }
   },
   "board": {
     "kindAria": "Board kind",

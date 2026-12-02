@@ -28,7 +28,7 @@ test('Group statistics — the members list, Load more, a member detail and back
   await openStatistics(page, MEMBER);
   const tab = page.getByTestId('group-statistics-tab');
 
-  await test.step('1. the tab is after Sessions; the list shows 20 of 24 members with the 24-hour note; the Members and Leaderboard pills', async () => {
+  await test.step('1. the tab is after Sessions; the list shows 20 of 24 members with the 24-hour note; the Members, Leaderboard and Seasons pills', async () => {
     const tabs = await page
       .getByRole('tablist', { name: 'Group sections' })
       .getByRole('tab')
@@ -50,6 +50,7 @@ test('Group statistics — the members list, Load more, a member detail and back
     await expect(tab.getByTestId('segment-tabs').getByRole('tab')).toHaveText([
       'Members',
       'Leaderboard',
+      'Seasons', // CLIENT-SESSION-43
     ]);
   });
 

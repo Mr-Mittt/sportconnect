@@ -6,7 +6,7 @@ describe('settingsDirtyStore', () => {
   afterEach(() => {
     vi.useRealTimers();
     useSettingsDirtyStore.setState({
-      dirty: { groupGeo: false, statistics: false, rankingSingle: false, rankingPair: false },
+      dirty: { seasonForm: false, groupGeo: false, statistics: false, rankingSingle: false, rankingPair: false },
       blinking: null,
       openRequest: null,
     });
@@ -44,5 +44,12 @@ describe('settingsDirtyStore', () => {
     const first = useSettingsDirtyStore.getState().openRequest;
     useSettingsDirtyStore.getState().requestOpen('permission');
     expect(useSettingsDirtyStore.getState().openRequest?.nonce).toBe((first?.nonce ?? 0) + 1);
+  });
+
+  it('the season form reports like the others and counts as any part dirty', () => {
+    useSettingsDirtyStore.getState().setDirty('seasonForm', true);
+    expect(selectAnyPartDirty(useSettingsDirtyStore.getState())).toBe(true);
+    useSettingsDirtyStore.getState().setDirty('seasonForm', false);
+    expect(selectAnyPartDirty(useSettingsDirtyStore.getState())).toBe(false);
   });
 });
