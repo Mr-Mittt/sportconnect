@@ -166,19 +166,22 @@ public class GroupSeasonController {
                 seasonService.refreshLeaderboard(groupId, seasonId, SecurityUtils.extractUserId(authentication))));
     }
 
-    @Operation(summary = "The sessions linked to a manual season, or unlinked from an auto one", description = "SESSION-55, SESSION-91: any member; each with its end time, status and whether the season counted it.")
+    @Operation(summary = "The sessions in a season", description = "SESSION-55, SESSION-91, SESSION-92: any member; a page (default 20) newest start first, each with its end time, status and whether the season counted it. MANUAL: the linked sessions; AUTO: the group's sessions ending in the window, except the unlinked ones.")
     @GetMapping("/{seasonId}/sessions")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<ApiResponse<List<SeasonLinkedSessionResponse>>> links(@PathVariable Long groupId, @PathVariable Long seasonId,
+    public ResponseEntity<ApiResponse<Page<SeasonLinkedSessionResponse>>> links(@PathVariable Long groupId, @PathVariable Long seasonId,
+                                                                                @RequestParam(defaultValue = "0") int page,
+                                                                                @RequestParam(defaultValue = "20") int size,
                                                                                 Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success("Season sessions retrieved successfully",
-                seasonService.getLinks(groupId, seasonId, SecurityUtils.extractUserId(authentication))));
+                seasonService.getLinks(groupId, seasonId, SecurityUtils.extractUserId(authentication),
+                        PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, MAX_PAGE_SIZE))))));
     }
 
-    @Operation(summary = "Link and unlink sessions of a season", description = "SESSION-55, SESSION-91: owner or admin; a season that is ONGOING or COMPLETED, MANUAL (link, unlink) or AUTO (unlink, put back); at most 20 ids per list.")
+    @Operation(summary = "Link and unlink sessions of a season", description = "SESSION-55, SESSION-91, SESSION-92: owner or admin; a season that is SCHEDULED, ONGOING or COMPLETED, MANUAL (link, unlink) or AUTO (unlink, put back); at most 20 ids per list; answers the first page of the season's sessions.")
     @PutMapping("/{seasonId}/sessions")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<ApiResponse<List<SeasonLinkedSessionResponse>>> updateLinks(@PathVariable Long groupId, @PathVariable Long seasonId,
+    public ResponseEntity<ApiResponse<Page<SeasonLinkedSessionResponse>>> updateLinks(@PathVariable Long groupId, @PathVariable Long seasonId,
                                                                                       @RequestBody SeasonLinksRequest request,
                                                                                       Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success("Season sessions updated successfully",

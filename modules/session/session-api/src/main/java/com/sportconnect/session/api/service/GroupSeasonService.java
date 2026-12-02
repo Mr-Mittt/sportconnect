@@ -63,29 +63,33 @@ public interface GroupSeasonService {
     Page<SeasonResponse> list(Long groupId, UUID callerId, Set<SeasonStatus> statuses, Pageable pageable);
 
     /**
-     * The sessions that are the owner's exceptions in this season, ordered by start: the sessions <b>linked</b> to a MANUAL season, the sessions
-     * <b>unlinked</b> from an AUTO season (SESSION-91), each with its end time, its status and whether the season counted it. Any member.
+     * SESSION-92: the sessions <b>in the season</b>, newest start first, a page of {@code pageable} (the caller's page and size; the order is fixed),
+     * each with its end time, status and whether the season counted it. A MANUAL season lists the sessions linked to it (a linked session cancelled
+     * later stays, as the owner's own decision); an AUTO season lists the group's sessions that end in its window with a status of scheduled,
+     * ongoing or completed, except the ones the owner unlinked. Any member.
      */
-    List<SeasonLinkedSessionResponse> getLinks(Long groupId, Long seasonId, UUID callerId);
+    Page<SeasonLinkedSessionResponse> getLinks(Long groupId, Long seasonId, UUID callerId, Pageable pageable);
 
     /**
-     * Links and unlinks sessions of a season while it is {@code ONGOING} or {@code COMPLETED} (409 {@code SESSION_SEASON_LINKS_NOT_ALLOWED}
-     * for any other status). SESSION-91: both modes. <b>Adding</b> must pass the adding gate ({@link com.sportconnect.session.season} rules: a
-     * session of this group whose <i>end time</i> is in the season's window and whose status is scheduled, ongoing or completed; 400
-     * {@code SESSION_SEASON_SESSION_INVALID} with {@code reason} {@code NOT_FOUND}, {@code NOT_IN_GROUP}, {@code CANCELLED},
+     * Links and unlinks sessions of a season while it is {@code SCHEDULED}, {@code ONGOING} or {@code COMPLETED} (SESSION-92: a season that has not
+     * started takes edits too; 409 {@code SESSION_SEASON_LINKS_NOT_ALLOWED} for {@code FINALISED} and {@code CANCELLED}), both modes. <b>Adding</b>
+     * must pass the adding gate (a session of this group whose <i>end time</i> is in the season's window and whose status is scheduled, ongoing or
+     * completed; 400 {@code SESSION_SEASON_SESSION_INVALID} with {@code reason} {@code NOT_FOUND}, {@code NOT_IN_GROUP}, {@code CANCELLED},
      * {@code NOT_SCHEDULED} or {@code OUT_OF_RANGE}); on a MANUAL season it links, on an AUTO season it puts back a session that was unlinked
      * (anything else is a no-op). <b>Removing</b> takes the games the season had counted out at once; on a MANUAL season it deletes the link, on
      * an AUTO season it records the session as unlinked (it must be a session of the group ending in the window). A session the statistics
-     * engine has already finished is counted at once when it is added back; any other is counted by the engine or the finalise sweep later. At
-     * most 20 ids per list. Returns the list {@link #getLinks} answers.
+     * engine has already finished is counted at once when it is added back to a season that counts ({@code ONGOING} or {@code COMPLETED}); any
+     * other is counted by the engine or the finalise sweep later. At most 20 ids per list. Returns the first page (20) of the list
+     * {@link #getLinks} answers.
      */
-    List<SeasonLinkedSessionResponse> updateLinks(Long groupId, Long seasonId, UUID callerId, SeasonLinksRequest request);
+    Page<SeasonLinkedSessionResponse> updateLinks(Long groupId, Long seasonId, UUID callerId, SeasonLinksRequest request);
 
     /**
-     * SESSION-91: the seasons this session can be added to or taken out of now: the group's {@code ONGOING} or {@code COMPLETED} seasons whose
-     * window holds the session's end time (at most one, seasons do not overlap), each with whether the session is in it. 404
-     * {@code SESSION_NOT_FOUND} for an unknown session; a session with no group answers an empty list; then the owner or admin check (403);
-     * a cancelled session or a draft answers an empty list.
+     * SESSION-91, SESSION-92: the seasons this session can be added to or taken out of: the group's {@code SCHEDULED}, {@code ONGOING} or
+     * {@code COMPLETED} seasons whose window holds the session's end time (at most one, seasons do not overlap), each with whether the session is
+     * in it (a MANUAL season has it linked, an AUTO season has not unlinked it). 404 {@code SESSION_NOT_FOUND} for an unknown session; a session
+     * with no group answers an empty list; then the member check (403 {@code SESSION_GROUP_MEMBER_REQUIRED}: any member reads, only an owner or
+     * admin can change it); a cancelled session or a draft answers an empty list.
      */
     List<FittingSeasonResponse> getFittingSeasons(Long sessionId, UUID callerId);
 

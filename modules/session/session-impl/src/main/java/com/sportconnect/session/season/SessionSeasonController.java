@@ -26,8 +26,8 @@ public class SessionSeasonController {
 
     private final GroupSeasonService seasonService;
 
-    @Operation(summary = "The season a session fits", description = "SESSION-91: the group's ONGOING or COMPLETED season whose window holds the session's end time, "
-            + "with whether the session is in it. Owner or admin of the session's group; empty for a session with no group, a cancelled one or a draft.")
+    @Operation(summary = "The season a session fits", description = "SESSION-91, SESSION-92: the group's SCHEDULED, ONGOING or COMPLETED season whose window holds the session's end time, "
+            + "with whether the session is in it. Any member of the session's group (only an owner or admin can change it); empty for a session with no group, a cancelled one or a draft.")
     @GetMapping("/fitting")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<List<FittingSeasonResponse>>> fitting(@PathVariable Long sessionId, Authentication authentication) {

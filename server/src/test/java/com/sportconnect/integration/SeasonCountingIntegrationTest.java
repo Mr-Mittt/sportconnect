@@ -787,6 +787,29 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         assertThat(linkRepository.findBySeasonIdAndState(auto.getId(), SeasonLinkState.UNLINKED)).hasSize(1);
     }
 
+    @Test
+    void aLinkInAScheduledSeason_countsNothing_becauseASeasonThatHasNotStartedDoesNotCount() {
+        GroupSeason manual = season(SeasonStatus.SCHEDULED, SeasonCollectionMode.MANUAL, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        runner.processDue();                                               // the engine finished the session; the season does not count it
+        assertThat(seasonMemberRepository.findBySeasonId(manual.getId())).isEmpty();
+
+        // SESSION-92: a scheduled season takes the link, and the engine-finished recount waits for a season that counts
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(sessionId)).build());
+
+        assertThat(linkRepository.countBySeasonIdAndState(manual.getId(), SeasonLinkState.LINKED)).isEqualTo(1);
+        assertThat(seasonMemberRepository.findBySeasonId(manual.getId())).isEmpty();
+        assertThat(reload(manual.getId()).getCountedSessions()).isEmpty();
+        // the same call once the season is ongoing counts it at once
+        GroupSeason started = reload(manual.getId());
+        started.setStatus(SeasonStatus.ONGOING);
+        seasonRepository.save(started);
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(sessionId)).build());
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(sessionId)).build());
+        assertThat(reload(manual.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(sessionId));
+    }
+
     // ---- fixtures ------------------------------------------------------------------------------------------------------------------------
 
     private GroupSeason season(SeasonStatus status, SeasonCollectionMode mode, int fromDays, int toDays) {
