@@ -88,7 +88,7 @@ polls its `url` until it responds, before running any test:
 
 ```ts
 webServer: [
-  { command: 'node e2e/mocks/mockServer.ts', url: `${MOCK_SERVER_URL}/__mock/health`, reuseExistingServer: !process.env.CI },
+  { command: 'node e2e/mocks/mockServer.ts', url: `${MOCK_SERVER_URL}/__mock/health`, reuseExistingServer: false },
   { command: 'pnpm exec vite --port 5174 --strictPort', url: 'http://localhost:5174', reuseExistingServer: !process.env.CI,
     env: { VITE_API_PROXY_TARGET: MOCK_SERVER_URL } },
 ],
@@ -117,9 +117,10 @@ the ambiguity; `package.json`'s `dev` script is just `vite` with no extra flags,
    prefix-stripped shape `vite.config.ts`'s `/api/chat` rewrite already produces for the real service,
    so no separate mock-server instance or route-prefix special-casing is needed.
 
-`reuseExistingServer: !process.env.CI` — locally, if something is already answering on that URL (a
-mock server you started by hand, or a leftover process from an earlier interrupted run), Playwright
-reuses it instead of spawning a new one. In CI this is always `false`: CI always starts fresh.
+The **mock server** is never reused (`reuseExistingServer: false`, CLIENT-SESSION-68): a leftover one has the old handlers, so a new
+handler answered 404 and the failure looked like an app bug. If the port is taken Playwright now stops at once; kill the straggler
+(`netstat -ano | findstr :9876`) and run again. The **Vite server** keeps `reuseExistingServer: !process.env.CI` — locally, if something is
+already answering on 5174, Playwright reuses it; in CI that is always `false`.
 
 **Gotcha, hit for real repeatedly (MSW-1's own verification, CLIENT-SESSION-3, CLIENT-SESSION-9,
 FEED-3, GRP-2, GRP-8):** if a previous `pnpm e2e`/`pnpm dev` run gets interrupted (Ctrl+C, crashed
@@ -242,6 +243,7 @@ e2e/
     group-geo.spec.ts            # CLIENT-GROUP-GEO-1
     group-seasons.spec.ts        # CLIENT-SESSION-43, 67
     group-season-sessions.spec.ts # CLIENT-SESSION-67
+    group-season-statistics.spec.ts # CLIENT-SESSION-68
     session-season-area.spec.ts  # CLIENT-SESSION-67
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
@@ -1609,6 +1611,24 @@ A season's detail: the **Sessions** section and Finalise now (`design-reference-
 | owner, completed season: 2. finalise | Finalise now says what it does, then the season is finalised: the note says the numbers are frozen, no Finalise now | The finalise flow. |
 | owner, completed season: 3. read-only | the finalised season lists its sessions without Remove | A frozen season. |
 | member | one session in the list, no Remove, no Finalise now | The reader's view. |
+
+### `e2e/flows/group-season-statistics.spec.ts` (CLIENT-SESSION-68, 2 `test()`s)
+
+A season's **Statistics** and **Leaderboard** pills (`design-reference-season.html`). The detail opens on Statistics with the pills Statistics | Leaderboard | Sessions. `mockOwnedGroup` has "Autumn ladder" (ongoing, from the group's ranks: three members, a board with arrows, Build now), "Summer cup" (finalised from the group's ranks: the final board with Started) and "Winter league" (completed, nothing counted); `mockGroup` has "Friday ladder". Handlers: `e2e/mocks/handlers/seasonStats.ts`. The width of the page makes the board cards, so the spec reads the card's "Started: #N" and the hidden table's header by count.
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| owner: 1. Statistics | the pills, the 24-hour note and the season's members | The default pill. |
+| owner: 2. a member | opens in place and goes back | The member detail through the season's endpoint. |
+| owner: 3. Leaderboard | when it was built, the arrows since the last build, no Started column | An ongoing season's board. |
+| owner: 4. Pairs | the pairs board of the season | The kind switch. |
+| owner: 5. Build now | builds the season's board, then the countdown disables the button | The season's own refresh and cooldown. |
+| owner: 6. Sessions | the Sessions pill still shows the sessions section | CLIENT-SESSION-67's section moved under a pill. |
+| owner: 7. a finalised season | the final board: no 24-hour note, "Final board, ranked …", the Started column, "Started: #4" and "#1", none for the subject with no initial rank, no Build now | `initRank` only on a finalised season that started from the group's ranks. |
+| owner: 8. nothing counted | "Nothing counted yet" and "No board yet." | The empty states, not errors. |
+| member | the numbers and the board, no Build now | The reader's view. |
+
+`group-season-sessions` (step 1 of each test) now opens the **Sessions** pill first.
 
 ### `e2e/flows/session-season-area.spec.ts` (CLIENT-SESSION-67, 2 `test()`s)
 

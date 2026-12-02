@@ -33,7 +33,7 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 | 11 | CLIENT-GROUP-GEO-1 | Country and region on the group (**DONE 2026-12-02**: the create form also shows the sport) | none |
 | 12 | CLIENT-SESSION-43 | Season management: list, create, edit, cancel, status, announcements (**DONE 2026-12-02**) | 11, 65, 64 |
 | 13 | CLIENT-SESSION-67 | Season sessions and finalise: the season's Sessions section, the session footer's season area, the early-finalise warning (**DONE 2026-12-02**) | 43 |
-| 14 | CLIENT-SESSION-68 | The season's statistics and leaderboard (`initRank`) | 43, 42 |
+| 14 | CLIENT-SESSION-68 | The season's statistics and leaderboard (`initRank`) (**DONE 2026-12-02**: the pills Statistics, Leaderboard, Sessions in the season detail) | 43, 42 |
 | 15 | CLIENT-SESSION-69 | The season's thread: comments and likes | 43 |
 | 16 | CLIENT-SESSION-70 | Season KPI progress and the season recap | 43, 68, **SESSION-86 (server, not built)** |
 | 17 | CLIENT-SESSION-71 | The right rail shows a leaderboard card instead of Trending and Group broadcasts (added 2026-11-29, owner request at the pickup of 64; it only needs 42 and 64, so it can be built right after 42) | 42, 64 |
