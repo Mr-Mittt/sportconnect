@@ -240,7 +240,9 @@ e2e/
     leaderboard.spec.ts          # CLIENT-SESSION-42
     group-stats-config.spec.ts   # CLIENT-SESSION-62
     group-geo.spec.ts            # CLIENT-GROUP-GEO-1
-    group-seasons.spec.ts        # CLIENT-SESSION-43
+    group-seasons.spec.ts        # CLIENT-SESSION-43, 67
+    group-season-sessions.spec.ts # CLIENT-SESSION-67
+    session-season-area.spec.ts  # CLIENT-SESSION-67
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
@@ -1577,11 +1579,11 @@ The group's stats list and ranking rules in the Settings tab's "Statistics and l
 
 ### `e2e/flows/group-seasons.spec.ts` (CLIENT-SESSION-43, 2 `test()`s)
 
-The Seasons segment of the group's Statistics tab (`design-reference-season.html`). `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball, the test user owns it, the group's statistics switch off) has one open season (Autumn ladder, ongoing, from the group's ranks) and two finished (Summer cup, finalised; Spring test, cancelled); `mockGroup` ("Friday Night Football", a member) has one ongoing season (Friday ladder). Dates are relative to today. The mock enforces the server's rules (name, not in the past, end not before start, 31 days, at most 2 open seasons, no overlap with a season that is not cancelled, edit only before the start, cancel from scheduled or ongoing).
+The Seasons segment of the group's Statistics tab (`design-reference-season.html`). `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball, the test user owns it, the group's statistics switch off) has one open season (Autumn ladder, ongoing, from the group's ranks) and three finished (Winter league, completed, CLIENT-SESSION-67; Summer cup, finalised; Spring test, cancelled); `mockGroup` ("Friday Night Football", a member) has one ongoing season (Friday ladder). Dates are relative to today. The mock enforces the server's rules (name, not in the past, end not before start, 31 days, at most 2 open seasons, no overlap with a season that is not cancelled, edit only before the start, cancel from scheduled or ongoing).
 
 | Test / step | What it does | Why it exists |
 |---|---|---|
-| owner: 1. list | the list is newest start first with each status chip; Create season is enabled | The list and one open place used. |
+| owner: 1. list | the list is newest start first (Autumn ladder, Winter league, Summer cup, Spring test) with each status chip, Winter league completed; Create season is enabled | The list and one open place used. |
 | owner: 2. filters | Open shows only Autumn ladder, Finished the other two, All again | The status filter reaches the server. |
 | owner: 3. ongoing detail | opens in place with Cancel season and no Edit; Back returns | Actions follow the status. |
 | owner: 4. finalised detail | the frozen note and no action | Final seasons are read-only. |
@@ -1593,6 +1595,32 @@ The Seasons segment of the group's Statistics tab (`design-reference-season.html
 | member | the list is readable, there is no Create season, and the detail has no action | The reader's view. |
 
 `group-statistics` (step 1) and `leaderboard` (step 1) now expect the third pill, Seasons.
+
+### `e2e/flows/group-season-sessions.spec.ts` (CLIENT-SESSION-67, 3 `test()`s)
+
+A season's detail: the **Sessions** section and Finalise now (`design-reference-season.html`). `mockOwnedGroup` has "Autumn ladder" (ongoing, AUTO, four sessions in it and one outside), "Winter league" (completed, MANUAL, with "Late rally" still ongoing) and the finalised "Summer cup"; `mockGroup` (a member) has "Friday ladder". The mock handlers are `e2e/mocks/handlers/groups.ts`: the season's sessions list, the link call, finalise.
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| owner, ongoing season: 1. the list | four sessions, newest first ("Ladder night" scheduled on top), the AUTO hint, Remove on each, the cancelled session not listed | The sessions in an AUTO season. |
+| owner, ongoing season: 2. Remove | asks first and says the games come out of the numbers at once; confirming takes the session out of the list | The unlink flow. |
+| owner, ongoing season: 3. no finalise | an ongoing season has no Finalise now | Finalise is for a completed season. |
+| owner, completed season: 1. the warning | names the unfinished session ("Late rally"), says finalising now leaves it out; Wait hides it | The early-finalise warning. |
+| owner, completed season: 2. finalise | Finalise now says what it does, then the season is finalised: the note says the numbers are frozen, no Finalise now | The finalise flow. |
+| owner, completed season: 3. read-only | the finalised season lists its sessions without Remove | A frozen season. |
+| member | one session in the list, no Remove, no Finalise now | The reader's view. |
+
+### `e2e/flows/session-season-area.spec.ts` (CLIENT-SESSION-67, 2 `test()`s)
+
+The season area of a group session's detail, the left side of the one row of buttons of its bottom bar (`design-reference-season.html`, "Session footer"). The owner of `mockOwnedGroup` opens "Ladder night" from the group's Today's session shortcut; the mock says it is in the ongoing AUTO season "Autumn ladder".
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| remove and add back: 1. in the season | Remove from season with the season name beside it, on the left, on the same line as Cancel session | The area and the one-row footer. |
+| remove and add back: 2. confirm | Remove asks first and says the games come out of the numbers at once; Keep it changes nothing | The confirmation. |
+| remove and add back: 3. removed | confirming turns the button into Re-add to season (an AUTO season) | The AUTO unlink. |
+| remove and add back: 4. re-added | Re-add to season puts it back at once | The re-link. |
+| a cancelled session | after the host cancels the session, Add to season is disabled and its tip says a cancelled session cannot be added, shown on hover | The disabled button and its tip (the no-season and draft tips are Vitest's). |
 
 ### `e2e/flows/group-geo.spec.ts` (CLIENT-GROUP-GEO-1, 3 `test()`s)
 
