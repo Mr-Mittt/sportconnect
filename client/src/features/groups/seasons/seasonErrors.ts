@@ -27,5 +27,13 @@ export function seasonErrorText(
       ? t('group.seasons.errors.overlapUnnamed', { range })
       : t('group.seasons.errors.overlap', { name: clash.name, range });
   }
+  if (apiError.code === 'SESSION_SEASON_SESSION_INVALID') {
+    // CLIENT-SESSION-67 (SESSION-91, SESSION-92): the reason says which rule refused the session
+    const reason = apiError.params?.reason;
+    if (typeof reason === 'string') {
+      const text = t(`group.seasons.errors.sessionInvalid.${reason}`, { defaultValue: '' });
+      if (text !== '') return text;
+    }
+  }
   return getCodedErrorMessage(error);
 }

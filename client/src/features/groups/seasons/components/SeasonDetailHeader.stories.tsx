@@ -11,6 +11,8 @@ const meta = {
     now: new Date('2026-12-05T00:00:00Z'),
     onEdit: () => {},
     onCancel: () => {},
+    canFinalise: false,
+    onFinalise: () => {},
   },
   decorators: [
     (Story) => (
@@ -34,6 +36,10 @@ export const OngoingManual: Story = {
   },
 };
 export const Completed: Story = { args: { season: makeSeason({ status: 'COMPLETED' }) } };
+/** A completed season an owner or admin can finalise at once. */
+export const CompletedFinalisable: Story = {
+  args: { season: makeSeason({ status: 'COMPLETED' }), canFinalise: true },
+};
 export const Finalised: Story = {
   args: { season: makeSeason({ status: 'FINALISED', finalisedAt: '2026-12-31T10:00:00Z' }) },
 };

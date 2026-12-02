@@ -1,3 +1,6 @@
+import { format } from 'date-fns';
+import { formatLocalized } from './localizedDate';
+
 /**
  * CLIENT-SESSION-43: season dates are plain local dates (`yyyy-MM-dd`, read in the group's timezone by the server). They are shown as they come, never converted:
  * parsing one as a UTC calendar date and formatting it in UTC keeps the day the server meant whatever the browser's zone is.
@@ -41,4 +44,15 @@ export function addDays(iso: string, days: number): string {
 /** The latest last day a season starting on `startIso` can have: `maxDays` days counted with both ends (start + maxDays - 1). */
 export function seasonEndLimit(startIso: string, maxDays: number): string {
   return addDays(startIso, maxDays - 1);
+}
+
+/**
+ * "Nov 21, 08:00 – 10:00" (vi: "21 thg 11, 08:00 – 10:00"): a session's start and the time it ends, in the viewer's own clock, as the other session lists
+ * show it. When it ends on another day the end carries its date too.
+ */
+export function formatSessionSpan(startIso: string, endIso: string): string {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  const sameDay = start.toDateString() === end.toDateString();
+  return `${formatLocalized(start, 'monthDayTime')} – ${sameDay ? format(end, 'HH:mm') : formatLocalized(end, 'monthDayTime')}`;
 }

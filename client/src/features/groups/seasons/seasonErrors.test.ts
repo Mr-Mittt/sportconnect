@@ -56,4 +56,21 @@ describe('seasonErrorText', () => {
     );
     expect(seasonErrorText(t, new Error('boom'), seasons, 'en')).toBeUndefined();
   });
+
+  it.each([
+    ['NOT_FOUND', 'That session does not exist any more.'],
+    ['NOT_IN_GROUP', "That session is not one of this group's."],
+    ['OUT_OF_RANGE', 'That session ends outside the season.'],
+    ['CANCELLED', 'A cancelled session cannot be added to a season.'],
+    ['NOT_SCHEDULED', 'A draft session cannot be added to a season.'],
+    ['TOO_MANY', 'At most 20 sessions at a time.'],
+  ])('a refused session says its reason: %s', (reason, text) => {
+    expect(seasonErrorText(t, failure('SESSION_SEASON_SESSION_INVALID', { reason }), [], 'en')).toBe(text);
+  });
+
+  it('a refused session with no known reason falls back to the code text', () => {
+    expect(seasonErrorText(t, failure('SESSION_SEASON_SESSION_INVALID', { reason: 'SOMETHING_NEW' }), [], 'en')).toBe(
+      'That session cannot be part of this season.',
+    );
+  });
 });

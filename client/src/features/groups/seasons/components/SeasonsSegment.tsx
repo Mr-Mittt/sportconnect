@@ -27,7 +27,7 @@ import {
 } from '../seasonHooks';
 import { FINISHED_STATUSES, OPEN_STATUSES } from '../seasonRules';
 import { MAX_OPEN_SEASONS, type Season, type SeasonStatus } from '../types';
-import { SeasonDetailHeader } from './SeasonDetailHeader';
+import { SeasonDetail } from './SeasonDetail';
 import { LeaveSeasonDialog } from './LeaveSeasonDialog';
 import { SeasonForm } from './SeasonForm';
 import { SeasonStatusChip } from './SeasonStatusChip';
@@ -206,7 +206,8 @@ export function SeasonsSegment({ groupId, canManage }: SeasonsSegmentProps) {
             () => void opened.refetch(),
           )}
         {season !== undefined && (
-          <SeasonDetailHeader
+          <SeasonDetail
+            groupId={groupId}
             season={season}
             canManage={canManage}
             now={now}

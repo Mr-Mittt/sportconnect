@@ -1,5 +1,6 @@
+import { makeSeasonSession } from './seasonTestData';
 import { describe, expect, it } from 'vitest';
-import { canCancelSeason, canEditSeason, isFrozenSeason, isOpenSeason } from './seasonRules';
+import { canCancelSeason, canEditSeason, isFrozenSeason, isOpenSeason, canChangeSessions, canFinaliseSeason, unfinishedSessions } from './seasonRules';
 
 const future = new Date('2026-12-10T00:00:00Z').toISOString();
 const past = new Date('2026-12-01T00:00:00Z').toISOString();
@@ -25,5 +26,30 @@ describe('seasonRules', () => {
     expect(isFrozenSeason({ status: 'FINALISED' })).toBe(true);
     expect(isFrozenSeason({ status: 'CANCELLED' })).toBe(true);
     expect(isFrozenSeason({ status: 'COMPLETED' })).toBe(false);
+  });
+
+  it('Finalise now is for a COMPLETED season only', () => {
+    expect(canFinaliseSeason({ status: 'COMPLETED' })).toBe(true);
+    for (const status of ['SCHEDULED', 'ONGOING', 'FINALISED', 'CANCELLED'] as const) {
+      expect(canFinaliseSeason({ status })).toBe(false);
+    }
+  });
+
+  it('the sessions of a season can change until it is finalised or cancelled', () => {
+    for (const status of ['SCHEDULED', 'ONGOING', 'COMPLETED'] as const) {
+      expect(canChangeSessions({ status })).toBe(true);
+    }
+    expect(canChangeSessions({ status: 'FINALISED' })).toBe(false);
+    expect(canChangeSessions({ status: 'CANCELLED' })).toBe(false);
+  });
+
+  it('the unfinished sessions are the scheduled and the ongoing ones', () => {
+    const sessions = [
+      makeSeasonSession({ sessionId: 1, status: 'COMPLETED' }),
+      makeSeasonSession({ sessionId: 2, status: 'SCHEDULED' }),
+      makeSeasonSession({ sessionId: 3, status: 'ONGOING' }),
+      makeSeasonSession({ sessionId: 4, status: 'CANCELLED' }),
+    ];
+    expect(unfinishedSessions(sessions).map((session) => session.sessionId)).toEqual([2, 3]);
   });
 });

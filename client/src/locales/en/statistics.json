@@ -189,13 +189,88 @@
       },
       "errors": {
         "overlap": "These dates overlap with season \"{{name}}\" ({{range}}). Pick dates that do not.",
-        "overlapUnnamed": "These dates overlap with another season ({{range}}). Pick dates that do not."
+        "overlapUnnamed": "These dates overlap with another season ({{range}}). Pick dates that do not.",
+        "sessionInvalid": {
+          "NOT_FOUND": "That session does not exist any more.",
+          "NOT_IN_GROUP": "That session is not one of this group's.",
+          "OUT_OF_RANGE": "That session ends outside the season.",
+          "CANCELLED": "A cancelled session cannot be added to a season.",
+          "NOT_SCHEDULED": "A draft session cannot be added to a season.",
+          "TOO_MANY": "At most 20 sessions at a time."
+        }
       },
       "leave": {
         "title": "Leave without saving?",
         "body": "This season has not been saved. If you leave now, what you entered will be lost.",
         "stay": "Keep editing",
         "leave": "Leave"
+      },
+      "sessions": {
+        "title": "Sessions",
+        "hintAuto": "Every session of the group that ends inside the dates counts. Add a removed session back from the session itself.",
+        "hintManual": "Only the sessions you add count. Add a session from the session itself.",
+        "hintRemove": "Removing a session takes its games out of the season's numbers at once.",
+        "frozen": "The numbers are frozen. These are the sessions of the season.",
+        "emptyAuto": {
+          "title": "No session in this season yet",
+          "hint": "Sessions of the group that end inside the dates show here."
+        },
+        "emptyManual": {
+          "title": "No session added yet",
+          "hint": "Open a session of the group and use “Add to season”."
+        },
+        "status": {
+          "SCHEDULED": "Scheduled",
+          "ONGOING": "Ongoing"
+        },
+        "cancelledNotCounted": "Cancelled, not counted",
+        "untitled": "Untitled session",
+        "remove": "Remove",
+        "removeAria": "Remove {{title}} from the season",
+        "loadMore": "Load more",
+        "loadError": "Couldn't load the sessions of this season.",
+        "removeDialog": {
+          "title": "Remove from {{name}}?",
+          "body": "“{{title}}” will not count for this season. The games it counted come out of the season's numbers at once. You can add it back from the session.",
+          "back": "Keep it",
+          "confirm": "Remove",
+          "error": "Couldn't remove the session. Try again."
+        }
+      },
+      "finalise": {
+        "button": "Finalise now",
+        "dialog": {
+          "title": "Finalise {{name}} now?",
+          "body": "This counts the sessions that have not been counted yet and freezes the season. Otherwise it is finalised by itself 24 hours after it ends.",
+          "back": "Not yet",
+          "confirm": "Finalise now",
+          "error": "Couldn't finalise the season. Try again."
+        },
+        "warning": {
+          "title_one": "{{count}} session of this season is not finished yet",
+          "title_other": "{{count}} sessions of this season are not finished yet",
+          "body": "{{names}}. If you finalise now they are left out for good. Waiting gives them time to finish; the season finalises by itself later.",
+          "more": "and {{count}} more",
+          "anyway": "Finalise now anyway",
+          "wait": "Wait for the automatic finalise"
+        }
+      },
+      "area": {
+        "add": "Add to season",
+        "readd": "Re-add to season",
+        "remove": "Remove from season",
+        "hintNone": "No season",
+        "hintError": "Season unavailable",
+        "tipNone": "No season run on during this session time",
+        "tipDraft": "A draft session cannot be added to a season",
+        "tipCancelled": "A cancelled session cannot be added to a season",
+        "error": "Couldn't change the season. Try again.",
+        "removeDialog": {
+          "title": "Remove from {{name}}?",
+          "body": "This session will not count for {{name}}. The games it counted come out of the season's numbers at once. You can add it back from here.",
+          "back": "Keep it",
+          "confirm": "Remove"
+        }
       }
     }
   },

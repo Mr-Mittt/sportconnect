@@ -1,4 +1,4 @@
-import type { Season, SeasonDefaults } from './types';
+import type { FittingSeason, Season, SeasonDefaults, SeasonSession } from './types';
 
 /** A season as the server answers it, for tests and stories; `overrides` change what a test cares about. */
 export function makeSeason(overrides: Partial<Season> = {}): Season {
@@ -31,6 +31,7 @@ export function makeSeason(overrides: Partial<Season> = {}): Season {
     cancelledAt: null,
     finalisedAt: null,
     linkedSessionCount: 0,
+    unlinkedSessionCount: 0,
     likeCount: null,
     isLikedByCurrentUser: null,
     ...overrides,
@@ -50,3 +51,31 @@ export const seasonDefaults: SeasonDefaults = {
   today: '2026-12-02',
   maxDays: 31,
 };
+
+/** A session in a season as the server answers it. */
+export function makeSeasonSession(overrides: Partial<SeasonSession> = {}): SeasonSession {
+  return {
+    sessionId: 501,
+    title: 'Saturday doubles',
+    scheduledStart: '2026-11-21T01:00:00Z',
+    scheduledEndAt: '2026-11-21T03:00:00Z',
+    status: 'COMPLETED',
+    counted: true,
+    ...overrides,
+  };
+}
+
+/** A season a session fits, as the fitting read answers it. */
+export function makeFittingSeason(overrides: Partial<FittingSeason> = {}): FittingSeason {
+  return {
+    seasonId: 1,
+    name: 'November 2026',
+    status: 'ONGOING',
+    collectionMode: 'AUTO',
+    startDate: '2026-11-01',
+    endDate: '2026-11-30',
+    timezone: 'Asia/Ho_Chi_Minh',
+    inSeason: true,
+    ...overrides,
+  };
+}

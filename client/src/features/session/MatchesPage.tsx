@@ -322,6 +322,7 @@ export function MatchesPage() {
         isParticipantsError={data.isParticipantsError}
         result={data.result}
         recordCommands={data.recordCommands}
+        seasonArea={data.seasonArea}
         share={data.share}
         mentionSource={data.mentionSource}
         currentUserId={data.currentUserId ?? ''}

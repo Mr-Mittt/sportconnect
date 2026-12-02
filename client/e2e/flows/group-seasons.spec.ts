@@ -5,8 +5,8 @@ import { expect, test } from '../mocks/test.ts';
 /*
  * CLIENT-SESSION-43 (SESSION-55): the Seasons segment of the group's Statistics tab (`design-reference-season.html`): the list with the status chips and the
  * All / Open / Finished filter, a season's detail header in place, the create and edit form in place, the overlap and limit rules, and cancel. `mockOwnedGroup`
- * ("Weekend Tennis Ladder", the test user owns it, Pickleball) has one open season (Autumn ladder, ongoing, from the group's ranks) and two finished ones (Summer cup,
- * finalised; Spring test, cancelled); `mockGroup` ("Friday Night Football", a member) has one ongoing season (Friday ladder). Dates are relative to today: the mock handlers
+ * ("Weekend Tennis Ladder", the test user owns it, Pickleball) has one open season (Autumn ladder, ongoing, from the group's ranks) and three finished ones (Winter league,
+ * completed, CLIENT-SESSION-67; Summer cup, finalised; Spring test, cancelled); `mockGroup` ("Friday Night Football", a member) has one ongoing season (Friday ladder). Dates are relative to today: the mock handlers
  * are \`e2e/mocks/handlers/groups.ts\`. A season needs the sport's statistics, not the group's switch, so the owner's group (switch off) has the pill too.
  */
 
@@ -43,9 +43,11 @@ test('Group seasons — an owner lists, opens, creates, edits and cancels a seas
   await test.step('1. the list: newest start first, each with its status, and Create season', async () => {
     await expect(segment.getByRole('button', { name: /^Open / })).toHaveText([
       /^Autumn ladder/,
+      /^Winter league/,
       /^Summer cup/,
       /^Spring test/,
     ]);
+    await expect(season(segment, 'Winter league').getByTestId('season-status')).toHaveText('Completed');
     await expect(season(segment, 'Autumn ladder').getByTestId('season-status')).toHaveText(
       'Ongoing',
     );

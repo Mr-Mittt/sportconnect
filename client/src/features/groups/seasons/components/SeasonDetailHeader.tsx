@@ -15,12 +15,16 @@ interface SeasonDetailHeaderProps {
   now: Date;
   onEdit: () => void;
   onCancel: () => void;
+  /** CLIENT-SESSION-67: an owner or admin of a `COMPLETED` season sees Finalise now. */
+  canFinalise: boolean;
+  onFinalise: () => void;
 }
 
 /**
  * CLIENT-SESSION-43 (`design-reference-season.html`, "Season detail"): the header of a season opened from the list: its name and status, the dates, the timezone, how
  * its sessions are counted and whether it starts from the group's ranks, then, for an owner or admin, the actions the status allows (Edit while `SCHEDULED` and not
- * started, Cancel season while `SCHEDULED` or `ONGOING`) and a note for a finished season. The segments below it (links, statistics, board, thread) are the next tickets.
+ * started, Cancel season while `SCHEDULED` or `ONGOING`, Finalise now while `COMPLETED`) and a note for a finished season. The sessions of the season are `SeasonDetail`'s section
+ * below it; statistics, board and thread are the next tickets.
  */
 export function SeasonDetailHeader({
   season,
@@ -28,6 +32,8 @@ export function SeasonDetailHeader({
   now,
   onEdit,
   onCancel,
+  canFinalise,
+  onFinalise,
 }: SeasonDetailHeaderProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
@@ -82,16 +88,22 @@ export function SeasonDetailHeader({
             {t('group.seasons.fromRanks')}
           </span>
         )}
-        {season.collectionMode === 'MANUAL' && season.status !== 'SCHEDULED' && (
+        {season.collectionMode === 'MANUAL' && (
           <span>{t('group.seasons.detail.linked', { count: season.linkedSessionCount })}</span>
         )}
       </div>
-      {(showEdit || showCancel) && (
+      {(showEdit || showCancel || canFinalise) && (
         <div className="flex flex-wrap gap-2">
           {showEdit && (
             <Button variant="outline" size="sm" onClick={onEdit}>
               <IconPencil className="size-3.5" aria-hidden="true" />
               {t('group.seasons.detail.edit')}
+            </Button>
+          )}
+          {canFinalise && (
+            <Button variant="primary" size="sm" onClick={onFinalise}>
+              <IconLock className="size-3.5" aria-hidden="true" />
+              {t('group.seasons.finalise.button')}
             </Button>
           )}
           {showCancel && (

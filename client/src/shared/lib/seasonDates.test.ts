@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysCovered, formatSeasonDay, formatSeasonRange, seasonEndLimit } from './seasonDates';
+import { addDays, daysCovered, formatSeasonDay, formatSeasonRange, formatSessionSpan, seasonEndLimit } from './seasonDates';
 
 describe('seasonDates', () => {
   it('shows a local date as written, whatever the browser zone is', () => {
@@ -28,5 +28,11 @@ describe('seasonDates', () => {
     expect(seasonEndLimit('2026-12-02', 31)).toBe('2027-01-01'); // 31 days: 2 Dec to 1 Jan
     expect(daysCovered('2026-12-02', seasonEndLimit('2026-12-02', 31))).toBe(31);
     expect(seasonEndLimit('2026-12-02', 1)).toBe('2026-12-02');
+  });
+
+  it('shows a session as its start and the time it ends, with the end date only when it ends on another day', () => {
+    const start = new Date(2026, 10, 21, 8, 0);
+    expect(formatSessionSpan(start.toISOString(), new Date(2026, 10, 21, 10, 0).toISOString())).toBe('Nov 21, 08:00 – 10:00');
+    expect(formatSessionSpan(new Date(2026, 10, 30, 23, 0).toISOString(), new Date(2026, 11, 1, 1, 0).toISOString())).toBe('Nov 30, 23:00 – Dec 1, 01:00');
   });
 });

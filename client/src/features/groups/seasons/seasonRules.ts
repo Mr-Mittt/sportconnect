@@ -1,4 +1,4 @@
-import type { Season, SeasonStatus } from './types';
+import type { Season, SeasonSession, SeasonStatus } from './types';
 
 /** The statuses that hold one of the group's two open places. */
 export const OPEN_STATUSES: readonly SeasonStatus[] = ['SCHEDULED', 'ONGOING'];
@@ -22,3 +22,16 @@ export const canCancelSeason = (season: Pick<Season, 'status'>) => isOpenSeason(
 /** A season whose numbers no longer change. */
 export const isFrozenSeason = (season: Pick<Season, 'status'>) =>
   season.status === 'FINALISED' || season.status === 'CANCELLED';
+
+/** Finalise now is for a `COMPLETED` season (409 `SESSION_SEASON_NOT_FINALISABLE` for any other status). */
+export const canFinaliseSeason = (season: Pick<Season, 'status'>) => season.status === 'COMPLETED';
+
+/**
+ * The sessions of a season that have not finished yet (`SCHEDULED` or `ONGOING`): finalising before they do leaves them out of the numbers for good. Read from
+ * the sessions loaded so far (the season's list is newest start first, so in a completed season they are normally on the first page: this is a warning, not a guarantee).
+ */
+export const unfinishedSessions = (sessions: readonly SeasonSession[]): SeasonSession[] =>
+  sessions.filter((session) => session.status === 'SCHEDULED' || session.status === 'ONGOING');
+
+/** A season whose sessions an owner or admin can still change (the server refuses `FINALISED` and `CANCELLED` with 409 `SESSION_SEASON_LINKS_NOT_ALLOWED`). */
+export const canChangeSessions = (season: Pick<Season, 'status'>) => !isFrozenSeason(season);

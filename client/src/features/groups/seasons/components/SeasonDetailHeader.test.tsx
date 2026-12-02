@@ -9,6 +9,7 @@ const before = new Date('2098-12-05T00:00:00Z'); // the fixture season starts on
 function renderHeader(props: Partial<React.ComponentProps<typeof SeasonDetailHeader>> = {}) {
   const onEdit = vi.fn();
   const onCancel = vi.fn();
+  const onFinalise = vi.fn();
   render(
     <SeasonDetailHeader
       season={makeSeason()}
@@ -16,10 +17,12 @@ function renderHeader(props: Partial<React.ComponentProps<typeof SeasonDetailHea
       now={before}
       onEdit={onEdit}
       onCancel={onCancel}
+      canFinalise={false}
+      onFinalise={onFinalise}
       {...props}
     />,
   );
-  return { onEdit, onCancel };
+  return { onEdit, onCancel, onFinalise };
 }
 
 describe('SeasonDetailHeader', () => {
@@ -77,6 +80,8 @@ describe('SeasonDetailHeader', () => {
           now={before}
           onEdit={() => {}}
           onCancel={() => {}}
+          canFinalise={false}
+          onFinalise={() => {}}
         />,
       ))();
     expect(screen.getByTestId('season-note')).toHaveTextContent(
@@ -95,5 +100,27 @@ describe('SeasonDetailHeader', () => {
     });
     expect(screen.getByText('3 sessions linked')).toBeInTheDocument();
     expect(screen.getByText('Manual')).toBeInTheDocument();
+  });
+
+  it('a MANUAL season shows how many sessions are linked before it starts too (links are taken from SCHEDULED)', () => {
+    renderHeader({
+      season: makeSeason({ collectionMode: 'MANUAL', status: 'SCHEDULED', linkedSessionCount: 2 }),
+    });
+    expect(screen.getByText('2 sessions linked')).toBeInTheDocument();
+  });
+
+  it('Finalise now is for an owner or admin of a completed season, and asks to finalise', async () => {
+    const user = userEvent.setup();
+    const { onFinalise } = renderHeader({
+      season: makeSeason({ status: 'COMPLETED' }),
+      canFinalise: true,
+    });
+    await user.click(screen.getByRole('button', { name: 'Finalise now' }));
+    expect(onFinalise).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no Finalise now when the season cannot be finalised by this viewer', () => {
+    renderHeader({ season: makeSeason({ status: 'COMPLETED' }), canFinalise: false });
+    expect(screen.queryByRole('button', { name: 'Finalise now' })).toBeNull();
   });
 });

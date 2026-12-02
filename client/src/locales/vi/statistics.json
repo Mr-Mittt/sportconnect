@@ -189,13 +189,88 @@
       },
       "errors": {
         "overlap": "Các ngày này trùng với mùa giải \"{{name}}\" ({{range}}). Hãy chọn các ngày không trùng.",
-        "overlapUnnamed": "Các ngày này trùng với một mùa giải khác ({{range}}). Hãy chọn các ngày không trùng."
+        "overlapUnnamed": "Các ngày này trùng với một mùa giải khác ({{range}}). Hãy chọn các ngày không trùng.",
+        "sessionInvalid": {
+          "NOT_FOUND": "Buổi này không còn tồn tại.",
+          "NOT_IN_GROUP": "Buổi này không thuộc nhóm này.",
+          "OUT_OF_RANGE": "Buổi này kết thúc ngoài khoảng thời gian của mùa giải.",
+          "CANCELLED": "Buổi đã hủy không thể thêm vào mùa giải.",
+          "NOT_SCHEDULED": "Buổi nháp không thể thêm vào mùa giải.",
+          "TOO_MANY": "Tối đa 20 buổi mỗi lần."
+        }
       },
       "leave": {
         "title": "Rời đi mà chưa lưu?",
         "body": "Mùa giải này chưa được lưu. Nếu bạn rời đi bây giờ, những gì đã nhập sẽ bị mất.",
         "stay": "Tiếp tục chỉnh sửa",
         "leave": "Rời đi"
+      },
+      "sessions": {
+        "title": "Các buổi",
+        "hintAuto": "Mọi buổi của nhóm kết thúc trong khoảng ngày đều được tính. Thêm lại buổi đã gỡ từ chính buổi đó.",
+        "hintManual": "Chỉ những buổi bạn thêm mới được tính. Hãy thêm buổi từ chính buổi đó.",
+        "hintRemove": "Gỡ một buổi sẽ trừ ngay các ván của buổi đó khỏi số liệu của mùa giải.",
+        "frozen": "Số liệu đã được chốt. Đây là các buổi của mùa giải.",
+        "emptyAuto": {
+          "title": "Mùa giải này chưa có buổi nào",
+          "hint": "Các buổi của nhóm kết thúc trong khoảng ngày sẽ hiện ở đây."
+        },
+        "emptyManual": {
+          "title": "Chưa thêm buổi nào",
+          "hint": "Mở một buổi của nhóm và chọn “Thêm vào mùa giải”."
+        },
+        "status": {
+          "SCHEDULED": "Đã lên lịch",
+          "ONGOING": "Đang diễn ra"
+        },
+        "cancelledNotCounted": "Đã hủy, không được tính",
+        "untitled": "Buổi chưa đặt tên",
+        "remove": "Gỡ",
+        "removeAria": "Gỡ {{title}} khỏi mùa giải",
+        "loadMore": "Tải thêm",
+        "loadError": "Không tải được các buổi của mùa giải này.",
+        "removeDialog": {
+          "title": "Gỡ khỏi {{name}}?",
+          "body": "“{{title}}” sẽ không được tính cho mùa giải này. Các ván đã tính của buổi đó sẽ được trừ khỏi số liệu mùa giải ngay. Bạn có thể thêm lại từ chính buổi đó.",
+          "back": "Giữ lại",
+          "confirm": "Gỡ",
+          "error": "Không gỡ được buổi này. Hãy thử lại."
+        }
+      },
+      "finalise": {
+        "button": "Chốt ngay",
+        "dialog": {
+          "title": "Chốt {{name}} ngay bây giờ?",
+          "body": "Thao tác này tính các buổi chưa được tính và chốt mùa giải. Nếu không, mùa giải tự chốt sau khi kết thúc 24 giờ.",
+          "back": "Chưa",
+          "confirm": "Chốt ngay",
+          "error": "Không chốt được mùa giải. Hãy thử lại."
+        },
+        "warning": {
+          "title_one": "{{count}} buổi của mùa giải này chưa kết thúc",
+          "title_other": "{{count}} buổi của mùa giải này chưa kết thúc",
+          "body": "{{names}}. Nếu chốt ngay, các buổi này sẽ bị loại vĩnh viễn. Chờ thêm để chúng kịp kết thúc; mùa giải sẽ tự chốt sau.",
+          "more": "và {{count}} buổi khác",
+          "anyway": "Vẫn chốt ngay",
+          "wait": "Chờ tự động chốt"
+        }
+      },
+      "area": {
+        "add": "Thêm vào mùa giải",
+        "readd": "Thêm lại vào mùa giải",
+        "remove": "Gỡ khỏi mùa giải",
+        "hintNone": "Không có mùa giải",
+        "hintError": "Không có thông tin mùa giải",
+        "tipNone": "Không có mùa giải nào diễn ra vào thời gian của buổi này",
+        "tipDraft": "Buổi nháp không thể thêm vào mùa giải",
+        "tipCancelled": "Buổi đã hủy không thể thêm vào mùa giải",
+        "error": "Không đổi được mùa giải. Hãy thử lại.",
+        "removeDialog": {
+          "title": "Gỡ khỏi {{name}}?",
+          "body": "Buổi này sẽ không được tính cho {{name}}. Các ván đã tính sẽ được trừ khỏi số liệu mùa giải ngay. Bạn có thể thêm lại từ đây.",
+          "back": "Giữ lại",
+          "confirm": "Gỡ"
+        }
       }
     }
   },

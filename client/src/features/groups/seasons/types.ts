@@ -3,6 +3,7 @@ import type {
   LeaderboardSortItem,
   RankingRequire,
 } from '@/shared/types/leaderboard';
+import type { SessionStatus } from '@/shared/types/session';
 import type { GroupStatsConfig } from '../sessionConfig/types';
 
 /**
@@ -45,7 +46,10 @@ export interface Season {
   createdAt: string;
   cancelledAt: string | null;
   finalisedAt: string | null;
+  /** MANUAL seasons: how many sessions are linked; `0` for AUTO. */
   linkedSessionCount: number;
+  /** AUTO seasons: how many sessions an owner or admin took out (they do not count); `0` for MANUAL (SESSION-91). */
+  unlinkedSessionCount: number;
   likeCount: number | null;
   isLikedByCurrentUser: boolean | null;
 }
@@ -71,6 +75,41 @@ export interface CreateSeasonPayload {
 
 /** `PUT .../seasons/{id}` (only a `SCHEDULED` season): a field left out keeps its value. */
 export type UpdateSeasonPayload = Partial<CreateSeasonPayload>;
+
+/**
+ * CLIENT-SESSION-67 (SESSION-92): a session in a season, mirrors `SeasonLinkedSessionResponse`. A MANUAL season lists the sessions linked to it (a linked session
+ * cancelled later stays, `counted` false), an AUTO season the group's sessions ending inside its dates except the ones taken out. `scheduledEndAt` is the end the
+ * season's window is read against (the start for a session that has none). `counted` is whether the season has counted the session yet.
+ */
+export interface SeasonSession {
+  sessionId: number;
+  title: string | null;
+  scheduledStart: string;
+  scheduledEndAt: string;
+  status: SessionStatus;
+  counted: boolean;
+}
+
+/**
+ * Mirrors `FittingSeasonResponse` (`GET /api/sessions/{id}/seasons/fitting`, any member): a season of the session's group (scheduled, ongoing or completed) whose
+ * dates hold the session's end time; at most one. `inSeason`: a MANUAL season has the session linked, an AUTO season has not taken it out.
+ */
+export interface FittingSeason {
+  seasonId: number;
+  name: string;
+  status: SeasonStatus;
+  collectionMode: SeasonCollectionMode;
+  startDate: string | null;
+  endDate: string | null;
+  timezone: string | null;
+  inSeason: boolean;
+}
+
+/** `PUT .../seasons/{id}/sessions`: at most 20 ids in each list. */
+export interface SeasonLinksPayload {
+  add?: number[];
+  remove?: number[];
+}
 
 /** The group has at most this many open (`SCHEDULED` or `ONGOING`) seasons. */
 export const MAX_OPEN_SEASONS = 2;
