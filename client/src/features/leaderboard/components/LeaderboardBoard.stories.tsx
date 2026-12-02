@@ -116,3 +116,20 @@ export const Podium: Story = {
     ],
   },
 };
+
+/** CLIENT-SESSION-68, a finalised season that started from the group's ranks: a Started column (a "Started: #N" pair on a card), the arrow is the move since the start, and a subject with no initial rank has a dash and no arrow. */
+export const SinceSeasonStart: Story = {
+  args: {
+    sinceStart: true,
+    board: board(),
+    entries: [
+      { ...entry(1, 2, [['u1', 'Linh Tran']]), initRank: 4 },
+      { ...entry(2, 1, [['u2', 'Bao Nguyen']]), initRank: 2 },
+      { ...entry(3, null, [['u3', 'Minh Khoa']], [8, 12, 0.667]), initRank: null },
+    ],
+  },
+};
+export const SinceSeasonStartPhone: Story = {
+  ...SinceSeasonStart,
+  decorators: PhoneCards.decorators,
+};

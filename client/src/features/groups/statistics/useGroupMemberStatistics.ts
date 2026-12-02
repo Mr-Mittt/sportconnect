@@ -27,14 +27,20 @@ export function memberGroupKind(
  * as an infinite query. The member, `totals`, `columns` and `asOf` are the same on every page, so they are read from the first one; the pairs or
  * partners (the sport has one grouping) are concatenated page by page until the list reaches its total, an empty page ending it. A member who
  * left the group or was deactivated is still shown (the group's history); a member with no row has `null` totals and empty lists. `userId`
- * `undefined` keeps it off.
+ * `undefined` keeps it off. CLIENT-SESSION-68: with a `seasonId` it reads the member in **that season** (`.../seasons/{id}/stats/members/{userId}`).
  */
-export function useGroupMemberStatistics(groupId: number | undefined, userId: string | undefined) {
+export function useGroupMemberStatistics(
+  groupId: number | undefined,
+  userId: string | undefined,
+  seasonId?: number,
+) {
   const query = useInfiniteQuery({
-    queryKey: groupStatisticsKeys.member(groupId ?? -1, userId ?? ''),
+    queryKey: groupStatisticsKeys.member(groupId ?? -1, userId ?? '', seasonId),
     queryFn: async ({ pageParam }) => {
       const response = await apiClient.get<ApiResponse<GroupMemberStatisticsResponse>>(
-        `/sessions/group/${groupId}/stats/members/${userId}`,
+        seasonId === undefined
+          ? `/sessions/group/${groupId}/stats/members/${userId}`
+          : `/sessions/group/${groupId}/seasons/${seasonId}/stats/members/${userId}`,
         { params: { page: pageParam, size: GROUP_MEMBER_STATISTICS_PAGE_SIZE } },
       );
       return response.data.data;

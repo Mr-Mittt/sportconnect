@@ -26,6 +26,8 @@ test('Season sessions — an owner removes a session from an ongoing season (CLI
 }) => {
   const segment = await openSeasons(page, 'Weekend Tennis Ladder', 'Pickleball');
   await segment.getByRole('button', { name: 'Open Autumn ladder' }).click();
+  // CLIENT-SESSION-68: the detail opens on Statistics; the sessions are under their own pill
+  await segment.getByRole('tab', { name: 'Sessions' }).click();
   const list = segment.getByTestId('season-sessions');
 
   await test.step('1. the sessions in the season, newest first, with the rule and Remove', async () => {
@@ -58,6 +60,8 @@ test('Season sessions — an owner finalises a completed season with an unfinish
 }) => {
   const segment = await openSeasons(page, 'Weekend Tennis Ladder', 'Pickleball');
   await segment.getByRole('button', { name: 'Open Winter league' }).click();
+  // CLIENT-SESSION-68: the detail opens on Statistics; the sessions are under their own pill
+  await segment.getByRole('tab', { name: 'Sessions' }).click();
 
   await test.step('1. the warning names the unfinished session; Wait hides it', async () => {
     const warning = segment.getByTestId('unfinished-sessions-warning');
@@ -92,6 +96,8 @@ test('Season sessions — a member reads the sessions without Remove or Finalise
 }) => {
   const segment = await openSeasons(page, 'Friday Night Football');
   await segment.getByRole('button', { name: 'Open Friday ladder' }).click();
+  // CLIENT-SESSION-68: the detail opens on Statistics; the sessions are under their own pill
+  await segment.getByRole('tab', { name: 'Sessions' }).click();
   const list = segment.getByTestId('season-sessions');
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(list).toContainText('Friday 5-a-side');

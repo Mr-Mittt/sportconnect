@@ -23,6 +23,21 @@ describe('RankChange', () => {
     expect(screen.getByText('1 place down since the last build')).toBeInTheDocument();
   });
 
+  it('since the season started: the same arrow and number, with the sentence about the start', () => {
+    render(<RankChange rank={1} prevRank={4} since="start" />);
+    expect(screen.getByTestId('rank-change')).toHaveAttribute('data-direction', 'up');
+    expect(screen.getByText('3 places up since the season started')).toBeInTheDocument();
+    expect(screen.queryByText(/since the last build/)).toBeNull();
+  });
+
+  it('since the season started: unchanged and down are spoken for the start too', () => {
+    const { unmount } = render(<RankChange rank={2} prevRank={2} since="start" />);
+    expect(screen.getByText('Unchanged since the season started')).toHaveClass('sr-only');
+    unmount();
+    render(<RankChange rank={3} prevRank={2} since="start" />);
+    expect(screen.getByText('1 place down since the season started')).toBeInTheDocument();
+  });
+
   it('unchanged is spoken, not drawn', () => {
     render(<RankChange rank={3} prevRank={3} />);
     expect(screen.queryByTestId('rank-change')).toBeNull();

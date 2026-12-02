@@ -67,7 +67,10 @@ export default defineConfig({
     {
       command: 'node e2e/mocks/mockServer.ts',
       url: `${MOCK_SERVER_URL}/__mock/health`,
-      reuseExistingServer: !process.env.CI,
+      // Never reuse: a mock server left over from an earlier run has the old handlers, so a new
+      // handler answers 404 and the failure looks like an app bug (CLIENT-SESSION-68 lost about
+      // ten minutes to it). With `false`, Playwright fails at once if the port is taken.
+      reuseExistingServer: false,
     },
     {
       // Distinct port from plain `pnpm dev` (5173) — see the `use.baseURL` comment above. Calls

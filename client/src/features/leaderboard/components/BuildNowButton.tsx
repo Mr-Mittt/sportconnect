@@ -8,6 +8,8 @@ import { useRefreshAvailableAt, useRefreshGroupBoard } from '../useRefreshGroupB
 
 interface BuildNowButtonProps {
   groupId: number;
+  /** CLIENT-SESSION-68: builds this season's board (with its own cooldown) instead of the group's. */
+  seasonId?: number;
 }
 
 /**
@@ -15,10 +17,10 @@ interface BuildNowButtonProps {
  * (disabled, "Available again in 38 min"): the time comes from the refresh answer (`nextRefreshAt`) or from a 429's `retryAfterSeconds`, kept in the
  * query cache so it survives a tab switch, and counts down every second. A 409 or 403 shows its coded text; the cooldown 429 shows the countdown instead.
  */
-export function BuildNowButton({ groupId }: BuildNowButtonProps) {
+export function BuildNowButton({ groupId, seasonId }: BuildNowButtonProps) {
   const { t } = useTranslation('statistics');
-  const refresh = useRefreshGroupBoard(groupId);
-  const availableAt = useRefreshAvailableAt(groupId);
+  const refresh = useRefreshGroupBoard(groupId, seasonId);
+  const availableAt = useRefreshAvailableAt(groupId, seasonId);
   const remaining = useCountdown(availableAt);
   const error = refresh.error === null ? null : getApiError(refresh.error);
   const showError = error !== null && error.code !== 'SESSION_RANKING_COOLDOWN';

@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 interface RankChangeProps {
   rank: number;
   prevRank: number | null;
+  /** What `prevRank` is: the last build (every board) or, CLIENT-SESSION-68, the rank the season started from (a finalised season's board): the sentence changes. */
+  since?: 'build' | 'start';
 }
 
 /**
@@ -11,11 +13,12 @@ interface RankChangeProps {
  * right of the rank; **nothing at all when there is no previous rank** (no "new" badge, owner decision). The colour is never the only signal:
  * the arrow, the number and a screen-reader sentence say it too; "unchanged" is spoken but not drawn.
  */
-export function RankChange({ rank, prevRank }: RankChangeProps) {
+export function RankChange({ rank, prevRank, since = 'build' }: RankChangeProps) {
   const { t } = useTranslation('statistics');
   if (prevRank === null) return null;
   const moved = prevRank - rank;
-  if (moved === 0) return <span className="sr-only">{t('board.same')}</span>;
+  const suffix = since === 'start' ? 'SinceStart' : '';
+  if (moved === 0) return <span className="sr-only">{t(`board.same${suffix}`)}</span>;
   const up = moved > 0;
   const places = Math.abs(moved);
   return (
@@ -30,7 +33,9 @@ export function RankChange({ rank, prevRank }: RankChangeProps) {
         <IconArrowDown className="size-3" aria-hidden="true" />
       )}
       <span aria-hidden="true">{places}</span>
-      <span className="sr-only">{t(up ? 'board.up' : 'board.down', { count: places })}</span>
+      <span className="sr-only">
+        {t(up ? `board.up${suffix}` : `board.down${suffix}`, { count: places })}
+      </span>
     </span>
   );
 }

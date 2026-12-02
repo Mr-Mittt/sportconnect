@@ -4,13 +4,13 @@ import { StatsEmptyState } from '@/shared/components/stats/StatsEmptyState';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 
 /** CLIENT-SESSION-42: "No board yet" (the board was never built: an empty answer with a null `rankedAt`, not an error). */
-export function BoardNeverBuilt({ title }: { title?: string }) {
+export function BoardNeverBuilt({ title, hint }: { title?: string; hint?: string }) {
   const { t } = useTranslation('statistics');
   return (
     <StatsEmptyState
       icon={<IconTrophy className="size-6" aria-hidden="true" />}
       title={title ?? t('board.emptyTitle')}
-      hint={title === undefined ? t('board.emptyHint') : undefined}
+      hint={hint ?? (title === undefined ? t('board.emptyHint') : undefined)}
     />
   );
 }

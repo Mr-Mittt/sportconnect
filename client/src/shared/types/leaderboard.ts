@@ -47,9 +47,10 @@ export interface LeaderboardRefreshResponse {
   nextRefreshAt: string;
 }
 
-/** Which board is read: the group's (the sport is the group's) or a region's or country's for a sport. */
+/** Which board is read: the group's (the sport is the group's), a season's (CLIENT-SESSION-68) or a region's or country's for a sport. */
 export type LeaderboardScope =
   | { type: 'group'; groupId: number }
+  | { type: 'season'; groupId: number; seasonId: number }
   | { type: 'region'; regionId: number; sportId: number }
   | { type: 'country'; countryId: number; sportId: number };
 

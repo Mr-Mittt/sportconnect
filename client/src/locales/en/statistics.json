@@ -271,6 +271,27 @@
           "back": "Keep it",
           "confirm": "Remove"
         }
+      },
+      "segments": {
+        "ariaLabel": "Season",
+        "statistics": "Statistics",
+        "leaderboard": "Leaderboard",
+        "sessions": "Sessions"
+      },
+      "statistics": {
+        "lag": "Numbers trail the end of a session by up to 24 hours, until the season is finalised.",
+        "notStartedTitle": "The season has not started",
+        "notStartedHint": "Numbers appear once it starts.",
+        "emptyTitle": "Nothing counted yet",
+        "emptyHint": "Members appear after a session of the season is counted.",
+        "error": "Couldn't load the season's statistics."
+      },
+      "board": {
+        "notStartedHint": "The board appears after the season starts.",
+        "emptyHint": "It appears after the first ranking game of the season is counted and the nightly build has run.",
+        "finalRanked": "Final board, ranked {{date}}",
+        "sinceStartNote": "The arrow is the move since the season started. A player or pair that was not on the group board then has no arrow.",
+        "noInheritNote": "This season did not start from the group's ranks, so there is no move to show."
       }
     }
   },
@@ -321,7 +342,13 @@
       "groupRule": "set by this group",
       "change": "Change",
       "changeHint": "Opens Settings, Statistics and leaderboard, Ranking."
-    }
+    },
+    "started": "Started",
+    "upSinceStart_one": "{{count}} place up since the season started",
+    "upSinceStart_other": "{{count}} places up since the season started",
+    "downSinceStart_one": "{{count}} place down since the season started",
+    "downSinceStart_other": "{{count}} places down since the season started",
+    "sameSinceStart": "Unchanged since the season started"
   },
   "wide": {
     "title": "Leaderboards",

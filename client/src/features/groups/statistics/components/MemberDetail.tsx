@@ -14,6 +14,8 @@ interface MemberDetailProps {
   groupId: number;
   userId: string;
   onBack: () => void;
+  /** CLIENT-SESSION-68: the member in this season (the season's own numbers) instead of in the group. */
+  seasonId?: number;
 }
 
 const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
@@ -24,10 +26,10 @@ const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
  * grouping) with Load more. A member who left the group or was deactivated is still shown (the group's history); a member with no counted game
  * has dashes and a note. Reads its own data and owns no shared state.
  */
-export function MemberDetail({ groupId, userId, onBack }: MemberDetailProps) {
+export function MemberDetail({ groupId, userId, onBack, seasonId }: MemberDetailProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
-  const detail = useGroupMemberStatistics(groupId, userId);
+  const detail = useGroupMemberStatistics(groupId, userId, seasonId);
   const stats = detail.stats;
 
   const back = (

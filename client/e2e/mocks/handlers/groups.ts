@@ -222,7 +222,7 @@ function seedSeasons(groupId: number, sportId: number): Season[] {
     // CLIENT-SESSION-67: a completed season an owner can finalise (it overlaps neither the ongoing one nor the finalised one)
     seedSeason(104, groupId, sportId, 'Winter league', 'COMPLETED', -40, -12, 'MANUAL', false),
     seedSeason(101, groupId, sportId, 'Autumn ladder', 'ONGOING', -10, 20, 'AUTO', true),
-    seedSeason(102, groupId, sportId, 'Summer cup', 'FINALISED', -100, -70, 'MANUAL', false),
+    seedSeason(102, groupId, sportId, 'Summer cup', 'FINALISED', -100, -70, 'MANUAL', true),
     seedSeason(103, groupId, sportId, 'Spring test', 'CANCELLED', -140, -120, 'AUTO', false),
   ];
 }

@@ -17,6 +17,11 @@ function requestFor(scope: LeaderboardScope): { url: string; params: Record<stri
   switch (scope.type) {
     case 'group':
       return { url: `/sessions/group/${scope.groupId}/leaderboard`, params: {} };
+    case 'season':
+      return {
+        url: `/sessions/group/${scope.groupId}/seasons/${scope.seasonId}/leaderboard`,
+        params: {},
+      };
     case 'region':
       return { url: `/leaderboards/regions/${scope.regionId}`, params: { sportId: scope.sportId } };
     case 'country':

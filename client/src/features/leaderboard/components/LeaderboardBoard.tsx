@@ -19,6 +19,11 @@ interface LeaderboardBoardProps {
   isFetchingNextPage: boolean;
   isPageError: boolean;
   onLoadMore: () => void;
+  /**
+   * CLIENT-SESSION-68 (a finalised season that started from the group's ranks): the arrow is the move **since the season started** (`initRank` minus the final rank),
+   * and each row shows "Started: #N" (a Started column in the table); a subject with no `initRank` shows no move and a dash.
+   */
+  sinceStart?: boolean;
 }
 
 const entryKey = (entry: LeaderboardEntry) => entry.players.map((player) => player.id).join('+');
@@ -41,6 +46,7 @@ export function LeaderboardBoard({
   isFetchingNextPage,
   isPageError,
   onLoadMore,
+  sinceStart = false,
 }: LeaderboardBoardProps) {
   const { t } = useTranslation('statistics');
   const meId = useAuthStore((state) => state.user?.id);
@@ -53,6 +59,10 @@ export function LeaderboardBoard({
     meId !== undefined &&
     entry.players.some((player) => player.id.toLowerCase() === meId.toLowerCase());
   const label = t('groups.ariaLabel', { defaultValue: t('wide.title') });
+
+  const moveOf = (entry: LeaderboardEntry) => (sinceStart ? entry.initRank : entry.prevRank);
+  const started = (entry: LeaderboardEntry) =>
+    entry.initRank === null ? null : `#${entry.initRank}`;
 
   const rowCells = (entry: LeaderboardEntry) =>
     columns.map((column, index) => (
@@ -74,10 +84,19 @@ export function LeaderboardBoard({
         <div className="flex min-w-0 items-center gap-1.5">
           <RankMedal rank={entry.rank} />
           <BoardPlayers players={entry.players} meId={meId} />
-          <RankChange rank={entry.rank} prevRank={entry.prevRank} />
+          <RankChange
+            rank={entry.rank}
+            prevRank={moveOf(entry)}
+            since={sinceStart ? 'start' : 'build'}
+          />
         </div>
       </td>
       {rowCells(entry)}
+      {sinceStart && (
+        <td className="px-2.5 py-2 text-right" data-testid="board-started">
+          {started(entry) ?? <span aria-label={t('noValue')}>–</span>}
+        </td>
+      )}
     </tr>
   );
 
@@ -95,7 +114,11 @@ export function LeaderboardBoard({
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <RankMedal rank={entry.rank} />
           <BoardPlayers players={entry.players} meId={meId} />
-          <RankChange rank={entry.rank} prevRank={entry.prevRank} />
+          <RankChange
+            rank={entry.rank}
+            prevRank={moveOf(entry)}
+            since={sinceStart ? 'start' : 'build'}
+          />
         </div>
       </div>
       <dl className={`flex flex-wrap gap-x-3 gap-y-0.5 text-2xs ${CARD_INDENT}`}>
@@ -107,6 +130,12 @@ export function LeaderboardBoard({
             </dd>
           </div>
         ))}
+        {sinceStart && started(entry) !== null && (
+          <div className="flex gap-1" data-stat="started">
+            <dt className="text-text-muted">{t('board.started')}:</dt>
+            <dd className="font-medium">{started(entry)}</dd>
+          </div>
+        )}
       </dl>
     </li>
   );
@@ -143,6 +172,14 @@ export function LeaderboardBoard({
                 {columnLabel(column, scoreLabel)}
               </th>
             ))}
+            {sinceStart && (
+              <th
+                scope="col"
+                className="px-2.5 pb-2 text-right text-2xs font-medium whitespace-nowrap text-text-muted"
+              >
+                {t('board.started')}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -150,7 +187,7 @@ export function LeaderboardBoard({
           {pinned !== null && (
             <>
               <tr>
-                <td colSpan={2 + columns.length} className="p-0">
+                <td colSpan={2 + columns.length + (sinceStart ? 1 : 0)} className="p-0">
                   {separator}
                 </td>
               </tr>

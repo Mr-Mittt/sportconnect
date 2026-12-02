@@ -17,13 +17,21 @@ export const GROUP_STATISTICS_PAGE_SIZE = 20;
  * `last`. A non-member is a 403 `SESSION_GROUP_MEMBER_REQUIRED`; a group with no sport is a 400 `SESSION_SPORT_REQUIRED` (shown by the tab,
  * neither is retried). `enabled` keeps it off until the tab is open and the group's switch is on (a switched-off group still has its numbers,
  * which the tab shows too, so the caller decides).
+ *
+ * CLIENT-SESSION-68: with a `seasonId` it reads **a season's** members instead, `GET .../seasons/{id}/stats` (the same answer, through the season's own stat list).
  */
-export function useGroupStatistics(groupId: number | undefined, enabled: boolean) {
+export function useGroupStatistics(
+  groupId: number | undefined,
+  enabled: boolean,
+  seasonId?: number,
+) {
   const query = useInfiniteQuery({
-    queryKey: groupStatisticsKeys.members(groupId ?? -1),
+    queryKey: groupStatisticsKeys.members(groupId ?? -1, seasonId),
     queryFn: async ({ pageParam }) => {
       const response = await apiClient.get<ApiResponse<GroupStatisticsResponse>>(
-        `/sessions/group/${groupId}/stats`,
+        seasonId === undefined
+          ? `/sessions/group/${groupId}/stats`
+          : `/sessions/group/${groupId}/seasons/${seasonId}/stats`,
         {
           params: { page: pageParam, size: GROUP_STATISTICS_PAGE_SIZE },
         },

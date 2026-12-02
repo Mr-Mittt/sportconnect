@@ -271,6 +271,27 @@
           "back": "Giữ lại",
           "confirm": "Gỡ"
         }
+      },
+      "segments": {
+        "ariaLabel": "Mùa giải",
+        "statistics": "Thống kê",
+        "leaderboard": "Bảng xếp hạng",
+        "sessions": "Các buổi"
+      },
+      "statistics": {
+        "lag": "Số liệu chậm hơn lúc kết thúc buổi tối đa 24 giờ, cho đến khi mùa giải được chốt.",
+        "notStartedTitle": "Mùa giải chưa bắt đầu",
+        "notStartedHint": "Số liệu xuất hiện khi mùa giải bắt đầu.",
+        "emptyTitle": "Chưa có gì được tính",
+        "emptyHint": "Thành viên xuất hiện sau khi một buổi của mùa giải được tính.",
+        "error": "Không tải được thống kê của mùa giải."
+      },
+      "board": {
+        "notStartedHint": "Bảng xếp hạng xuất hiện sau khi mùa giải bắt đầu.",
+        "emptyHint": "Bảng xuất hiện sau khi ván xếp hạng đầu tiên của mùa giải được tính và lần xếp hạng ban đêm đã chạy.",
+        "finalRanked": "Bảng cuối cùng, xếp hạng {{date}}",
+        "sinceStartNote": "Mũi tên là thay đổi kể từ khi mùa giải bắt đầu. Người chơi hoặc cặp không có trên bảng của nhóm lúc đó thì không có mũi tên.",
+        "noInheritNote": "Mùa giải này không bắt đầu từ thứ hạng của nhóm nên không có thay đổi để hiển thị."
       }
     }
   },
@@ -321,7 +342,13 @@
       "groupRule": "do nhóm đặt",
       "change": "Thay đổi",
       "changeHint": "Mở Cài đặt, Thống kê và bảng xếp hạng, Xếp hạng."
-    }
+    },
+    "started": "Lúc bắt đầu",
+    "upSinceStart_one": "Tăng {{count}} hạng kể từ khi mùa giải bắt đầu",
+    "upSinceStart_other": "Tăng {{count}} hạng kể từ khi mùa giải bắt đầu",
+    "downSinceStart_one": "Giảm {{count}} hạng kể từ khi mùa giải bắt đầu",
+    "downSinceStart_other": "Giảm {{count}} hạng kể từ khi mùa giải bắt đầu",
+    "sameSinceStart": "Không đổi kể từ khi mùa giải bắt đầu"
   },
   "wide": {
     "title": "Bảng xếp hạng",

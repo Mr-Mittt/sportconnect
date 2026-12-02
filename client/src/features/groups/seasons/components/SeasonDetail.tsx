@@ -2,14 +2,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocaleStore } from '@/app/localeStore';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
+import { SegmentTabs } from '../../statistics/components/SegmentTabs';
 import { ChoiceDialog } from '../../sessionConfig/components/ChoiceDialog';
 import { seasonErrorText } from '../seasonErrors';
 import { useFinaliseSeason, useSeasonSessions, useUpdateSeasonLinks } from '../seasonHooks';
 import { canChangeSessions, canFinaliseSeason, unfinishedSessions } from '../seasonRules';
 import type { Season, SeasonSession } from '../types';
 import { SeasonDetailHeader } from './SeasonDetailHeader';
+import { SeasonLeaderboard } from './SeasonLeaderboard';
+import { SeasonStatistics } from './SeasonStatistics';
 import { SeasonSessionsList } from './SeasonSessionsList';
 import { UnfinishedSessionsWarning } from './UnfinishedSessionsWarning';
+
+type SeasonSegment = 'statistics' | 'leaderboard' | 'sessions';
 
 interface SeasonDetailProps {
   groupId: number;
@@ -22,7 +27,7 @@ interface SeasonDetailProps {
 }
 
 /**
- * CLIENT-SESSION-67: a season's detail: its header, the early-finalise warning, and the **Sessions** section (the sessions in the season, newest first, with
+ * CLIENT-SESSION-67 and 68: a season's detail: its header, the early-finalise warning, and below them the pills **Statistics** (the default), **Leaderboard** and **Sessions**; the Sessions section (the sessions in the season, newest first, with
  * Load more, and Remove for an owner or admin). Also the finalise flow: Finalise now in the header opens a confirmation that says what it does (counts the sessions
  * the engine has not counted yet and freezes the season), and the warning offers it too when sessions are still unfinished. The segments of the season's detail that
  * come after (statistics, board, thread, KPI) are CLIENT-SESSION-68 to 70.
@@ -43,6 +48,7 @@ export function SeasonDetail({
   const [isFinaliseOpen, setIsFinaliseOpen] = useState(false);
   const [isWarningHidden, setIsWarningHidden] = useState(false);
   const [removing, setRemoving] = useState<SeasonSession | null>(null);
+  const [segment, setSegment] = useState<SeasonSegment>('statistics');
 
   const canFinalise = canManage && canFinaliseSeason(season);
   const unfinished = canFinalise ? unfinishedSessions(list.sessions) : [];
@@ -83,30 +89,43 @@ export function SeasonDetail({
         />
       )}
       <div className="border-hairline rounded-xl border-border bg-surface-2 p-3.5">
-        <h4 className="mb-2 text-2sm font-semibold text-text-primary">
-          {t('group.seasons.sessions.title')}
-        </h4>
-        <SeasonSessionsList
-          mode={season.collectionMode}
-          sessions={list.sessions}
-          isLoading={list.isLoading}
-          errorText={
-            list.isError
-              ? (getCodedErrorMessage(list.error) ?? t('group.seasons.sessions.loadError'))
-              : undefined
-          }
-          onRetry={() => void list.refetch()}
-          hasMore={list.hasNextPage}
-          isFetchingMore={list.isFetchingNextPage}
-          onLoadMore={() => void list.fetchNextPage()}
-          canRemove={canRemove}
-          frozen={!canChangeSessions(season)}
-          removingId={update.isPending ? (removing?.sessionId ?? null) : null}
-          onRemove={(session) => {
-            update.reset();
-            setRemoving(session);
-          }}
+        <SegmentTabs
+          segments={[
+            { key: 'statistics', label: t('group.seasons.segments.statistics') },
+            { key: 'leaderboard', label: t('group.seasons.segments.leaderboard') },
+            { key: 'sessions', label: t('group.seasons.segments.sessions') },
+          ]}
+          active={segment}
+          onChange={setSegment}
+          ariaLabel={t('group.seasons.segments.ariaLabel')}
         />
+        {segment === 'statistics' && <SeasonStatistics groupId={groupId} season={season} />}
+        {segment === 'leaderboard' && (
+          <SeasonLeaderboard groupId={groupId} season={season} canBuild={canManage} />
+        )}
+        {segment === 'sessions' && (
+          <SeasonSessionsList
+            mode={season.collectionMode}
+            sessions={list.sessions}
+            isLoading={list.isLoading}
+            errorText={
+              list.isError
+                ? (getCodedErrorMessage(list.error) ?? t('group.seasons.sessions.loadError'))
+                : undefined
+            }
+            onRetry={() => void list.refetch()}
+            hasMore={list.hasNextPage}
+            isFetchingMore={list.isFetchingNextPage}
+            onLoadMore={() => void list.fetchNextPage()}
+            canRemove={canRemove}
+            frozen={!canChangeSessions(season)}
+            removingId={update.isPending ? (removing?.sessionId ?? null) : null}
+            onRemove={(session) => {
+              update.reset();
+              setRemoving(session);
+            }}
+          />
+        )}
       </div>
       <ChoiceDialog
         isOpen={removing !== null}

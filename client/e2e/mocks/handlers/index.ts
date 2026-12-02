@@ -12,6 +12,7 @@ import { referenceHandlers } from './reference.ts';
 import { sessionHandlers } from './sessions.ts';
 import { sportHandlers } from './sport.ts';
 import { leaderboardHandlers } from './leaderboard.ts';
+import { seasonStatsHandlers } from './seasonStats.ts';
 import { statsHandlers } from './stats.ts';
 
 export const handlers: HttpHandler[] = [
@@ -29,4 +30,5 @@ export const handlers: HttpHandler[] = [
   ...adminImportHandlers,
   ...statsHandlers,
   ...leaderboardHandlers,
+  ...seasonStatsHandlers,
 ];
