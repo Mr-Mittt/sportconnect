@@ -49,6 +49,8 @@ public class SeasonResponse {
     private Instant finalisedAt;
     /** MANUAL seasons: how many sessions are linked; {@code 0} for AUTO. */
     private int linkedSessionCount;
+    /** SESSION-91, AUTO seasons: how many sessions the owner unlinked (they are not counted); {@code 0} for MANUAL. */
+    private int unlinkedSessionCount;
     /** Like state of the season's anchor, filled on the single-season read only (0 / false elsewhere). */
     private Long likeCount;
     private Boolean isLikedByCurrentUser;

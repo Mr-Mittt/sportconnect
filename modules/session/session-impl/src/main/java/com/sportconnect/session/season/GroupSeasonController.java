@@ -166,7 +166,7 @@ public class GroupSeasonController {
                 seasonService.refreshLeaderboard(groupId, seasonId, SecurityUtils.extractUserId(authentication))));
     }
 
-    @Operation(summary = "The sessions linked to a manual season", description = "SESSION-55: any member.")
+    @Operation(summary = "The sessions linked to a manual season, or unlinked from an auto one", description = "SESSION-55, SESSION-91: any member; each with its end time, status and whether the season counted it.")
     @GetMapping("/{seasonId}/sessions")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<List<SeasonLinkedSessionResponse>>> links(@PathVariable Long groupId, @PathVariable Long seasonId,
@@ -175,7 +175,7 @@ public class GroupSeasonController {
                 seasonService.getLinks(groupId, seasonId, SecurityUtils.extractUserId(authentication))));
     }
 
-    @Operation(summary = "Link and unlink sessions of a manual season", description = "SESSION-55: owner or admin; only a MANUAL season that is ONGOING or COMPLETED; at most 20 ids per list.")
+    @Operation(summary = "Link and unlink sessions of a season", description = "SESSION-55, SESSION-91: owner or admin; a season that is ONGOING or COMPLETED, MANUAL (link, unlink) or AUTO (unlink, put back); at most 20 ids per list.")
     @PutMapping("/{seasonId}/sessions")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<List<SeasonLinkedSessionResponse>>> updateLinks(@PathVariable Long groupId, @PathVariable Long seasonId,

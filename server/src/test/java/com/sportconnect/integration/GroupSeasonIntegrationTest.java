@@ -21,6 +21,7 @@ import com.sportconnect.session.repository.SessionRepository;
 import com.sportconnect.session.season.GroupSeason;
 import com.sportconnect.session.season.GroupSeasonRepository;
 import com.sportconnect.session.season.GroupSeasonSessionRepository;
+import com.sportconnect.session.season.SeasonLinkState;
 import com.sportconnect.session.season.SeasonTransitions;
 import com.sportconnect.social.post.api.dto.PostType;
 import com.sportconnect.social.post.api.dto.SystemCode;
@@ -487,7 +488,7 @@ class GroupSeasonIntegrationTest extends RedisBaseIT {
     // ---- links ----------------------------------------------------------------------------------------------------------------------
 
     @Test
-    void links_areForAManualSeasonThatIsOngoingOrCompleted_onlyOfThisGroupsSessionsInRange_andIdempotent() throws Exception {
+    void links_areForASeasonThatIsOngoingOrCompleted_onlyOfThisGroupsSessionsEndingInRange_andIdempotent() throws Exception {
         Long auto = createSeason("Auto", 1, 5);
         Long manual = createAs(ownerId, new HashMap<>(Map.of("name", "Manual", "startDate", today.plusDays(10).toString(),
                 "endDate", today.plusDays(15).toString(), "collectionMode", "MANUAL")));
@@ -496,9 +497,13 @@ class GroupSeasonIntegrationTest extends RedisBaseIT {
         Long otherGroups = sessionOn(otherGroupId, today.plusDays(12));
         String path = base(groupId) + "/" + manual + "/sessions";
 
-        setStatus(auto, SeasonStatus.ONGOING);
+        // a SCHEDULED season refuses, whatever its mode; once it is ONGOING an AUTO season takes the call too (SESSION-91), and the session
+        // that is not inside its window is refused by the adding gate
         sendAs(ownerId, "PUT", base(groupId) + "/" + auto + "/sessions", Map.of("add", List.of(inRange))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_LINKS_NOT_ALLOWED"));
+        setStatus(auto, SeasonStatus.ONGOING);
+        sendAs(ownerId, "PUT", base(groupId) + "/" + auto + "/sessions", Map.of("add", List.of(inRange))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorParams.reason").value("OUT_OF_RANGE"));
         sendAs(ownerId, "PUT", path, Map.of("add", List.of(inRange))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_LINKS_NOT_ALLOWED"));
 
@@ -519,7 +524,7 @@ class GroupSeasonIntegrationTest extends RedisBaseIT {
         }
         sendAs(ownerId, "PUT", path, Map.of("add", tooMany)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorParams.reason").value("TOO_MANY"));
-        assertThat(linkRepository.countBySeasonId(manual)).isEqualTo(1);
+        assertThat(linkRepository.countBySeasonIdAndState(manual, SeasonLinkState.LINKED)).isEqualTo(1);
         getAs(memberId, base(groupId) + "/" + manual).andExpect(jsonPath("$.data.linkedSessionCount").value(1));
 
         sendAs(ownerId, "PUT", path, Map.of("remove", List.of(inRange, 123L))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
@@ -528,7 +533,7 @@ class GroupSeasonIntegrationTest extends RedisBaseIT {
         setStatus(manual, SeasonStatus.FINALISED);
         sendAs(ownerId, "PUT", path, Map.of("remove", List.of(inRange))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_LINKS_NOT_ALLOWED"));
-        assertThat(linkRepository.countBySeasonId(manual)).isEqualTo(1);
+        assertThat(linkRepository.countBySeasonIdAndState(manual, SeasonLinkState.LINKED)).isEqualTo(1);
     }
 
     @Test
@@ -540,16 +545,18 @@ class GroupSeasonIntegrationTest extends RedisBaseIT {
         assertThat(reload(manual).getEndAt()).isEqualTo(endAtOf(10));
         String path = base(groupId) + "/" + manual + "/sessions";
 
-        // 00:30 on the season's day in Ho Chi Minh City is still the day before in UTC: inside
+        // a session that ENDS at 01:30 on the season's day (00:30 in Ho Chi Minh City is still the day before in UTC): inside
         Long early = sessionAt(startAtOf(10).plusSeconds(30 * 60));
-        // 23:59:59.5 on the last day: inside (a 23:59:59 end would have left it in a gap)
-        Long late = sessionAt(endAtOf(10).minusMillis(500));
-        sendAs(ownerId, "PUT", path, Map.of("add", List.of(early, late))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(2));
+        // one that ends 0.5 s before the exclusive end: inside (a 23:59:59 end would have left it in a gap)
+        Long late = sessionEndingAt(endAtOf(10).minusMillis(500));
+        // one that starts the day before but ends exactly at the season's first instant: inside (SESSION-91: the END decides)
+        Long crossing = sessionEndingAt(startAtOf(10));
+        sendAs(ownerId, "PUT", path, Map.of("add", List.of(early, late, crossing))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(3));
 
-        // one millisecond before the first instant, and exactly the exclusive end: outside
-        Long before = sessionAt(startAtOf(10).minusMillis(1));
-        Long atEnd = sessionAt(endAtOf(10));
+        // one that ends a millisecond before the first instant, and one that ends exactly at the exclusive end: outside
+        Long before = sessionEndingAt(startAtOf(10).minusMillis(1));
+        Long atEnd = sessionEndingAt(endAtOf(10));
         sendAs(ownerId, "PUT", path, Map.of("add", List.of(before))).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorParams.reason").value("OUT_OF_RANGE"));
         sendAs(ownerId, "PUT", path, Map.of("add", List.of(atEnd))).andExpect(status().isBadRequest())
@@ -584,6 +591,155 @@ class GroupSeasonIntegrationTest extends RedisBaseIT {
         sendAs(ownerId, "PUT", base(groupId) + "/" + id, Map.of("name", "Too late")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_NOT_EDITABLE"));
         assertThat(reload(id).getName()).isEqualTo("Starting");
+    }
+
+    /** SESSION-91: a session of the group in this status, ending 90 minutes after its 10:00 start on the date. */
+    private Long sessionOn(Long group, LocalDate date, SessionStatus status) {
+        Instant start = ZonedDateTime.of(date, java.time.LocalTime.of(10, 0), ZONE).toInstant();
+        return sessionRepository.save(Session.builder().title("S " + date + " " + status).groupId(group).isPublic(false).postId(postIds.incrementAndGet())
+                .sessionType(SessionType.GROUP_RECURRING).createdBy(ownerId).sportId(sportId).locationId(1L)
+                .scheduledStart(start).scheduledEndAt(start.plusSeconds(5400)).status(status).capacity(10)
+                .feeType(FeeType.FREE).initialSlot(0).gameMood(5).autoApprove(true).build()).getId();
+    }
+
+    /** SESSION-91: a completed session of the group that ENDS at this instant (it started an hour before). */
+    private Long sessionEndingAt(java.time.Instant end) {
+        return sessionAt(end.minusSeconds(3600));
+    }
+
+    // ---- SESSION-91: links of an AUTO season, the adding gate, the fitting-season read ---------------------------------------------
+
+    @Test
+    void anAutoSeasonUnlinksASessionAndLinksItAgain_throughTheSameEndpoint_andTheListAnswersTheUnlinkedOnes() throws Exception {
+        Long auto = createSeason("Auto", 10, 15);
+        String path = base(groupId) + "/" + auto + "/sessions";
+        Long inside = sessionOn(groupId, today.plusDays(12));
+
+        sendAs(ownerId, "PUT", path, Map.of("remove", List.of(inside))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_LINKS_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.errorParams.collectionMode").value("AUTO"));
+        setStatus(auto, SeasonStatus.ONGOING);
+        getAs(memberId, path).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+
+        // unlink: an UNLINKED row, the list answers it, once only
+        sendAs(ownerId, "PUT", path, Map.of("remove", List.of(inside))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1)).andExpect(jsonPath("$.data[0].sessionId").value(inside))
+                .andExpect(jsonPath("$.data[0].counted").value(false)).andExpect(jsonPath("$.data[0].scheduledEndAt").exists());
+        sendAs(adminId, "PUT", path, Map.of("remove", List.of(inside))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
+        assertThat(linkRepository.findBySeasonIdAndState(auto, SeasonLinkState.UNLINKED)).hasSize(1);
+        assertThat(linkRepository.countBySeasonIdAndState(auto, SeasonLinkState.LINKED)).isZero();
+        getAs(memberId, path).andExpect(jsonPath("$.data.length()").value(1));
+        getAs(memberId, base(groupId) + "/" + auto).andExpect(jsonPath("$.data.linkedSessionCount").value(0))
+                .andExpect(jsonPath("$.data.unlinkedSessionCount").value(1));
+        getAs(memberId, base(groupId)).andExpect(jsonPath("$.data.content[0].unlinkedSessionCount").value(1));
+
+        // who may: owner and admin; a member and an outsider may not
+        sendAs(memberId, "PUT", path, Map.of("add", List.of(inside))).andExpect(status().isForbidden());
+        sendAs(outsiderId, "PUT", path, Map.of("add", List.of(inside))).andExpect(status().isForbidden());
+        getAs(outsiderId, path).andExpect(status().isForbidden());
+
+        // link it again: the row is deleted (an AUTO season never holds a LINKED row); linking one that is not unlinked is a no-op
+        sendAs(ownerId, "PUT", path, Map.of("add", List.of(inside))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        sendAs(ownerId, "PUT", path, Map.of("add", List.of(inside))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        assertThat(linkRepository.findBySeasonId(auto)).isEmpty();
+
+        // a COMPLETED season still edits; a FINALISED one is frozen: the unlinked session stays unlinked for good
+        setStatus(auto, SeasonStatus.COMPLETED);
+        sendAs(ownerId, "PUT", path, Map.of("remove", List.of(inside))).andExpect(status().isOk());
+        setStatus(auto, SeasonStatus.FINALISED);
+        sendAs(ownerId, "PUT", path, Map.of("add", List.of(inside))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_LINKS_NOT_ALLOWED"));
+        assertThat(linkRepository.findBySeasonIdAndState(auto, SeasonLinkState.UNLINKED)).hasSize(1);
+    }
+
+    @Test
+    void theAddingGate_refusesWhatItShould_inBothModes() throws Exception {
+        Long manual = createAs(ownerId, new HashMap<>(Map.of("name", "Manual", "startDate", today.plusDays(10).toString(),
+                "endDate", today.plusDays(15).toString(), "collectionMode", "MANUAL")));
+        Long auto = createSeason("Auto", 20, 25);
+        setStatus(manual, SeasonStatus.ONGOING);
+        setStatus(auto, SeasonStatus.ONGOING);
+        String manualPath = base(groupId) + "/" + manual + "/sessions";
+        String autoPath = base(groupId) + "/" + auto + "/sessions";
+        Long scheduled = sessionOn(groupId, today.plusDays(11), SessionStatus.SCHEDULED);
+        Long ongoing = sessionOn(groupId, today.plusDays(12), SessionStatus.ONGOING);
+        Long completed = sessionOn(groupId, today.plusDays(13), SessionStatus.COMPLETED);
+        Long cancelled = sessionOn(groupId, today.plusDays(14), SessionStatus.CANCELLED);
+        Long draft = sessionOn(groupId, today.plusDays(14), SessionStatus.PREPARING);
+        Long autoCancelled = sessionOn(groupId, today.plusDays(21), SessionStatus.CANCELLED);
+        Long autoDraft = sessionOn(groupId, today.plusDays(22), SessionStatus.PREPARING);
+        Long otherGroups = sessionOn(otherGroupId, today.plusDays(21));
+        Long outside = sessionOn(groupId, today.plusDays(40));
+
+        // MANUAL: the three statuses link, a cancelled session and a draft are refused, each with its own reason
+        sendAs(ownerId, "PUT", manualPath, Map.of("add", List.of(scheduled, ongoing, completed))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(3));
+        sendAs(ownerId, "PUT", manualPath, Map.of("add", List.of(cancelled))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_SESSION_INVALID")).andExpect(jsonPath("$.errorParams.reason").value("CANCELLED"));
+        sendAs(ownerId, "PUT", manualPath, Map.of("add", List.of(draft))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorParams.reason").value("NOT_SCHEDULED"));
+        assertThat(linkRepository.countBySeasonIdAndState(manual, SeasonLinkState.LINKED)).isEqualTo(3);
+
+        // AUTO: the same gate guards putting a session back; unlinking has no status gate but needs the group and the window
+        sendAs(ownerId, "PUT", autoPath, Map.of("add", List.of(autoCancelled))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorParams.reason").value("CANCELLED"));
+        sendAs(ownerId, "PUT", autoPath, Map.of("add", List.of(autoDraft))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorParams.reason").value("NOT_SCHEDULED"));
+        sendAs(ownerId, "PUT", autoPath, Map.of("remove", List.of(autoCancelled))).andExpect(status().isOk());      // a cancelled session may be unlinked
+        sendAs(ownerId, "PUT", autoPath, Map.of("remove", List.of(otherGroups))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorParams.reason").value("NOT_IN_GROUP"));
+        sendAs(ownerId, "PUT", autoPath, Map.of("remove", List.of(outside))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorParams.reason").value("OUT_OF_RANGE"));
+        sendAs(ownerId, "PUT", autoPath, Map.of("remove", List.of(987_654L))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorParams.reason").value("NOT_FOUND"));
+        // a refused call changes nothing, whatever else it held: one valid and one refused id
+        sendAs(ownerId, "PUT", autoPath, Map.of("remove", List.of(autoDraft, outside))).andExpect(status().isBadRequest());
+        assertThat(linkRepository.findBySeasonIdAndState(auto, SeasonLinkState.UNLINKED)).extracting("sessionId").containsExactly(autoCancelled);
+    }
+
+    @Test
+    void theFittingSeasonOfASession_isTheOpenSeasonWhoseWindowHoldsItsEnd_forTheGroupsOwnersAndAdmins() throws Exception {
+        Long manual = createAs(ownerId, new HashMap<>(Map.of("name", "Manual", "startDate", today.plusDays(10).toString(),
+                "endDate", today.plusDays(15).toString(), "collectionMode", "MANUAL")));
+        Long auto = createSeason("Auto", 20, 25);
+        setStatus(manual, SeasonStatus.COMPLETED);                        // COMPLETED still edits, and frees one of the two open places
+        setStatus(auto, SeasonStatus.ONGOING);
+        Long later = createSeason("Later", 30, 35);                       // left SCHEDULED: nothing can be linked to it yet
+        Long inManual = sessionOn(groupId, today.plusDays(12));
+        Long inAuto = sessionOn(groupId, today.plusDays(22));
+        Long inLater = sessionOn(groupId, today.plusDays(32));
+        Long inNone = sessionOn(groupId, today.plusDays(18));
+        Long cancelled = sessionOn(groupId, today.plusDays(12), SessionStatus.CANCELLED);
+        Long standalone = sessionOn(null, today.plusDays(12));
+        String root = "/api/sessions/";
+
+        // a MANUAL season: not in it until linked
+        getAs(ownerId, root + inManual + "/seasons/fitting").andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].seasonId").value(manual)).andExpect(jsonPath("$.data[0].collectionMode").value("MANUAL"))
+                .andExpect(jsonPath("$.data[0].status").value("COMPLETED")).andExpect(jsonPath("$.data[0].inSeason").value(false))
+                .andExpect(jsonPath("$.data[0].startDate").value(today.plusDays(10).toString())).andExpect(jsonPath("$.data[0].timezone").exists());
+        sendAs(ownerId, "PUT", base(groupId) + "/" + manual + "/sessions", Map.of("add", List.of(inManual))).andExpect(status().isOk());
+        getAs(adminId, root + inManual + "/seasons/fitting").andExpect(jsonPath("$.data[0].inSeason").value(true));
+
+        // an AUTO season: in it until unlinked
+        getAs(ownerId, root + inAuto + "/seasons/fitting").andExpect(jsonPath("$.data[0].seasonId").value(auto))
+                .andExpect(jsonPath("$.data[0].collectionMode").value("AUTO")).andExpect(jsonPath("$.data[0].inSeason").value(true));
+        sendAs(ownerId, "PUT", base(groupId) + "/" + auto + "/sessions", Map.of("remove", List.of(inAuto))).andExpect(status().isOk());
+        getAs(ownerId, root + inAuto + "/seasons/fitting").andExpect(jsonPath("$.data[0].inSeason").value(false));
+
+        // no season, a SCHEDULED one, a cancelled session, a session with no group: nothing to offer
+        getAs(ownerId, root + inNone + "/seasons/fitting").andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        getAs(ownerId, root + inLater + "/seasons/fitting").andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        getAs(ownerId, root + cancelled + "/seasons/fitting").andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        getAs(ownerId, root + standalone + "/seasons/fitting").andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        assertThat(later).isNotNull();
+
+        // unknown session: 404 first; a plain member and an outsider: 403
+        getAs(ownerId, root + "987654/seasons/fitting").andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("SESSION_NOT_FOUND"));
+        getAs(memberId, root + inManual + "/seasons/fitting").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_GROUP_ADMIN_REQUIRED"));
+        getAs(outsiderId, root + inManual + "/seasons/fitting").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_GROUP_MEMBER_REQUIRED"));
     }
 
     private Long sessionAt(java.time.Instant start) {

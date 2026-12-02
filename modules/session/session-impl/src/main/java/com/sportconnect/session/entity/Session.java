@@ -216,6 +216,14 @@ public class Session {
         }
     }
 
+    /**
+     * SESSION-91: the instant the session ends for a season's window: {@code scheduledEndAt}, or {@code scheduledStart} for a session that has no
+     * end (the same rule as {@code COALESCE(scheduledEndAt, scheduledStart)} in the group lists).
+     */
+    public Instant effectiveEnd() {
+        return scheduledEndAt != null ? scheduledEndAt : scheduledStart;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

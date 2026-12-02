@@ -37,6 +37,12 @@ public interface GroupSeasonRepository extends JpaRepository<GroupSeason, Long> 
                                                 @Param("mode") SeasonCollectionMode mode,
                                                 @Param("instant") Instant instant);
 
+    /** SESSION-91: the seasons of the group, in these statuses, whose range [start, end) holds the instant, whatever their mode (the fitting-season read). */
+    @Query("SELECT s FROM GroupSeason s WHERE s.groupId = :groupId AND s.status IN :statuses AND s.startAt <= :instant AND s.endAt > :instant "
+            + "ORDER BY s.startAt, s.id")
+    List<GroupSeason> findContaining(@Param("groupId") Long groupId, @Param("statuses") Collection<SeasonStatus> statuses,
+                                     @Param("instant") Instant instant);
+
     /**
      * Takes the season's row lock for the rest of the transaction ({@code FOR UPDATE}), waiting if another holds it. It must run inside a
      * transaction (a lock taken in autocommit is released at once). A native query on purpose: the same SQL text runs on H2 and PostgreSQL.

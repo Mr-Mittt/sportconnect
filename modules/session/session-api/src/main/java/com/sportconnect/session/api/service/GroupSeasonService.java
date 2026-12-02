@@ -1,6 +1,7 @@
 package com.sportconnect.session.api.service;
 
 import com.sportconnect.session.api.dto.CreateSeasonRequest;
+import com.sportconnect.session.api.dto.FittingSeasonResponse;
 import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
 import com.sportconnect.session.api.dto.LeaderboardRefreshResponse;
@@ -61,16 +62,32 @@ public interface GroupSeasonService {
     /** The group's seasons, newest start first, optionally narrowed to some statuses (none = all). Any member. */
     Page<SeasonResponse> list(Long groupId, UUID callerId, Set<SeasonStatus> statuses, Pageable pageable);
 
-    /** The sessions linked to a MANUAL season (an AUTO season has none), ordered by start. Any member. */
+    /**
+     * The sessions that are the owner's exceptions in this season, ordered by start: the sessions <b>linked</b> to a MANUAL season, the sessions
+     * <b>unlinked</b> from an AUTO season (SESSION-91), each with its end time, its status and whether the season counted it. Any member.
+     */
     List<SeasonLinkedSessionResponse> getLinks(Long groupId, Long seasonId, UUID callerId);
 
     /**
-     * Links and unlinks sessions of a MANUAL season while it is {@code ONGOING} or {@code COMPLETED} (409
-     * {@code SESSION_SEASON_LINKS_NOT_ALLOWED} for an AUTO season or any other status). A session to add must be a session of this
-     * group whose local date, in the season's timezone, is within the season's dates (400 {@code SESSION_SEASON_SESSION_INVALID});
-     * adding a linked session again and removing one that is not linked do nothing. At most 20 ids per list. Returns the links.
+     * Links and unlinks sessions of a season while it is {@code ONGOING} or {@code COMPLETED} (409 {@code SESSION_SEASON_LINKS_NOT_ALLOWED}
+     * for any other status). SESSION-91: both modes. <b>Adding</b> must pass the adding gate ({@link com.sportconnect.session.season} rules: a
+     * session of this group whose <i>end time</i> is in the season's window and whose status is scheduled, ongoing or completed; 400
+     * {@code SESSION_SEASON_SESSION_INVALID} with {@code reason} {@code NOT_FOUND}, {@code NOT_IN_GROUP}, {@code CANCELLED},
+     * {@code NOT_SCHEDULED} or {@code OUT_OF_RANGE}); on a MANUAL season it links, on an AUTO season it puts back a session that was unlinked
+     * (anything else is a no-op). <b>Removing</b> takes the games the season had counted out at once; on a MANUAL season it deletes the link, on
+     * an AUTO season it records the session as unlinked (it must be a session of the group ending in the window). A session the statistics
+     * engine has already finished is counted at once when it is added back; any other is counted by the engine or the finalise sweep later. At
+     * most 20 ids per list. Returns the list {@link #getLinks} answers.
      */
     List<SeasonLinkedSessionResponse> updateLinks(Long groupId, Long seasonId, UUID callerId, SeasonLinksRequest request);
+
+    /**
+     * SESSION-91: the seasons this session can be added to or taken out of now: the group's {@code ONGOING} or {@code COMPLETED} seasons whose
+     * window holds the session's end time (at most one, seasons do not overlap), each with whether the session is in it. 404
+     * {@code SESSION_NOT_FOUND} for an unknown session; a session with no group answers an empty list; then the owner or admin check (403);
+     * a cancelled session or a draft answers an empty list.
+     */
+    List<FittingSeasonResponse> getFittingSeasons(Long sessionId, UUID callerId);
 
     /** The season's members' statistics: the same list the group's endpoint answers, through the season's own stat list. Any member. */
     GroupStatisticsResponse getStatistics(Long groupId, Long seasonId, UUID callerId, Pageable pageable);

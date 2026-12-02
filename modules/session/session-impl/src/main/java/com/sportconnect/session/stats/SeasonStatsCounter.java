@@ -13,7 +13,8 @@ import com.sportconnect.session.season.GroupSeason;
 import com.sportconnect.session.season.GroupSeasonRepository;
 import com.sportconnect.session.season.GroupSeasonSession;
 import com.sportconnect.session.season.GroupSeasonSessionRepository;
-import com.sportconnect.session.season.SeasonDates;
+import com.sportconnect.session.season.SeasonLinkRules;
+import com.sportconnect.session.season.SeasonLinkState;
 import com.sportconnect.session.season.SeasonRowLock;
 import com.sportconnect.sport.api.service.SportService;
 import lombok.RequiredArgsConstructor;
@@ -119,9 +120,15 @@ public class SeasonStatsCounter {
     /** The ids of the seasons that want this session, in id order (the order their rows are locked in). */
     private List<Long> seasonsWanting(Session session) {
         Set<Long> ids = new TreeSet<>();
-        seasonRepository.findAutoSeasonsContaining(session.getGroupId(), COUNTING, SeasonCollectionMode.AUTO, session.getScheduledStart())
+        // SESSION-91: the session's rows in every season and state, read once: the AUTO seasons it is unlinked from, the MANUAL seasons it is linked to
+        List<GroupSeasonSession> rows = linkRepository.findBySessionId(session.getId());
+        Set<Long> unlinkedFrom = rows.stream().filter(row -> row.getState() == SeasonLinkState.UNLINKED)
+                .map(GroupSeasonSession::getSeasonId).collect(Collectors.toSet());
+        // AUTO: the seasons whose window holds the session's END time, less those it was unlinked from
+        seasonRepository.findAutoSeasonsContaining(session.getGroupId(), COUNTING, SeasonCollectionMode.AUTO, session.effectiveEnd())
+                .stream().filter(season -> !unlinkedFrom.contains(season.getId()))
                 .forEach(season -> ids.add(season.getId()));
-        List<Long> linked = linkRepository.findBySessionId(session.getId()).stream().map(GroupSeasonSession::getSeasonId).toList();
+        List<Long> linked = rows.stream().filter(row -> row.getState() == SeasonLinkState.LINKED).map(GroupSeasonSession::getSeasonId).toList();
         if (!linked.isEmpty()) {
             seasonRepository.findAllById(linked).stream()
                     .filter(season -> season.getCollectionMode() == SeasonCollectionMode.MANUAL
@@ -131,14 +138,19 @@ public class SeasonStatsCounter {
         return new ArrayList<>(ids);
     }
 
-    /** Whether a locked season still wants the session: it counts, is the session's group's, and the session is in its range (AUTO) or linked (MANUAL). */
+    /**
+     * Whether a locked season still wants the session: it counts, is the session's group's, the counting gate holds (SESSION-91: the session is
+     * {@code COMPLETED} and its <b>end</b> is in the window) and the owner's decision allows it: MANUAL needs a {@code LINKED} row, AUTO needs that
+     * there is no {@code UNLINKED} row. Read under the season's lock, so an unlink that raced the engine cannot be counted.
+     */
     private boolean wants(GroupSeason season, Session session) {
         if (!COUNTING.contains(season.getStatus()) || !season.getGroupId().equals(session.getGroupId())
-                || !SeasonDates.contains(season.getStartAt(), season.getEndAt(), session.getScheduledStart())) {
+                || !SeasonLinkRules.counts(season.getStartAt(), season.getEndAt(), session.getStatus(), session.effectiveEnd())) {
             return false;
         }
         return season.getCollectionMode() == SeasonCollectionMode.AUTO
-                || linkRepository.existsById(new GroupSeasonSession.Key(season.getId(), session.getId()));
+                ? !linkRepository.existsBySeasonIdAndSessionIdAndState(season.getId(), session.getId(), SeasonLinkState.UNLINKED)
+                : linkRepository.existsBySeasonIdAndSessionIdAndState(season.getId(), session.getId(), SeasonLinkState.LINKED);
     }
 
     /**

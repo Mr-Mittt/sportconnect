@@ -7,25 +7,36 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 
-/** SESSION-55: the sessions linked to MANUAL seasons. */
+/**
+ * SESSION-55: the sessions linked to MANUAL seasons. SESSION-91 (V115): the same table also holds the sessions an AUTO season does not count
+ * ({@code UNLINKED} rows), so every read says which state it wants: a reader that ignored the state would count an unlinked session as a link.
+ */
 public interface GroupSeasonSessionRepository extends JpaRepository<GroupSeasonSession, GroupSeasonSession.Key> {
 
+    /** Every row of a season, whatever its state (the clear when a season's mode is edited). */
     List<GroupSeasonSession> findBySeasonId(Long seasonId);
 
-    long countBySeasonId(Long seasonId);
+    List<GroupSeasonSession> findBySeasonIdAndState(Long seasonId, SeasonLinkState state);
 
-    /** How many sessions each of these seasons has linked, in one query. */
-    @Query("SELECT l.seasonId AS seasonId, COUNT(l) AS count FROM GroupSeasonSession l WHERE l.seasonId IN :seasonIds GROUP BY l.seasonId")
-    List<LinkCount> countBySeasonIds(@Param("seasonIds") Collection<Long> seasonIds);
+    long countBySeasonIdAndState(Long seasonId, SeasonLinkState state);
 
-    /** The links of these sessions: what the statistics engine asks, once per counted session. */
+    boolean existsBySeasonIdAndSessionIdAndState(Long seasonId, Long sessionId, SeasonLinkState state);
+
+    /** How many rows of each state each of these seasons has, in one query (a season with no row has no entry). */
+    @Query("SELECT l.seasonId AS seasonId, l.state AS state, COUNT(l) AS count FROM GroupSeasonSession l WHERE l.seasonId IN :seasonIds "
+            + "GROUP BY l.seasonId, l.state")
+    List<StateCount> countBySeasonIds(@Param("seasonIds") Collection<Long> seasonIds);
+
+    /** The rows of this session in any season and any state: what the statistics engine asks, once per counted session. */
     List<GroupSeasonSession> findBySessionId(Long sessionId);
 
-    void deleteBySeasonIdAndSessionIdIn(Long seasonId, Collection<Long> sessionIds);
+    void deleteBySeasonIdAndSessionIdInAndState(Long seasonId, Collection<Long> sessionIds, SeasonLinkState state);
 
     /** A projection of {@link #countBySeasonIds}. */
-    interface LinkCount {
+    interface StateCount {
         Long getSeasonId();
+
+        SeasonLinkState getState();
 
         Long getCount();
     }

@@ -71,7 +71,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | # | Ticket | Title | Status |
 |---|---|---|---|
 | 1 | [CLIENT-SESSION-72](MVP/CLIENT-SESSION-72_ADMIN_SPORT_RANKING_RULES.md) | Admin: a sport's ranking rules (list, set the default and a country's, remove, rebuild); filed at the pickup of CLIENT-SESSION-42 because the boards stay empty without a rule and there is no screen for it | `TODO` |
-| 4 | [CLIENT-SESSION-67](MVP/CLIENT-SESSION-67_SEASON_LINKS_AND_FINALISE.md) | **UI chain 13/17** · Season links (manual) and finalise, with the early-finalise warning | `TODO` |
+| 4 | [CLIENT-SESSION-67](MVP/CLIENT-SESSION-67_SEASON_LINKS_AND_FINALISE.md) | **UI chain 13/17** · Season links (manual) and finalise, with the early-finalise warning | `IN PROGRESS` |
 | 5 | [CLIENT-SESSION-68](MVP/CLIENT-SESSION-68_SEASON_STATISTICS_AND_LEADERBOARD.md) | **UI chain 14/17** · The season statistics and leaderboard, with `initRank` | `TODO` |
 | 6 | [CLIENT-SESSION-69](MVP/CLIENT-SESSION-69_SEASON_THREAD_COMMENTS_AND_LIKES.md) | **UI chain 15/17** · The season thread: comments and likes | `TODO` |
 | 7 | [CLIENT-SESSION-70](MVP/CLIENT-SESSION-70_SEASON_KPI_AND_RECAP.md) | **UI chain 16/17** · Season KPI progress and the recap (blocked on SESSION-86) | `TODO` |

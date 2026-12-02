@@ -8,6 +8,7 @@ import com.sportconnect.common.exception.ResourceNotFoundException;
 import com.sportconnect.group.api.dto.GroupResponse;
 import com.sportconnect.group.api.service.GroupService;
 import com.sportconnect.session.api.dto.CreateSeasonRequest;
+import com.sportconnect.session.api.dto.FittingSeasonResponse;
 import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
 import com.sportconnect.session.api.dto.LeaderboardRefreshResponse;
@@ -18,6 +19,7 @@ import com.sportconnect.session.api.dto.SeasonLinkedSessionResponse;
 import com.sportconnect.session.api.dto.SeasonLinksRequest;
 import com.sportconnect.session.api.dto.SeasonResponse;
 import com.sportconnect.session.api.dto.SeasonStatus;
+import com.sportconnect.session.api.dto.SessionStatus;
 import com.sportconnect.session.api.dto.UpdateSeasonRequest;
 import com.sportconnect.session.api.service.GroupSeasonService;
 import com.sportconnect.session.entity.GroupSessionSettings;
@@ -55,6 +57,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -82,6 +85,11 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
     static final int MAX_LINKS_PER_CALL = 20;
 
     private static final Set<SeasonStatus> LINKS_EDITABLE = EnumSet.of(SeasonStatus.ONGOING, SeasonStatus.COMPLETED);
+    private static final LinkCounts NO_LINKS = new LinkCounts(0, 0);
+
+    /** SESSION-91: how many sessions a season has linked (MANUAL) and unlinked (AUTO). */
+    private record LinkCounts(int linked, int unlinked) {
+    }
 
     private final GroupSeasonRepository seasonRepository;
     private final GroupSeasonSessionRepository linkRepository;
@@ -177,7 +185,7 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
         announcer.announce(season, SystemCode.GROUP_SEASON_CREATED, nameOf(callerId));
         log.info("Season {} created in group {} by {} ({} to {}, {})", season.getId(), groupId, callerId,
                 request.getStartDate(), request.getEndDate(), season.getCollectionMode());
-        return toResponse(season, zone, 0, null, null);
+        return toResponse(season, zone, NO_LINKS, null, null);
     }
 
     @Override
@@ -239,7 +247,7 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
             // a season that is not MANUAL has no links: a switch to AUTO drops the ones it had (it has not started, so none was counted)
             linkRepository.deleteAll(linkRepository.findBySeasonId(season.getId()));
         }
-        return toResponse(season, zone, (int) linkRepository.countBySeasonId(season.getId()), null, null);
+        return toResponse(season, zone, linkCountsOf(season.getId()), null, null);
     }
 
     @Override
@@ -259,7 +267,7 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
         season = seasonRepository.save(season);
         announcer.announce(season, SystemCode.GROUP_SEASON_CANCELLED, nameOf(callerId));
         log.info("Season {} of group {} cancelled by {}", seasonId, groupId, callerId);
-        return toResponse(season, zoneOrNull(groupService.getGroup(groupId, callerId)), (int) linkRepository.countBySeasonId(season.getId()), null, null);
+        return toResponse(season, zoneOrNull(groupService.getGroup(groupId, callerId)), linkCountsOf(season.getId()), null, null);
     }
 
     @Override
@@ -273,7 +281,7 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
         }
         // at once, without waiting for the guard: the sessions the engine has not counted yet are counted straight into the season
         finaliser.finalise(season, clock.instant(), nameOf(callerId));
-        return toResponse(season, zoneOrNull(groupService.getGroup(groupId, callerId)), (int) linkRepository.countBySeasonId(seasonId), null, null);
+        return toResponse(season, zoneOrNull(groupService.getGroup(groupId, callerId)), linkCountsOf(seasonId), null, null);
     }
 
     // ---- reads ------------------------------------------------------------------------------------------------------
@@ -283,7 +291,7 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
     public SeasonResponse get(Long groupId, Long seasonId, UUID callerId) {
         GroupSeason season = visibleSeason(groupId, seasonId, callerId);
         PostLikeInfoResponse like = postService.getSessionPostLikeInfo(List.of(season.getPostId()), callerId).get(season.getPostId());
-        return toResponse(season, zoneOrNull(groupService.getGroup(groupId, callerId)), (int) linkRepository.countBySeasonId(seasonId),
+        return toResponse(season, zoneOrNull(groupService.getGroup(groupId, callerId)), linkCountsOf(seasonId),
                 like != null ? like.getLikeCount() : 0L, like != null ? like.getIsLikedByCurrentUser() : Boolean.FALSE);
     }
 
@@ -294,11 +302,15 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
         Set<SeasonStatus> wanted = statuses == null || statuses.isEmpty() ? EnumSet.allOf(SeasonStatus.class) : statuses;
         Page<GroupSeason> page = seasonRepository.findByGroupIdAndStatusInOrderByStartAtDescIdDesc(groupId, wanted, pageable);
         // one query for the link counts of the whole page, never one per season
-        Map<Long, Long> counts = page.isEmpty() ? Map.of() : linkRepository.countBySeasonIds(
-                page.getContent().stream().map(GroupSeason::getId).toList()).stream()
-                .collect(Collectors.toMap(GroupSeasonSessionRepository.LinkCount::getSeasonId, GroupSeasonSessionRepository.LinkCount::getCount));
+        Map<Long, LinkCounts> counts = new HashMap<>();
+        if (!page.isEmpty()) {
+            linkRepository.countBySeasonIds(page.getContent().stream().map(GroupSeason::getId).toList()).forEach(row -> counts.merge(
+                    row.getSeasonId(),
+                    row.getState() == SeasonLinkState.LINKED ? new LinkCounts(row.getCount().intValue(), 0) : new LinkCounts(0, row.getCount().intValue()),
+                    (a, b) -> new LinkCounts(a.linked() + b.linked(), a.unlinked() + b.unlinked())));
+        }
         ZoneId zone = zoneOrNull(groupService.getGroup(groupId, callerId));
-        return page.map(season -> toResponse(season, zone, counts.getOrDefault(season.getId(), 0L).intValue(), null, null));
+        return page.map(season -> toResponse(season, zone, counts.getOrDefault(season.getId(), NO_LINKS), null, null));
     }
 
     @Override
@@ -315,48 +327,109 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
     public List<SeasonLinkedSessionResponse> updateLinks(Long groupId, Long seasonId, UUID callerId, SeasonLinksRequest request) {
         requireManager(groupId, callerId);
         GroupSeason season = lockedSeason(groupId, seasonId);
-        if (season.getCollectionMode() != SeasonCollectionMode.MANUAL || !LINKS_EDITABLE.contains(season.getStatus())) {
-            throw new ConflictException("SESSION_SEASON_LINKS_NOT_ALLOWED",
-                    "Sessions can be linked only to a manual season that is ongoing or completed",
+        if (!LINKS_EDITABLE.contains(season.getStatus())) {
+            throw new ConflictException("SESSION_SEASON_LINKS_NOT_ALLOWED", "Sessions can be linked or unlinked only while the season is ongoing or completed",
                     Map.of("status", season.getStatus().name(), "collectionMode", season.getCollectionMode().name()));
         }
         Set<Long> add = idsOf(request.getAdd());
         Set<Long> remove = idsOf(request.getRemove());
+        Set<Long> all = new LinkedHashSet<>(add);
+        all.addAll(remove);
+        Map<Long, Session> found = all.isEmpty() ? Map.of() : sessionRepository.findAllById(all).stream()
+                .collect(Collectors.toMap(Session::getId, Function.identity()));
+        // every refusal comes before any write
+        add.forEach(sessionId -> requireAddable(season, sessionId, found.get(sessionId)));
+        if (season.getCollectionMode() == SeasonCollectionMode.AUTO) {
+            // an AUTO season unlinks a session of its own group that ends in its window (no status gate: any session can be left out)
+            remove.forEach(sessionId -> requireInWindow(season, sessionId, found.get(sessionId)));
+        }
         if (!remove.isEmpty()) {
-            // the sessions the season had counted are taken back out in one pass, subtracting exactly what the ledger holds, then unlinked
-            statsCounter.removeFrom(season, remove);
-            linkRepository.deleteBySeasonIdAndSessionIdIn(season.getId(), remove);
+            unlink(season, remove, callerId);
         }
         if (!add.isEmpty()) {
-            addLinks(season, add, callerId);
+            link(season, add, found, callerId);
         }
         return linksOf(season);
     }
 
-    private void addLinks(GroupSeason season, Set<Long> sessionIds, UUID callerId) {
-        Map<Long, Session> found = sessionRepository.findAllById(sessionIds).stream()
-                .collect(Collectors.toMap(Session::getId, Function.identity()));
-        Set<Long> already = linkRepository.findBySeasonId(season.getId()).stream()
-                .map(GroupSeasonSession::getSessionId).collect(Collectors.toSet());
-        Instant now = clock.instant();
-        for (Long sessionId : sessionIds) {
-            Session session = found.get(sessionId);
-            if (session == null || !season.getGroupId().equals(session.getGroupId())) {
-                throw invalidSession(sessionId, session == null ? "NOT_FOUND" : "NOT_IN_GROUP");
-            }
-            if (!SeasonDates.contains(season.getStartAt(), season.getEndAt(), session.getScheduledStart())) {
-                throw invalidSession(sessionId, "OUT_OF_RANGE");
-            }
+    /** The adding gate (SESSION-91) for one session: it exists, is the season's group's, and passes {@link SeasonLinkRules#addRefusal}. */
+    private void requireAddable(GroupSeason season, Long sessionId, Session session) {
+        requireOfGroup(season, sessionId, session);
+        String refusal = SeasonLinkRules.addRefusal(season.getStartAt(), season.getEndAt(), session.getStatus(), session.effectiveEnd());
+        if (refusal != null) {
+            throw invalidSession(sessionId, refusal);
         }
-        for (Long sessionId : sessionIds) {
-            if (!already.contains(sessionId)) {
-                linkRepository.save(new GroupSeasonSession(season.getId(), sessionId, callerId, now));
-                // a session the engine has already finished is counted into the season now; any other is counted by the engine (or the finalise sweep) later
-                if (engineFinished(sessionId)) {
-                    statsCounter.countInto(season, found.get(sessionId));
+    }
+
+    private void requireInWindow(GroupSeason season, Long sessionId, Session session) {
+        requireOfGroup(season, sessionId, session);
+        if (!SeasonDates.contains(season.getStartAt(), season.getEndAt(), session.effectiveEnd())) {
+            throw invalidSession(sessionId, SeasonLinkRules.REASON_OUT_OF_RANGE);
+        }
+    }
+
+    private static void requireOfGroup(GroupSeason season, Long sessionId, Session session) {
+        if (session == null || !season.getGroupId().equals(session.getGroupId())) {
+            throw invalidSession(sessionId, session == null ? "NOT_FOUND" : "NOT_IN_GROUP");
+        }
+    }
+
+    /**
+     * Takes sessions out of a season whose row the caller has locked. What the season had counted of them is subtracted in one pass, exactly what
+     * its ledger holds (a session it never counted has nothing to take out). Then a MANUAL season deletes the link, and an AUTO season records an
+     * {@code UNLINKED} row (once: a session already unlinked is left as it is).
+     */
+    private void unlink(GroupSeason season, Set<Long> sessionIds, UUID callerId) {
+        statsCounter.removeFrom(season, sessionIds);
+        if (season.getCollectionMode() == SeasonCollectionMode.AUTO) {
+            Set<Long> already = sessionIdsOf(season, SeasonLinkState.UNLINKED);
+            Instant now = clock.instant();
+            for (Long sessionId : sessionIds) {
+                if (!already.contains(sessionId)) {
+                    linkRepository.save(new GroupSeasonSession(season.getId(), sessionId, SeasonLinkState.UNLINKED, callerId, now));
                 }
             }
+        } else {
+            linkRepository.deleteBySeasonIdAndSessionIdInAndState(season.getId(), sessionIds, SeasonLinkState.LINKED);
         }
+    }
+
+    /**
+     * Puts sessions into a season whose row the caller has locked, after the adding gate: a MANUAL season links the ones not linked yet, an AUTO season
+     * deletes the {@code UNLINKED} row of the ones that have one (a session with none already counts by range: nothing to do). A session that
+     * passes the counting gate and that the statistics engine has already finished is <b>counted at once</b>: the engine ran for it while it was out
+     * and skipped it, and nothing wakes it again. Any other is counted by the engine (it re-checks under the season's lock) or by the finalise sweep.
+     */
+    private void link(GroupSeason season, Set<Long> sessionIds, Map<Long, Session> found, UUID callerId) {
+        boolean auto = season.getCollectionMode() == SeasonCollectionMode.AUTO;
+        Set<Long> present = sessionIdsOf(season, auto ? SeasonLinkState.UNLINKED : SeasonLinkState.LINKED);
+        Set<Long> toApply = new LinkedHashSet<>();
+        for (Long sessionId : sessionIds) {
+            // AUTO: only a session that has an UNLINKED row changes; MANUAL: only a session that has no link row yet
+            if (auto == present.contains(sessionId)) {
+                toApply.add(sessionId);
+            }
+        }
+        if (toApply.isEmpty()) {
+            return;
+        }
+        if (auto) {
+            linkRepository.deleteBySeasonIdAndSessionIdInAndState(season.getId(), toApply, SeasonLinkState.UNLINKED);
+        } else {
+            Instant now = clock.instant();
+            toApply.forEach(sessionId -> linkRepository.save(new GroupSeasonSession(season.getId(), sessionId, callerId, now)));
+        }
+        for (Long sessionId : toApply) {
+            Session session = found.get(sessionId);
+            if (SeasonLinkRules.counts(season.getStartAt(), season.getEndAt(), session.getStatus(), session.effectiveEnd()) && engineFinished(sessionId)) {
+                statsCounter.countInto(season, session);
+            }
+        }
+    }
+
+    private Set<Long> sessionIdsOf(GroupSeason season, SeasonLinkState state) {
+        return linkRepository.findBySeasonIdAndState(season.getId(), state).stream().map(GroupSeasonSession::getSessionId)
+                .collect(Collectors.toSet());
     }
 
     /** Whether the statistics engine is done with the session ({@code DONE}, or {@code SKIPPED}: nothing to count), so nothing will count it into the season later by itself. */
@@ -386,20 +459,60 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
         return unique;
     }
 
+    /** The season's exceptions, by its mode: the linked sessions of a MANUAL season, the unlinked ones of an AUTO season (SESSION-91). */
     private List<SeasonLinkedSessionResponse> linksOf(GroupSeason season) {
-        List<Long> ids = linkRepository.findBySeasonId(season.getId()).stream().map(GroupSeasonSession::getSessionId).toList();
+        SeasonLinkState state = season.getCollectionMode() == SeasonCollectionMode.AUTO ? SeasonLinkState.UNLINKED : SeasonLinkState.LINKED;
+        List<Long> ids = linkRepository.findBySeasonIdAndState(season.getId(), state).stream().map(GroupSeasonSession::getSessionId).toList();
         if (ids.isEmpty()) {
             return List.of();
         }
+        Map<String, Object> ledger = season.getCountedSessions();
         return sessionRepository.findAllById(ids).stream()
                 .sorted(Comparator.comparing(Session::getScheduledStart).thenComparing(Session::getId))
                 .map(session -> SeasonLinkedSessionResponse.builder()
                         .sessionId(session.getId())
                         .title(session.getTitle())
                         .scheduledStart(session.getScheduledStart())
+                        .scheduledEndAt(session.effectiveEnd())
                         .status(session.getStatus())
+                        .counted(ledger != null && ledger.containsKey(String.valueOf(session.getId())))
                         .build())
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FittingSeasonResponse> getFittingSeasons(Long sessionId, UUID callerId) {
+        Session session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("SESSION_NOT_FOUND", "Session not found", null));
+        Long groupId = session.getGroupId();
+        if (groupId == null) {
+            return List.of();
+        }
+        requireManager(groupId, callerId);
+        if (session.getStatus() == SessionStatus.CANCELLED || session.getStatus() == SessionStatus.PREPARING) {
+            return List.of();
+        }
+        List<GroupSeason> seasons = seasonRepository.findContaining(groupId, LINKS_EDITABLE, session.effectiveEnd());
+        if (seasons.isEmpty()) {
+            return List.of();
+        }
+        // the session's rows in every season, read once (seasons of a group do not overlap, so there is rarely more than one)
+        Map<Long, SeasonLinkState> rowOf = linkRepository.findBySessionId(sessionId).stream()
+                .collect(Collectors.toMap(GroupSeasonSession::getSeasonId, GroupSeasonSession::getState));
+        ZoneId zone = zoneOrNull(groupService.getGroup(groupId, callerId));
+        return seasons.stream().map(season -> FittingSeasonResponse.builder()
+                .seasonId(season.getId())
+                .name(season.getName())
+                .status(season.getStatus())
+                .collectionMode(season.getCollectionMode())
+                .startDate(zone == null ? null : SeasonDates.startDate(season.getStartAt(), zone))
+                .endDate(zone == null ? null : SeasonDates.endDate(season.getEndAt(), zone))
+                .timezone(zone == null ? null : zone.getId())
+                .inSeason(season.getCollectionMode() == SeasonCollectionMode.AUTO
+                        ? rowOf.get(season.getId()) != SeasonLinkState.UNLINKED
+                        : rowOf.get(season.getId()) == SeasonLinkState.LINKED)
+                .build()).toList();
     }
 
     @Override
@@ -611,7 +724,12 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
     }
 
 
-    private SeasonResponse toResponse(GroupSeason season, ZoneId zone, int linkedCount, Long likeCount, Boolean liked) {
+    private LinkCounts linkCountsOf(Long seasonId) {
+        return new LinkCounts((int) linkRepository.countBySeasonIdAndState(seasonId, SeasonLinkState.LINKED),
+                (int) linkRepository.countBySeasonIdAndState(seasonId, SeasonLinkState.UNLINKED));
+    }
+
+    private SeasonResponse toResponse(GroupSeason season, ZoneId zone, LinkCounts links, Long likeCount, Boolean liked) {
         return SeasonResponse.builder()
                 .id(season.getId())
                 .groupId(season.getGroupId())
@@ -632,7 +750,8 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
                 .createdAt(season.getCreatedAt())
                 .cancelledAt(season.getCancelledAt())
                 .finalisedAt(season.getFinalisedAt())
-                .linkedSessionCount(linkedCount)
+                .linkedSessionCount(links.linked())
+                .unlinkedSessionCount(links.unlinked())
                 .likeCount(likeCount != null ? likeCount : 0L)
                 .isLikedByCurrentUser(liked != null ? liked : Boolean.FALSE)
                 .build();

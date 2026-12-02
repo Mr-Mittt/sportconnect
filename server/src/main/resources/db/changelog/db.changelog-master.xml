@@ -304,4 +304,7 @@
     <!-- SESSION-88: a record keeps its ranked-game status (NORMAL, PREPARED, PROPOSED, VERIFIED) and whether it was logged ranked -->
     <include file="db/changelog/changes/V114__session_record_ranked_status.sql" relativeToChangelogFile="false"/>
 
+    <!-- SESSION-91: a session of an AUTO season can be unlinked (an UNLINKED row) and linked again -->
+    <include file="db/changelog/changes/V115__season_session_state.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

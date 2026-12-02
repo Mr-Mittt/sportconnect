@@ -733,6 +733,9 @@ CREATE TABLE IF NOT EXISTS group_season_sessions (
     PRIMARY KEY (season_id, session_id)
 );
 
+-- SESSION-91 (V115): LINKED (a MANUAL link) or UNLINKED (a session an AUTO season does not count).
+ALTER TABLE group_season_sessions ADD COLUMN IF NOT EXISTS state VARCHAR(10) NOT NULL DEFAULT 'LINKED';
+
 -- SESSION-55 slice 2 (V112): what a season counts.
 ALTER TABLE group_seasons ADD COLUMN IF NOT EXISTS counted_sessions JSON NOT NULL DEFAULT '{}';
 
