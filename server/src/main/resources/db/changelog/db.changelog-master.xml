@@ -313,4 +313,7 @@
     <!-- C13 slice 2: the post and comment times are instants (timestamptz), existing rows read as UTC -->
     <include file="db/changelog/changes/V117__posts_and_comments_timestamptz.sql" relativeToChangelogFile="false"/>
 
+    <!-- C13 slice 3: the notification times are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V118__notifications_timestamptz.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

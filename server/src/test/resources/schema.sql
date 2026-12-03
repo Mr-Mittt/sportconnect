@@ -628,8 +628,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     actor_count INTEGER NOT NULL DEFAULT 0,
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     message VARCHAR(500),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS session_outbox_events (
@@ -656,7 +656,7 @@ CREATE TABLE IF NOT EXISTS user_outbox_events (
 
 CREATE TABLE IF NOT EXISTS processed_messages (
     message_id VARCHAR(255) PRIMARY KEY,
-    processed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    processed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- REF-1 (reference-impl): the three reference tables (V072). Deliberately NO seed rows here — the seed

@@ -48,7 +48,7 @@ The stored values are right: the dev Postgres runs in `Etc/UTC`, `comments.creat
 |---|---|---|
 | 1 | Stop-gap: every `LocalDateTime` is written as a UTC instant; browser-zone tests | built (below) |
 | 2 | Posts and comments: `posts`, `comments`, `comment_likes`, `post_likes`, `post_media`, `post_hashtags`, `hashtags`, `post_reports`, `post_shares` | built and verified (below) |
-| 3 | Notifications: `notifications`, `processed_messages` | not started |
+| 3 | Notifications: `notifications`, `processed_messages` | built and verified (below) |
 | 4 | Sessions: `sessions`, `session_participants`, `group_session_*`, `session_outbox_events` (already has an injected `Clock`) | not started |
 | 5 | Groups: `groups`, `group_members`, `group_roles`, `group_settings`, `group_invitations(_inviters)`, `group_join_requests`, `group_pinned_posts` | not started |
 | 6 | Users: `users`, `friend_requests`, `friendships`, `user_blocks`, `user_preferences`, `social_accounts`, `user_sessions`, `user_outbox_events` | not started |
@@ -103,3 +103,13 @@ Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USIN
 - **Still not done:** `updateLastInteractionAt` was exercised on PostgreSQL without an error but its effect on the row was not read back; the migration has not been run on the box; no check of the production data itself.
 
 **Visual-regression expectation:** no baselined surface touched, no baseline change expected (the fixtures only gain a `Z`; the visual suite runs in UTC, where the rendered text is identical). Visual regression was not run here.
+
+## Slice 3 · built 2026-12-03 (notifications)
+
+**What was built.** `V118__notifications_timestamptz.sql` (registered): `notifications.created_at`, `notifications.updated_at`, `processed_messages.processed_at` become `timestamptz` (`USING col AT TIME ZONE 'UTC'`, one transaction); H2 `schema.sql` mirrored; `Notification`, `ProcessedMessage` and `NotificationResponse` from `LocalDateTime` to `Instant`. Census: no other module or main-code file consumed these types (the whole project compiled unchanged); the live STOMP push carries only the notification id and the unread count, no times, so slice 1 does not affect it. Client: the notification fixtures made offset-aware (`defaultNotificationsState` in the e2e mock, 14 lines, and the 10 Vitest and story files of `features/notifications`, 20 lines).
+
+**Verified.** Real PostgreSQL (the reusable script `pgcheck`, a `pg_dump` copy of the dev database, dropped afterwards): the migration applied in one transaction; per column the count, non-null count, min, max and an md5 of the sorted epoch values are identical to the snapshot (398, 398 and 700 values); all three columns are `timestamptz`; no invalid index. Tests: `TimestampsAreInstantsIntegrationTest` (7 tests) gained a notification case (`createdAt` and `updatedAt` are instants within 2 minutes of now, through the real request); notification-impl unit tests and the notification and RabbitMQ consumer integration classes pass (108 tests); Vitest over `features/notifications` 106 passed; `tsc -b` and `eslint` clean; the e2e spec `notification-bell` 7 passed. No mutation check of the new response test beyond slice 1's.
+
+**Not done.** The previous image against the migrated notification tables was not run (the post tables were, in slice 2, and the mapping is the same). The migration on the box. The full `e2e` project was not run for this slice (the fixture change is data only; it is run once at the end of the chain).
+
+**Visual-regression expectation:** no baselined surface touched, no baseline change expected (the notification fixtures only gain a `Z`; the visual suite runs in UTC).

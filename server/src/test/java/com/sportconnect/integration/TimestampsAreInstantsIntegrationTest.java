@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.sportconnect.notification.entity.Notification;
+import com.sportconnect.notification.repository.NotificationRepository;
 import com.sportconnect.social.post.api.dto.CreateCommentRequest;
 import com.sportconnect.social.post.api.dto.CreatePostRequest;
 import com.sportconnect.social.post.repository.CommentRepository;
@@ -46,6 +48,8 @@ class TimestampsAreInstantsIntegrationTest extends RedisBaseIT {
     private UserRepository userRepository;
     @Autowired
     private StringRedisTemplate redis;
+    @Autowired
+    private NotificationRepository notificationRepository;
 
     private UUID userId;
 
@@ -66,6 +70,7 @@ class TimestampsAreInstantsIntegrationTest extends RedisBaseIT {
 
     @AfterEach
     void cleanup() {
+        notificationRepository.deleteAll();
         commentRepository.deleteAll();
         postRepository.deleteAll();
         userRepository.deleteAll();
@@ -159,6 +164,22 @@ class TimestampsAreInstantsIntegrationTest extends RedisBaseIT {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/posts/{id}/broadcast-end-time", 999_999L)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"broadcastEndTime\":\"2030-12-04T17:00:00+07:00\"}"))
                 .andExpect(status().isNotFound());
+    }
+
+    /** C13 slice 3: a notification's {@code createdAt} and {@code updatedAt} come from {@code timestamptz} columns as instants. */
+    @Test
+    void aNotificationCarriesInstantsThatAreNowNotSevenHoursOff() throws Exception {
+        Instant before = Instant.now();
+        notificationRepository.save(Notification.builder().recipientUserId(userId).type("post.comment.created")
+                .entityType("POST").entityId("42").isRead(false).build());
+
+        JsonNode first = body(mockMvc.perform(get("/api/notifications")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("data").get("content").get(0);
+
+        for (String field : new String[]{"createdAt", "updatedAt"}) {
+            assertThat(first.get(field).asText()).as(field).matches(INSTANT);
+            assertThat(Duration.between(before, Instant.parse(first.get(field).asText())).abs()).as(field).isLessThan(Duration.ofMinutes(2));
+        }
     }
 
     @Test
