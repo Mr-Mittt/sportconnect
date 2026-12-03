@@ -50,7 +50,7 @@ The stored values are right: the dev Postgres runs in `Etc/UTC`, `comments.creat
 | 2 | Posts and comments: `posts`, `comments`, `comment_likes`, `post_likes`, `post_media`, `post_hashtags`, `hashtags`, `post_reports`, `post_shares` | built and verified (below) |
 | 3 | Notifications: `notifications`, `processed_messages` | built and verified (below) |
 | 4 | Sessions: `sessions`, `session_participants`, `group_session_*`, `session_outbox_events` and, moved here from slice 6, `user_outbox_events` (already has an injected `Clock`) | built and verified (below) |
-| 5 | Groups: `groups`, `group_members`, `group_roles`, `group_settings`, `group_invitations(_inviters)`, `group_join_requests`, `group_pinned_posts` | not started |
+| 5 | Groups: `groups`, `group_members`, `group_roles`, `group_settings`, `group_invitations(_inviters)`, `group_join_requests`, `group_pinned_posts` | built and verified (below) |
 | 6 | Users: `users`, `friend_requests`, `friendships`, `user_blocks`, `user_preferences`, `social_accounts`, `user_sessions`, `user_outbox_events` | not started |
 | 7 | The rest (`sports`, `facility_types`, `user_sport_profiles`, `locations`, `user_favorite_locations`, the common outbox, `ApiResponse`, `HealthController`), then remove the slice 1 serializer, update the deployment guide history, close the ticket | not started |
 
@@ -127,3 +127,13 @@ Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USIN
 **Not done.** The previous image against the migrated session tables was not run (same mapping as the post tables). The migration on the box. The full `e2e` project was not run for this slice (once at the end of the chain). No mutation check of the new session test.
 
 **Visual-regression expectation:** no baselined surface touched, no baseline change expected (the session fixtures only gain a `Z`; the visual suite runs in UTC).
+
+## Slice 5 · built 2026-12-03 (groups)
+
+**What was built.** `V120__groups_timestamptz.sql` (registered): 14 columns of 8 tables become `timestamptz` (`USING col AT TIME ZONE 'UTC'`, one transaction); H2 `schema.sql` mirrored. Eight entities (`Group`, `GroupMember`, `GroupRole`, `GroupSettings`, `GroupInvitation`, `GroupInvitationInviter`, `GroupJoinRequest`, `GroupPinnedPost`; the `@PrePersist` hooks that stamped `LocalDateTime.now()` now stamp `Instant.now()`), eight response DTOs and `GroupServiceImpl` (its eight `reviewedAt` stamps) from `LocalDateTime` to `Instant`. Census: the whole project compiled unchanged after those edits except `GroupControllerTest` (three builder calls) and `GroupServiceImplSpec` (Groovy, found by grep; 39 uses); the chat service's bootstrap sync reads no group time (only the event envelope's `occurred_at`, already an `Instant`), so it is compatible as-is; no other module consumes a group time. The three group-session tables were converted with the sessions (slice 4).
+
+**Verified.** Real PostgreSQL (the `pgcheck` script on a `pg_dump` copy of the dev database, dropped afterwards): applied in one transaction, 14 of 14 columns identical to the snapshot (count, non-null count, min, max, md5 of the sorted epoch values; 27 groups, 53 members, 22 invitations, 29 join requests), all `timestamptz`, no invalid index. New `GroupTimestampsIntegrationTest`: a group read returns `createdAt` and `updatedAt`, and the member list returns `joinedAt` (stamped by the entity's `@PrePersist`), as instants within 2 minutes of now, through the real request. Group unit tests and the group integration classes: 283 tests pass. Client: the group fixtures made offset-aware (113 lines plus 3: `e2e/mocks/handlers/groups.ts`, 10 constants of `e2e/mocks/fixtures.ts`, `src/features/groups/**`, and the group hook tests of `src/features/feed/hooks` that slice 2 had skipped); Vitest over `features/groups` and `features/feed` 977 passed; `tsc -b` and `eslint` clean; 19 e2e specs that use the group mocks, 89 tests: all passed (the `group-settings` spec of HF-28 passed this time).
+
+**Not done.** The previous image against the migrated group tables (same mapping as the post tables). The migration on the box. The full `e2e` project (once at the end of the chain). No mutation check of the new group test.
+
+**Visual-regression expectation:** no baselined surface touched, no baseline change expected (the group fixtures only gain a `Z`; the visual suite runs in UTC).

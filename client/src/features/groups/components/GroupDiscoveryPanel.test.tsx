@@ -25,8 +25,8 @@ function group(overrides: Partial<Group> = {}): Group {
     createdByFullName: 'Jordan Lee',
     memberCount: 42,
     currentUserRole: 'group_member',
-    createdAt: '2026-07-15T00:00:00',
-    updatedAt: '2026-07-15T00:00:00',
+    createdAt: '2026-07-15T00:00:00Z',
+    updatedAt: '2026-07-15T00:00:00Z',
     pinnedPosts: null,
     countryId: 1,
     regionId: 101,
@@ -48,9 +48,9 @@ function invitation(overrides: Partial<GroupInvitation> = {}): GroupInvitation {
     inviteeFullName: 'Jordan Lee',
     status: 'pending_user',
     reviewedBy: 'user-5',
-    reviewedAt: '2026-07-16T00:00:00',
-    createdAt: '2026-07-16T00:00:00',
-    updatedAt: '2026-07-16T00:00:00',
+    reviewedAt: '2026-07-16T00:00:00Z',
+    createdAt: '2026-07-16T00:00:00Z',
+    updatedAt: '2026-07-16T00:00:00Z',
     ...overrides,
   };
 }
@@ -68,8 +68,8 @@ function joinRequest(overrides: Partial<JoinRequest> = {}): JoinRequest {
     reviewedBy: null,
     reviewedByFullName: null,
     reviewedAt: null,
-    createdAt: '2026-07-17T00:00:00',
-    updatedAt: '2026-07-17T00:00:00',
+    createdAt: '2026-07-17T00:00:00Z',
+    updatedAt: '2026-07-17T00:00:00Z',
     ...overrides,
   };
 }

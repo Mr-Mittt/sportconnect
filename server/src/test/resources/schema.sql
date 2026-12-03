@@ -111,8 +111,8 @@ CREATE TABLE IF NOT EXISTS group_settings (
     allow_member_posts BOOLEAN DEFAULT TRUE,
     require_post_approval BOOLEAN DEFAULT FALSE,
     allow_member_invites BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 MERGE INTO group_types (id, type_name, max_members) KEY(id) VALUES (1, 'DEFAULT', 50);
@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS group_roles (
     role_name VARCHAR(50) UNIQUE NOT NULL,
     description VARCHAR(500),
     level INTEGER NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 MERGE INTO group_roles (id, role_name, description, level) KEY(id) VALUES
@@ -151,8 +151,8 @@ CREATE TABLE IF NOT EXISTS groups (
     country_id BIGINT NOT NULL,
     region_id BIGINT NOT NULL,
     created_by UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (created_by) REFERENCES users(id)
 );
 
@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS group_members (
     group_id BIGINT NOT NULL,
     user_id UUID NOT NULL,
     role_id INTEGER NOT NULL,
-    joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    joined_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_group_user UNIQUE(group_id, user_id),
     FOREIGN KEY (group_id) REFERENCES groups(id),
     FOREIGN KEY (user_id) REFERENCES users(id),
@@ -178,10 +178,10 @@ CREATE TABLE IF NOT EXISTS group_join_requests (
     user_id UUID NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
     message TEXT,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     reviewed_by UUID,
-    reviewed_at TIMESTAMP
+    reviewed_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS group_invitations (
@@ -191,17 +191,17 @@ CREATE TABLE IF NOT EXISTS group_invitations (
     invitee_id UUID NOT NULL,
     status VARCHAR(25) NOT NULL DEFAULT 'pending_owner',
     reviewed_by UUID,
-    reviewed_at TIMESTAMP,
+    reviewed_at TIMESTAMP WITH TIME ZONE,
     reject_reason VARCHAR(255),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS group_invitation_inviters (
     id BIGSERIAL PRIMARY KEY,
     invitation_id BIGINT NOT NULL,
     inviter_id UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_invitation_inviter UNIQUE(invitation_id, inviter_id)
 );
 
@@ -210,7 +210,7 @@ CREATE TABLE IF NOT EXISTS group_pinned_posts (
     group_id BIGINT NOT NULL,
     post_id BIGINT NOT NULL,
     pinned_by UUID NOT NULL,
-    pinned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    pinned_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_group_pinned_post UNIQUE(group_id, post_id)
 );
 

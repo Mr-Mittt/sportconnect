@@ -29,7 +29,8 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import spock.lang.Specification
 import spock.lang.Subject
 
-import java.time.LocalDateTime
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class GroupServiceImplSpec extends Specification {
 
@@ -108,8 +109,8 @@ class GroupServiceImplSpec extends Specification {
                 .isPrivate(false)
                 .isActive(true)
                 .createdBy(userId)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
                 .build()
 
         ownerRole = GroupRole.builder()
@@ -362,7 +363,7 @@ class GroupServiceImplSpec extends Specification {
         given: "a pinned post"
         def pin = GroupPinnedPost.builder()
                 .postId(10L).groupId(testGroup.id).pinnedBy(userId)
-                .pinnedAt(LocalDateTime.now()).build()
+                .pinnedAt(Instant.now()).build()
         def pinnedPostResponse = PostResponse.builder().id(10L).groupId(testGroup.id)
                 .postType(PostType.GROUP_POST).content("Pinned content").build()
 
@@ -443,7 +444,7 @@ class GroupServiceImplSpec extends Specification {
         def privateGroup = testGroup
         def pin = GroupPinnedPost.builder()
                 .postId(10L).groupId(privateGroup.id).pinnedBy(userId)
-                .pinnedAt(LocalDateTime.now()).build()
+                .pinnedAt(Instant.now()).build()
         def pinnedPostResponse = PostResponse.builder().id(10L).groupId(privateGroup.id)
                 .postType(PostType.GROUP_POST).content("Pinned content").build()
 
@@ -713,7 +714,7 @@ class GroupServiceImplSpec extends Specification {
                 .userId(userId)
                 .status("pending")
                 .message(request.message)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build()
 
         and: "group has room under its type cap"
@@ -792,13 +793,13 @@ class GroupServiceImplSpec extends Specification {
         def approverId = UUID.randomUUID()
         def invitation = GroupInvitation.builder()
                 .id(7L).groupId(testGroup.id).inviterId(otherUserId).inviteeId(userId)
-                .status("pending_user").reviewedBy(approverId).reviewedAt(LocalDateTime.now()).build()
+                .status("pending_user").reviewedBy(approverId).reviewedAt(Instant.now()).build()
         def settings = GroupSettings.builder().groupId(testGroup.id).groupTypeId(defaultGroupType.id).build()
         def ownerMember = GroupMember.builder().groupId(testGroup.id).userId(approverId).roleId(ownerRole.id).build()
         def savedJoinRequest = GroupJoinRequest.builder()
                 .id(20L).groupId(testGroup.id).userId(userId).status("accepted")
-                .message(request.message).reviewedBy(approverId).reviewedAt(LocalDateTime.now())
-                .createdAt(LocalDateTime.now()).build()
+                .message(request.message).reviewedBy(approverId).reviewedAt(Instant.now())
+                .createdAt(Instant.now()).build()
 
         when:
         def response = groupService.createJoinRequest(userId, request)
@@ -1432,7 +1433,7 @@ class GroupServiceImplSpec extends Specification {
                 .isPrivate(false)
                 .isActive(true)
                 .createdBy(userId)
-                .updatedAt(java.time.LocalDateTime.now())
+                .updatedAt(Instant.now())
                 .build()
 
         when: "getting group info"
@@ -1540,7 +1541,7 @@ class GroupServiceImplSpec extends Specification {
                 .isPrivate(false)
                 .isActive(true)
                 .createdBy(userId)
-                .updatedAt(java.time.LocalDateTime.now())
+                .updatedAt(Instant.now())
                 .build()
 
         when: "getting group general data"
@@ -2213,7 +2214,7 @@ class GroupServiceImplSpec extends Specification {
                 .id(42L).groupId(testGroup.id).postType(PostType.GROUP_POST).content("Hello").build()
         def savedPin = GroupPinnedPost.builder()
                 .id(1L).groupId(testGroup.id).postId(42L).pinnedBy(userId)
-                .pinnedAt(LocalDateTime.now()).build()
+                .pinnedAt(Instant.now()).build()
 
         when: "pinning the post"
         def result = groupService.pinPost(testGroup.id, userId, 42L)
@@ -2390,10 +2391,10 @@ class GroupServiceImplSpec extends Specification {
         given: "two pins and their post data"
         def pin1 = GroupPinnedPost.builder()
                 .postId(10L).groupId(testGroup.id).pinnedBy(userId)
-                .pinnedAt(LocalDateTime.now().minusHours(1)).build()
+                .pinnedAt(Instant.now().minus(1, ChronoUnit.HOURS)).build()
         def pin2 = GroupPinnedPost.builder()
                 .postId(20L).groupId(testGroup.id).pinnedBy(userId)
-                .pinnedAt(LocalDateTime.now()).build()
+                .pinnedAt(Instant.now()).build()
         def post1 = PostResponse.builder().id(10L).content("First").build()
         def post2 = PostResponse.builder().id(20L).content("Second").build()
 
@@ -2438,7 +2439,7 @@ class GroupServiceImplSpec extends Specification {
                 .groupId(testGroup.id).allowMemberInvites(true).groupTypeId(defaultGroupType.id).build()
         def savedInvitation = GroupInvitation.builder()
                 .id(1L).groupId(testGroup.id).inviterId(userId).inviteeId(inviteeId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def response = groupService.createInvitation(testGroup.id, userId, request)
@@ -2564,7 +2565,7 @@ class GroupServiceImplSpec extends Specification {
         def settings = GroupSettings.builder().groupId(testGroup.id).allowMemberInvites(true).build()
         def existing = GroupInvitation.builder()
                 .id(99L).groupId(testGroup.id).inviterId(userId).inviteeId(otherUserId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def response = groupService.createInvitation(testGroup.id, userId, request)
@@ -2591,7 +2592,7 @@ class GroupServiceImplSpec extends Specification {
         def settings = GroupSettings.builder().groupId(testGroup.id).allowMemberInvites(true).build()
         def existing = GroupInvitation.builder()
                 .id(99L).groupId(testGroup.id).inviterId(userId).inviteeId(otherUserId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def memberBId = UUID.randomUUID()
         def otherTestUser = UserSummaryResponse.builder().id(memberBId).fullName("Other Member").build()
 
@@ -2617,8 +2618,8 @@ class GroupServiceImplSpec extends Specification {
 
         and: "the response lists both co-inviters, oldest first"
         1 * invitationInviterRepository.findByInvitationIdInOrderByCreatedAt([99L]) >> [
-                GroupInvitationInviter.builder().invitationId(99L).inviterId(userId).createdAt(LocalDateTime.now().minusMinutes(5)).build(),
-                GroupInvitationInviter.builder().invitationId(99L).inviterId(memberBId).createdAt(LocalDateTime.now()).build(),
+                GroupInvitationInviter.builder().invitationId(99L).inviterId(userId).createdAt(Instant.now().minus(5, ChronoUnit.MINUTES)).build(),
+                GroupInvitationInviter.builder().invitationId(99L).inviterId(memberBId).createdAt(Instant.now()).build(),
         ]
         1 * userService.getUserSummariesByIds(_) >> [(userId): testUser, (otherUserId): testUser, (memberBId): otherTestUser]
         response.status == "pending_owner"
@@ -2631,7 +2632,7 @@ class GroupServiceImplSpec extends Specification {
         def settings = GroupSettings.builder().groupId(testGroup.id).allowMemberInvites(true).build()
         def existing = GroupInvitation.builder()
                 .id(99L).groupId(testGroup.id).inviterId(otherUserId).inviteeId(otherUserId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when: "the caller (userId) is the group's admin"
         def response = groupService.createInvitation(testGroup.id, userId, request)
@@ -2666,7 +2667,7 @@ class GroupServiceImplSpec extends Specification {
         def settings = GroupSettings.builder().groupId(testGroup.id).allowMemberInvites(true).build()
         def existing = GroupInvitation.builder()
                 .id(99L).groupId(testGroup.id).inviterId(otherUserId).inviteeId(otherUserId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def pendingJoinRequest = GroupJoinRequest.builder()
                 .id(7L).groupId(testGroup.id).userId(otherUserId).status("pending").build()
         def adminMember = GroupMember.builder().groupId(testGroup.id).userId(userId).roleId(adminRole.id).build()
@@ -2714,7 +2715,7 @@ class GroupServiceImplSpec extends Specification {
                 .groupId(testGroup.id).allowMemberInvites(true).groupTypeId(defaultGroupType.id).build()
         def savedInvitation = GroupInvitation.builder()
                 .id(2L).groupId(testGroup.id).inviterId(userId).inviteeId(otherUserId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def response = groupService.createInvitation(testGroup.id, userId, request)
@@ -2747,7 +2748,7 @@ class GroupServiceImplSpec extends Specification {
                 .groupId(testGroup.id).allowMemberInvites(true).groupTypeId(defaultGroupType.id).build()
         def savedInvitation = GroupInvitation.builder()
                 .id(3L).groupId(testGroup.id).inviterId(userId).inviteeId(otherUserId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def response = groupService.createInvitation(testGroup.id, userId, request)
@@ -2780,8 +2781,8 @@ class GroupServiceImplSpec extends Specification {
                 .groupId(testGroup.id).allowMemberInvites(true).groupTypeId(defaultGroupType.id).build()
         def savedInvitation = GroupInvitation.builder()
                 .id(1L).groupId(testGroup.id).inviterId(userId).inviteeId(otherUserId)
-                .status("pending_user").reviewedBy(userId).reviewedAt(LocalDateTime.now())
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_user").reviewedBy(userId).reviewedAt(Instant.now())
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def response = groupService.createInvitation(testGroup.id, userId, request)
@@ -2821,8 +2822,8 @@ class GroupServiceImplSpec extends Specification {
                 .id(5L).groupId(testGroup.id).userId(otherUserId).status("pending").build()
         def savedInvitation = GroupInvitation.builder()
                 .id(1L).groupId(testGroup.id).inviterId(userId).inviteeId(otherUserId)
-                .status("accepted").reviewedBy(userId).reviewedAt(LocalDateTime.now())
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("accepted").reviewedBy(userId).reviewedAt(Instant.now())
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def ownerMember = GroupMember.builder().groupId(testGroup.id).userId(userId).roleId(ownerRole.id).build()
 
         when:
@@ -3107,7 +3108,7 @@ class GroupServiceImplSpec extends Specification {
         def inviteeId = UUID.randomUUID()
         def pendingInvitation = GroupInvitation.builder()
                 .id(1L).groupId(testGroup.id).inviterId(userId).inviteeId(inviteeId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def page = new PageImpl<GroupInvitation>([pendingInvitation], pageable, 1)
 
         when:
@@ -3164,7 +3165,7 @@ class GroupServiceImplSpec extends Specification {
         def declinedInvitation = GroupInvitation.builder()
                 .id(1L).groupId(testGroup.id).inviterId(userId).inviteeId(inviteeId)
                 .status("declined_by_user").rejectReason("Schedule doesn't work for me")
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def page = new PageImpl<GroupInvitation>([declinedInvitation], pageable, 1)
 
         when:
@@ -3205,10 +3206,10 @@ class GroupServiceImplSpec extends Specification {
         def inviteeId2 = UUID.randomUUID()
         def pendingOwnerInvitation = GroupInvitation.builder()
                 .id(1L).groupId(testGroup.id).inviterId(userId).inviteeId(inviteeId1)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def pendingUserInvitation = GroupInvitation.builder()
                 .id(2L).groupId(testGroup.id).inviterId(userId).inviteeId(inviteeId2)
-                .status("pending_user").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_user").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def page = new PageImpl<GroupInvitation>([pendingOwnerInvitation, pendingUserInvitation], pageable, 2)
 
         when:
@@ -3233,7 +3234,7 @@ class GroupServiceImplSpec extends Specification {
         def inviteeId = UUID.randomUUID()
         def invitation = GroupInvitation.builder()
                 .id(5L).groupId(testGroup.id).inviterId(otherUserId).inviteeId(inviteeId)
-                .status("pending_owner").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_owner").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def page = new PageImpl<GroupInvitation>([invitation], pageable, 1)
 
         when: "userId (the co-inviter, not the original inviter) checks their own sent invitations"
@@ -3246,8 +3247,8 @@ class GroupServiceImplSpec extends Specification {
         1 * invitationRepository.findByGroupIdAndCoInviterIdAndStatusIn(
                 testGroup.id, userId, ["pending_owner", "pending_user"], pageable) >> page
         1 * invitationInviterRepository.findByInvitationIdInOrderByCreatedAt([5L]) >> [
-                GroupInvitationInviter.builder().invitationId(5L).inviterId(otherUserId).createdAt(LocalDateTime.now().minusMinutes(3)).build(),
-                GroupInvitationInviter.builder().invitationId(5L).inviterId(userId).createdAt(LocalDateTime.now()).build(),
+                GroupInvitationInviter.builder().invitationId(5L).inviterId(otherUserId).createdAt(Instant.now().minus(3, ChronoUnit.MINUTES)).build(),
+                GroupInvitationInviter.builder().invitationId(5L).inviterId(userId).createdAt(Instant.now()).build(),
         ]
         1 * userService.getUserSummariesByIds(_) >> [(userId): testUser, (otherUserId): testUser, (inviteeId): testUser]
         response.content.size() == 1
@@ -3259,14 +3260,14 @@ class GroupServiceImplSpec extends Specification {
         def otherGroup = Group.builder().countryId(1L).regionId(1L)
                 .id(42L).sportId(7L).groupName("Basketball Crew")
                 .isPrivate(false).isActive(true).createdBy(userId)
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def pageable = PageRequest.of(0, 10)
         def invitationInTestGroup = GroupInvitation.builder()
                 .id(1L).groupId(testGroup.id).inviterId(userId).inviteeId(otherUserId)
-                .status("pending_user").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_user").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def invitationInOtherGroup = GroupInvitation.builder()
                 .id(2L).groupId(otherGroup.id).inviterId(userId).inviteeId(otherUserId)
-                .status("pending_user").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_user").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def page = new PageImpl<GroupInvitation>([invitationInTestGroup, invitationInOtherGroup], pageable, 2)
 
         when:
@@ -3287,7 +3288,7 @@ class GroupServiceImplSpec extends Specification {
         def pageable = PageRequest.of(0, 10)
         def orphanInvitation = GroupInvitation.builder()
                 .id(9L).groupId(999L).inviterId(userId).inviteeId(otherUserId)
-                .status("pending_user").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .status("pending_user").createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def page = new PageImpl<GroupInvitation>([orphanInvitation], pageable, 1)
 
         when:
@@ -4144,7 +4145,7 @@ class GroupServiceImplSpec extends Specification {
         def pageable = PageRequest.of(0, 10)
         def joinRequest = GroupJoinRequest.builder()
                 .id(1L).groupId(testGroup.id).userId(userId).status("pending")
-                .message("Let me in").createdAt(LocalDateTime.now()).build()
+                .message("Let me in").createdAt(Instant.now()).build()
         def requestsPage = new PageImpl<>([joinRequest])
 
         when:

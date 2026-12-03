@@ -33,8 +33,8 @@ function group(overrides: Partial<Group>): Group {
     createdByFullName: 'Jordan Lee',
     memberCount: 12,
     currentUserRole: 'MEMBER',
-    createdAt: '2026-07-01T00:00:00',
-    updatedAt: '2026-07-01T00:00:00',
+    createdAt: '2026-07-01T00:00:00Z',
+    updatedAt: '2026-07-01T00:00:00Z',
     pinnedPosts: null,
     countryId: 1,
     regionId: 101,
@@ -64,8 +64,8 @@ function post(overrides: Partial<Post>): Post {
     commentCount: 0,
     shareCount: 0,
     isLikedByCurrentUser: false,
-    createdAt: '2026-07-13T09:00:00',
-    updatedAt: '2026-07-13T09:00:00',
+    createdAt: '2026-07-13T09:00:00Z',
+    updatedAt: '2026-07-13T09:00:00Z',
     broadcastEndTime: null,
     ...overrides,
   };
@@ -106,8 +106,8 @@ const sportProfiles = [
     bio: null,
     attributes: null,
     isActive: true,
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
   },
 ];
 

@@ -14,8 +14,8 @@ function settings(overrides: Partial<GroupSettings>): GroupSettings {
     requirePostApproval: false,
     allowMemberInvites: false,
     groupTypeName: 'DEFAULT',
-    createdAt: '2026-07-15T00:00:00',
-    updatedAt: '2026-07-15T00:00:00',
+    createdAt: '2026-07-15T00:00:00Z',
+    updatedAt: '2026-07-15T00:00:00Z',
     ...overrides,
   };
 }

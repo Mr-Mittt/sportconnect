@@ -187,8 +187,8 @@ export const mockGroup: Group = {
   createdByFullName: `${mockUser.firstName} ${mockUser.lastName}`,
   memberCount: 12,
   currentUserRole: 'group_member',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
   pinnedPosts: null,
   countryId: 1,
   regionId: 101,
@@ -214,8 +214,8 @@ export const mockOwnedGroup: Group = {
   createdByFullName: `${mockUser.firstName} ${mockUser.lastName}`,
   memberCount: 6,
   currentUserRole: 'group_owner',
-  createdAt: '2026-06-05T10:00:00',
-  updatedAt: '2026-06-05T10:00:00',
+  createdAt: '2026-06-05T10:00:00Z',
+  updatedAt: '2026-06-05T10:00:00Z',
   pinnedPosts: null,
   countryId: 1,
   regionId: 101,
@@ -231,8 +231,8 @@ export const mockGroupSettings: GroupSettings = {
   requirePostApproval: false,
   allowMemberInvites: false,
   groupTypeName: 'DEFAULT',
-  createdAt: '2026-06-05T10:00:00',
-  updatedAt: '2026-06-05T10:00:00',
+  createdAt: '2026-06-05T10:00:00Z',
+  updatedAt: '2026-06-05T10:00:00Z',
 };
 
 // GRP-2: rules/schedule for mockOwnedGroup — GET /api/groups/:groupId/info,
@@ -246,7 +246,7 @@ export const mockGroupInfo: GroupInfo = {
   coverUrl: null,
   rules: null,
   schedule: null,
-  updatedAt: '2026-06-05T10:00:00',
+  updatedAt: '2026-06-05T10:00:00Z',
 };
 
 // GRP-3: GET /api/groups/:groupId/members roster for mockOwnedGroup — the
@@ -264,7 +264,7 @@ export const mockGroupMembers: GroupMember[] = [
     roleId: 1,
     roleName: 'group_owner',
     roleLevel: 3,
-    joinedAt: '2026-06-05T10:00:00',
+    joinedAt: '2026-06-05T10:00:00Z',
   },
   {
     id: 2,
@@ -275,7 +275,7 @@ export const mockGroupMembers: GroupMember[] = [
     roleId: 2,
     roleName: 'group_admin',
     roleLevel: 2,
-    joinedAt: '2026-06-06T10:00:00',
+    joinedAt: '2026-06-06T10:00:00Z',
   },
   {
     id: 3,
@@ -286,7 +286,7 @@ export const mockGroupMembers: GroupMember[] = [
     roleId: 3,
     roleName: 'group_member',
     roleLevel: 1,
-    joinedAt: '2026-06-07T10:00:00',
+    joinedAt: '2026-06-07T10:00:00Z',
   },
 ];
 
@@ -306,8 +306,8 @@ export const mockGroupJoinRequest: JoinRequest = {
   reviewedBy: null,
   reviewedByFullName: null,
   reviewedAt: null,
-  createdAt: '2026-07-16T00:00:00',
-  updatedAt: '2026-07-16T00:00:00',
+  createdAt: '2026-07-16T00:00:00Z',
+  updatedAt: '2026-07-16T00:00:00Z',
 };
 
 // GRP-3: GET /api/groups/:groupId/invitations/sent — an invitation the test
@@ -328,8 +328,8 @@ export const mockSentInvitation: GroupInvitation = {
   status: 'pending_owner',
   reviewedBy: null,
   reviewedAt: null,
-  createdAt: '2026-07-17T00:00:00',
-  updatedAt: '2026-07-17T00:00:00',
+  createdAt: '2026-07-17T00:00:00Z',
+  updatedAt: '2026-07-17T00:00:00Z',
 };
 
 // GRP-7: GET /api/groups/:groupId/invitations — mockOwnedGroup's
@@ -350,8 +350,8 @@ export const mockGroupInvitation: GroupInvitation = {
   status: 'pending_owner',
   reviewedBy: null,
   reviewedAt: null,
-  createdAt: '2026-07-18T00:00:00',
-  updatedAt: '2026-07-18T00:00:00',
+  createdAt: '2026-07-18T00:00:00Z',
+  updatedAt: '2026-07-18T00:00:00Z',
 };
 
 export const mockPost: Post = {
@@ -472,8 +472,8 @@ export const mockJoinRequest: JoinRequest = {
   reviewedBy: null,
   reviewedByFullName: null,
   reviewedAt: null,
-  createdAt: '2026-07-15T00:00:00',
-  updatedAt: '2026-07-15T00:00:00',
+  createdAt: '2026-07-15T00:00:00Z',
+  updatedAt: '2026-07-15T00:00:00Z',
 };
 
 // GRP-7: GET /api/groups/invitations/user — an invitation addressed to the
@@ -494,9 +494,9 @@ export const mockReceivedInvitation: GroupInvitation = {
   inviteeFullName: `${mockUser.firstName} ${mockUser.lastName}`,
   status: 'pending_user',
   reviewedBy: '77777777-7777-4777-8777-777777777777',
-  reviewedAt: '2026-07-19T00:00:00',
-  createdAt: '2026-07-19T00:00:00',
-  updatedAt: '2026-07-19T00:00:00',
+  reviewedAt: '2026-07-19T00:00:00Z',
+  createdAt: '2026-07-19T00:00:00Z',
+  updatedAt: '2026-07-19T00:00:00Z',
 };
 
 // FEED-2 comment fixtures. mockComment is mockPost's one existing comment

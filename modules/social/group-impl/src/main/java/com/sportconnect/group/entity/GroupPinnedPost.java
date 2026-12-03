@@ -14,7 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -42,11 +42,11 @@ public class GroupPinnedPost {
     private UUID pinnedBy;
 
     @Column(name = "pinned_at", nullable = false, updatable = false)
-    private LocalDateTime pinnedAt;
+    private Instant pinnedAt;
 
     @PrePersist
     protected void onCreate() {
-        pinnedAt = LocalDateTime.now();
+        pinnedAt = Instant.now();
     }
 
     @Override

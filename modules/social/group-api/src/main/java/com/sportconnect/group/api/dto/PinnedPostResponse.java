@@ -6,7 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
@@ -17,6 +17,6 @@ public class PinnedPostResponse {
 
     private Long postId;
     private UUID pinnedBy;
-    private LocalDateTime pinnedAt;
+    private Instant pinnedAt;
     private PostResponse post;
 }

@@ -1125,7 +1125,7 @@ export const groupHandlers: HttpHandler[] = [
         draft: missing.length > 0,
         missing,
         createdAt: existing?.createdAt ?? '2026-11-20T10:00:00',
-        updatedAt: '2026-11-20T10:00:00',
+        updatedAt: '2026-11-20T10:00:00Z',
       };
       state.groupSessionRecurrencesState[groupId] = existing === undefined ? [...list, saved] : list.map((recurrence) => (recurrence.id === saved.id ? saved : recurrence));
       return HttpResponse.json(apiResponse(saved, existing === undefined ? 'Recurrence added' : 'Recurrence updated'), { status: existing === undefined ? 201 : 200 });

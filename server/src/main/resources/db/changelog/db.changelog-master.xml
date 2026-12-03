@@ -319,4 +319,7 @@
     <!-- C13 slice 4: the session times and the two outbox tables are instants (timestamptz), existing rows read as UTC -->
     <include file="db/changelog/changes/V119__sessions_and_outbox_timestamptz.sql" relativeToChangelogFile="false"/>
 
+    <!-- C13 slice 5: the group times are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V120__groups_timestamptz.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

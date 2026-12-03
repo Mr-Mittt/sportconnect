@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,8 +37,8 @@ public class GroupInvitationResponse {
     private String inviteeFullName;
     private String status;
     private UUID reviewedBy;
-    private LocalDateTime reviewedAt;
+    private Instant reviewedAt;
     private String rejectReason;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

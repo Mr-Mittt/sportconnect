@@ -63,8 +63,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -505,7 +504,7 @@ public class GroupServiceImpl implements GroupService {
                 .inviteeId(targetUserId)
                 .status(pendingJoinRequest.isPresent() ? "accepted" : "pending_user")
                 .reviewedBy(adminUserId)
-                .reviewedAt(LocalDateTime.now())
+                .reviewedAt(Instant.now())
                 .build();
         invitation = invitationRepository.save(invitation);
         recordCoInviter(invitation.getId(), adminUserId);
@@ -773,7 +772,7 @@ public class GroupServiceImpl implements GroupService {
                 .status("accepted")
                 .message(message)
                 .reviewedBy(invitation.getReviewedBy())
-                .reviewedAt(LocalDateTime.now())
+                .reviewedAt(Instant.now())
                 .build();
         joinRequest = joinRequestRepository.save(joinRequest);
 
@@ -803,7 +802,7 @@ public class GroupServiceImpl implements GroupService {
         // Update request
         request.setStatus("accepted");
         request.setReviewedBy(adminUserId);
-        request.setReviewedAt(LocalDateTime.now());
+        request.setReviewedAt(Instant.now());
         joinRequestRepository.save(request);
 
         log.info("Accepted join request {} by admin {}", requestId, adminUserId);
@@ -828,7 +827,7 @@ public class GroupServiceImpl implements GroupService {
         // Update request
         request.setStatus("declined");
         request.setReviewedBy(adminUserId);
-        request.setReviewedAt(LocalDateTime.now());
+        request.setReviewedAt(Instant.now());
         joinRequestRepository.save(request);
 
         log.info("Declined join request {} by admin {}", requestId, adminUserId);
@@ -1368,7 +1367,7 @@ public class GroupServiceImpl implements GroupService {
                 .inviteeId(inviteeId)
                 .status(pendingJoinRequest.isPresent() ? "accepted" : "pending_user")
                 .reviewedBy(inviterId)
-                .reviewedAt(LocalDateTime.now())
+                .reviewedAt(Instant.now())
                 .build();
         invitation = invitationRepository.save(invitation);
         recordCoInviter(invitation.getId(), inviterId);
@@ -1424,7 +1423,7 @@ public class GroupServiceImpl implements GroupService {
 
         invitation.setStatus(pendingJoinRequest.isPresent() ? "accepted" : "pending_user");
         invitation.setReviewedBy(reviewerId);
-        invitation.setReviewedAt(LocalDateTime.now());
+        invitation.setReviewedAt(Instant.now());
         invitation = invitationRepository.save(invitation);
 
         if (pendingJoinRequest.isPresent()) {
@@ -1451,7 +1450,7 @@ public class GroupServiceImpl implements GroupService {
 
         joinRequest.setStatus("accepted");
         joinRequest.setReviewedBy(reviewerId);
-        joinRequest.setReviewedAt(LocalDateTime.now());
+        joinRequest.setReviewedAt(Instant.now());
         joinRequestRepository.save(joinRequest);
     }
 
@@ -1470,7 +1469,7 @@ public class GroupServiceImpl implements GroupService {
 
         invitation.setStatus("declined_by_owner");
         invitation.setReviewedBy(ownerId);
-        invitation.setReviewedAt(LocalDateTime.now());
+        invitation.setReviewedAt(Instant.now());
         invitationRepository.save(invitation);
 
         log.info("Invitation {} declined by owner {}", invitationId, ownerId);
