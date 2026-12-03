@@ -36,7 +36,7 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 | 14 | CLIENT-SESSION-68 | The season's statistics and leaderboard (`initRank`) (**DONE 2026-12-02**: the pills Statistics, Leaderboard, Sessions in the season detail) | 43, 42 |
 | 15 | CLIENT-SESSION-69 | The season's thread: comments and likes | 43 |
 | 16 | CLIENT-SESSION-70 | Season KPI progress and the season recap | 43, 68, **SESSION-86 (server, not built)** |
-| 17 | CLIENT-SESSION-71 | The right rail shows a leaderboard card instead of Trending and Group broadcasts (added 2026-11-29, owner request at the pickup of 64; it only needs 42 and 64, so it can be built right after 42) | 42, 64 |
+| 17 | CLIENT-SESSION-71 | The right rail shows a leaderboard card instead of Trending and Group broadcasts (added 2026-11-29, owner request at the pickup of 64; it only needs 42 and 64, so it can be built right after 42) (**DONE 2026-12-03**, with the sport's `record.leaderboard` choosing Single or Pairs) | 42, 64 |
 
 **Not in the chain, after it:** CLIENT-SESSION-56 (head-to-head screen: needs SESSION-76 and SESSION-87 on the server), CLIENT-SESSION-48 (shareable cards), CLIENT-SESSION-55 (who can see my statistics: needs SESSION-74), CLIENT-SESSION-44 (point adjustments: needs SESSION-56).
 
