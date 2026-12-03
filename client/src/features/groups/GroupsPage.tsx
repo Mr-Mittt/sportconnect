@@ -29,10 +29,9 @@ import { AddSportModal } from '@/shared/components/AddSportModal';
 import { CommentSection } from '@/shared/components/CommentSection';
 import { CreatePostForm } from '@/shared/components/CreatePostForm';
 import { Feed } from '@/shared/components/Feed';
-import { GroupBroadcasts } from '@/shared/components/GroupBroadcasts';
 import { HashtagPostsModal } from '@/shared/components/HashtagPostsModal';
 import { SportSwitcher } from '@/shared/components/SportSwitcher';
-import { TrendingHashtags } from '@/shared/components/TrendingHashtags';
+import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
 import { UpdateBroadcastConfirmDialog } from '@/shared/components/UpdateBroadcastConfirmDialog';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
@@ -99,7 +98,7 @@ const noop = () => {};
  * only renders when a specific group is selected — "All" has no single
  * group to post into.
  *
- * The right rail (UpcomingMatches → TrendingHashtags → GroupBroadcasts, FEED-5
+ * The right rail (UpcomingMatches → the leaderboard card, CLIENT-SESSION-71; was TrendingHashtags → GroupBroadcasts, FEED-5
  * user decision) is identical to Home Feed's — same shared components and
  * hooks, not a group-scoped variant. Hashtags (FEED-6) and broadcasts
  * (FEED-7) are real now; upcomingMatches stays mock (no matches backend).
@@ -224,12 +223,6 @@ export function GroupsPage() {
     fetchMorePosts,
     isLoadMorePostsError,
     retryPosts,
-    isHashtagsLoading,
-    isHashtagsError,
-    retryHashtags,
-    isBroadcastsLoading,
-    isBroadcastsError,
-    retryBroadcasts,
     isGroupsLoading,
     isGroupsError,
     retryGroups,
@@ -331,6 +324,13 @@ export function GroupsPage() {
   };
   const guardedSetActiveGroupTab = (tab: GroupTabKey) =>
     settingsGuard.guard(() => setActiveGroupTab(tab));
+  // CLIENT-SESSION-71: the right rail's leaderboard card "See all" opens the group's Statistics tab on its Leaderboard pill. The tab starts on it through
+  // `initialSegment`; a new `nonce` remounts the tab, so it also works when the tab is already open. Choosing a tab by hand forgets it.
+  const [statsStart, setStatsStart] = useState<{ nonce: number } | null>(null);
+  const openGroupLeaderboard = () => {
+    setStatsStart((current) => ({ nonce: (current?.nonce ?? 0) + 1 }));
+    guardedSetActiveGroupTab('statistics');
+  };
   const guardedSelectGroupAndShowPosts = (groupId: number | null, groupSportId?: number | null) =>
     settingsGuard.guard(() => selectGroupAndShowPosts(groupId, groupSportId));
   const commentsData = useCommentsData(activeCommentsPostId ?? -1, activeCommentsPostId !== null);
@@ -810,7 +810,13 @@ export function GroupsPage() {
                 className="border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5"
                 style={activeGroupTab === 'chat' ? { height: groupChatBoxHeight } : undefined}
               >
-                <GroupTabs activeTab={activeGroupTab} onChange={guardedSetActiveGroupTab} />
+                <GroupTabs
+                  activeTab={activeGroupTab}
+                  onChange={(tab) => {
+                    setStatsStart(null);
+                    guardedSetActiveGroupTab(tab);
+                  }}
+                />
                 <div className="min-w-0 flex-1">
                   {activeGroupTab === 'posts' && (
                     <div className="flex flex-col gap-3.5">
@@ -876,7 +882,8 @@ export function GroupsPage() {
                   )}
                   {activeGroupTab === 'statistics' && (
                     <GroupStatisticsTab
-                      key={selectedGroup.id}
+                      key={`${selectedGroup.id}-${statsStart?.nonce ?? 0}`}
+                      initialSegment={statsStart === null ? undefined : 'leaderboard'}
                       groupId={selectedGroup.id}
                       currentUserRole={selectedGroup.currentUserRole}
                       sportId={selectedGroup.sportId}
@@ -988,22 +995,12 @@ export function GroupsPage() {
               onParticipationAction={railParticipationAction.onParticipationAction}
               isParticipationActionPending={railParticipationAction.isParticipationActionPending}
             />
-            <TrendingHashtags
-              hashtags={data.hashtags}
-              onHashtagClick={(tag) => {
-                setActiveHashtag(tag);
-                setIsHashtagModalOpen(true);
-              }}
-              isLoading={isHashtagsLoading}
-              isError={isHashtagsError}
-              onRetry={retryHashtags}
-            />
-            <GroupBroadcasts
-              broadcasts={data.broadcasts}
-              onBroadcastClick={noop}
-              isLoading={isBroadcastsLoading}
-              isError={isBroadcastsError}
-              onRetry={retryBroadcasts}
+            <RailLeaderboard
+              groupId={selectedGroup?.id}
+              groupName={selectedGroup?.groupName}
+              // inside a group the board kind is the group's own sport's (`record.leaderboard`), else the page's sport
+              sportId={selectedGroup?.sportId ?? (activeSport === 'all' ? undefined : sportIdForKey(activeSport))}
+              onOpenGroupBoard={openGroupLeaderboard}
             />
           </div>
         </div>

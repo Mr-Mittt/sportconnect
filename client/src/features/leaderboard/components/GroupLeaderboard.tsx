@@ -5,6 +5,7 @@ import { useLocaleStore } from '@/app/localeStore';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
 import type { LeaderboardKind } from '@/shared/types/leaderboard';
 import { useGroupRankingRules } from '@/features/groups/sessionConfig/rankingHooks';
+import { useBoardKind } from '../useBoardKind';
 import { useLeaderboard } from '../useLeaderboard';
 import { BoardError, BoardLoading, BoardNeverBuilt } from './BoardStates';
 import { BuildNowButton } from './BuildNowButton';
@@ -34,15 +35,16 @@ interface GroupLeaderboardProps {
 export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff, onChangeRanking }: GroupLeaderboardProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
-  const [kind, setKind] = useState<LeaderboardKind>('SINGLE');
+  // CLIENT-SESSION-71: the pill opens on the sport's own choice (`record.leaderboard`, fallback Single); the board waits for the schema
+  const { kind, setKind, isReady } = useBoardKind(sportId);
   const [wideOpen, setWideOpen] = useState(false);
-  const board = useLeaderboard({ type: 'group', groupId }, kind);
+  const board = useLeaderboard({ type: 'group', groupId }, kind, isReady);
   const rankedAt = board.board?.rankedAt ?? null;
   const rules = useGroupRankingRules(groupId, true);
   const ownRule = rules.data?.find((rule) => rule.kind === kind) ?? null;
 
   let body;
-  if (board.isLoading) body = <BoardLoading />;
+  if (board.isLoading || !isReady) body = <BoardLoading />;
   else if (board.isError || board.board === undefined)
     body = <BoardError error={board.error} onRetry={() => void board.refetch()} />;
   else if (rankedAt === null) body = <BoardNeverBuilt />;

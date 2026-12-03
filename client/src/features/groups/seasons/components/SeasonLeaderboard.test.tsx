@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
-import { board, entry } from '@/features/leaderboard/leaderboardTestData';
+import { board, entry, PAIRS_SCHEMA } from '@/features/leaderboard/leaderboardTestData';
 import { makeSeason } from '../seasonTestData';
 import type { Season } from '../types';
 import { SeasonLeaderboard } from './SeasonLeaderboard';
@@ -22,9 +22,10 @@ const withInit = (
   initRank,
 });
 
-function renderBoard(season: Season, answer: unknown, canBuild = false) {
+function renderBoard(season: Season, answer: unknown, canBuild = false, schema: unknown = null) {
   const get = vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
     if (url === URL_BOARD) return ok(answer) as never;
+    if (url === '/sports/1/result-schema') return ok(schema) as never;
     throw new Error(`unexpected GET ${url}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -105,7 +106,17 @@ describe('SeasonLeaderboard', () => {
   it('a season that has not started reads nothing', () => {
     const { get } = renderBoard(makeSeason({ id: 4, status: 'SCHEDULED' }), board());
     expect(screen.getByText('The board appears after the season starts.')).toBeInTheDocument();
-    expect(get).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalledWith(URL_BOARD, expect.anything());
+  });
+
+  it('CLIENT-SESSION-71: a sport whose schema says PARTNER opens the season board on Pairs', async () => {
+    const get = renderBoard(ongoing, board(), false, PAIRS_SCHEMA).get;
+    expect(await screen.findByTestId('leaderboard-board')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pairs' })).toHaveAttribute('aria-pressed', 'true');
+    expect(get).toHaveBeenCalledWith(
+      URL_BOARD,
+      expect.objectContaining({ params: expect.objectContaining({ kind: 'PARTNER' }) }),
+    );
   });
 
   it('Build now is for an owner or admin of an open season only', async () => {

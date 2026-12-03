@@ -147,8 +147,10 @@ describe('FriendsPage', () => {
     await waitFor(() => expect(screen.getByText('Priya Shah')).toBeInTheDocument());
     expect(screen.getByText('Hana Kim')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Upcoming sessions' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Trending hashtags' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Group broadcasts' })).toBeInTheDocument();
+    // CLIENT-SESSION-71: the rail's last card is the leaderboard (this caller holds no sport here, so it says so)
+    expect(screen.getByRole('region', { name: 'Leaderboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Trending hashtags' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Group broadcasts' })).toBeNull();
     expect(screen.getByText('Select a friend to view their profile and chat.')).toBeInTheDocument();
   });
 

@@ -12,7 +12,6 @@ import {
   mockComment,
   mockExpiredBroadcastPost,
   mockGroupPost,
-  mockHashtag,
   mockPageResponse,
   mockPost,
   mockUser,
@@ -241,14 +240,6 @@ export const feedHandlers: HttpHandler[] = [
     );
     if (!post) return HttpResponse.json(apiError('Post not found'), { status: 404 });
     return HttpResponse.json(apiResponse(post, 'Post retrieved successfully'));
-  }),
-
-  http.get('/api/hashtags/trending', ({ request }) => {
-    // MSW-1: replaces apiErrors.ts's overrideTrendingToError.
-    if (getOverrides(sessionIdFromRequest(request)).trendingError) {
-      return HttpResponse.json(apiError('Simulated trending failure'), { status: 500 });
-    }
-    return HttpResponse.json(apiResponse(mockPageResponse([mockHashtag]), 'Trending hashtags retrieved'));
   }),
 
   http.post('/api/posts/:postId/like', ({ request, params }) => {

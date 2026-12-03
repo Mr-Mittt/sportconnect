@@ -1,4 +1,4 @@
-// Shared by every mock-backed rail hook (useUpcomingMatches/useGroupBroadcasts) —
+// Shared by every mock-backed rail hook (useUpcomingMatches) —
 // the mockup shows relative times ('2h ago', 'Tomorrow'), so timestamps are
 // computed from load time rather than hardcoded, so the UI renders the same
 // relative labels on any day. Moved out of home-feed/mockData.ts (FEED-5)

@@ -3,12 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
-import { board, entry, TIED_ENTRIES } from '../leaderboardTestData';
+import { board, entry, PAIRS_SCHEMA, TIED_ENTRIES } from '../leaderboardTestData';
 import { GroupLeaderboard } from './GroupLeaderboard';
 
 const ok = (data: unknown) => ({ data: { success: true, message: '', timestamp: '', data } });
 
-function route(options: { single?: unknown; partner?: unknown } = {}) {
+function route(options: { single?: unknown; partner?: unknown; schema?: unknown } = {}) {
   return vi
     .spyOn(apiClient, 'get')
     .mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
@@ -31,6 +31,7 @@ function route(options: { single?: unknown; partner?: unknown } = {}) {
         return ok(options.single ?? board());
       }
       if (url === '/users/me') return ok({ id: 'me', countryId: null, regionId: null });
+      if (url === '/sports/1/result-schema') return ok(options.schema ?? null);
     if (url === '/sessions/group/7/leaderboard/rules') return ok([]);
       throw new Error('unexpected ' + url);
     });
@@ -64,6 +65,32 @@ describe('GroupLeaderboard', () => {
     expect(await screen.findByText('No board yet.')).toBeInTheDocument();
     expect(screen.getByTestId('board-ranked-line')).toHaveTextContent('Not ranked yet');
     expect(screen.queryByTestId('leaderboard-board')).toBeNull();
+  });
+
+  it('CLIENT-SESSION-71: a sport whose schema says PARTNER opens on the Pairs board, and the pills still switch back', async () => {
+    const get = route({ schema: PAIRS_SCHEMA });
+    renderBoard();
+    expect(await screen.findByTestId('leaderboard-board')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pairs' })).toHaveAttribute('aria-pressed', 'true');
+    // the board waited for the schema: Single was never read
+    expect(get).not.toHaveBeenCalledWith(
+      '/sessions/group/7/leaderboard',
+      expect.objectContaining({ params: expect.objectContaining({ kind: 'SINGLE' }) }),
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Single' }));
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith(
+        '/sessions/group/7/leaderboard',
+        expect.objectContaining({ params: expect.objectContaining({ kind: 'SINGLE' }) }),
+      ),
+    );
+  });
+
+  it('a sport with no setting opens on Single', async () => {
+    route();
+    renderBoard();
+    await screen.findByTestId('leaderboard-board');
+    expect(screen.getByRole('button', { name: 'Single' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('switches to the pairs board', async () => {

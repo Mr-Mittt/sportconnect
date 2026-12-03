@@ -26,9 +26,10 @@ import { expect, test } from '../mocks/test.ts';
  * - `mockOwnedGroup` (fixtures.ts) is a second pre-seeded group where the
  *   test user is `group_owner` (vs. `mockGroup`'s `group_member`) — the
  *   dedicated fixture for step 8's admin/non-admin broadcast-toggle check.
- * - Broadcasts/trending are unaffected by the postsState replacement (they
- *   come from separate handler state — mockBroadcastPost/mockHashtag) — step
- *   7 exercises those exactly as HF-11 already established.
+ * - Step 7 (CLIENT-SESSION-71): the right rail's last card is the Leaderboard
+ *   (the group's board inside a group, from e2e/mocks/handlers/leaderboard.ts);
+ *   the Trending hashtags and Group broadcasts cards HF-11 and FEED-6/7 asserted
+ *   here are gone.
  * - Step 4's "MSW-simulated error response" (FEED-10's acceptance
  *   criterion) uses `simulateCreatePostFailOnce` (mid-test, not on next
  *   load — MSW-1: a plain admin-API call, same as every other override
@@ -41,7 +42,7 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
   await seedPaginatedFeedOnNextLoad(mockSessionId);
   await seedAuthenticatedSession(page);
   // Scoped to GroupSpaceSwitcher specifically — "Friday Night Football" also
-  // appears as a Group Broadcasts rail row, an ambiguous unscoped match.
+  // appears in the rail leaderboard card's subtitle, an ambiguous unscoped match.
   const groupSwitcher = page.getByRole('group', { name: 'Group filter' });
 
   await test.step('1. load — 20 posts render (page 0), "Load more" fetches a real second page', async () => {
@@ -154,17 +155,23 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByText('No posts yet for this sport.')).toBeVisible();
   });
 
-  await test.step('7. Trending Hashtags and Group Broadcasts render from their own fixtures; the expired broadcast is excluded', async () => {
-    const trending = page.getByRole('region', { name: 'Trending hashtags' });
-    const broadcasts = page.getByRole('region', { name: 'Group broadcasts' });
-    // Unaffected by this spec's postsState replacement — trending/broadcasts
-    // come from separate handler state (mockHashtag/broadcastsState).
-    await expect(trending.getByRole('button')).toHaveCount(1);
-    await expect(trending).toContainText('#fridayrun');
-    // broadcastsState holds mockBroadcastPost (active) + mockExpiredBroadcastPost
-    // (expired) — the handler's expiry filter excludes the latter, so exactly
-    // 1 row renders, not 2.
-    await expect(broadcasts.getByRole('button')).toHaveCount(1);
+  await test.step('7. the right rail ends with the Leaderboard card: the group board in a group (I am outside the ten), "See all" opens the Statistics tab on its Leaderboard pill; Trending hashtags and Group broadcasts are gone (CLIENT-SESSION-71)', async () => {
+    await groupSwitcher.getByRole('button', { name: /Friday Night Football/ }).click();
+    const rail = page.getByRole('region', { name: 'Leaderboard' });
+    await expect(page.getByRole('region', { name: 'Trending hashtags' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Group broadcasts' })).toHaveCount(0);
+    await expect(rail.getByTestId('rail-subtitle')).toHaveText('Friday Night Football · Group board');
+    // the ten first rows, then a dashed divider and my own row (rank 22 on this group's board)
+    await expect(rail.getByTestId('rail-row')).toHaveCount(11);
+    await expect(rail.getByRole('separator')).toBeVisible();
+    const mine = rail.locator('[data-me="true"]');
+    await expect(mine).toHaveCount(1);
+    await expect(mine).toContainText('(You)');
+    await expect(mine.getByTestId('rank-badge')).toHaveText('22');
+
+    await rail.getByRole('button', { name: 'See all' }).click();
+    await expect(page.getByRole('tab', { name: 'Statistics' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Leaderboard' })).toHaveAttribute('aria-selected', 'true');
   });
 
   await test.step('8. "Broadcast" toggle — absent for a member (mockGroup), present for the owner (mockOwnedGroup)', async () => {

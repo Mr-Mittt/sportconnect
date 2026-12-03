@@ -56,3 +56,11 @@ export function board(
     ...overrides,
   };
 }
+
+/** A sport that shows the pair board by default: `record.leaderboard` is `PARTNER` and its scoreboard groups by `PARTNER` (CLIENT-SESSION-71). */
+export const PAIRS_SCHEMA = {
+  record: {
+    leaderboard: 'PARTNER',
+    scoreboard: { columns: ['games', 'wins', 'losses', 'winRate'], groupBy: [{ by: 'PARTNER' }] },
+  },
+};

@@ -362,5 +362,17 @@
     "note": "These boards are built every night.",
     "openAria": "View the board of {{place}}",
     "close": "Close"
+  },
+  "rail": {
+    "ariaLabel": "Leaderboard",
+    "title": "Leaderboard",
+    "listAria": "Top players",
+    "groupBoard": "{{name}} · Group board",
+    "regionBoard": "Region board",
+    "countryBoard": "Country board",
+    "seeAll": "See all",
+    "noSport": "Add a sport to see its leaderboard.",
+    "error": "Could not load the leaderboard.",
+    "empty": "No ranking yet. Set up a ranked game and write your name on the board."
   }
 }

@@ -22,10 +22,9 @@ import { NoSportsToAddDialog } from '@/shared/components/NoSportsToAddDialog';
 import { CommentSection } from '@/shared/components/CommentSection';
 import { CreatePostForm } from '@/shared/components/CreatePostForm';
 import { Feed } from '@/shared/components/Feed';
-import { GroupBroadcasts } from '@/shared/components/GroupBroadcasts';
 import { HashtagPostsModal } from '@/shared/components/HashtagPostsModal';
+import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
 import { SportSwitcher } from '@/shared/components/SportSwitcher';
-import { TrendingHashtags } from '@/shared/components/TrendingHashtags';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
 import { useAddSportLauncher } from '@/shared/hooks/useAddSportLauncher';
@@ -45,7 +44,7 @@ const noop = () => {};
 
 /**
  * Assembles the Home Feed (HF-7): SportSwitcher above a two-column grid —
- * feed left, rail (Upcoming → Trending → Broadcasts) right, stacking below md
+ * feed left, rail (Upcoming → Leaderboard) right, stacking below md
  * (768px; HF-8 hardens responsiveness). TopBar/NavTabs come from AppShell, not
  * here. activeSport lives in its own `homeFeedStore` — independent of the
  * Groups page's `groupsPageStore` (2026-07-25 decision, reversing FEED-4's
@@ -147,12 +146,6 @@ export function HomeFeedPage() {
     fetchMorePosts,
     isLoadMorePostsError,
     retryPosts,
-    isHashtagsLoading,
-    isHashtagsError,
-    retryHashtags,
-    isBroadcastsLoading,
-    isBroadcastsError,
-    retryBroadcasts,
     isSportsReady,
   } = useHomeFeedData();
   const commentsData = useCommentsData(activeCommentsPostId ?? -1, activeCommentsPostId !== null);
@@ -326,23 +319,7 @@ export function HomeFeedPage() {
               onParticipationAction={railParticipationAction.onParticipationAction}
               isParticipationActionPending={railParticipationAction.isParticipationActionPending}
             />
-            <TrendingHashtags
-              hashtags={data.hashtags}
-              onHashtagClick={(tag) => {
-                setActiveHashtag(tag);
-                setIsHashtagModalOpen(true);
-              }}
-              isLoading={isHashtagsLoading}
-              isError={isHashtagsError}
-              onRetry={retryHashtags}
-            />
-            <GroupBroadcasts
-              broadcasts={data.broadcasts}
-              onBroadcastClick={noop}
-              isLoading={isBroadcastsLoading}
-              isError={isBroadcastsError}
-              onRetry={retryBroadcasts}
-            />
+            <RailLeaderboard sportId={activeSportId} />
           </div>
         </div>
         <CommentSection

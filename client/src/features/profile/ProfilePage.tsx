@@ -12,20 +12,17 @@ import { useCreateSessionModalData } from '@/features/session/useCreateSessionMo
 import { useDiscoverModalData } from '@/features/session/useDiscoverModalData';
 import { AddSportModal } from '@/shared/components/AddSportModal';
 import { EditProfileModal } from '@/shared/components/EditProfileModal';
-import { GroupBroadcasts } from '@/shared/components/GroupBroadcasts';
 import { NoSportsToAddDialog } from '@/shared/components/NoSportsToAddDialog';
 import { ProfileHeader } from '@/shared/components/ProfileHeader';
 import { ProfileHeaderPlaceholder } from '@/shared/components/ProfileHeaderPlaceholder';
 import { SportSwitcher } from '@/shared/components/SportSwitcher';
-import { TrendingHashtags } from '@/shared/components/TrendingHashtags';
+import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
 import { useAddSportLauncher } from '@/shared/hooks/useAddSportLauncher';
 import { useResumableSports } from '@/shared/hooks/useResumableSports';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
-import { useGroupBroadcasts } from '@/shared/hooks/useGroupBroadcasts';
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
-import { useTrendingHashtags } from '@/shared/hooks/useTrendingHashtags';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { useUpcomingMatches } from '@/shared/hooks/useUpcomingMatches';
 import { useAnchorBottom, ModalAnchorProvider } from '@/shared/lib/modalAnchor';
@@ -173,8 +170,6 @@ export function ProfilePage() {
   }, [sportProfilesQuery.isReady, sportProfilesQuery.data.length]);
 
   const upcomingMatchesQuery = useUpcomingMatches();
-  const hashtagsQuery = useTrendingHashtags();
-  const broadcastsQuery = useGroupBroadcasts();
 
   const createSessionModalData = useCreateSessionModalData();
   const activeSportId = activeSport !== undefined ? sportIdForKey(activeSport) : undefined;
@@ -305,20 +300,7 @@ export function ProfilePage() {
               onParticipationAction={railParticipationAction.onParticipationAction}
               isParticipationActionPending={railParticipationAction.isParticipationActionPending}
             />
-            <TrendingHashtags
-              hashtags={hashtagsQuery.data}
-              onHashtagClick={() => {}}
-              isLoading={hashtagsQuery.isLoading}
-              isError={hashtagsQuery.isError}
-              onRetry={hashtagsQuery.refetch}
-            />
-            <GroupBroadcasts
-              broadcasts={broadcastsQuery.data}
-              onBroadcastClick={() => {}}
-              isLoading={broadcastsQuery.isLoading}
-              isError={broadcastsQuery.isError}
-              onRetry={broadcastsQuery.refetch}
-            />
+            <RailLeaderboard sportId={activeSportId ?? firstOwnedSportId} />
           </div>
         </div>
         {profileQuery.data !== undefined && (

@@ -362,5 +362,17 @@
     "note": "Các bảng này được cập nhật mỗi đêm.",
     "openAria": "Xem bảng xếp hạng của {{place}}",
     "close": "Đóng"
+  },
+  "rail": {
+    "ariaLabel": "Bảng xếp hạng",
+    "title": "Bảng xếp hạng",
+    "listAria": "Những người chơi đứng đầu",
+    "groupBoard": "{{name}} · Bảng của nhóm",
+    "regionBoard": "Bảng của khu vực",
+    "countryBoard": "Bảng của quốc gia",
+    "seeAll": "Xem tất cả",
+    "noSport": "Thêm một môn thể thao để xem bảng xếp hạng.",
+    "error": "Không tải được bảng xếp hạng.",
+    "empty": "Chưa có xếp hạng. Hãy lập một ván xếp hạng và ghi tên bạn lên bảng."
   }
 }

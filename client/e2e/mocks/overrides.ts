@@ -18,7 +18,6 @@ import { createSessionStore } from './sessionStore.ts';
 export interface SessionOverrides {
   feedError: boolean;
   feedEmpty: boolean;
-  trendingError: boolean;
   broadcastsError: boolean;
   groupsError: boolean;
   refreshExpired: boolean;
@@ -58,7 +57,6 @@ function defaultOverrides(): SessionOverrides {
   return {
     feedError: false,
     feedEmpty: false,
-    trendingError: false,
     broadcastsError: false,
     groupsError: false,
     refreshExpired: false,

@@ -36,11 +36,20 @@ function route(options: { switch?: boolean | null; stats?: unknown; member?: unk
   });
 }
 
-function renderTab(role: string | null = 'group_member', onOpenSettings = vi.fn()) {
+function renderTab(
+  role: string | null = 'group_member',
+  onOpenSettings = vi.fn(),
+  initialSegment?: 'members' | 'leaderboard' | 'seasons',
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <GroupStatisticsTab groupId={7} currentUserRole={role} onOpenSettings={onOpenSettings} />
+      <GroupStatisticsTab
+        groupId={7}
+        currentUserRole={role}
+        onOpenSettings={onOpenSettings}
+        initialSegment={initialSegment}
+      />
     </QueryClientProvider>,
   );
   return { onOpenSettings };
@@ -61,6 +70,13 @@ describe('GroupStatisticsTab', () => {
       'aria-selected',
       'false',
     );
+  });
+
+  it("CLIENT-SESSION-71: opens on the segment it is asked to (the rail card's See all opens the Leaderboard)", async () => {
+    route({});
+    renderTab('group_member', vi.fn(), 'leaderboard');
+    expect(await screen.findByRole('tab', { name: 'Leaderboard' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'false');
   });
 
   it("opens a member's detail from a row and comes back with the Back button", async () => {

@@ -28,12 +28,14 @@ interface GroupStatisticsTabProps {
   onChangeRanking?: (kind: LeaderboardKind) => void;
   /** The group's sport, for the wider boards of the Leaderboard segment (CLIENT-SESSION-42). */
   sportId?: number | null;
+  /** CLIENT-SESSION-71: the segment the tab opens on (the right rail's leaderboard card "See all" opens the Leaderboard); the Members segment when absent. */
+  initialSegment?: SegmentKey;
 }
 
 const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
 
 /** The segments: the members, the leaderboard (CLIENT-SESSION-42) and the seasons (CLIENT-SESSION-43). */
-type SegmentKey = 'members' | 'leaderboard' | 'seasons';
+export type SegmentKey = 'members' | 'leaderboard' | 'seasons';
 
 /**
  * CLIENT-SESSION-65: the group's **Statistics** tab (`design-reference-group-statistics-tab.html`). Today it holds the Members segment: a list of
@@ -49,10 +51,11 @@ export function GroupStatisticsTab({
   onOpenSettings,
   onChangeRanking,
   sportId,
+  initialSegment,
 }: GroupStatisticsTabProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
-  const [segment, setSegment] = useState<SegmentKey>('members');
+  const [segment, setSegment] = useState<SegmentKey>(initialSegment ?? 'members');
   const [openMemberId, setOpenMemberId] = useState<string | null>(null);
   // CLIENT-SESSION-43: another pill while the season form holds unsaved changes asks "Leave without saving?" first.
   const seasonFormDirty = useSettingsDirtyStore((state) => state.dirty.seasonForm);

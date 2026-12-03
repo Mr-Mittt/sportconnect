@@ -8,7 +8,6 @@ import type {
   GroupMember,
   GroupSearchResult,
   GroupSettings,
-  Hashtag,
   JoinRequest,
   PageResponse,
   Post,
@@ -445,12 +444,6 @@ export const mockExpiredBroadcastPost: Post = {
   createdAt: '2026-07-06T07:00:00',
   updatedAt: '2026-07-06T07:00:00',
   broadcastEndTime: hoursAgo(24),
-};
-
-export const mockHashtag: Hashtag = {
-  id: 1,
-  tag: 'fridayrun', // no leading '#' — see mockPost.hashtags' note above
-  usageCount: 12,
 };
 
 // FEED-5 fixtures: a public group the test user has NOT joined yet
@@ -1133,6 +1126,11 @@ export async function seedPaginatedFeedOnNextLoad(sessionId: string): Promise<vo
   await postAdmin(sessionId, 'seed-paginated-feed');
 }
 
+/** CLIENT-SESSION-71: the test user lives in Vietnam, Hanoi (the place the leaderboard mocks serve a region and a country board for). */
+export async function seedMyPlace(sessionId: string): Promise<void> {
+  await postAdmin(sessionId, 'seed-my-place');
+}
+
 /**
  * FEED-10's SPORT-1 delta step — for a user with zero sport profiles
  * (rather than the primary fixture user's 3-sport cap, needed elsewhere in
@@ -1298,10 +1296,6 @@ export async function seedRejectedJoinRequestNotifications(sessionId: string): P
  */
 export async function simulateFeedErrorOnNextLoad(sessionId: string): Promise<void> {
   await postAdmin(sessionId, 'override/feedError');
-}
-
-export async function simulateTrendingErrorOnNextLoad(sessionId: string): Promise<void> {
-  await postAdmin(sessionId, 'override/trendingError');
 }
 
 export async function simulateBroadcastsErrorOnNextLoad(sessionId: string): Promise<void> {

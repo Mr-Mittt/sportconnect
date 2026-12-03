@@ -6,7 +6,8 @@ import { usePlaceName } from '@/shared/hooks/usePlaceName';
 import { cn } from '@/shared/lib/utils';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
-import type { LeaderboardKind, LeaderboardScope } from '@/shared/types/leaderboard';
+import type { LeaderboardScope } from '@/shared/types/leaderboard';
+import { useBoardKind } from '../useBoardKind';
 import { useLeaderboard } from '../useLeaderboard';
 import { BoardError, BoardLoading, BoardNeverBuilt } from './BoardStates';
 import { KindPills } from './KindPills';
@@ -56,7 +57,8 @@ function WiderBoardsBody({ sportId, place }: { sportId: number; place?: BoardPla
   const locale = useLocaleStore((state) => state.locale);
   const profile = useMyProfile();
   const [scopeKey, setScopeKey] = useState<ScopeKey>('region');
-  const [kind, setKind] = useState<LeaderboardKind>('SINGLE');
+  // CLIENT-SESSION-71: the pill opens on the sport's own choice (`record.leaderboard`, fallback Single); the board waits for the schema
+  const { kind, setKind, isReady } = useBoardKind(sportId);
 
   const mine: BoardPlace | null =
     profile.data?.countryId != null
@@ -75,7 +77,7 @@ function WiderBoardsBody({ sportId, place }: { sportId: number; place?: BoardPla
         ? { type: 'region', regionId: target.regionId, sportId }
         : { type: 'country', countryId: target.countryId, sportId };
   }
-  const board = useLeaderboard(scope, kind);
+  const board = useLeaderboard(scope, kind, isReady);
   const placeName = usePlaceName(target?.countryId ?? null, target?.regionId ?? null);
   const rankedAt = board.board?.rankedAt ?? null;
 
@@ -85,7 +87,7 @@ function WiderBoardsBody({ sportId, place }: { sportId: number; place?: BoardPla
   }
 
   let body;
-  if (board.isLoading) body = <BoardLoading />;
+  if (board.isLoading || !isReady) body = <BoardLoading />;
   else if (board.isError || board.board === undefined)
     body = <BoardError error={board.error} onRetry={() => void board.refetch()} />;
   else if (rankedAt === null) body = <BoardNeverBuilt title={t('wide.emptyTitle')} />;

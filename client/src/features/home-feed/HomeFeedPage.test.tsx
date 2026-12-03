@@ -62,6 +62,12 @@ const feedPosts: Post[] = [
   post({ id: 4, userFullName: 'Hana Kim', sportId: 5, likeCount: 32 }),
 ];
 
+// CLIENT-SESSION-71: the hashtag is a post's own inline tag (the rail no longer lists trending ones), and a post's tags are read from its text
+const taggedFeedPosts: Post[] = [
+  { ...feedPosts[0], content: "Marcus Lee's post #fridayrun" },
+  ...feedPosts.slice(1),
+];
+
 // Generic despite the name (kept to minimize churn across existing call
 // sites) — used for the /posts/feed Post[] shape and, since FEED-7, the
 // /groups/user Group[] shape too. Both are Spring Data Page<T>-shaped.
@@ -107,9 +113,8 @@ function wrapperFor(initialPath: string) {
 const wrapper = wrapperFor('/');
 
 const getMatchCtas = () => screen.getAllByRole('button', { name: /view details/i });
-// #fridayrun exists both as a post hashtag and a trending row — scope to the rail cards
-const trendingCard = () => within(screen.getByRole('region', { name: 'Trending hashtags' }));
-const broadcastsCard = () => within(screen.getByRole('region', { name: 'Group broadcasts' }));
+// CLIENT-SESSION-71: the rail's Trending hashtags and Group broadcasts are gone; the card is the leaderboard (the sport's region board)
+const railCard = () => within(screen.getByRole('region', { name: 'Leaderboard' }));
 
 // SPORT-1: 3 real sport profiles (football/basketball/tennis, sportIds
 // 5/6/2 — see sportIdMap.ts), at the 3-sport cap so the existing "Add
@@ -301,6 +306,33 @@ function staticGetResponse(url: string): { data: unknown } | undefined {
   if (url === '/sessions/upcoming') {
     return { data: { success: true, message: '', data: feedPage(sessionFixtures), timestamp: '' } };
   }
+  // CLIENT-SESSION-71: the rail's leaderboard card reads my place and the sport's region board
+  if (url === '/users/me') {
+    return { data: { success: true, message: '', data: { id: 'user-1', countryId: 1, regionId: 101 }, timestamp: '' } };
+  }
+  if (url === '/reference/countries') {
+    return { data: { success: true, message: '', data: [{ id: 1, iso2: 'VN', iso3: 'VNM', name: 'Vietnam', defaultLanguageCode: 'vi' }], timestamp: '' } };
+  }
+  if (url === '/reference/countries/1/regions') {
+    return { data: { success: true, message: '', data: [{ id: 101, countryId: 1, isoCode: 'VN-HN', name: 'Hanoi', nativeName: 'Hà Nội' }], timestamp: '' } };
+  }
+  if (url === '/leaderboards/regions/101') {
+    const player = (id: string, fullName: string) => ({ id, fullName, avatarUrl: null });
+    return {
+      data: {
+        success: true,
+        message: '',
+        timestamp: '',
+        data: {
+          sportId: 5, scopeType: 'REGION', scopeId: 101, kind: 'SINGLE', sort: [{ key: 'wins', dir: 'DESC' }], total: 2, me: null, nextCursor: null, rankedAt: '2026-12-02T00:00:00Z',
+          entries: [
+            { rank: 1, prevRank: 2, initRank: null, players: [player('p1', 'Linh Tran')], values: [10] },
+            { rank: 2, prevRank: 1, initRank: null, players: [player('p2', 'Minh Khoa')], values: [8] },
+          ],
+        },
+      },
+    };
+  }
   return undefined;
 }
 
@@ -336,17 +368,19 @@ describe('HomeFeedPage', () => {
     useAuthStore.getState().clearSession();
   });
 
-  it('renders switcher, feed, and all three rail cards from the hook', async () => {
+  it('renders switcher, feed, the upcoming card and the leaderboard card from the hooks', async () => {
     render(<HomeFeedPage />, { wrapper });
     expect(screen.getByRole('group', { name: 'Sport filter' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
     // CLIENT-SESSION-42: no All pill, the page opens on the first held sport (football): its one match.
     expect(getMatchCtas()).toHaveLength(1);
-    expect(trendingCard().getByText('#fridayrun')).toBeInTheDocument();
-    expect(broadcastsCard().getByText('Riverside Ballers')).toBeInTheDocument();
+    // the sport's region board for my place, replacing Trending hashtags and Group broadcasts (CLIENT-SESSION-71)
+    expect(await railCard().findByText('Linh Tran')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Trending hashtags' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Group broadcasts' })).toBeNull();
   });
 
-  it('sport selection filters feed and matches together; trending/broadcasts unaffected', async () => {
+  it('sport selection filters feed and matches together; the leaderboard card follows the sport', async () => {
     const user = userEvent.setup();
     render(<HomeFeedPage />, { wrapper });
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
@@ -357,9 +391,8 @@ describe('HomeFeedPage', () => {
     expect(
       screen.getByRole('button', { name: /Sunday pickup run — View details/ }),
     ).toBeInTheDocument();
-    // Global cards unchanged (epic open question #1 resolution)
-    expect(trendingCard().getByText('#fridayrun')).toBeInTheDocument();
-    expect(broadcastsCard().getByText('Riverside Ballers')).toBeInTheDocument();
+    // the leaderboard card names the sport it shows (CLIENT-SESSION-71)
+    await waitFor(() => expect(screen.getByTestId('rail-subtitle')).toHaveTextContent(/^Basketball/));
 
     // CLIENT-SESSION-42: there is no All pill; the page opens on the first held sport (football) and Football brings it back.
     await user.click(screen.getByRole('button', { name: 'Football' }));
@@ -527,7 +560,7 @@ describe('HomeFeedPage', () => {
       const staticResponse = staticGetResponse(url);
       if (staticResponse) return staticResponse;
       if (url === '/posts/feed') {
-        return { data: { success: true, message: '', data: feedPage(feedPosts), timestamp: '' } };
+        return { data: { success: true, message: '', data: feedPage(taggedFeedPosts), timestamp: '' } };
       }
       if (url === '/posts/hashtag/fridayrun') {
         return {
@@ -545,7 +578,8 @@ describe('HomeFeedPage', () => {
     render(<HomeFeedPage />, { wrapper });
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
-    await user.click(trendingCard().getByRole('button', { name: /^#fridayrun/ }));
+    // the hashtag is the post's own tag now: the rail no longer lists trending ones
+    await user.click(screen.getByRole('button', { name: '#fridayrun' }));
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: '#fridayrun' })).toBeInTheDocument();
@@ -559,7 +593,7 @@ describe('HomeFeedPage', () => {
       const staticResponse = staticGetResponse(url);
       if (staticResponse) return staticResponse;
       if (url === '/posts/feed') {
-        return { data: { success: true, message: '', data: feedPage(feedPosts), timestamp: '' } };
+        return { data: { success: true, message: '', data: feedPage(taggedFeedPosts), timestamp: '' } };
       }
       if (url === '/posts/hashtag/fridayrun') {
         return {
@@ -587,7 +621,8 @@ describe('HomeFeedPage', () => {
     render(<HomeFeedPage />, { wrapper });
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
-    await user.click(trendingCard().getByRole('button', { name: /^#fridayrun/ }));
+    // the hashtag is the post's own tag now: the rail no longer lists trending ones
+    await user.click(screen.getByRole('button', { name: '#fridayrun' }));
     const hashtagDialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(hashtagDialog).getAllByRole('article')).toHaveLength(1));
 

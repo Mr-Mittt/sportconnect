@@ -460,6 +460,10 @@ describe('App routing', () => {
       if (url.endsWith('attribute-schema')) {
         return { data: { success: true, message: '', data: null, timestamp: '' } };
       }
+      // CLIENT-SESSION-71: the rail's leaderboard card reads the selected group's board; a board never built is an empty answer.
+      if (url.endsWith('/leaderboard')) {
+        return { data: { success: true, message: '', timestamp: '', data: { sportId: 5, scopeType: 'GROUP', scopeId: 1, kind: 'SINGLE', sort: [], total: 0, entries: [], me: null, nextCursor: null, rankedAt: null } } };
+      }
       if (url === '/groups/user/1') {
         return {
           data: {

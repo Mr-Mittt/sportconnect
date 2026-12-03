@@ -66,8 +66,8 @@ import { useLocaleStore } from './localeStore';
  *
  * CLIENT-I18N-4: `homeFeed` holds `HomeFeedPage`'s own (single) string. `sharedComponents` is
  * `sharedDialogs`'s sibling for non-dialog cross-page pieces under `shared/components/` — `Feed`,
- * `PostCard`, `CommentSection`, `CommentItem`, `CreatePostForm`, `GroupBroadcasts`,
- * `HashtagPostsModal`, `TrendingHashtags`, `SportSwitcher` — each also gets the same
+ * `PostCard`, `CommentSection`, `CommentItem`, `CreatePostForm`,
+ * `HashtagPostsModal`, `SportSwitcher` (`GroupBroadcasts` and `TrendingHashtags` were here until CLIENT-SESSION-71 removed them) — each also gets the same
  * `i18nOverridePrefix` + `useOverridableText` pattern CLIENT-I18N-3 established (generalized here
  * to take an explicit default namespace instead of hardcoding `sharedDialogs`). `relativeTime`
  * (used by several of the above, plus not-yet-translated `NotificationRow`) stays in `common`

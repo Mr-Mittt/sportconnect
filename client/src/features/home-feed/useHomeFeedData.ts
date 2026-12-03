@@ -7,18 +7,14 @@ import { usePersonalFeed } from '@/features/feed/hooks/usePersonalFeed';
 import { useUnlikePost } from '@/features/feed/hooks/useUnlikePost';
 import { useUserGroups } from '@/features/feed/hooks/useUserGroups';
 import type { GroupRef, Post } from '@/features/feed/types';
-import { useGroupBroadcasts } from '@/shared/hooks/useGroupBroadcasts';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
-import { useTrendingHashtags } from '@/shared/hooks/useTrendingHashtags';
 import { useUpcomingMatches } from '@/shared/hooks/useUpcomingMatches';
-import type { GroupBroadcast, SportProfile, TrendingHashtag, UpcomingMatch } from './types';
+import type { SportProfile, UpcomingMatch } from './types';
 
 export interface HomeFeedData {
   sportProfiles: SportProfile[];
   posts: Post[];
   upcomingMatches: UpcomingMatch[];
-  hashtags: TrendingHashtag[];
-  broadcasts: GroupBroadcast[];
   /** post.groupId -> { groupName, sportId }, for each GROUP_POST/
    * GROUP_BROADCAST's "username > groupname" author line — Home Feed blends
    * posts from every group the user is in, so the group needs disambiguating
@@ -50,11 +46,8 @@ export interface HomeFeedData {
  * FEED-8 adds per-section loading/error/retry: `isLoadMorePostsError` (from
  * `feedQuery.isFetchNextPageError` — a failed "load more" keeps the
  * already-loaded posts visible, distinct from the initial-load `isError`
- * above) plus `retryPosts`/`isHashtagsLoading`/`isHashtagsError`/
- * `retryHashtags`/`isBroadcastsLoading`/`isBroadcastsError`/
- * `retryBroadcasts` so `Feed`/`TrendingHashtags`/`GroupBroadcasts` can each
- * render their own loading skeleton or error+retry state independently —
- * one section failing doesn't block the others.
+ * above) plus `retryPosts`. (CLIENT-SESSION-71 removed the rail's Trending hashtags and Group broadcasts, and their per-section loading and error
+ * fields: the rail's leaderboard card reads its own data.)
  *
  * FEED-10 adds `isCreatePostError` — surfaces a failed `createPost` to
  * `CreatePostForm` (the composer already clears its content on submit, so
@@ -78,12 +71,6 @@ export function useHomeFeedData(): {
   fetchMorePosts: () => void;
   isLoadMorePostsError: boolean;
   retryPosts: () => void;
-  isHashtagsLoading: boolean;
-  isHashtagsError: boolean;
-  retryHashtags: () => void;
-  isBroadcastsLoading: boolean;
-  isBroadcastsError: boolean;
-  retryBroadcasts: () => void;
   isSportsReady: boolean;
 } {
   const isVisualEmpty =
@@ -93,8 +80,6 @@ export function useHomeFeedData(): {
   const feedQuery = usePersonalFeed();
   const sportProfilesQuery = useSportProfiles();
   const upcomingMatchesQuery = useUpcomingMatches();
-  const trendingHashtagsQuery = useTrendingHashtags();
-  const groupBroadcastsQuery = useGroupBroadcasts();
   const groupsQuery = useUserGroups(currentUserId);
   const likeMutation = useLikePost();
   const unlikeMutation = useUnlikePost();
@@ -163,8 +148,6 @@ export function useHomeFeedData(): {
       sportProfiles: sportProfilesQuery.data,
       posts,
       upcomingMatches: isVisualEmpty ? [] : upcomingMatchesQuery.data,
-      hashtags: trendingHashtagsQuery.data,
-      broadcasts: groupBroadcastsQuery.data,
       groupsById,
     }),
     [
@@ -172,8 +155,6 @@ export function useHomeFeedData(): {
       posts,
       isVisualEmpty,
       upcomingMatchesQuery.data,
-      trendingHashtagsQuery.data,
-      groupBroadcastsQuery.data,
       groupsById,
     ],
   );
@@ -195,12 +176,6 @@ export function useHomeFeedData(): {
     fetchMorePosts: () => feedQuery.fetchNextPage(),
     isLoadMorePostsError: feedQuery.isFetchNextPageError,
     retryPosts: () => feedQuery.refetch(),
-    isHashtagsLoading: trendingHashtagsQuery.isLoading,
-    isHashtagsError: trendingHashtagsQuery.isError,
-    retryHashtags: trendingHashtagsQuery.refetch,
-    isBroadcastsLoading: groupBroadcastsQuery.isLoading,
-    isBroadcastsError: groupBroadcastsQuery.isError,
-    retryBroadcasts: groupBroadcastsQuery.refetch,
     /** PROFILE-12: the caller's sports list is known (loaded, not failed) — gates the zero-sport
      * dependent controls (Join/Create match, the sport switcher's "+" pill). */
     isSportsReady: sportProfilesQuery.isReady,

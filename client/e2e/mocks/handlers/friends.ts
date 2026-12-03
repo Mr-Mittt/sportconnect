@@ -485,6 +485,15 @@ export const friendHandlers: HttpHandler[] = [
 ];
 
 /** Test-only reset — used by the mock server's `/__mock/sessions/:id/reset`. */
+/**
+ * CLIENT-SESSION-71: gives the test user a place (Vietnam, Hanoi: the region and country the leaderboard mocks serve boards for), since the default
+ * profile has none (CLIENT-REF-3's legacy-country edge case). The right rail's leaderboard card reads my place.
+ */
+export function seedMyPlaceState(sessionId: string): void {
+  const session = friendsSessions.get(sessionId);
+  session.myProfileState = { ...session.myProfileState, countryId: 1, regionId: 101, regionName: 'Hanoi' };
+}
+
 export function resetFriendHandlersState(sessionId: string): void {
   friendsSessions.reset(sessionId);
 }

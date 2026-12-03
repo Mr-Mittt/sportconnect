@@ -1,9 +1,7 @@
 import { IconClockHour4, IconInfoCircle } from '@tabler/icons-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocaleStore } from '@/app/localeStore';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
-import type { LeaderboardKind } from '@/shared/types/leaderboard';
 import {
   BoardError,
   BoardLoading,
@@ -12,6 +10,7 @@ import {
 import { BuildNowButton } from '@/features/leaderboard/components/BuildNowButton';
 import { KindPills } from '@/features/leaderboard/components/KindPills';
 import { LeaderboardBoard } from '@/features/leaderboard/components/LeaderboardBoard';
+import { useBoardKind } from '@/features/leaderboard/useBoardKind';
 import { useLeaderboard } from '@/features/leaderboard/useLeaderboard';
 import { isFrozenSeason } from '../seasonRules';
 import type { Season } from '../types';
@@ -36,11 +35,16 @@ const NOTE =
 export function SeasonLeaderboard({ groupId, season, canBuild }: SeasonLeaderboardProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
-  const [kind, setKind] = useState<LeaderboardKind>('SINGLE');
+  // CLIENT-SESSION-71: the pill opens on the sport's own choice (`record.leaderboard`, fallback Single); the board waits for the schema
+  const { kind, setKind, isReady } = useBoardKind(season.sportId);
   const notStarted = season.status === 'SCHEDULED';
   const frozen = isFrozenSeason(season);
   const finalised = season.status === 'FINALISED';
-  const board = useLeaderboard({ type: 'season', groupId, seasonId: season.id }, kind, !notStarted);
+  const board = useLeaderboard(
+    { type: 'season', groupId, seasonId: season.id },
+    kind,
+    !notStarted && isReady,
+  );
   const rankedAt = board.board?.rankedAt ?? null;
   const sinceStart = finalised && season.inheritRanks;
 
@@ -54,7 +58,7 @@ export function SeasonLeaderboard({ groupId, season, canBuild }: SeasonLeaderboa
   }
 
   let body;
-  if (board.isLoading) body = <BoardLoading />;
+  if (board.isLoading || !isReady) body = <BoardLoading />;
   else if (board.isError || board.board === undefined)
     body = <BoardError error={board.error} onRetry={() => void board.refetch()} />;
   else if (rankedAt === null)

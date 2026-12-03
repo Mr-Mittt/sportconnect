@@ -56,25 +56,10 @@
     "error": "Không thể đăng bài. Vui lòng thử lại.",
     "mentionLabel": "Người có thể gắn thẻ"
   },
-  "groupBroadcasts": {
-    "ariaLabel": "Thông báo từ nhóm",
-    "heading": "Thông báo từ nhóm",
-    "loadError": "Không thể tải thông báo từ nhóm.",
-    "retry": "Thử lại",
-    "empty": "Không có thông báo nào từ các nhóm của bạn."
-  },
   "hashtagPostsModal": {
     "fallbackTitle": "Hashtag",
     "emptyMessage": "Không tìm thấy bài viết nào cho {{tag}}.",
     "emptyMessageFallbackTag": "hashtag này"
-  },
-  "trendingHashtags": {
-    "ariaLabel": "Hashtag thịnh hành",
-    "heading": "Thịnh hành",
-    "loadError": "Không thể tải hashtag thịnh hành.",
-    "retry": "Thử lại",
-    "empty": "Hiện chưa có gì thịnh hành.",
-    "postCount": "{{count}} bài viết"
   },
   "sportSwitcher": {
     "groupAriaLabel": "Bộ lọc môn thể thao",

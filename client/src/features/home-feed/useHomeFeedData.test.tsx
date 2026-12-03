@@ -246,8 +246,6 @@ describe('useHomeFeedData', () => {
     expect(result.current.data.sportProfiles.length).toBeGreaterThan(0);
     expect(result.current.data.posts).toHaveLength(1);
     expect(result.current.data.upcomingMatches.length).toBeGreaterThan(0);
-    expect(result.current.data.hashtags.length).toBeGreaterThan(0);
-    expect(result.current.data.broadcasts.length).toBeGreaterThan(0);
   });
 
   it('toggleLike calls the like mutation when the post is not yet liked', async () => {
@@ -331,55 +329,6 @@ describe('useHomeFeedData', () => {
     await waitFor(() => expect(result.current.hasMorePosts).toBe(true));
     expect(result.current.isFetchingMorePosts).toBe(false);
     expect(typeof result.current.fetchMorePosts).toBe('function');
-  });
-
-  it('isHashtagsError is true when the trending endpoint fails, and retryHashtags refetches it', async () => {
-    let trendingCallCount = 0;
-    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
-      if (url === '/posts/feed') return apiResponse(page([post({ id: 1 })]));
-      if (url === '/sports/profiles') return apiResponse(sportProfiles);
-      if (url === '/hashtags/trending') {
-        trendingCallCount += 1;
-        if (trendingCallCount === 1) throw new Error('simulated trending failure');
-        return apiResponse(trendingHashtagsPage);
-      }
-      if (url === '/posts/broadcast') return apiResponse(broadcastsPage);
-      if (url === '/groups/user/user-1') return apiResponse(userGroupsPage);
-      if (url === '/sessions/upcoming') return apiResponse(mySessionsPage);
-      throw new Error(`unexpected GET ${url}`);
-    });
-
-    const { result } = renderHook(() => useHomeFeedData(), { wrapper });
-    await waitFor(() => expect(result.current.isHashtagsError).toBe(true));
-    expect(result.current.data.hashtags).toHaveLength(0);
-
-    await act(() => result.current.retryHashtags());
-    await waitFor(() => expect(result.current.isHashtagsError).toBe(false));
-    expect(result.current.data.hashtags.length).toBeGreaterThan(0);
-  });
-
-  it('isBroadcastsError is true when either underlying broadcasts query fails, and retryBroadcasts refetches both', async () => {
-    let broadcastCallCount = 0;
-    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
-      if (url === '/posts/feed') return apiResponse(page([post({ id: 1 })]));
-      if (url === '/sports/profiles') return apiResponse(sportProfiles);
-      if (url === '/hashtags/trending') return apiResponse(trendingHashtagsPage);
-      if (url === '/posts/broadcast') {
-        broadcastCallCount += 1;
-        if (broadcastCallCount === 1) throw new Error('simulated broadcasts failure');
-        return apiResponse(broadcastsPage);
-      }
-      if (url === '/groups/user/user-1') return apiResponse(userGroupsPage);
-      if (url === '/sessions/upcoming') return apiResponse(mySessionsPage);
-      throw new Error(`unexpected GET ${url}`);
-    });
-
-    const { result } = renderHook(() => useHomeFeedData(), { wrapper });
-    await waitFor(() => expect(result.current.isBroadcastsError).toBe(true));
-
-    await act(() => result.current.retryBroadcasts());
-    await waitFor(() => expect(result.current.isBroadcastsError).toBe(false));
-    expect(result.current.data.broadcasts.length).toBeGreaterThan(0);
   });
 
   it('isLoadMorePostsError is true when fetchMorePosts fails, leaving already-loaded posts intact', async () => {

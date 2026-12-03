@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
 import { useAuthStore } from '@/app/authStore';
-import { board } from '../leaderboardTestData';
+import { board, PAIRS_SCHEMA } from '../leaderboardTestData';
 import { WiderBoardsModal } from './WiderBoardsModal';
 
 const ok = (data: unknown) => ({ data: { success: true, message: '', timestamp: '', data } });
@@ -12,9 +12,11 @@ const ok = (data: unknown) => ({ data: { success: true, message: '', timestamp: 
 function route(
   profile: { countryId: number | null; regionId: number | null },
   boards: Record<string, unknown> = {},
+  schema: unknown = null,
 ) {
   return vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
     if (url === '/users/me') return ok({ id: 'me', ...profile });
+    if (url === '/sports/1/result-schema') return ok(schema);
     if (url === '/reference/countries')
       return ok([{ id: 1, iso2: 'VN', iso3: 'VNM', name: 'Vietnam', defaultLanguageCode: 'vi' }]);
     if (url === '/reference/countries/1/regions')
@@ -138,5 +140,16 @@ describe('WiderBoardsModal', () => {
       </QueryClientProvider>,
     );
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('CLIENT-SESSION-71: a sport whose schema says PARTNER opens on Pairs', async () => {
+    const get = route({ countryId: 1, regionId: 101 }, {}, PAIRS_SCHEMA);
+    renderModal();
+    expect(await screen.findByTestId('leaderboard-board')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pairs' })).toHaveAttribute('aria-pressed', 'true');
+    expect(get).toHaveBeenCalledWith(
+      '/leaderboards/regions/101',
+      expect.objectContaining({ params: expect.objectContaining({ kind: 'PARTNER' }) }),
+    );
   });
 });
