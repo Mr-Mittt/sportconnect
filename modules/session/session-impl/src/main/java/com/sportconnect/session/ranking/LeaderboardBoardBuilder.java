@@ -6,6 +6,7 @@ import com.sportconnect.session.season.GroupSeason;
 import com.sportconnect.session.season.GroupSeasonRepository;
 import com.sportconnect.session.stats.GroupMemberStats;
 import com.sportconnect.session.stats.GroupMemberStatsRepository;
+import com.sportconnect.session.stats.MemberStatsView;
 import com.sportconnect.session.stats.GroupStatsDoc;
 import com.sportconnect.session.stats.LeaderboardEntry;
 import com.sportconnect.session.stats.LeaderboardEntryRepository;
@@ -274,17 +275,17 @@ public class LeaderboardBoardBuilder {
     private BoardSet fromGroup(BoardPlan plan) {
         StatBoardRun run = plan.run();
         BoardSet set = plan.emptySet();
-        List<GroupMemberStats> rows = groupStats.findByGroupIdAndSportId(run.getScopeId(), run.getSportId());
+        List<MemberStatsView> rows = groupStats.findViewsByGroupIdAndSportId(run.getScopeId(), run.getSportId());
         if (rows.isEmpty()) {
             return set;
         }
         Map<UUID, Integer> numbers = memberNumbers.getMemberNumbers(run.getScopeId(),
-                rows.stream().map(GroupMemberStats::getUserId).collect(Collectors.toList()));
+                rows.stream().map(MemberStatsView::userId).collect(Collectors.toList()));
         SubjectNames names = SubjectNames.memberNumbers(numbers);
         java.util.Set<String> held = plan.schema().collected().stream().map(com.sportconnect.session.stats.StatsCatalog.Stat::key)
                 .collect(Collectors.toSet());
-        for (GroupMemberStats row : rows) {
-            set.apply(names, row.getUserId(), PlayerEntries.ofGroup(GroupStatsDoc.read(row), held));
+        for (MemberStatsView row : rows) {
+            set.apply(names, row.userId(), PlayerEntries.ofGroup(GroupStatsDoc.readCounters(row), held));
         }
         return set;
     }
@@ -293,17 +294,17 @@ public class LeaderboardBoardBuilder {
     private BoardSet fromSeason(BoardPlan plan) {
         BoardSet set = plan.emptySet();
         GroupSeason season = plan.season();
-        List<SeasonMemberStats> rows = season == null ? List.of() : seasonStats.findBySeasonId(season.getId());
+        List<MemberStatsView> rows = season == null ? List.of() : seasonStats.findViewsBySeasonId(season.getId());
         if (rows.isEmpty()) {
             return set;
         }
         Map<UUID, Integer> numbers = memberNumbers.getMemberNumbers(season.getGroupId(),
-                rows.stream().map(SeasonMemberStats::getUserId).collect(Collectors.toList()));
+                rows.stream().map(MemberStatsView::userId).collect(Collectors.toList()));
         SubjectNames names = SubjectNames.memberNumbers(numbers);
         java.util.Set<String> held = plan.schema().collected().stream().map(com.sportconnect.session.stats.StatsCatalog.Stat::key)
                 .collect(Collectors.toSet());
-        for (SeasonMemberStats row : rows) {
-            set.apply(names, row.getUserId(), PlayerEntries.ofGroup(GroupStatsDoc.read(row), held));
+        for (MemberStatsView row : rows) {
+            set.apply(names, row.userId(), PlayerEntries.ofGroup(GroupStatsDoc.readCounters(row), held));
         }
         return set;
     }

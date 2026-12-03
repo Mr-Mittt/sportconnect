@@ -56,6 +56,10 @@ public class GroupMemberStats implements MemberStatsRow {
     @Column(name = "history", columnDefinition = "jsonb", nullable = false)
     private List<Object> history = new ArrayList<>();
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "h2h", columnDefinition = "jsonb", nullable = false)
+    private Map<String, Object> h2h = new LinkedHashMap<>();
+
     @Version
     @Column(name = "version")
     private Integer version;

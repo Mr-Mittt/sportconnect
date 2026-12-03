@@ -67,7 +67,7 @@ import java.util.stream.Collectors;
  * player lives (owner, 2026-11-23). A venue with no country or no region gets no counter for the missing place, and the
  * job's {@code notes} say so. Only the stats the sport's {@code record.scoreboard.columns} need are counted. <b>The {@code sessions} stat (SESSION-82)</b> is counted once per player after the games, for the players the sport's {@link StatisticsSchema.SessionsRule} selects (joined by default): in the player's totals and the group member row, and in the ranked, region and country counters only for a player with a ranking game; a session with no games is still counted when the rule counts joined players, and a job row that already counted sessions never counts them again. In a group
  * session, a game of one or two players a side (any sport, SESSION-87) also counts in the group's head-to-head
- * ({@link GroupH2hDoc}).
+ * (the member's own {@link MemberH2hDoc}, in the row the member's counters are in).
  *
  * <p><b>Two refusals before anything is counted.</b> A sport whose statistics were switched off after the session was picked
  * (the runner only picks enabled sports) gives its job row back: the row is deleted, so switching the sport on later counts
@@ -105,7 +105,6 @@ public class SessionStatsProcessor {
     private final LocationService locationService;
     private final UserSportStatsRepository userStatsRepository;
     private final GroupMemberStatsRepository groupMemberStatsRepository;
-    private final GroupStatsRepository groupStatsRepository;
     private final GroupSessionSettingsRepository groupSettingsRepository;
     // SESSION-81: the group's own member numbers, the keys of a group's partner counters and of its head-to-head.
     private final GroupMemberNumberService memberNumbers;
@@ -290,8 +289,6 @@ public class SessionStatsProcessor {
         Map<UUID, GroupMemberStats> groupRows = groupId == null ? Map.of() : lockGroupRows(groupId, sportId, groupUsers);
         Map<UUID, GroupStatsDoc> members = new LinkedHashMap<>();
         groupRows.forEach((id, row) -> members.put(id, GroupStatsDoc.read(row)));
-        GroupStats h2hRow = headToHead ? lockGroupStatsRow(groupId, sportId) : null;
-        GroupH2hDoc h2h = h2hRow == null ? null : GroupH2hDoc.read(h2hRow);
 
         Set<Board> boards = new TreeSet<>(Comparator.comparing((Board b) -> b.scopeType())
                 .thenComparing(b -> String.format("%020d", b.scopeId())));
@@ -320,6 +317,12 @@ public class SessionStatsProcessor {
                     member.counters().add(participant.outcome(), participant.metrics(), groupView.collected());
                     GameCounting.addToGroups(GameCounting.memberKeys(groups, numbers), member::group, participant, groupView);
                     member.addPointer(recordId, game.ranking());
+                    if (headToHead && GameCounting.isHeadToHeadGame(game.facts())) {
+                        // SESSION-87: the member's own view of the game, against each opponent (and, in doubles, with their partner against the pair)
+                        List<UUID> opposing = game.facts().teams().get(1 - participant.team());
+                        member.h2h().addGame(numbers.get(participant.userId()), GameCounting.numbersOf(team, numbers),
+                                GameCounting.numbersOf(opposing, numbers), participant.outcome(), stats.allowDraws());
+                    }
                     touch(boards, changed, new Board("GROUP", groupId, sportId, null), participant.userId());
                 }
                 if (game.ranking()) {
@@ -330,10 +333,6 @@ public class SessionStatsProcessor {
                         touch(boards, changed, new Board("COUNTRY", venue.countryId(), sportId, venue.countryId()), participant.userId());
                     }
                 }
-            }
-            if (h2h != null && GameCounting.isHeadToHeadGame(game.facts())) {
-                h2h.addGame(GameCounting.numbersOf(game.facts().teams().get(0), numbers), GameCounting.numbersOf(game.facts().teams().get(1), numbers),
-                        GameCounting.outcomeOfFirstTeam(game.facts()), stats.allowDraws());
             }
         }
 
@@ -378,10 +377,6 @@ public class SessionStatsProcessor {
             members.get(id).writeTo(row);
             groupMemberStatsRepository.save(row);
         });
-        if (h2hRow != null) {
-            h2h.writeTo(h2hRow);
-            groupStatsRepository.save(h2hRow);
-        }
         markBoardsDirty(boards, now);
         recordChanges(changed);
         return new Applied(counted, sessionsCounted);
@@ -461,16 +456,6 @@ public class SessionStatsProcessor {
         }
         return groupMemberStatsRepository.lockAll(groupId, sportId, users).stream()
                 .collect(Collectors.toMap(GroupMemberStats::getUserId, Function.identity(), (a, b) -> a, LinkedHashMap::new));
-    }
-
-    /** The group's head-to-head row, created if missing (its own small transaction) and then locked: the last lock taken. */
-    private GroupStats lockGroupStatsRow(Long groupId, Long sportId) {
-        try {
-            writer.ensureGroupStatsRow(groupId, sportId);
-        } catch (DataIntegrityViolationException e) {
-            log.info("Group head-to-head row race absorbed: group {} sport {}", groupId, sportId);
-        }
-        return groupStatsRepository.lockOne(groupId, sportId).orElseThrow();
     }
 
     /** Marks each touched board dirty, boards in one sorted order so two sessions touching the same boards cannot deadlock. */

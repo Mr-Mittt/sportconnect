@@ -139,28 +139,26 @@ The same shape as in section 3, with **no `all` / `ranked` split** (owner, 2026-
 
 Same pointers as section 3.4, capped at 500, for the group's games only.
 
-## 5. `group_stats` (one row per group and sport): the head-to-head
+## 5. `h2h`: a member's own head-to-head (a column of `group_member_stats` and `season_member_stats`)
 
-Primary key `(group_id, sport_id)`; `version` and `updated_at` plain columns; one jsonb column, `h2h`. Written by the counting transaction for a **group session** (any sport, whatever its grouping: SESSION-87, owner 2026-12-03), for each counted game of **two teams of one or two players** (a single, one against two, doubles); a game with a team of three or more adds nothing (it still counts everywhere else), and a game outside a group has no head-to-head.
+SESSION-87 (owner, 2026-12-03). The head-to-head lives **in each member's own row**, in the jsonb column `h2h` (`NOT NULL DEFAULT '{}'`, V116) beside `stats` and `history`: every question about it is about one player or one pair, so each member's row holds their own view, and the statistics job writes it on the row it already locks for the member's counters. (V105 had made one group-wide document `group_stats`, and V112 `season_stats` for a season; both are dropped by V116, nothing was converted.) Written by the counting transaction for a **group session** (any sport, whatever its grouping), for each counted game of **two teams of one or two players** (a single, one against two, doubles); a game with a team of three or more adds nothing (it still counts everywhere else), and a game outside a group has no head-to-head. A season keeps the same column in its own member rows, counted through the same code.
 
 ```json
 {
-  "seq":        4711,
-  "h2h": {
-    "1.2-3.4": [2, 1, 4711],
-    "1-2": [1, 0, 4700],
-    "1-2.3": [0, 1, 4690],
-    "1.5-3.4": [1, 0, 1, 4650]
-  }
+  "seq": 41,
+  "opp":   { "7": [5, 2, 41], "9": [1, 1, 3, 30] },
+  "pairs": { "14": { "7.9": [2, 1, 38] } }
 }
 ```
 
-- **The numbers are the group's permanent member numbers** (section 4.1), owned by the group module: the document keeps **no member dictionary of its own** (an older document's `members` and `lastMember` are ignored). It needs no pair table.
-- **A team** is its one or two member numbers, the smaller first (`"1"`, `"1.2"`). **A matchup key is the smaller team first**: teams are compared number by number, and a team that is the start of the other comes first, so the key is `"1-2"` (a single), `"1-2.3"` or `"1.2-3"` (one against two) or `"1.2-3.4"` (doubles). One helper (`GroupH2hDoc.matchupKey`) is the only rule, so a lookup never tries both orders. A document written before SESSION-87 has only the pair keys, which are unchanged; the other kinds appear for games counted after it (and for a rebuild, SESSION-77).
-- **The value** is `[wins of the first pair of the key, wins of the second, seq]`, or `[wins1, wins2, draws, seq]` for a sport whose `record.data.allowDraws` is true (the length says which; an entry gains the draws number when the sport starts allowing draws). The wins follow the **key order**, not the order of the game's teams.
-- **`seq`**: the group's running game number (`seq` at the top is the last one given); each entry's last number is the game number of the last game of that matchup.
-- **Cap**: the latest **20,000** matchups are kept (SESSION-87: it was 5,000; a group of 200 members has about 19,900 pairs of singles alone); when a new matchup would pass the cap the one with the smallest last `seq` (the least recently played) is dropped, and playing a matchup again refreshes it. Measured before SESSION-87: about 11 to 14 bytes a matchup stored (about 55 KB at 5,000, so about 220 KB at 20,000), a game rewriting the whole value (4 ms and about 45 KB of log at 3,750 entries).
+- **The numbers are the group's permanent member numbers** (section 4.1), owned by the group module; the column holds no member dictionary and no user id.
+- **`opp`**: the member against one opposing player, from **every** game of one or two a side (a doubles game adds one entry for each of the two opponents): `[wins, losses, seq]`, or `[wins, losses, draws, seq]` for a sport whose `record.data.allowDraws` is true (the length says which; an entry gains the draws number when the sport starts allowing draws). The numbers are **the member's own**: the first is their wins.
+- **`pairs`** (doubles only): the member's **partner**, then the **opposing pair** as `"a.b"` (the smaller number first), then the same value as `opp`. A game of two against two adds one entry, to each of the four members' rows.
+- **`seq`**: the member's running game number in this column; each entry's last number is the game number of the last game of that entry. It orders the entries when `pairs` passes its cap.
+- **Cap**: at most **1,000** (partner, opposing pair) entries per member (an app limit the owner asked to have inventoried: C15); past it the entry with the smallest last `seq` (the least recently played) is dropped, and playing a pair again refreshes it. `opp` has one entry per opponent faced, so a member's row is bounded by the group's size. A member who faced 1,000 pairs and 20,000 players is under 1 MB of JSON (pinned by `MemberH2hDocSpec`).
 - Only a game with a result is recorded (a `NONE` outcome adds nothing, a draw only when the sport allows draws).
+- **Readers** (SESSION-76, four questions): pair against pair is `pairs[partner][pair]` of one member; a player against a player is `opp[number]` of one member; a pair against every opposing pair is `pairs[partner]`; a player against every opponent is `opp`. Each is one row lookup by primary key. **A reader of the statistics never loads this column** (nor `history`): the list, the member detail and the leaderboard build select `MemberStatsView` (user id, `stats`, change time) only, see section 10.
+- **Rebuild**: a session counted before V116 has no entry here; the SESSION-77 rebuild fills the column for past games, nothing else does.
 
 ## 6. `session_stats_jobs.result` (one row per counted session)
 
@@ -217,7 +215,7 @@ scopes: [
 history: [ "1-9031", "1-9027", ... 17 entries, newest first ]
 ```
 
-If some of the 17 had been normal games, they would be in `personal.all` and `groupings.*.all` but not in `ranked` and not in `scopes`. In the group's `group_stats`, A and B (numbers 1 and 2) against X and Y (3 and 4), after three games of which A and B won two, is `"h2h": { "1.2-3.4": [2, 1, 3] }`.
+If some of the 17 had been normal games, they would be in `personal.all` and `groupings.*.all` but not in `ranked` and not in `scopes`. In A's `group_member_stats.h2h`, with B (numbers 1 and 2) against X and Y (3 and 4), after three games of which A and B won two, is `"pairs": { "2": { "3.4": [2, 1, 3] } }` and `"opp": { "3": [2, 1, 3], "4": [2, 1, 3] }`.
 
 ## 9. What the read API returns (SESSION-73)
 
@@ -342,10 +340,11 @@ The client never reads the tables above. It reads four endpoints, which show the
 
 ## 10. Changing a shape
 
-1. Change `PlayerStatsDoc` / `GroupStatsDoc` / `GroupH2hDoc` / `StatsGroupings` / `BoardTree` / `SortList` (the only code that touches these maps and trees) and `StatsDocsSpec` / `GroupH2hDocSpec` (which pin the keys).
+1. Change `PlayerStatsDoc` / `GroupStatsDoc` / `MemberH2hDoc` / `StatsGroupings` / `BoardTree` / `SortList` (the only code that touches these maps and trees) and `StatsDocsSpec` / `MemberH2hDocSpec` / `ViewQueriesSpec` (which pin the keys and the columns a reader selects).
 2. Change this file in the same change.
 3. A change to an existing key is a data migration of every row: say so in the ticket. A new optional key or a new dimension needs none (readers treat a missing key as empty, section 0). A stat added to the catalog and to a sport's columns has no history until the rebuild (SESSION-77).
 4. Anything the client reads from these shapes goes through the SESSION-73 read API; the client never reads the tables.
+5. **A reader selects only the columns it uses (SESSION-87).** The reads of a member row (the statistics list, the member detail, the leaderboard build) use `MemberStatsView` (`user_id`, `stats`, `updated_at`; a record selected by a constructor expression in the repository's JPQL, so an entity that implements it cannot defeat the projection) and never load `history` or `h2h`; only the counting job reads and writes the whole row as the entity. `ViewQueriesSpec` pins the query text. A new wide column added to these tables needs no change to the readers.
 
 ## 11. The `sessions` stat (SESSION-82)
 
@@ -379,8 +378,8 @@ A season is a group's period of at most 31 days with its own statistics and its 
 
 - **`group_seasons`** (one row per season): `start_at`, `end_at` (UTC instants, the half-open range `[start_at, end_at)`: the start of the first day to the start of the day after the last, in the group's timezone when the season was saved; **no timezone is stored**), `status` (`SCHEDULED`, `ONGOING`, `COMPLETED`, `FINALISED`, `CANCELLED`), `collection_mode` (`AUTO`, `MANUAL`), `inherit_ranks`, `stats_config` (`{columns, config}`, the season's own stat list: the group view of section 11.1, copied at creation) and `ranking_rule` (`{SINGLE|PARTNER: {sort, require}}`, copied at creation), both editable only while the season is `SCHEDULED` and has not started.
 - **`group_season_sessions`**: the sessions linked to a `MANUAL` season, `(season_id, session_id)`.
-- **`season_member_stats`** (one row per season and user): `stats` and `history` exactly as section 4 (counters, groupings by member number, pointers), counted through the season's own stat list. **`season_stats`** (one row per season): `h2h` exactly as section 5. A season has no ranked split.
-- **`group_seasons.counted_sessions`, the counting ledger**: `{"<sessionId>": {"g": [<recordId>, ...], "p": ["<userId>", ...]}}`: for each session the season counted, `g` the records counted (the games) and `p` the players given a `sessions` count. A session in it is never added again; unlinking a session subtracts exactly its entry (the games counted into blank rows and taken off the real ones; an entry the subtraction empties is deleted; the history loses the pointers; the head-to-head loses the wins, its `seq` is not rolled back).
+- **`season_member_stats`** (one row per season and user): `stats` and `history` exactly as section 4 (counters, groupings by member number, pointers), counted through the season's own stat list. Each also has the `h2h` column of section 5 (the season's own head-to-head; the table `season_stats` was dropped by V116). A season has no ranked split.
+- **`group_seasons.counted_sessions`, the counting ledger**: `{"<sessionId>": {"g": [<recordId>, ...], "p": ["<userId>", ...]}}`: for each session the season counted, `g` the records counted (the games) and `p` the players given a `sessions` count. A session in it is never added again; unlinking a session subtracts exactly its entry (the games counted into blank rows and taken off the real ones; an entry the subtraction empties is deleted; the history loses the pointers; the head-to-head column loses the wins and losses, its `seq` is not rolled back).
 - **`group_seasons.init_ranks`** (V113): `{"SINGLE": {"<member number>": rank}, "PARTNER": {"<number>,<number>": rank}}`, the rank of every player and pair on the group's stored board when an inheriting season turned `ONGOING`; `null` when the season does not inherit or has not started. Written once.
 - **The season board** is a `leaderboard_entry` row with `scope_type = 'SEASON'` and the season id as `scope_id`, one per kind, built whole from `season_member_stats` with the season's own `ranking_rule`. **Its leaf has a third part: `subject~prevRank~initRank`** (`subject~~initRank` when the subject was not on the board in the build before, no third part when the season has no initial rank for it); `initRank` is read from `init_ranks`. A board that is not a season's is written as in section 7.
 - **The reads** answer the group's shapes: `GET /api/sessions/group/{groupId}/seasons/{id}/stats` and `.../stats/members/{userId}` as 9.4 and 9.5 (through the season's own stat list), `GET .../seasons/{id}/leaderboard?kind=&cursor=&size=` as 9.6 with `initRank` on every entry (`null` on a board that is not a season's), `POST .../seasons/{id}/leaderboard/refresh` (owner or admin, the group board's cooldown).

@@ -28,6 +28,7 @@ import com.sportconnect.session.repository.GroupSessionSettingsRepository;
 import com.sportconnect.session.repository.SessionRepository;
 import com.sportconnect.session.ranking.LeaderboardServiceImpl;
 import com.sportconnect.session.stats.SeasonMemberStats;
+import com.sportconnect.session.stats.MemberStatsView;
 import com.sportconnect.session.stats.SeasonMemberStatsRepository;
 import com.sportconnect.session.stats.SeasonStatsCounter;
 import com.sportconnect.session.stats.SessionStatisticsServiceImpl;
@@ -559,16 +560,16 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
     public GroupStatisticsResponse getStatistics(Long groupId, Long seasonId, UUID callerId, Pageable pageable) {
         GroupSeason season = visibleSeason(groupId, seasonId, callerId);
         return statisticsService.listMembers(groupId, season.getSportId(), seasonView(season),
-                memberStatsRepository.findBySeasonId(seasonId), pageable);
+                memberStatsRepository.findViewsBySeasonId(seasonId), pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public GroupMemberStatisticsResponse getMemberStatistics(Long groupId, Long seasonId, UUID callerId, UUID memberId, int page, int size) {
         GroupSeason season = visibleSeason(groupId, seasonId, callerId);
-        Optional<SeasonMemberStats> row = memberStatsRepository.findById(new SeasonMemberStats.Key(seasonId, memberId));
+        Optional<MemberStatsView> row = memberStatsRepository.findViewByKey(seasonId, memberId);
         return statisticsService.memberDetail(groupId, season.getSportId(), seasonView(season), memberId, page, size,
-                row.orElseGet(() -> new SeasonMemberStats(seasonId, memberId)), row.map(SeasonMemberStats::getUpdatedAt).orElse(null));
+                row.orElseGet(() -> MemberStatsView.blank(memberId)), row.map(MemberStatsView::updatedAt).orElse(null));
     }
 
     /** The season's own stat list over the sport's current schema (an empty one, so nothing is shown, while the sport's statistics switch is off). */

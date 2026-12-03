@@ -606,7 +606,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema()
-        1 * groupStatsRepository.findByGroupIdAndSportId(GROUP, SPORT) >> rows
+        1 * groupStatsRepository.findViewsByGroupIdAndSportId(GROUP, SPORT) >> rows.collect { MemberStatsView.of(it) }
         1 * groupService.getMemberUserIds(GROUP) >> [alice, bob, carol]
         1 * userService.getActiveUserIds({ it as Set == [alice, bob, carol] as Set }) >> ([alice, bob] as Set)
         1 * userService.getUserSummariesByIds({ it as Set == [alice, bob] as Set }) >> known()
@@ -633,7 +633,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema()
-        1 * groupStatsRepository.findByGroupIdAndSportId(GROUP, SPORT) >> rows
+        1 * groupStatsRepository.findViewsByGroupIdAndSportId(GROUP, SPORT) >> rows.collect { MemberStatsView.of(it) }
         1 * groupService.getMemberUserIds(GROUP) >> ids
         1 * userService.getActiveUserIds(_) >> (ids as Set)
         1 * userService.getUserSummariesByIds({ it as Set == ids[3..5] as Set }) >> [:]
@@ -650,7 +650,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema()
-        1 * groupStatsRepository.findByGroupIdAndSportId(GROUP, SPORT) >> rows
+        1 * groupStatsRepository.findViewsByGroupIdAndSportId(GROUP, SPORT) >> rows.collect { MemberStatsView.of(it) }
         1 * groupService.getMemberUserIds(GROUP) >> ids
         1 * userService.getActiveUserIds(_) >> (ids as Set)
         1 * userService.getUserSummariesByIds(_) >> [:]
@@ -665,7 +665,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema()
-        1 * groupStatsRepository.findByGroupIdAndSportId(GROUP, SPORT) >> []
+        1 * groupStatsRepository.findViewsByGroupIdAndSportId(GROUP, SPORT) >> []
         1 * groupService.getMemberUserIds(GROUP) >> [alice, bob]
         0 * userService._
         r.members().content == []
@@ -701,7 +701,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema(groupBy: [[by: 'TEAM', size: 2]])
-        1 * groupStatsRepository.findById(new GroupMemberStats.Key(GROUP, bob, SPORT)) >> Optional.of(row)
+        1 * groupStatsRepository.findViewByKey(GROUP, bob, SPORT) >> Optional.of(MemberStatsView.of(row))
         1 * memberNumbers.getUserIdsByMemberNumbers(GROUP, { it as Set == [1, 2, 3] as Set }) >> userOfNumber()
         1 * userService.getUserSummariesByIds({ it as Set == [alice, bob, carol] as Set }) >> known()
         0 * userService.getUserSummariesByIds(_)
@@ -734,7 +734,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema(groupBy: [[by: 'PARTNER']])
-        1 * groupStatsRepository.findById(_) >> Optional.of(row)
+        1 * groupStatsRepository.findViewByKey(*_) >> Optional.of(MemberStatsView.of(row))
         1 * memberNumbers.getUserIdsByMemberNumbers(GROUP, { it as Set == [1, 3] as Set }) >> userOfNumber()
         1 * userService.getUserSummariesByIds({ it as Set == [alice, bob, carol] as Set }) >> known()
         r.partners().collect { it.players()*.id() } == [[carol], [alice]]
@@ -759,7 +759,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema(groupBy: [])
-        1 * groupStatsRepository.findById(_) >> Optional.of(row)
+        1 * groupStatsRepository.findViewByKey(*_) >> Optional.of(MemberStatsView.of(row))
         1 * userService.getUserSummariesByIds([bob]) >> known()
         r.totals().games == 6d
         r.pairs() == []
@@ -781,7 +781,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema(groupBy: [[by: 'PARTNER']])
-        1 * groupStatsRepository.findById(_) >> Optional.of(row)
+        1 * groupStatsRepository.findViewByKey(*_) >> Optional.of(MemberStatsView.of(row))
         1 * memberNumbers.getUserIdsByMemberNumbers(GROUP, { nums -> nums.size() == 30 }) >> { gid, nums -> nums.collectEntries { n -> [(n): others[n - 11]] } }
         1 * userService.getUserSummariesByIds({ ids -> ids.containsAll(others[0..29]) && ids.size() == 30 + 1 }) >> [:]   // the 101st to the 130th, and bob
         r.partners().size() == 30
@@ -822,7 +822,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema(groupBy: [[by: 'TEAM', size: 2]])
-        1 * groupStatsRepository.findById(_) >> Optional.of(row)
+        1 * groupStatsRepository.findViewByKey(*_) >> Optional.of(MemberStatsView.of(row))
         1 * memberNumbers.getUserIdsByMemberNumbers(GROUP, { nums -> nums.size() == 26 }) >> { gid, nums -> nums.collectEntries { n -> [(n): n == 2 ? bob : others[n - 11]] } }
         1 * userService.getUserSummariesByIds({ ids -> ids.containsAll(others[105..129]) && ids.size() == 25 + 1 }) >> [:]
         r.pairs().size() == 25
@@ -863,7 +863,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema()
-        1 * groupStatsRepository.findById(new GroupMemberStats.Key(GROUP, dan, SPORT)) >> Optional.of(row)
+        1 * groupStatsRepository.findViewByKey(GROUP, dan, SPORT) >> Optional.of(MemberStatsView.of(row))
         1 * userService.getUserSummariesByIds([dan]) >> [(dan): user(dan, 'Dan (deactivated)')]
         0 * groupService.getMemberUserIds(_)
         0 * userService.getActiveUserIds(_)
@@ -879,7 +879,7 @@ class SessionStatisticsServiceSpec extends Specification {
         then:
         1 * groupService.isGroupMember(GROUP, alice) >> true
         1 * sportService.getResultSchema(SPORT) >> schema()
-        1 * groupStatsRepository.findById(_) >> Optional.empty()
+        1 * groupStatsRepository.findViewByKey(*_) >> Optional.empty()
         1 * userService.getUserSummariesByIds([dan]) >> [:]
         r.member().id() == dan
         r.member().fullName() == null

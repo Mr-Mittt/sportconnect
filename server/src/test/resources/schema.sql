@@ -559,19 +559,10 @@ CREATE TABLE IF NOT EXISTS group_member_stats (
     sport_id BIGINT NOT NULL,
     stats JSON NOT NULL,
     history JSON NOT NULL,
+    h2h JSON NOT NULL DEFAULT '{}',
     version INTEGER NOT NULL DEFAULT 0,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (group_id, user_id, sport_id)
-);
-
--- SESSION-53 rework (V105): the group head-to-head, one jsonb document per group and sport.
-CREATE TABLE IF NOT EXISTS group_stats (
-    group_id BIGINT NOT NULL,
-    sport_id BIGINT NOT NULL,
-    h2h JSON NOT NULL,
-    version INTEGER NOT NULL DEFAULT 0,
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (group_id, sport_id)
 );
 
 -- SESSION-54 (V108): one row per board (a tree keyed by the sport's sort values), the engine's change rows, the server-only
@@ -744,16 +735,10 @@ CREATE TABLE IF NOT EXISTS season_member_stats (
     user_id UUID NOT NULL,
     stats JSON NOT NULL,
     history JSON NOT NULL,
+    h2h JSON NOT NULL DEFAULT '{}',
     version INTEGER NOT NULL DEFAULT 0,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (season_id, user_id)
-);
-
-CREATE TABLE IF NOT EXISTS season_stats (
-    season_id BIGINT PRIMARY KEY REFERENCES group_seasons (id) ON DELETE CASCADE,
-    h2h JSON NOT NULL,
-    version INTEGER NOT NULL DEFAULT 0,
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- SESSION-55 slice 3 (V113): the ranks a season board starts from.

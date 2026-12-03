@@ -8,13 +8,23 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** SESSION-55: the season's member rows. */
 public interface SeasonMemberStatsRepository extends JpaRepository<SeasonMemberStats, SeasonMemberStats.Key> {
 
-    /** Every member row of the season, for the statistics list and the board (no lock; primary key prefix {@code season_id}). */
-    List<SeasonMemberStats> findBySeasonId(Long seasonId);
+    /**
+     * Every member row of the season, for the statistics list and the board, as a projection of the columns they use (SESSION-87: no
+     * {@code history}, no {@code h2h}; no lock; primary key prefix {@code season_id}).
+     */
+    @Query("SELECT new com.sportconnect.session.stats.MemberStatsView(s.userId, s.stats, s.updatedAt) FROM SeasonMemberStats s WHERE s.seasonId = :seasonId")
+    List<MemberStatsView> findViewsBySeasonId(@Param("seasonId") Long seasonId);
+
+    /** One member's row as the same projection, for the member detail. */
+    @Query("SELECT new com.sportconnect.session.stats.MemberStatsView(s.userId, s.stats, s.updatedAt) FROM SeasonMemberStats s "
+            + "WHERE s.seasonId = :seasonId AND s.userId = :userId")
+    Optional<MemberStatsView> findViewByKey(@Param("seasonId") Long seasonId, @Param("userId") UUID userId);
 
     /** Which of these users already have a row in the season (no lock). */
     @Query("SELECT s.userId FROM SeasonMemberStats s WHERE s.seasonId = :seasonId AND s.userId IN :userIds")

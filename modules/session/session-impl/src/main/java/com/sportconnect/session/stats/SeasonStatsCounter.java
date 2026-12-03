@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
  * {@code [start_at, end_at)}, or MANUAL with the session linked. The statistics engine calls {@link #countSession} in its own counting
  * transaction (so a failure here retries the session like any other); finalising and linking call {@link #countInto} directly.
  *
- * <p><b>What it counts.</b> The games {@link SessionGames} reads, into the season's own rows ({@link SeasonMemberStats}, {@link SeasonStats})
+ * <p><b>What it counts.</b> The games {@link SessionGames} reads, into the season's own rows ({@link SeasonMemberStats}, each with the member's own head-to-head)
  * exactly as the group's member row and head-to-head are counted (same code in {@link GameCounting}), through the <b>season's</b> stat list
  * and its own {@code sessions} rule, whether or not the group's statistics switch is on (a season keeps counting when the group switches
  * them off). A season has no ranked split.
@@ -76,7 +76,6 @@ public class SeasonStatsCounter {
     private final GroupSeasonSessionRepository linkRepository;
     private final SessionRepository sessionRepository;
     private final SeasonMemberStatsRepository memberRepository;
-    private final SeasonStatsRepository statsRepository;
     private final SessionGames sessionGames;
     private final RecordReaders readers;
     private final SportService sportService;
@@ -184,19 +183,13 @@ public class SeasonStatsCounter {
             Map<UUID, SeasonMemberStats> rows = lockMemberRows(season.getId(), users);
             Map<UUID, GroupStatsDoc> members = new LinkedHashMap<>();
             rows.forEach((id, row) -> members.put(id, GroupStatsDoc.read(row)));
-            SeasonStats h2hRow = headToHead ? lockStatsRow(season.getId()) : null;
-            GroupH2hDoc h2h = h2hRow == null ? null : GroupH2hDoc.read(h2hRow);
 
-            apply(reading.stats(), view, games, sessionPlayers, numbers, members, h2h, true);
+            apply(reading.stats(), view, games, sessionPlayers, numbers, members, true);
 
             rows.forEach((id, row) -> {
                 members.get(id).writeTo(row);
                 memberRepository.save(row);
             });
-            if (h2hRow != null) {
-                h2h.writeTo(h2hRow);
-                statsRepository.save(h2hRow);
-            }
         }
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("g", games.stream().map(g -> (Object) g.record().getId()).toList());
@@ -227,7 +220,6 @@ public class SeasonStatsCounter {
         Set<Long> recordIds = new LinkedHashSet<>();
         Set<UUID> users = new TreeSet<>(Comparator.comparing(UUID::toString));
         Map<UUID, GroupStatsDoc> scratch = new TreeMap<>(Comparator.comparing(UUID::toString));
-        GroupH2hDoc scratchH2h = null;
         for (Long sessionId : sessionIds) {
             Object entryNode = season.getCountedSessions().get(String.valueOf(sessionId));
             if (!(entryNode instanceof Map<?, ?> entry)) {
@@ -262,10 +254,7 @@ public class SeasonStatsCounter {
             // the same games counted into blank rows, shared by every removed session: exactly what they added together
             sessionUsers.forEach(user -> scratch.computeIfAbsent(user,
                     id -> GroupStatsDoc.read(new SeasonMemberStats(season.getId(), id))));
-            if (headToHead && scratchH2h == null) {
-                scratchH2h = GroupH2hDoc.read(new SeasonStats(season.getId()));
-            }
-            apply(reading.stats(), view, games, sessionPlayers, numbers, scratch, headToHead ? scratchH2h : null, false);
+            apply(reading.stats(), view, games, sessionPlayers, numbers, scratch, false);
             users.addAll(sessionUsers);
             recordIds.addAll(sessionRecords);
             removed.add(sessionId);
@@ -280,15 +269,6 @@ public class SeasonStatsCounter {
                 doc.subtract(scratch.get(id), recordIds);
                 doc.writeTo(row);
                 memberRepository.save(row);
-            });
-        }
-        if (scratchH2h != null) {
-            GroupH2hDoc gone = scratchH2h;
-            statsRepository.lockOne(season.getId()).ifPresent(h2hRow -> {
-                GroupH2hDoc h2h = GroupH2hDoc.read(h2hRow);
-                h2h.subtract(gone);
-                h2h.writeTo(h2hRow);
-                statsRepository.save(h2hRow);
             });
         }
         Map<String, Object> ledger = new LinkedHashMap<>(season.getCountedSessions());
@@ -322,7 +302,7 @@ public class SeasonStatsCounter {
      * the pointer of each record (not for the blank rows of a subtraction), the head-to-head of two pairs, and the {@code sessions} stat.
      */
     private void apply(StatisticsSchema stats, StatisticsSchema view, List<SessionGames.Game> games, Set<UUID> sessionPlayers,
-                       Map<UUID, Integer> numbers, Map<UUID, GroupStatsDoc> members, GroupH2hDoc h2h, boolean pointers) {
+                       Map<UUID, Integer> numbers, Map<UUID, GroupStatsDoc> members, boolean pointers) {
         for (SessionGames.Game game : games) {
             long recordId = game.record().getId();
             for (var participant : game.facts().participants()) {
@@ -334,11 +314,11 @@ public class SeasonStatsCounter {
                 if (pointers) {
                     member.addPointer(recordId, game.ranking());
                 }
-            }
-            if (h2h != null && GameCounting.isHeadToHeadGame(game.facts())) {
-                h2h.addGame(GameCounting.numbersOf(game.facts().teams().get(0), numbers),
-                        GameCounting.numbersOf(game.facts().teams().get(1), numbers),
-                        GameCounting.outcomeOfFirstTeam(game.facts()), stats.allowDraws());
+                if (GameCounting.isHeadToHeadGame(game.facts())) {
+                    // SESSION-87: the member's own view of the game; the blank rows of a subtraction hold it too, so subtract() takes it back out
+                    member.h2h().addGame(numbers.get(participant.userId()), GameCounting.numbersOf(team, numbers),
+                            GameCounting.numbersOf(game.facts().teams().get(1 - participant.team()), numbers), participant.outcome(), stats.allowDraws());
+                }
             }
         }
         for (UUID player : sessionPlayers) {
@@ -405,12 +385,5 @@ public class SeasonStatsCounter {
     private Map<UUID, SeasonMemberStats> lockExistingMemberRows(Long seasonId, Set<UUID> users) {
         return memberRepository.lockAll(seasonId, users).stream()
                 .collect(Collectors.toMap(SeasonMemberStats::getUserId, row -> row, (a, b) -> a, LinkedHashMap::new));
-    }
-
-    private SeasonStats lockStatsRow(Long seasonId) {
-        if (!statsRepository.existsById(seasonId)) {
-            statsRepository.saveAndFlush(new SeasonStats(seasonId));
-        }
-        return statsRepository.lockOne(seasonId).orElseThrow();
     }
 }

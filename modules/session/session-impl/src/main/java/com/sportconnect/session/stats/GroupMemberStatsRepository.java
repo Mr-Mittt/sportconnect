@@ -8,12 +8,23 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface GroupMemberStatsRepository extends JpaRepository<GroupMemberStats, GroupMemberStats.Key> {
 
-    /** SESSION-73: every member row of the group for the sport, for the statistics list (no lock; primary key prefix {@code group_id}). */
-    List<GroupMemberStats> findByGroupIdAndSportId(Long groupId, Long sportId);
+    /**
+     * SESSION-73, SESSION-87: every member row of the group for the sport, for the statistics list and the board build, as a projection of the
+     * columns they use (no {@code history}, no {@code h2h}; no lock; primary key prefix {@code group_id}).
+     */
+    @Query("SELECT new com.sportconnect.session.stats.MemberStatsView(s.userId, s.stats, s.updatedAt) FROM GroupMemberStats s "
+            + "WHERE s.groupId = :groupId AND s.sportId = :sportId")
+    List<MemberStatsView> findViewsByGroupIdAndSportId(@Param("groupId") Long groupId, @Param("sportId") Long sportId);
+
+    /** One member's row as the same projection, for the member detail. */
+    @Query("SELECT new com.sportconnect.session.stats.MemberStatsView(s.userId, s.stats, s.updatedAt) FROM GroupMemberStats s "
+            + "WHERE s.groupId = :groupId AND s.userId = :userId AND s.sportId = :sportId")
+    Optional<MemberStatsView> findViewByKey(@Param("groupId") Long groupId, @Param("userId") UUID userId, @Param("sportId") Long sportId);
 
     /** Which of these users already have a row for the group and sport (no lock). */
     @Query("SELECT s.userId FROM GroupMemberStats s WHERE s.groupId = :groupId AND s.sportId = :sportId "

@@ -37,7 +37,6 @@ import com.sportconnect.session.repository.GroupSessionSettingsRepository;
 import com.sportconnect.session.repository.SessionParticipantRepository;
 import com.sportconnect.session.repository.SessionRepository;
 import com.sportconnect.session.stats.GroupMemberStatsRepository;
-import com.sportconnect.session.stats.GroupStatsRepository;
 import com.sportconnect.session.stats.LeaderboardEntry;
 import com.sportconnect.session.stats.LeaderboardEntryRepository;
 import com.sportconnect.session.stats.SessionStatsJobRepository;
@@ -118,7 +117,6 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
     @Autowired private SportRankingRuleRepository ruleRepository;
     @Autowired private com.sportconnect.group.repository.GroupMemberNumberRepository memberNumberRepository;
     @Autowired private com.sportconnect.group.repository.GroupMemberNumberCounterRepository memberNumberCounterRepository;
-    @Autowired private GroupStatsRepository groupH2hRepository;
     @Autowired private GroupMemberStatsRepository groupMemberStatsRepository;
     @Autowired private UserSportStatsRepository userStatsRepository;
     @Autowired private SessionStatsJobRepository jobRepository;
@@ -177,7 +175,6 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
         runRepository.deleteAll();
         entryRepository.deleteAll();
         ruleRepository.deleteAll();
-        groupH2hRepository.deleteAll();
         memberNumberRepository.deleteAll();
         memberNumberCounterRepository.deleteAll();
         groupMemberStatsRepository.deleteAll();

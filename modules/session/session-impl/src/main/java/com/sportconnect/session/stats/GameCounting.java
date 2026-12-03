@@ -77,7 +77,7 @@ public final class GameCounting {
     }
 
     private static boolean countedSize(List<UUID> team) {
-        return !team.isEmpty() && team.size() <= GroupH2hDoc.MAX_TEAM_SIZE;
+        return !team.isEmpty() && team.size() <= MemberH2hDoc.MAX_TEAM_SIZE;
     }
 
     /** How the game ended for the first team, from the outcome of its first player. */

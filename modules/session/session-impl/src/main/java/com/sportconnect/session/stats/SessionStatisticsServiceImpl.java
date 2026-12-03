@@ -207,7 +207,7 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
         Long sportId = groupSportId(groupId, callerId);
         StatisticsSchema stats = groupView(groupId, schemaOf(sportId));
 
-        return listMembers(groupId, sportId, stats, groupStatsRepository.findByGroupIdAndSportId(groupId, sportId), pageable);
+        return listMembers(groupId, sportId, stats, groupStatsRepository.findViewsByGroupIdAndSportId(groupId, sportId), pageable);
     }
 
     /**
@@ -215,17 +215,17 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
      * members of the group, sorted by games then wins, one page, one batch name lookup for the page. The group endpoint and the season
      * endpoint answer the same shape through this one method.
      */
-    public GroupStatisticsResponse listMembers(Long groupId, Long sportId, StatisticsSchema stats, List<? extends MemberStatsRow> rows,
+    public GroupStatisticsResponse listMembers(Long groupId, Long sportId, StatisticsSchema stats, List<? extends MemberStatsView> rows,
                                                Pageable pageable) {
         Set<UUID> members = new HashSet<>(groupService.getMemberUserIds(groupId));
-        List<UUID> candidates = rows.stream().map(MemberStatsRow::getUserId).filter(members::contains).toList();
+        List<UUID> candidates = rows.stream().map(MemberStatsView::userId).filter(members::contains).toList();
         Set<UUID> active = candidates.isEmpty() ? Set.of() : userService.getActiveUserIds(candidates);
 
         record Entry(UUID userId, GroupStatsDoc doc, Instant updatedAt) {
         }
         List<Entry> entries = rows.stream()
-                .filter(r -> active.contains(r.getUserId()))        // candidates are the current members, so this is both checks
-                .map(r -> new Entry(r.getUserId(), GroupStatsDoc.read(r), r.getUpdatedAt()))
+                .filter(r -> active.contains(r.userId()))        // candidates are the current members, so this is both checks
+                .map(r -> new Entry(r.userId(), GroupStatsDoc.readCounters(r), r.updatedAt()))
                 .sorted(Comparator.comparingLong((Entry e) -> e.doc().counters().games()).reversed()
                         .thenComparing(Comparator.comparingDouble((Entry e) -> wins(e.doc().counters())).reversed())
                         .thenComparing(e -> e.userId().toString()))
@@ -260,9 +260,9 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
         requirePage(page, size);
         Long sportId = groupSportId(groupId, callerId);
         StatisticsSchema stats = groupView(groupId, schemaOf(sportId));
-        Optional<GroupMemberStats> row = groupStatsRepository.findById(new GroupMemberStats.Key(groupId, memberId, sportId));
+        Optional<MemberStatsView> row = groupStatsRepository.findViewByKey(groupId, memberId, sportId);
         return memberDetail(groupId, sportId, stats, memberId, page, size,
-                row.orElseGet(() -> new GroupMemberStats(groupId, memberId, sportId)), row.map(GroupMemberStats::getUpdatedAt).orElse(null));
+                row.orElseGet(() -> MemberStatsView.blank(memberId)), row.map(MemberStatsView::updatedAt).orElse(null));
     }
 
     /**
@@ -273,8 +273,8 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
      * @param asOf when the row was last changed, or {@code null} when it does not exist (the row passed is then a blank one)
      */
     public GroupMemberStatisticsResponse memberDetail(Long groupId, Long sportId, StatisticsSchema stats, UUID memberId,
-                                                      int page, int size, MemberStatsRow row, Instant asOf) {
-        GroupStatsDoc doc = GroupStatsDoc.read(row);
+                                                      int page, int size, MemberStatsView row, Instant asOf) {
+        GroupStatsDoc doc = GroupStatsDoc.readCounters(row);
 
         // A group's rows name the members by the group's member numbers (SESSION-81), not by user id.
         List<Map.Entry<String, StatsCounters>> allPairs = declaredGroups(stats.comboSize() > 0,
