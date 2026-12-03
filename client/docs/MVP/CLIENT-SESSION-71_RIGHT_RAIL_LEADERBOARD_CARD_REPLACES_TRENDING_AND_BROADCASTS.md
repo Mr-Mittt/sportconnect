@@ -1,6 +1,6 @@
 # CLIENT-SESSION-71 · The right rail shows a leaderboard card instead of Trending and Group broadcasts
 
-**Status:** `TODO`
+**Status:** `IN PROGRESS`
 **Type:** Enhancement · **Depends on:** CLIENT-SESSION-42 (the board and the region board reads), CLIENT-SESSION-64 (the card's design)
 **Filed:** 2026-11-29, UI chain CLIENT-SESSION-63 (owner request at the pickup of CLIENT-SESSION-64). Chain position 17, after 42.
 
@@ -13,3 +13,8 @@ The rail of `HomeFeedPage`, `GroupsPage`, `FriendsPage` and `ProfilePage` is Upc
 **Out of scope:** removing hashtags or broadcasts as features, a board picker in the card.
 
 **Tests:** hook for the card's board choice (group, region, country fallback), the card's stories (filled, I am outside the ten, empty, loading, error), MSW, Vitest, the updated e2e step, en and vi. Baselines in `BASELINE-UPDATE-1`.
+
+## Delta 2026-12-03 (owner, at the verification of this ticket): the empty copy, and which board the card shows is the sport's choice
+1. **Empty state copy.** "No ranking yet. Set up a ranked game and write your name on the board." (en; vi: "Chưa có xếp hạng. Hãy lập một ván xếp hạng và ghi tên bạn lên bảng."), one line, replacing "No ranking yet. It appears after the first ranking game." Applied.
+2. **Which leaderboard the card shows is set in the sport's result schema, `record.leaderboard`** (next to `record.scoreboard` and `record.ranking`): `"SINGLE"` or `"PARTNER"`. **The fallback is SINGLE**: the key absent, a value the client does not know, or `"PARTNER"` on a sport whose `record.scoreboard.groupBy` has no `PARTNER` (no pair board exists to show). Read from `GET /api/sports/{sportId}/result-schema` (member-facing); the server stores the keys it does not read (`SportServiceImpl.replaceResultSchema` validates only what the server reads), so **no server change**; `documentation/md/RECORD_SCHEMA_CONTRACT.md` documents the key. Setting it for a real sport (for example badminton: `"leaderboard": "PARTNER"`) is an admin edit of that sport's schema, not a migration.
+3. **One setting everywhere (owner, 2026-12-03).** The same key sets the pill (Single or Pairs) every board opens on: the rail card, the group's Leaderboard segment, the wider boards modal and the season's board; the pills still let a user switch. Fallback SINGLE as above. The card's subtitle does not change for Pairs (the rows show two names). While the sport's schema loads the boards wait for it (no Single flash before Pairs); a schema that fails to load is SINGLE.

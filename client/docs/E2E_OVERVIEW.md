@@ -190,9 +190,10 @@ fixture or a plain `fetch()` — no more browser-JS injection.
 | `/__mock/sessions/:id/reset` | POST | Reset one session's state + overrides + request log to defaults |
 | `/__mock/sessions/:id/requests` | GET | The session's request log (`{method, path, timestamp}[]`) — proves a request actually reached the mock server |
 | `/__mock/sessions/:id/seed-paginated-feed` | POST | Replace the session's feed with the 21-post pagination fixture (`paginatedFeedFixture.ts`) |
+| `/__mock/sessions/:id/seed-my-place` | POST | Give the test user a place (Vietnam, Hanoi: country 1, region 101, the one the leaderboard mocks serve boards for) — CLIENT-SESSION-71 |
 | `/__mock/sessions/:id/override/:name` | POST | Flip one `SessionOverrides` flag on (see `overrides.ts`) |
 
-Override names: `feedError`, `feedEmpty`, `trendingError`, `broadcastsError`, `groupsError`,
+Override names: `feedError`, `feedEmpty`, `broadcastsError`, `groupsError`,
 `refreshExpired`, `sportProfilesEmpty`, `createPostFailOnce` (this last one self-consumes — only the
 *next* `POST /posts` for that session fails, then reverts to normal).
 
@@ -437,18 +438,17 @@ line by default; `profile-journey.spec.ts` step 6 picks a real country/region/la
 |---|---|---|
 | `shell renders and NavTabs navigate between routes` | Seeds session → Home Feed heading + "SportHub" title visible → click Friends tab → Friends heading + `/friends` URL → click Home tab → back to Home Feed | Baseline shell smoke test, no edge cases |
 
-### `e2e/flows/home-feed-journey.spec.ts` (HF-11, one main `test()` with 8 steps, plus one separate `test()`)
+### `e2e/flows/home-feed-journey.spec.ts` (HF-11, one main `test()` with 8 steps, plus three separate `test()`s)
 
-Uses the **default** 3-post fixture set (`mockPost`/`mockGroupPost`/`mockBasketballPost`) — no seeding
-helpers called.
+Uses the **default** 3-post fixture set (`mockPost`/`mockGroupPost`/`mockBasketballPost`); the main test calls `seedMyPlace(mockSessionId)` first (CLIENT-SESSION-71: the rail's leaderboard card reads my place, and the default profile has none).
 
 | Step | What it checks | Notes |
 |---|---|---|
-| 1. load | Badminton (the first profile) is the active pill → `mockGroupSession` ("Friday 5-a-side", seeded JOINED) renders in Upcoming, `mockDiscoverableSession` renders in the Discover region, Pickleball's "Sunday pickup run" does not | |
-| 2. Pickleball pill | Feed filters to 1 (Priya Shah's post); Upcoming Matches filters to **2** (`mockSession` + `mockOwnedGroupSession`, both Pickleball); Trending/Broadcasts **unchanged** | **SPORT-3:** renamed from "Basketball pill" — with only 2 real sports, `mockSession`/`mockOwnedGroupSession` now share Pickleball, so the matches count is 2, not 1 (the old "one session per sport" 1:1:1 split isn't representable). Trending/broadcasts are deliberately global, not sport-scoped (HF-5/HF-6 resolved open question). Unaffected by CLIENT-SESSION-12 — both new sessions are Badminton |
+| 1. load | Badminton (the first profile) is the active pill → `mockGroupSession` ("Friday 5-a-side", seeded JOINED) renders in Upcoming, `mockDiscoverableSession` renders in the Discover region, Pickleball's "Sunday pickup run" does not; **CLIENT-SESSION-71:** the rail's last card is the Leaderboard (3 rows of the Badminton region board, subtitle names the sport), and Trending hashtags and Group broadcasts are gone | |
+| 2. Pickleball pill | Feed filters to 1 (Priya Shah's post); Upcoming Matches filters to **2** (`mockSession` + `mockOwnedGroupSession`, both Pickleball); the Leaderboard card's subtitle now names **Pickleball** (CLIENT-SESSION-71) | **SPORT-3:** renamed from "Basketball pill" — with only 2 real sports, `mockSession`/`mockOwnedGroupSession` now share Pickleball, so the matches count is 2, not 1 (the old "one session per sport" 1:1:1 split isn't representable). Trending/broadcasts are deliberately global, not sport-scoped (HF-5/HF-6 resolved open question). Unaffected by CLIENT-SESSION-12 — both new sessions are Badminton |
 | 3. "All" | Filters clear back to 3 articles, **4** match CTAs | CLIENT-SESSION-12, same as step 1 |
 | 4. like toggle | `likeCount` 3→4→3, `aria-pressed` flips | Optimistic — no network wait asserted |
-| 5. hashtag click | Opens `HashtagPostsModal` with 2 matching posts (`mockPost`+`mockGroupPost`, both tagged `fridayrun`); reachable from both an inline post tag and the Trending row; Escape closes it; **no URL change** | Modal, not a route — user decision, see FEED-6's delta |
+| 5. hashtag click | Opens `HashtagPostsModal` with 2 matching posts (`mockPost`+`mockGroupPost`, both tagged `fridayrun`); reachable from an inline post tag (the Trending row, a second way in, was removed by CLIENT-SESSION-71); Escape closes it; **no URL change** | Modal, not a route — user decision, see FEED-6's delta |
 | 6. match CTA | "View details" opens `SessionDetailModal` in place, no URL change → Close returns to the rail | CLIENT-SESSION-9 (same-day follow-up): previously navigated to `/matches?session={id}`, switching the user away from Home Feed — now reuses the page's own `discoverModalData.onViewDetails`, same as clicking a card inside the Discover modal. Matches come from `mocks/handlers/sessions.ts`'s default session fixture set (CLIENT-SESSION-12: grew from 3 to 5 upcoming sessions, rail still caps display at 4) |
 | 7. "Add sport" | Pill is **not** `aria-disabled`; clicking it opens `NoSportsToAddDialog` ("Nothing left to add"), dismissed with OK | **SPORT-5 reverses HF-2 here** — this step previously asserted `aria-disabled="true"`. A disabled control cannot explain itself, so the pill now always fires, re-reads the catalogue, and states the outcome. **SPORT-3:** still relies on the fixture user holding a profile for every sport the live catalog serves (2), not a numeric "3-sport cap" |
 | 8. delete | "..." menu only on the caller's own post (not Priya Shah's); delete removes it, count 3→2 | |
@@ -491,6 +491,13 @@ helpers called.
 | reload while logged in stays authenticated | After `signIn`, a reload restores the session from the refresh cookie |
 | expired session, then protected deep link | Logout forced to 401 once still signs the user out locally (only a 503 keeps the session); then `signIn(page, 'user', { path: '/friends' })` returns to `/friends` (ProtectedRoute return-to through the redirect) |
 
+**Separate tests (CLIENT-SESSION-71):**
+
+| Test | What it checks | Why it exists |
+|---|---|---|
+| a caller with no place | the default profile has no country, so the Leaderboard card says "Add your country in your profile…", lists no row and has no See all | The no-place state of the rail card. |
+| the card's See all | with a place (`seedMyPlace`), See all opens the wider boards (region and country) in a dialog over the page, no URL change; Escape closes it | The place card's See all. |
+
 ### `e2e/flows/feed-groups-journey.spec.ts` (FEED-10 + CLIENT-MODAL-1, one `test()` with 9 steps + 7 separate `test()`s)
 
 Uses `seedPaginatedFeedOnNextLoad(mockSessionId)` — replaces the feed with **21 posts** before the
@@ -508,7 +515,7 @@ This spec destructures `mockSessionId` directly (needed by the seed/override adm
 | 4. create post (simulated failure) | `simulateCreatePostFailOnce(mockSessionId)` first → first submit fails with error text, composer clears anyway → retry succeeds, count → 22 | FEED-10's required "at least one MSW-simulated error response" acceptance criterion |
 | 5. switch to group feed | Click "Friday Night Football" (`mockGroup`) in `GroupSpaceSwitcher` → 1 article (the seeded GROUP_POST) | Scoped query — "Friday Night Football" also appears as a broadcast-rail row, an ambiguous unscoped match |
 | 6. create a group | Back to "All" (group switcher) → `GroupDiscoveryPanel`'s "Create Group" button → "Sunday Runners" (no manual sport pick) → appears selected in switcher, "No posts yet for this sport." | GRP-1: `GroupSpaceSwitcher`'s own "Group options" dropdown was removed (redundant with the panel's Join/Create entry points) — the panel only renders in the "All" state, hence the extra click back. **GRP-8 delta:** step 5's group selection now also drives this page's own sport pill to Badminton (`groupsPageStore.selectGroup`'s derivation; SPORT-3: was Football before the real catalog shrank to Badminton/Pickleball) — deselecting the *group* via the group switcher's "All" leaves the *sport* pill on Badminton, so `CreateGroupModal` opens already `lockedSport`-locked to it (no `#create-group-sport` select to interact with — asserts `toHaveCount(0)` instead of `selectOption`) |
-| 7. Trending + Broadcasts | 1 trending row, 1 broadcast row (expired one excluded) | Unaffected by the postsState replacement — separate handler state |
+| 7. the Leaderboard card (CLIENT-SESSION-71) | in "Friday Night Football" the rail's last card is the group board: subtitle "Friday Night Football · Group board", the first 10 rows then a dashed divider and my own row (rank 22, "(You)"); Trending hashtags and Group broadcasts are gone; See all opens the Statistics tab on its Leaderboard pill | Replaces the old Trending and Broadcasts step. |
 | 8. Broadcast toggle permission | Absent for `mockGroup` (member) → reset sport pill to "All" → present for `mockOwnedGroup` (owner, Pickleball) | **GRP-8 delta:** the group switcher list is sport-filtered by this page's own pill (unchanged design), which now reliably stays on Badminton from steps 5–6 — `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball) isn't reachable in that filtered list until the sport pill is explicitly reset to "All" first |
 | 9. SPORT-1 sport filter | Pickleball pill → 1 article (the seeded index-20 post); back to All → 22 | SPORT-3: renamed from Basketball. Waits for Home Feed's own `<h1>` before clicking — `GroupsPage`/`HomeFeedPage` share `SportSwitcher`'s exact accessible name ("Sport filter" group), and under a slow route transition the previous page's pill can still be attached, so an unscoped click can silently land on the wrong page's button (reproduced under parallel headless runs) |
 

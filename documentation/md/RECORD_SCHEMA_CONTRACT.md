@@ -80,6 +80,19 @@ The session detail's Result section shows a scoreboard of the whole session abov
 
 **What is counted.** One row per JOINED participant, plus anyone named in a valid record (a player who left keeps their games and reads "Former player"). The first team of a record won and the second lost; every player of a team gets the game. Score columns add the counted slots only where both teams filled the slot, so a game logged without scores adds to games, wins and losses and not to the score columns. The table starts with a `#` index column numbering the rows in the order shown. A cell with no data shows "-": a player with no game (every column), a win rate over no games, a score column with no scored record. The scoreboard is the whole session: the "my results" switch does not change it, and the caller's own row is highlighted. It is drawn above the record list in the Result section and above the rows in the record dialog, where it follows the rows as they are edited (every valid row that is not struck through).
 
+## Which leaderboard a sport shows (`record.leaderboard`, client only; CLIENT-SESSION-71, owner 2026-12-03)
+
+```json
+"record": { "leaderboard": "PARTNER", "scoreboard": { "groupBy": [ { "by": "PARTNER" } ] } }
+```
+
+The sport chooses which board its leaderboards open on: `"SINGLE"` (one player per entry) or `"PARTNER"` (a pair per entry, the pair board). It decides the board the right-rail leaderboard card shows and the pill (Single or Pairs) that the group's leaderboard, the wider (region and country) boards and the season's board open on; the pills still let a user switch.
+
+- **The fallback is `SINGLE`:** the key absent, a value the client does not know (the value is exactly `SINGLE` or `PARTNER`, upper case), `PARTNER` for a sport that has no pair board (its `record.scoreboard.groupBy` does not name `PARTNER`, so there is nothing to show), a sport with no result schema, or a schema that did not load.
+- **The server does not read it.** It stores the key as the admin sent it (the server validates only what it reads, see the next section); the client reads it from the member-facing `GET /api/sports/{sportId}/result-schema`. A board waits for the schema (no Single flash before Pairs); a schema that fails to load is Single.
+- **Turning it on for a sport is an admin edit of that sport's schema** (admin `PUT /api/sports/{sportId}/result-schema`), not a migration: no existing sport has the key, so every leaderboard opens on Single until it is added (for example badminton: `"leaderboard": "PARTNER"`).
+- The client rule is `leaderboardKindOf` in `client/src/features/leaderboard/boardKind.ts`; the hook is `useBoardKind`.
+
 ## Where it is edited
 
 Admin: the "Record schema" section of the sport detail at `/admin/sports/:sportId` (SPORT-18), the same generic JSON editor as the profile and session attributes. The server validates only `maxRecords` and the 16 KB size; the editor shows a non-blocking note when `parseRecordSchema` cannot read the typed document (the Results section would stay hidden).
