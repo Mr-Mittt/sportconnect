@@ -3,8 +3,7 @@ import {
   seedPaginatedFeedOnNextLoad,
   seedSoftDeletedSportProfileOnNextLoad,
   seedZeroSportProfilesOnNextLoad,
-  simulateCreatePostFailOnce,
-} from '../mocks/fixtures.ts';
+  simulateCreatePostFailOnce, pickSportPill, fillCreateGroupGeo } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -27,9 +26,10 @@ import { expect, test } from '../mocks/test.ts';
  * - `mockOwnedGroup` (fixtures.ts) is a second pre-seeded group where the
  *   test user is `group_owner` (vs. `mockGroup`'s `group_member`) — the
  *   dedicated fixture for step 8's admin/non-admin broadcast-toggle check.
- * - Broadcasts/trending are unaffected by the postsState replacement (they
- *   come from separate handler state — mockBroadcastPost/mockHashtag) — step
- *   7 exercises those exactly as HF-11 already established.
+ * - Step 7 (CLIENT-SESSION-71): the right rail's last card is the Leaderboard
+ *   (the group's board inside a group, from e2e/mocks/handlers/leaderboard.ts);
+ *   the Trending hashtags and Group broadcasts cards HF-11 and FEED-6/7 asserted
+ *   here are gone.
  * - Step 4's "MSW-simulated error response" (FEED-10's acceptance
  *   criterion) uses `simulateCreatePostFailOnce` (mid-test, not on next
  *   load — MSW-1: a plain admin-API call, same as every other override
@@ -42,7 +42,7 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
   await seedPaginatedFeedOnNextLoad(mockSessionId);
   await seedAuthenticatedSession(page);
   // Scoped to GroupSpaceSwitcher specifically — "Friday Night Football" also
-  // appears as a Group Broadcasts rail row, an ambiguous unscoped match.
+  // appears in the rail leaderboard card's subtitle, an ambiguous unscoped match.
   const groupSwitcher = page.getByRole('group', { name: 'Group filter' });
 
   await test.step('1. load — 20 posts render (page 0), "Load more" fetches a real second page', async () => {
@@ -59,8 +59,9 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     if (await loadMoreButton.isVisible().catch(() => false)) {
       await loadMoreButton.click().catch(() => {});
     }
-    await expect(page.getByRole('article')).toHaveCount(21);
-    await expect(page.getByText('Pickup game this weekend', { exact: false })).toBeVisible();
+    // CLIENT-SESSION-42: the page opens on Badminton (no "All" pill): page 1 holds only the Pickleball post, filtered out for now.
+    await expect(page.getByRole('article')).toHaveCount(20);
+    await expect(page.getByText('Pickup game this weekend', { exact: false })).not.toBeVisible();
     await expect(page.getByRole('button', { name: /load more/i })).not.toBeVisible();
   });
 
@@ -110,7 +111,11 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByRole('article').first()).toContainText(
       'Great match, see everyone next week!',
     );
-    await expect(page.getByRole('article')).toHaveCount(22);
+    // CLIENT-SESSION-42: the Badminton view shows the new post (no sport) and every Badminton post. The settled count is 21 (the new post and the
+    // 20 Badminton posts; the Pickleball post stays filtered out). Step 1 loaded page 1, so the invalidation after the create refetches both pages:
+    // page 0 now holds the new post and 19 Badminton posts, page 1 the 20th Badminton post and the Pickleball one. A count of 20 is only the
+    // moment after page 0 has refetched and page 1 has not: asserting it passed on a fast machine and failed in CI, where that moment is missed.
+    await expect(page.getByRole('article')).toHaveCount(21);
   });
 
   await test.step('5. switch to a group\'s feed via the group switcher — content changes to that group\'s posts', async () => {
@@ -134,13 +139,15 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     // (`groupsPageStore.selectGroup`'s derivation) — deselecting the group
     // just now (the "All" click above) intentionally leaves that sport pill
     // on Badminton (mockGroup's real sportId, SPORT-3), since it's a *group*
-    // deselection, not a *sport* reset. CreateGroupModal therefore opens with
-    // `lockedSport = 'badminton'` and has no manual Sport select to interact
-    // with (`lockedSport === null` gates it) — the group is created as
-    // Badminton directly.
+    // deselection, not a *sport* reset. CreateGroupModal therefore opens with its
+    // Sport select pre-filled with Badminton (CLIENT-GROUP-GEO-1: the select is always
+    // shown, the sport is no longer locked) — the group is created as Badminton, in
+    // the country and region picked here (the default profile has none to pre-fill).
     const dialog = page.getByRole('dialog');
     await dialog.locator('#create-group-name').fill('Sunday Runners');
-    await expect(dialog.locator('#create-group-sport')).toHaveCount(0);
+    await expect(dialog.locator('#create-group-sport')).toHaveValue('badminton');
+    await expect(dialog.getByRole('button', { name: 'Create group' })).toBeDisabled();
+    await fillCreateGroupGeo(dialog);
     await dialog.getByRole('button', { name: 'Create group' }).click();
     await expect(dialog).not.toBeVisible();
 
@@ -151,17 +158,23 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByText('No posts yet for this sport.')).toBeVisible();
   });
 
-  await test.step('7. Trending Hashtags and Group Broadcasts render from their own fixtures; the expired broadcast is excluded', async () => {
-    const trending = page.getByRole('region', { name: 'Trending hashtags' });
-    const broadcasts = page.getByRole('region', { name: 'Group broadcasts' });
-    // Unaffected by this spec's postsState replacement — trending/broadcasts
-    // come from separate handler state (mockHashtag/broadcastsState).
-    await expect(trending.getByRole('button')).toHaveCount(1);
-    await expect(trending).toContainText('#fridayrun');
-    // broadcastsState holds mockBroadcastPost (active) + mockExpiredBroadcastPost
-    // (expired) — the handler's expiry filter excludes the latter, so exactly
-    // 1 row renders, not 2.
-    await expect(broadcasts.getByRole('button')).toHaveCount(1);
+  await test.step('7. the right rail ends with the Leaderboard card: the group board in a group (I am outside the ten), "See all" opens the Statistics tab on its Leaderboard pill; Trending hashtags and Group broadcasts are gone (CLIENT-SESSION-71)', async () => {
+    await groupSwitcher.getByRole('button', { name: /Friday Night Football/ }).click();
+    const rail = page.getByRole('region', { name: 'Leaderboard' });
+    await expect(page.getByRole('region', { name: 'Trending hashtags' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Group broadcasts' })).toHaveCount(0);
+    await expect(rail.getByTestId('rail-subtitle')).toHaveText('Friday Night Football · Group board');
+    // the ten first rows, then a dashed divider and my own row (rank 22 on this group's board)
+    await expect(rail.getByTestId('rail-row')).toHaveCount(11);
+    await expect(rail.getByRole('separator')).toBeVisible();
+    const mine = rail.locator('[data-me="true"]');
+    await expect(mine).toHaveCount(1);
+    await expect(mine).toContainText('(You)');
+    await expect(mine.getByTestId('rank-badge')).toHaveText('22');
+
+    await rail.getByRole('button', { name: 'See all' }).click();
+    await expect(page.getByRole('tab', { name: 'Statistics' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Leaderboard' })).toHaveAttribute('aria-selected', 'true');
   });
 
   await test.step('8. "Broadcast" toggle — absent for a member (mockGroup), present for the owner (mockOwnedGroup)', async () => {
@@ -173,7 +186,7 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     // (still Badminton, from the click above and step 6's Badminton group
     // create) — "Weekend Tennis Ladder" (Pickleball) isn't reachable in that
     // filtered list until the sport pill is reset to "All".
-    await page.getByRole('group', { name: 'Sport filter' }).getByRole('button', { name: 'All', exact: true }).click();
+    await pickSportPill(page, 'Pickleball');
     await groupSwitcher.getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
     await expect(page.getByRole('button', { name: /Broadcast/ })).toBeVisible();
   });
@@ -193,11 +206,12 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByRole('heading', { name: 'Home Feed' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Pickleball', exact: true }).click();
+    // The Pickleball post sits on page 1: the empty Pickleball view still offers Load more (or the scroll sentinel fires the same fetch).
     await expect(page.getByRole('article')).toHaveCount(1);
-    await expect(page.getByRole('article')).toContainText('Pickup game this weekend');
+    await expect(page.getByText('Pickup game this weekend', { exact: false })).toBeVisible();
 
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await expect(page.getByRole('article')).toHaveCount(22);
+    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(21);
   });
 });
 
@@ -213,10 +227,10 @@ test('zero sport profiles renders without error', async ({ page, mockSessionId }
   await seedAuthenticatedSession(page);
 
   await expect(page.getByRole('group', { name: 'Sport filter' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'All', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add sport' })).toBeVisible();
-  // No sport pills besides "All" and "Add sport" — zero profiles, not a crash.
-  await expect(page.getByRole('group', { name: 'Sport filter' }).getByRole('button')).toHaveCount(2);
+  // No "All" pill (CLIENT-SESSION-42) and no sport pills besides "Add sport" — zero profiles, not a crash.
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Sport filter' }).getByRole('button')).toHaveCount(1);
 });
 
 /*
@@ -295,9 +309,9 @@ test('a failed create-group does not reappear when the modal is reopened', async
   await page.getByRole('button', { name: 'Create Group' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create a group' });
   await dialog.locator('#create-group-name').fill('Sunday Runners');
-  // No group is selected here, so lockedSport is null and the Sport select IS rendered
-  // (the main journey above reaches this modal with a locked sport and no select at all).
-  await dialog.locator('#create-group-sport').selectOption({ index: 1 });
+  // CLIENT-GROUP-GEO-1: the Sport select is pre-filled with the page's active sport, and the country and region are picked (the default profile has none).
+  await expect(dialog.locator('#create-group-sport')).not.toHaveValue('');
+  await fillCreateGroupGeo(dialog);
   await dialog.getByRole('button', { name: 'Create group' }).click();
 
   await expect(dialog.getByRole('alert')).toBeVisible();
@@ -333,6 +347,7 @@ test('a failed delete-group does not reappear when the dialog is reopened', asyn
   });
 
   // Settings only exists once a group is selected — same entry group-settings.spec.ts uses.
+  await pickSportPill(page, 'Pickleball');
   await page
     .getByRole('group', { name: 'Group filter' })
     .getByRole('button', { name: /Weekend Tennis Ladder/ })
@@ -460,7 +475,7 @@ test('Home Feed — a deactivated sport pill prompts the reactivate nudge, "Late
   await expect(pickleball).toHaveAttribute('aria-pressed', 'true'); // selection went through
 
   // Switch away and back — no nudge this time (deferred for the session).
-  await filter.getByRole('button', { name: 'All', exact: true }).click();
+  await filter.getByRole('button', { name: 'Badminton', exact: true }).click();
   await pickleball.click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(pickleball).toHaveAttribute('aria-pressed', 'true');
@@ -475,6 +490,17 @@ test('Groups — opening a group linked to a deactivated sport prompts the react
   mockSessionId,
 }) => {
   await seedSoftDeletedSportProfileOnNextLoad(mockSessionId); // Pickleball soft-deleted
+  // CLIENT-SESSION-42: the Groups page's sport pill is Pickleball (a saved view). The muted Pickleball pill cannot be picked now, so the
+  // page is restored on it, as a reload does, instead of choosing it.
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      'groups-page-storage',
+      JSON.stringify({
+        state: { activeSport: 'pickleball', selectedGroupId: null, selectedGroupSportId: null, activeGroupTab: 'posts' },
+        version: 1,
+      }),
+    );
+  });
   await seedAuthenticatedSession(page, '/groups');
 
   // Real, reproducible race (not flakiness) — found while investigating this test's own e2e

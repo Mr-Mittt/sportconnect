@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SportHub - head-to-head in the member detail (design reference for CLIENT-SESSION-56)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.29.0/dist/tabler-icons.min.css">
+<style>
+  /* Tokens copied hex for hex from client/src/index.css (light theme only, owner decision 2026-11-28). */
+  :root {
+    --surface-0: #f7f7f4; --surface-1: #f1efe8; --surface-2: #ffffff;
+    --text-primary: #1a1a18; --text-secondary: #5f5e5a; --text-muted: #6e6d66;
+    --text-accent: #185fa5; --text-danger: #a32d2d; --text-success: #15803d;
+    --bg-accent: #e6f1fb; --bg-success: #e3f4e8; --bg-danger: #fbe9e9;
+    --border: rgba(44,44,42,0.12); --border-strong: rgba(44,44,42,0.24); --border-accent: #378add;
+    --accent-solid: #185fa5; --amber-50: #fbf1de; --amber-800: #7a4f06;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 20px 12px 80px; }
+  button, select { font-family: inherit; cursor: pointer; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--border-accent); outline-offset: 1px; }
+  .page { max-width: 1280px; margin: 0 auto; }
+  .note { font-size: 13px; color: var(--text-secondary); background: var(--surface-1); border: 0.5px solid var(--border);
+          border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; line-height: 1.5; }
+  .note b { color: var(--text-primary); font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 14px; }
+  .bar .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .bar .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-right: 2px; }
+  .chip-btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-secondary);
+              font-size: 12px; padding: 5px 10px; border-radius: 16px; }
+  .chip-btn.on { background: var(--bg-accent); border-color: var(--border-accent); color: var(--text-accent); font-weight: 500; }
+  h2.sec { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 30px 0 10px; }
+  /* The frame is a size container, so the phone/tablet/desktop switch works inside one page. */
+  .frame { margin: 0 auto; container-type: inline-size; max-width: 100%; }
+  .card { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card + .card { margin-top: 12px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .card-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .sub { font-size: 12px; color: var(--text-muted); }
+  .sub-title { font-size: 13px; font-weight: 600; margin: 16px 0 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .sub-title:first-child { margin-top: 0; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--bg-accent); color: var(--text-accent);
+            display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0;
+            border: 1.5px solid var(--surface-2); }
+  .avatar + .avatar { margin-left: -8px; }
+  .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .who .nm { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who .tag { font-size: 11px; color: var(--text-muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  .back { border: none; background: none; color: var(--text-accent); font-size: 13px; padding: 0; margin-bottom: 10px; display: inline-flex; gap: 4px; align-items: center; }
+  .btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; color: var(--text-primary); }
+  .more { display: block; margin: 10px auto 0; }
+  .select { height: 32px; border: 0.5px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); font-size: 13px; padding: 0 10px; max-width: 100%; min-width: 0; color: var(--text-primary); }
+  .hint { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-secondary);
+          background: var(--surface-1); border: 0.5px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+  .hint i { font-size: 14px; margin-top: 1px; color: var(--text-muted); }
+  .empty { text-align: center; font-size: 13px; color: var(--text-muted); padding: 18px 8px; }
+  .empty i { display: block; font-size: 24px; margin-bottom: 6px; }
+  .err { text-align: center; padding: 14px 8px; font-size: 13px; }
+  .err p { margin: 0 0 4px; color: var(--text-danger); }
+  .err button { border: none; background: none; color: var(--text-accent); text-decoration: underline; font-size: 13px; }
+  .skeleton { color: var(--text-muted); font-size: 13px; padding: 6px 0; }
+
+  /* tiles: two on a wide frame, stacked on a phone */
+  .tiles { display: grid; gap: 10px; grid-template-columns: 1fr; }
+  @container (min-width: 520px) { .tiles { grid-template-columns: 1fr 1fr; } }
+  .tile { border: 0.5px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-0); min-width: 0; }
+  .tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+  .tile .rec { font-size: 18px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tile .rec small { font-size: 12px; font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+  .duo { display: grid; gap: 12px; grid-template-columns: 1fr; border: 0.5px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-0); }
+  .duo .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+  .duo .rec { font-size: 18px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .duo .rec small { font-size: 12px; font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+  .duo .duo-r { border-top: 0.5px solid var(--border); padding-top: 12px; }
+  .duo .none { font-size: 13px; color: var(--text-muted); }
+  @container (min-width: 520px) { .duo { grid-template-columns: 1fr 1fr; gap: 24px; } .duo .duo-r { border-top: none; padding-top: 0; border-left: 0.5px solid var(--border); padding-left: 24px; } }
+  .statline { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; padding-top: 10px; border-top: 0.5px solid var(--border); font-size: 13px; }
+  .statline i { font-style: normal; color: var(--text-secondary); }
+  .statline b { font-weight: 500; }
+  .tile.none { color: var(--text-muted); font-size: 13px; }
+
+  /* the record: numbers as text, a bar beside them (colour is never the only signal) */
+  .rows { display: flex; flex-direction: column; }
+  .row { border-top: 0.5px solid var(--border); padding: 9px 0; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+  .row:first-child { border-top: none; padding-top: 0; }
+  .row .meter { display: flex; align-items: center; gap: 10px; }
+  .row .nums { font-size: 12px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .row .nums b { color: var(--text-primary); font-weight: 600; }
+  .row .games { font-size: 12px; color: var(--text-muted); white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .rbar { flex: 1; min-width: 60px; height: 8px; border-radius: 4px; background: var(--surface-1); display: flex; overflow: hidden; border: 0.5px solid var(--border); }
+  .rbar i { display: block; height: 100%; }
+  .rbar .w { background: var(--text-success); } .rbar .d { background: var(--border-strong); } .rbar .l { background: var(--text-danger); }
+  @container (min-width: 520px) {
+    .row { grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); align-items: center; gap: 16px; }
+  }
+  .legend { display: flex; gap: 12px; font-size: 11px; color: var(--text-muted); margin: 0 0 8px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .partner-pick { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 10px; }
+  .partner-pick .pick { display: flex; align-items: center; gap: 8px; }
+  .psum { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .psum .lbl2 { color: var(--text-muted); white-space: nowrap; }
+  .psum b { color: var(--text-primary); font-weight: 600; }
+  .psum .rbar { max-width: 160px; }
+  .pair { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+  .pair .amp { font-size: 13px; color: var(--text-muted); }
+  .partner-pick label { font-size: 12px; color: var(--text-secondary); }
+  .segs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 12px; }
+  .seg { border: 0.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-secondary); font-size: 12px; padding: 4px 12px; border-radius: 16px; }
+  .seg.on { border-color: var(--border-accent); background: var(--bg-accent); color: var(--text-accent); font-weight: 500; }
+  .scope { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--bg-accent); color: var(--text-accent); display: inline-flex; gap: 3px; align-items: center; }
+  .dl { display: flex; justify-content: space-between; font-size: 13px; padding: 7px 0; border-top: 0.5px solid var(--border); }
+  .dl:first-of-type { border-top: none; }
+  .dl span { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note">
+    <b>Design reference for CLIENT-SESSION-56 (head-to-head).</b>
+    The head-to-head is a <b>section of the member detail</b> (owner decision 2026-12-03), under the member's totals; there is no new segment or page.
+    The member whose detail is open is the player the numbers are <b>from</b> ("Bao against ..."). It reads the group's all-time head-to-head when the detail is
+    opened from the Members segment and a season's when it is opened from a season's statistics (the scope chip names it; no separate picker).
+    Every game of one or two players a side counts. <b>With a partner</b> shows, beside the partner select, one summary line of the games, wins and losses together against <b>all</b> opposing pairs (the sum of the list, loaded in full like the opponents; a player at the cap sees the note under the list, since the sum then covers only the pairs that are kept). Each opposing pair is two players, each with their own avatar and name ("avatar name &amp; avatar name"). <b>Most won against</b> and <b>Most lost to</b> share one card (two halves: side by side from a 520 px card, stacked with a divider below it) and are computed by the client after it has loaded every page of the opponents list (50 a page), so the tiles
+    show "Loading" until the list is complete. A record is always written out (<b>5 W · 2 L</b>, with draws
+    only for a sport that keeps them) beside a bar, so colour is never the only signal. The part of the member detail above this section (back button, and the member's card with the totals folded in as one wrapping line: owner, 2026-12-03) is drawn
+    abbreviated. <b>Against opponents</b> and <b>With a partner</b> are two pills (the same pills as Members | Leaderboard | Seasons), so only one list is on screen at a time, and the member detail no longer has its own Partners list (owner, 2026-12-03: it repeated the partner data); a sport with no partners (football) shows the opponents list under its own heading and no pills. The partner pill loads every partner of the member when it is opened, for the select. Use the switches to see each state; the width switch resizes the frame, not the browser.
+  </div>
+
+  <div class="bar" role="group" aria-label="Preview controls">
+    <div class="grp"><span class="lbl">Width</span>
+      <button class="chip-btn" data-w="375">375</button><button class="chip-btn" data-w="768">768</button><button class="chip-btn on" data-w="1280">1280</button></div>
+    <div class="grp"><span class="lbl">State</span>
+      <button class="chip-btn on" data-s="filled">Filled</button>
+      <button class="chip-btn" data-s="loading">Loading</button>
+      <button class="chip-btn" data-s="completing">Completing the list</button>
+      <button class="chip-btn" data-s="error">Error</button>
+      <button class="chip-btn" data-s="none">No games yet</button>
+      <button class="chip-btn" data-s="nolosses">Never lost to anyone</button>
+      <button class="chip-btn" data-s="capped">Pairs at the cap</button>
+      <button class="chip-btn" data-s="draws">Sport with draws</button></div>
+    <div class="grp"><span class="lbl">Sport</span>
+      <button class="chip-btn on" data-g="partners">Badminton (partners: has "With a partner")</button>
+      <button class="chip-btn" data-g="none">Football (no partner section)</button></div>
+    <div class="grp"><span class="lbl">Scope</span>
+      <button class="chip-btn on" data-c="all">All time (Members segment)</button>
+      <button class="chip-btn" data-c="season">A season (season statistics)</button></div>
+    <div class="grp"><span class="lbl">Segment</span>
+      <button class="chip-btn on" data-v="opp">Against opponents</button>
+      <button class="chip-btn" data-v="partner">With a partner</button></div>
+    <div class="grp"><span class="lbl">List</span>
+      <button class="chip-btn on" data-x="short">First 10</button>
+      <button class="chip-btn" data-x="all">Shown all</button></div>
+  </div>
+
+  <h2 class="sec">Group, member detail: the Head-to-head section</h2>
+  <div class="frame" id="f"><div id="detail"></div></div>
+</div>
+
+<script>
+var state = { s:'filled', g:'partners', c:'all', x:'short', v:'opp', w:1280 };
+
+var OPP = [
+  ['LT','Linh Tran',7,3,0], ['MK','Minh Khoa',5,4,0], ['AN','An Pham',4,4,0], ['HV','Hoa Vu',6,1,0], ['TD','Tuan Do',2,5,0],
+  ['QN','Quang Ngo',3,3,0], ['PL','Phuc Le',3,2,0], ['NB','Nam Bui',1,4,0], ['KT','Khanh Ta',2,1,0], ['DH','Dung Ha',1,2,0],
+  ['VT','Viet Tong',2,0,0], ['TH','Thu Huynh',0,2,0]
+]; /* [initials, name, wins, losses, draws] from Bao's side, most games first */
+var PAIRS = [
+  ['MK','Minh Khoa','AN','An Pham',3,2,0], ['HV','Hoa Vu','TD','Tuan Do',2,1,0], ['QN','Quang Ngo','PL','Phuc Le',1,2,0], ['NB','Nam Bui','KT','Khanh Ta',2,0,0]
+];
+
+function av(t) { return '<span class="avatar" aria-hidden="true">' + t + '</span>'; }
+function one(i, n) { return '<div class="who">' + av(i) + '<div style="min-width:0"><div class="nm">' + n + '</div></div></div>'; }
+function two(i1, n1, i2, n2) { return '<div class="pair">' + one(i1, n1) + '<span class="amp" aria-hidden="true">&amp;</span>' + one(i2, n2) + '</div>'; }
+function recText(w, l, d) {
+  return '<b>' + w + '</b> W' + (state.s === 'draws' ? ' &middot; <b>' + d + '</b> D' : '') + ' &middot; <b>' + l + '</b> L';
+}
+function bar(w, l, d) {
+  var t = (w + l + d) || 1;
+  return '<span class="rbar" aria-hidden="true"><i class="w" style="width:' + (w / t * 100) + '%"></i><i class="d" style="width:' + (d / t * 100) + '%"></i><i class="l" style="width:' + (l / t * 100) + '%"></i></span>';
+}
+function rec(w, l, d) {
+  if (state.s === 'draws' && !d) d = 1;
+  return '<div class="meter"><span class="nums">' + recText(w, l, d) + '</span>' + bar(w, l, d) + '<span class="games">' + (w + l + d) + ' games</span></div>';
+}
+function legend() {
+  return '<div class="legend" aria-hidden="true"><span><i style="background:var(--text-success)"></i>Won</span>' +
+    (state.s === 'draws' ? '<span><i style="background:var(--border-strong)"></i>Drawn</span>' : '') + '<span><i style="background:var(--text-danger)"></i>Lost</span></div>';
+}
+function emptyBlock(icon, text) { return '<div class="empty"><i class="ti ' + icon + '" aria-hidden="true"></i>' + text + '</div>'; }
+
+function tiles() {
+  if (state.s === 'loading' || state.s === 'completing') {
+    return '<div class="tiles" style="display:block"><div class="duo"><div><div class="k"><i class="ti ti-trophy" aria-hidden="true"></i>Most won against</div><div class="skeleton">Loading...</div></div>' +
+           '<div class="duo-r"><div class="k"><i class="ti ti-mood-sad" aria-hidden="true"></i>Most lost to</div><div class="skeleton">Loading...</div></div></div></div>';
+  }
+  var won = OPP[0], lost = state.s === 'nolosses' ? null : OPP[4];
+  var wonHalf = '<div><div class="k"><i class="ti ti-trophy" aria-hidden="true"></i>Most won against</div>' + one(won[0], won[1]) +
+    '<div class="rec">' + won[2] + ' W<small>of ' + (won[2] + won[3]) + ' games</small></div></div>';
+  var lostHalf = lost
+    ? '<div class="duo-r"><div class="k"><i class="ti ti-mood-sad" aria-hidden="true"></i>Most lost to</div>' + one(lost[0], lost[1]) + '<div class="rec">' + lost[3] + ' L<small>of ' + (lost[2] + lost[3]) + ' games</small></div></div>'
+    : '<div class="duo-r tile none"><div class="k"><i class="ti ti-mood-sad" aria-hidden="true"></i>Most lost to</div>Bao has not lost to anyone yet.</div>';
+  return '<div class="tiles" style="display:block"><div class="duo">' + wonHalf + lostHalf + '</div></div>';
+}
+function opponents(withTitle) {
+  var list = state.s === 'nolosses' ? OPP.map(function (o) { return [o[0], o[1], o[2] + o[3], 0, 0]; }) : OPP;
+  var shown = state.x === 'all' ? list : list.slice(0, 10);
+  var rows = shown.map(function (o) { return '<div class="row">' + one(o[0], o[1]) + rec(o[2], o[3], o[4]) + '</div>'; }).join('');
+  var more = (state.x === 'short' && list.length > 10) ? '<button class="btn more">Show all (' + list.length + ')</button>' : '';
+  var completing = state.s === 'completing' ? '<div class="sub" style="margin-top:8px" role="status">Loading the rest of the opponents...</div>' : '';
+  var head = withTitle
+    ? '<div class="sub-title"><span>Against opponents</span><span class="sub">' + list.length + ' opponents</span></div>'
+    : '<div class="sub-title" style="justify-content:flex-end"><span class="sub">' + list.length + ' opponents</span></div>';
+  return head + legend() + '<div class="rows">' + rows + '</div>' + more + completing;
+}
+function partnerSection() {
+  if (state.g !== 'partners') return '';
+  var pairs = PAIRS.map(function (p) { return '<div class="row">' + two(p[0], p[1], p[2], p[3]) + rec(p[4], p[5], p[6]) + '</div>'; }).join('');
+  var cap = state.s === 'capped'
+    ? '<div class="hint" role="note"><i class="ti ti-info-circle" aria-hidden="true"></i><div>Older games may not be listed: only the 1,000 most recent pairs of a player are kept.</div></div>' : '';
+  var w = 0, l = 0, d = 0;
+  PAIRS.forEach(function (p) { w += p[4]; l += p[5]; d += p[6]; });
+  if (state.s === 'draws' && !d) d = 1;
+  var sum = state.s === 'completing'
+    ? '<div class="psum" role="status"><span class="lbl2">Against all pairs</span><span>Loading the rest...</span></div>'
+    : '<div class="psum" aria-label="Against all pairs"><span class="lbl2">Against all pairs</span><span><b>' + (w + l + d) + '</b> games &middot; ' + recText(w, l, d) + '</span>' + bar(w, l, d) + '</div>';
+  return '<div class="partner-pick"><div class="pick"><label for="partner">Partner</label><select class="select" id="partner"><option>Linh Tran (5 games)</option><option>Minh Khoa (3 games)</option></select></div>' + sum + '</div>' +
+    '<div class="sub" style="margin-bottom:8px">Bao and Linh against every pair they have played, most games first.</div>' +
+    '<div class="rows">' + pairs + '</div><button class="btn more">Load more</button>' + cap;
+}
+function body() {
+  if (state.s === 'loading') return tiles() + '<div class="skeleton" style="margin-top:12px" role="status">Loading the head-to-head...</div>';
+  if (state.s === 'error') {
+    return '<div class="err"><p role="alert">Could not load this member\'s head-to-head.</p><button type="button">Try again</button></div>';
+  }
+  if (state.s === 'none') {
+    return emptyBlock('ti-swords', 'No head-to-head games yet.<br><span class="sub">It fills in when a game of one or two players a side is counted.</span>');
+  }
+  if (state.g !== 'partners') return tiles() + '<div style="margin-top:14px">' + opponents(true) + '</div>';
+  var segs = '<div class="segs" role="tablist" aria-label="Head-to-head views">' +
+    '<button class="seg' + (state.v === 'opp' ? ' on' : '') + '" role="tab" aria-selected="' + (state.v === 'opp') + '">Against opponents</button>' +
+    '<button class="seg' + (state.v === 'partner' ? ' on' : '') + '" role="tab" aria-selected="' + (state.v === 'partner') + '">With a partner</button></div>';
+  return tiles() + '<div style="margin-top:14px">' + segs + '<div role="tabpanel">' + (state.v === 'partner' ? partnerSection() : opponents(false)) + '</div></div>';
+}
+function renderDetail() {
+  var scope = state.c === 'season' ? '<span class="scope"><i class="ti ti-calendar" aria-hidden="true"></i>Season: December league</span>' : '<span class="scope"><i class="ti ti-infinity" aria-hidden="true"></i>All time</span>';
+  document.getElementById('detail').innerHTML =
+    '<button class="back"><i class="ti ti-arrow-left" aria-hidden="true"></i>' + (state.c === 'season' ? 'Season members' : 'Members') + '</button>' +
+    '<div class="card" style="margin-bottom:12px"><div class="who">' + av('BN') + '<div class="nm" style="font-size:15px;font-weight:600">Bao Nguyen</div></div>' +
+    '<div class="statline"><span><i>Games:</i> <b>24</b></span><span><i>Won:</i> <b>15</b></span><span><i>Lost:</i> <b>9</b></span><span><i>Win rate:</i> <b>63%</b></span></div></div>' +
+    '<section class="card" aria-label="Head-to-head"><div class="card-head"><h3 class="card-title">Head-to-head</h3>' + scope + '</div>' + body() + '</section>';
+}
+function render() { renderDetail(); document.getElementById('f').style.width = state.w + 'px'; }
+document.querySelectorAll('[data-w]').forEach(function (b) { b.addEventListener('click', function () { state.w = +b.dataset.w; mark('data-w', b); render(); }); });
+['s', 'g', 'c', 'x', 'v'].forEach(function (k) {
+  document.querySelectorAll('[data-' + k + ']').forEach(function (b) { b.addEventListener('click', function () { state[k] = b.dataset[k]; mark('data-' + k, b); render(); }); });
+});
+function mark(attr, b) { document.querySelectorAll('[' + attr + ']').forEach(function (x) { x.classList.toggle('on', x === b); }); }
+render();
+</script>
+</body>
+</html>

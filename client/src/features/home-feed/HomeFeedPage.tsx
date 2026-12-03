@@ -22,14 +22,14 @@ import { NoSportsToAddDialog } from '@/shared/components/NoSportsToAddDialog';
 import { CommentSection } from '@/shared/components/CommentSection';
 import { CreatePostForm } from '@/shared/components/CreatePostForm';
 import { Feed } from '@/shared/components/Feed';
-import { GroupBroadcasts } from '@/shared/components/GroupBroadcasts';
 import { HashtagPostsModal } from '@/shared/components/HashtagPostsModal';
+import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
 import { SportSwitcher } from '@/shared/components/SportSwitcher';
-import { TrendingHashtags } from '@/shared/components/TrendingHashtags';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
 import { useAddSportLauncher } from '@/shared/hooks/useAddSportLauncher';
 import { useResumableSports } from '@/shared/hooks/useResumableSports';
+import { useResolvedActiveSport } from '@/shared/hooks/useResolvedActiveSport';
 import { useInactiveSportPillSelect } from '@/shared/hooks/useInactiveSportPillSelect';
 import { ReactivateSportNudgeDialog } from '@/shared/components/ReactivateSportNudgeDialog';
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
@@ -44,7 +44,7 @@ const noop = () => {};
 
 /**
  * Assembles the Home Feed (HF-7): SportSwitcher above a two-column grid —
- * feed left, rail (Upcoming → Trending → Broadcasts) right, stacking below md
+ * feed left, rail (Upcoming → Leaderboard) right, stacking below md
  * (768px; HF-8 hardens responsiveness). TopBar/NavTabs come from AppShell, not
  * here. activeSport lives in its own `homeFeedStore` — independent of the
  * Groups page's `groupsPageStore` (2026-07-25 decision, reversing FEED-4's
@@ -82,8 +82,11 @@ const isInsideHomeFeed = (fromPath: string, toPath: string) => isHomeFeedPath(fr
 
 export function HomeFeedPage() {
   const { t } = useTranslation('homeFeed');
-  const activeSport = useHomeFeedStore((state) => state.activeSport);
+  const storedSport = useHomeFeedStore((state) => state.activeSport);
   const setActiveSport = useHomeFeedStore((state) => state.setActiveSport);
+  // CLIENT-SESSION-42: no "All" pill; the first held sport until the user picks one. `'all'` below only means "this caller has no sport profile".
+  const resolvedSport = useResolvedActiveSport(storedSport, setActiveSport);
+  const activeSport: SportKey | 'all' = resolvedSport ?? 'all';
   // Only used to hand off to the Groups page's own state below (`goToGroup`)
   // — Home Feed never reads the Groups page's selection/sport itself.
   const selectGroupOnGroupsPage = useGroupsPageStore((state) => state.selectGroup);
@@ -143,12 +146,6 @@ export function HomeFeedPage() {
     fetchMorePosts,
     isLoadMorePostsError,
     retryPosts,
-    isHashtagsLoading,
-    isHashtagsError,
-    retryHashtags,
-    isBroadcastsLoading,
-    isBroadcastsError,
-    retryBroadcasts,
     isSportsReady,
   } = useHomeFeedData();
   const commentsData = useCommentsData(activeCommentsPostId ?? -1, activeCommentsPostId !== null);
@@ -254,7 +251,7 @@ export function HomeFeedPage() {
         <div className="mb-4" ref={sportSwitcherRef}>
           <SportSwitcher
             sports={data.sportProfiles}
-            active={activeSport}
+            active={resolvedSport}
             onChange={setActiveSport}
             maxSports={sportCatalog.data.length || undefined}
             isCheckingCatalog={addSportLauncher.isCheckingCatalog}
@@ -287,6 +284,7 @@ export function HomeFeedPage() {
             <Feed
               posts={data.posts}
               activeSport={activeSport}
+              showSportless
               sportsByKey={sportsByKey}
               currentUserId={currentUserId}
               onToggleLike={toggleLike}
@@ -321,23 +319,7 @@ export function HomeFeedPage() {
               onParticipationAction={railParticipationAction.onParticipationAction}
               isParticipationActionPending={railParticipationAction.isParticipationActionPending}
             />
-            <TrendingHashtags
-              hashtags={data.hashtags}
-              onHashtagClick={(tag) => {
-                setActiveHashtag(tag);
-                setIsHashtagModalOpen(true);
-              }}
-              isLoading={isHashtagsLoading}
-              isError={isHashtagsError}
-              onRetry={retryHashtags}
-            />
-            <GroupBroadcasts
-              broadcasts={data.broadcasts}
-              onBroadcastClick={noop}
-              isLoading={isBroadcastsLoading}
-              isError={isBroadcastsError}
-              onRetry={retryBroadcasts}
-            />
+            <RailLeaderboard sportId={activeSportId} />
           </div>
         </div>
         <CommentSection
@@ -529,6 +511,7 @@ export function HomeFeedPage() {
           isParticipantsError={discoverModalData.isParticipantsError}
           result={discoverModalData.result}
           recordCommands={discoverModalData.recordCommands}
+          seasonArea={discoverModalData.seasonArea}
           share={discoverModalData.share}
           mentionSource={discoverModalData.mentionSource}
           currentUserId={discoverModalData.currentUserId}

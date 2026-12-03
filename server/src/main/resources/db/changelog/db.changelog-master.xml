@@ -301,4 +301,13 @@
     <!-- SESSION-55 slice 3: the ranks a season board starts from -->
     <include file="db/changelog/changes/V113__season_initial_ranks.sql" relativeToChangelogFile="false"/>
 
+    <!-- SESSION-88: a record keeps its ranked-game status (NORMAL, PREPARED, PROPOSED, VERIFIED) and whether it was logged ranked -->
+    <include file="db/changelog/changes/V114__session_record_ranked_status.sql" relativeToChangelogFile="false"/>
+
+    <!-- SESSION-91: a session of an AUTO season can be unlinked (an UNLINKED row) and linked again -->
+    <include file="db/changelog/changes/V115__season_session_state.sql" relativeToChangelogFile="false"/>
+
+    <!-- SESSION-87: the head-to-head lives in each member's own row (group_member_stats.h2h, season_member_stats.h2h); group_stats and season_stats are dropped -->
+    <include file="db/changelog/changes/V116__member_head_to_head.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

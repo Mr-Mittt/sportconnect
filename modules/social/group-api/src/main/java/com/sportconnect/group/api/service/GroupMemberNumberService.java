@@ -24,6 +24,15 @@ public interface GroupMemberNumberService {
     Map<UUID, Integer> getMemberNumbers(Long groupId, Collection<UUID> userIds);
 
     /**
+     * SESSION-76: the number each of these users already has in the group, <b>never allocating one</b>: a user with no number is absent
+     * from the answer. For a read that must not write (a GET naming a user id from the URL would otherwise number any UUID, and a number
+     * is permanent); one query, no transaction of its own.
+     *
+     * @return one entry per user that has a number
+     */
+    Map<UUID, Integer> findMemberNumbers(Long groupId, Collection<UUID> userIds);
+
+    /**
      * The user id behind each of these numbers in the group (one batch query); a number nobody has is absent from the answer.
      */
     Map<Integer, UUID> getUserIdsByMemberNumbers(Long groupId, Collection<Integer> numbers);

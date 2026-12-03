@@ -10,7 +10,8 @@
     "private": "Nhóm riêng tư",
     "error": "Không thể tạo nhóm. Vui lòng thử lại.",
     "submitting": "Đang tạo…",
-    "submit": "Tạo nhóm"
+    "submit": "Tạo nhóm",
+    "geoHint": "Được điền sẵn từ hồ sơ của bạn. Bạn có thể thay đổi."
   },
   "deleteGroup": {
     "title": "Xóa {{groupName}}?",
@@ -29,6 +30,7 @@
     "ariaLabel": "Các mục của nhóm",
     "posts": "Bài viết",
     "sessions": "Buổi chơi",
+    "statistics": "Thống kê",
     "chat": "Trò chuyện",
     "members": "Thành viên",
     "settings": "Cài đặt"
@@ -45,10 +47,9 @@
   "unsaved": {
     "title": "Thay đổi chưa được lưu",
     "body": "Bạn có thay đổi chưa lưu trong cài đặt của nhóm này. Hủy bỏ chúng, hay lưu trước khi rời đi?",
-    "saveError": "Không thể lưu cài đặt. Vui lòng thử lại.",
     "discard": "Hủy thay đổi",
-    "saving": "Đang lưu…",
-    "save": "Lưu thay đổi"
+    "check": "Kiểm tra thay đổi",
+    "bodySeason": "Bạn có một mùa giải chưa lưu. Hủy bỏ nó, hay kiểm tra trước khi rời đi?"
   },
   "retry": "Thử lại",
   "loadGroupsError": "Không thể tải các nhóm của bạn.",
@@ -263,11 +264,126 @@
         "close": "Đóng"
       }
     },
+    "statistics": {
+      "title": "Thống kê và bảng xếp hạng",
+      "sectionHint": "Tính các trận của nhóm và xếp hạng thành viên",
+      "label": "Thống kê và bảng xếp hạng",
+      "desc": "Tính các trận của nhóm và xếp hạng thành viên.",
+      "hint": "Khi bật, các trận trong nhóm được tính vào thống kê thành viên và bảng xếp hạng của nhóm. Bật lại chỉ tính các buổi chơi từ lúc đó trở đi; các buổi đã được tính khi đang tắt sẽ không được thêm. Tắt sẽ ngừng tính và giữ lại những gì đã tính. Mỗi lần thay đổi, nhóm sẽ thấy một bài đăng.",
+      "back": "Hủy",
+      "error": "Không thể thay đổi cài đặt. Vui lòng thử lại.",
+      "onDialog": {
+        "title": "Bật thống kê và bảng xếp hạng?",
+        "body": "Các trận từ những buổi chơi được tính từ bây giờ sẽ được thêm vào. Mọi người trong nhóm sẽ thấy một bài đăng.",
+        "confirm": "Bật"
+      },
+      "offDialog": {
+        "title": "Tắt thống kê và bảng xếp hạng?",
+        "body": "Các buổi chơi mới sẽ không được tính cho nhóm nữa. Những gì đã tính vẫn được hiển thị. Mọi người trong nhóm sẽ thấy một bài đăng.",
+        "confirm": "Tắt"
+      }
+    },
     "leaveDialog": {
       "title": "Rời khỏi nhóm này?",
       "body": "Bạn sẽ không còn thấy bài viết và buổi chơi của nhóm.",
       "stay": "Ở lại",
       "confirm": "Rời nhóm"
+    },
+    "privateGroup": "Nhóm riêng tư",
+    "statsList": {
+      "title": "Thống kê",
+      "hint": "Dùng chung cho mọi bảng",
+      "reason": {
+        "SPORT_DISABLED": "Môn thể thao đã tắt",
+        "OPERAND_DISABLED": "Cần một chỉ số mà môn thể thao đã tắt",
+        "NOT_IN_LIST": "Không có trong danh sách của môn: bạn có thể thêm"
+      },
+      "sessions": {
+        "caption": "Một buổi chơi được tính cho thành viên khi:",
+        "joined": "họ đã tham gia buổi đó",
+        "atLeast1Game": "họ đã chơi ít nhất một trận",
+        "combine": "Kết hợp",
+        "OR": "Một trong hai",
+        "AND": "Cả hai"
+      },
+      "save": "Lưu",
+      "saving": "Đang lưu…",
+      "back": "Quay lại",
+      "fine": "Chỉ tính các buổi chơi từ giờ trở đi và được thông báo trong nhóm. Một chỉ số mà quy tắc xếp hạng riêng của nhóm đang dùng thì không tắt được cho đến khi đổi quy tắc.",
+      "offNote": "Thống kê của nhóm này đang tắt. Những gì đã tính vẫn được hiển thị; các danh sách bên dưới chỉ đọc cho đến khi bạn bật lại.",
+      "saveDialog": {
+        "title": "Lưu danh sách chỉ số?",
+        "body": "Nhóm sẽ tính các chỉ số này từ giờ trở đi và một bài đăng sẽ báo cho nhóm.",
+        "confirm": "Lưu"
+      },
+      "resetDialog": {
+        "title": "Đặt lại danh sách mặc định?",
+        "body": "Danh sách sẽ được điền bằng các chỉ số của môn. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.",
+        "confirm": "Đặt lại mặc định"
+      },
+      "errors": {
+        "generic": "Không lưu được danh sách chỉ số.",
+        "inUse": "{{stat}} đang được dùng trong quy tắc xếp hạng {{kind}} của nhóm. Hãy đổi hoặc xóa quy tắc trước.",
+        "invalid": {
+          "COLUMNS_INVALID": "Danh sách chỉ số không hợp lệ.",
+          "STAT_UNKNOWN": "{{stat}} không phải là một chỉ số đã biết.",
+          "STAT_DISABLED_BY_SPORT": "{{stat}} đã bị môn thể thao tắt.",
+          "STAT_NOT_CONFIGURABLE": "{{stat}} không có cài đặt.",
+          "WHEN_INVALID": "Hãy chọn điều kiện để một buổi chơi được tính.",
+          "COMBINE_INVALID": "Hãy chọn một trong hai hoặc cả hai.",
+          "OTHER": "Danh sách chỉ số không hợp lệ."
+        }
+      },
+      "resetDefault": "Đặt lại mặc định"
+    },
+    "ranking": {
+      "title": "Xếp hạng · {{kind}}",
+      "kind": {
+        "SINGLE": "Cá nhân",
+        "PARTNER": "Đôi"
+      },
+      "orderedBy": "Xếp theo",
+      "sourceOwn": "quy tắc riêng của nhóm",
+      "sourceSport": "quy tắc của môn",
+      "sourceNone": "(nhóm này chưa đặt)",
+      "noRuleKnown": "Chưa có bảng nào được xếp hạng: môn này chưa có quy tắc xếp hạng, hoặc nhóm không tính chỉ số nào trong đó.",
+      "slotAria": "Tiêu chí xếp hạng {{n}}",
+      "dirAria": "Chiều xếp {{n}}",
+      "high": "Cao trước",
+      "low": "Thấp trước",
+      "listedFrom": "Tính từ",
+      "games": "trận",
+      "minAria": "Số trận tối thiểu",
+      "weighted": "Quy tắc này có điểm tổng hợp có trọng số mà không hiển thị được ở đây. Khi lưu, nó sẽ được thay bằng các tiêu chí ở trên.",
+      "noKey": "Hãy chọn ít nhất một tiêu chí.",
+      "minInvalid": "Hãy nhập một số lớn hơn 0.",
+      "save": "Lưu",
+      "saving": "Đang lưu…",
+      "fine": "Áp dụng ở lần xếp hạng tiếp theo, bắt đầu ngay sau khi bạn lưu. Tối đa bốn tiêu chí, mỗi tiêu chí dùng một lần.",
+      "error": "Không lưu được quy tắc xếp hạng.",
+      "errors": {
+        "STAT_NOT_COLLECTED": "{{stat}} không nằm trong các chỉ số nhóm đang tính.",
+        "STAT_NOT_FOR_KIND": "{{stat}} chỉ áp dụng cho cá nhân, nên bảng xếp hạng đôi không dùng được.",
+        "OTHER": "Quy tắc xếp hạng không hợp lệ."
+      },
+      "resetDialog": {
+        "title": "Đặt lại quy tắc mặc định?",
+        "body": "Biểu mẫu sẽ được điền bằng quy tắc của môn. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.",
+        "confirm": "Đặt lại mặc định"
+      },
+      "resetDefault": "Đặt lại mặc định",
+      "clearAria": "Xóa tiêu chí {{n}}"
+    },
+    "undo": "Hoàn tác",
+    "undoDialog": {
+      "title": "Hoàn tác các thay đổi?",
+      "body": "Mọi thay đổi chưa lưu trong phần này sẽ được trả về như cũ.",
+      "back": "Quay lại",
+      "confirm": "Hoàn tác"
+    },
+    "geo": {
+      "title": "Vị trí",
+      "saveError": "Không lưu được vị trí. Hãy thử lại."
     }
   },
   "chat": {

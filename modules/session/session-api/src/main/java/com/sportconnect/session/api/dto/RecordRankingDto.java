@@ -9,7 +9,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * SESSION-72: the ranking state of one record, on {@link SessionRecordDto#getRanking()}.
+ * SESSION-72: who asked for a record to be ranked and who has confirmed it, on {@link SessionRecordDto#getRanking()}. The status
+ * itself is {@link SessionRecordDto#getStatus()} (SESSION-88 moved it out of this block).
  */
 @Data
 @Builder
@@ -17,9 +18,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class RecordRankingDto {
 
-    private RankingStatus status;
-
-    /** Who proposed it; {@code null} while {@code status} is {@code NORMAL}. */
+    /** Who prepared or proposed it; {@code null} for a normal game that was never proposed. */
     private UUID requestedBy;
 
     /** The players who have confirmed the record's current content, in confirmation order; empty for a normal game. */

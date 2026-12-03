@@ -13,8 +13,8 @@ interface HomeFeedState {
    * silently affect the other purely because they read/wrote the same
    * field.
    */
-  activeSport: SportKey | 'all';
-  setActiveSport: (sport: SportKey | 'all') => void;
+  activeSport: SportKey | null;
+  setActiveSport: (sport: SportKey) => void;
 }
 
 /** Persisted to `sessionStorage` (survives a reload, clears on tab close) —
@@ -23,13 +23,19 @@ interface HomeFeedState {
 export const useHomeFeedStore = create<HomeFeedState>()(
   persist(
     (set) => ({
-      activeSport: 'all',
+      activeSport: null,
       setActiveSport: (sport) => set({ activeSport: sport }),
     }),
     {
       name: 'home-feed-storage',
       storage: createJSONStorage(() => sessionStorage),
       partialize: (state) => ({ activeSport: state.activeSport }),
+      // CLIENT-SESSION-42: the "All" pill was removed; an old session's stored 'all' becomes "not resolved yet" (the first held sport).
+      version: 1,
+      migrate: (persisted) => {
+        const old = persisted as { activeSport?: string | null };
+        return { activeSport: old.activeSport === 'all' || old.activeSport === undefined ? null : (old.activeSport as SportKey) };
+      },
     },
   ),
 );

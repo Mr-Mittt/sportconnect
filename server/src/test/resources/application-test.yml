@@ -4,6 +4,11 @@ app:
   # no default in application.yml on purpose (see its comment there), so the test profile needs
   # its own value or context startup fails resolving the placeholder.
   internal-service-secret: test-internal-service-secret
+  outbox:
+    relay:
+      # C13/CI flake: the 10-second relay ticks during the suite and can re-insert an outbox row a test's cleanup just deleted, so the next
+      # test counts a ghost event. The RabbitMQ ITs publish straight to the exchange, so nothing needs the relay running.
+      enabled: false
   location:
     geo-backfill:
       # LOC-5: off so a context start never forces the boundary index to load; the IT invokes the runner directly

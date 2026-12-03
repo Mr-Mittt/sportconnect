@@ -207,6 +207,8 @@ When a member creates a group session, the audience they chose is told: every ot
 A cancel told nobody before. Now cancelling a group session (by its creator while still a member, or by a group owner or admin) notifies its audience (all members, or the chosen ones who are still members) and everyone still `JOINED`, except the person who cancelled. Own type `session.group.cancelled`, actor = who cancelled. Deactivated accounts are skipped. A standalone session's cancel is unchanged (still silent), as are the automatic cancels (a `PREPARING` session whose start passed). The bulk cancel when generation is turned off, a configuration is deleted or the mode is switched (SESSION-GROUP-6) uses the same event. Built 2026-11-19 (SESSION-GROUP-1); the client text is CLIENT-GROUP-SESSION-3.
 
 ### NOTIF-16 · A player proposes a game as a ranking game
+**Update 2026-11-30 (SESSION-88):** the same event, `session.record.verification_requested`, is also sent when a ranked game is **prepared** (a record logged with `isRanked = true`: the other active named players are asked) and when a proposal **saves the proposer's submitted score** it goes with the usual one-per-player ask; it cannot tell a first ask from a re-ask after an edit (it carries only the session, the record and who asked), so the client text is one sentence for all of them.
+
 **Date added:** 2026-11-23
 **Status:** `DECIDED` (2026-11-23, owner, `/feature` statistic and ranking; built by SESSION-72)
 **Source:** the owner's answer while planning the statistics ("when a player proposes a game, the other players receive a notification").

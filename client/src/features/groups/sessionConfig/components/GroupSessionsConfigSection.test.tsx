@@ -30,7 +30,7 @@ describe('GroupSessionsConfigSection', () => {
     it('generation OFF: only the switch is shown, no recurrence, no Add, no list', () => {
       setup({ settings: makeSettings({ enabled: false }), recurrences: [makeRecurrence()] });
 
-      expect(screen.getByRole('button', { name: 'Regular sessions: Off' })).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Regular sessions', checked: false })).toBeInTheDocument();
       expect(screen.queryByLabelText('Recurrence')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Tuesday/ })).not.toBeInTheDocument();
@@ -39,7 +39,7 @@ describe('GroupSessionsConfigSection', () => {
     it('generation ON: the switch, the recurrence, an Add button and the list', () => {
       setup({ recurrences: [makeRecurrence()] });
 
-      expect(screen.getByRole('button', { name: 'Regular sessions: On' })).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Regular sessions', checked: true })).toBeInTheDocument();
       expect(screen.getByLabelText('Recurrence')).toHaveValue('WEEKLY');
       expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
       expect(screen.getByRole('button', { name: /Tuesday \(1\)/ })).toBeInTheDocument();
@@ -53,7 +53,7 @@ describe('GroupSessionsConfigSection', () => {
     it('while the list loads or fails to load it says so, without hiding the switch', () => {
       const { unmount } = render(<GroupSessionsConfigSection groupName="Riverside Smashers" canEdit data={makeSessionsConfigData({ recurrences: undefined, isRecurrencesLoading: true })} />);
       expect(screen.getByText('Loading…')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Regular sessions: On' })).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Regular sessions', checked: true })).toBeInTheDocument();
       unmount();
 
       render(<GroupSessionsConfigSection groupName="Riverside Smashers" canEdit data={makeSessionsConfigData({ recurrences: undefined, isRecurrencesError: true })} />);
@@ -212,7 +212,7 @@ describe('GroupSessionsConfigSection', () => {
     it('asks first: nothing is turned on until "Got it, turn on"', async () => {
       const { user, onSetEnabled } = setup({ settings: makeSettings({ enabled: false }) });
 
-      await user.click(screen.getByRole('button', { name: 'Regular sessions: Off' }));
+      await user.click(screen.getByRole('switch', { name: 'Regular sessions', checked: false }));
       expect(onSetEnabled).not.toHaveBeenCalled();
       expect(within(dialog()).getByText('Turn on regular sessions?')).toBeInTheDocument();
       expect(dialog()).toHaveTextContent("By switching this feature ON, your regular sessions will be generated automatically from the group's recurrence configurations. Are you ready?");
@@ -226,11 +226,11 @@ describe('GroupSessionsConfigSection', () => {
     it('"Let me check again" and Escape change nothing', async () => {
       const { user, onSetEnabled } = setup({ settings: makeSettings({ enabled: false }) });
 
-      await user.click(screen.getByRole('button', { name: 'Regular sessions: Off' }));
+      await user.click(screen.getByRole('switch', { name: 'Regular sessions', checked: false }));
       await user.click(within(dialog()).getByRole('button', { name: 'Let me check again' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Regular sessions: Off' }));
+      await user.click(screen.getByRole('switch', { name: 'Regular sessions', checked: false }));
       await user.keyboard('{Escape}');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(onSetEnabled).not.toHaveBeenCalled();
@@ -240,7 +240,7 @@ describe('GroupSessionsConfigSection', () => {
   describe('turning generation OFF', () => {
     async function openOff() {
       const view = setup();
-      await view.user.click(screen.getByRole('button', { name: 'Regular sessions: On' }));
+      await view.user.click(screen.getByRole('switch', { name: 'Regular sessions', checked: true }));
       return view;
     }
 

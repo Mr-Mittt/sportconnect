@@ -17,26 +17,26 @@ The server side of statistics, rankings and seasons is built and merged; **no sc
 | # | Ticket | What | Depends on (inside the chain) |
 |---|---|---|---|
 | 1 | CLIENT-SESSION-64 | Design reference: statistics, boards, seasons (**DONE 2026-11-29**, four files approved) | none |
-| 2 | SPORT-19 | Admin: the sport's statistics switch | none |
-| 3 | CLIENT-SESSION-60 | The group's statistics switch in the group settings | none |
-| 4 | CLIENT-SESSION-61 | The stats catalog mirror (with `sessions`, single-only) | none (its old dependency on 41 is dropped) |
-| 5 | CLIENT-SESSION-54 | Propose and confirm ranking games | none |
-| 6 | CLIENT-SESSION-41 | My statistics and my games (Profile section) | 61, 64 |
-| 7 | CLIENT-SESSION-65 | The group's Statistics tab: Members list and member detail | 41, 60, 64 |
-| 8 | CLIENT-SESSION-42 | Leaderboards: group, region, country, the refresh countdown | 65, 64 |
-| 9 | CLIENT-SESSION-66 | The group's own ranking rule editor | 42 |
-| 10 | CLIENT-SESSION-62 | The group's own list of stats in the settings | 61, 60 |
+| 2 | SPORT-19 | Admin: the sport's statistics switch (**DONE 2026-11-29**) | none |
+| 3 | CLIENT-SESSION-60 | The group's statistics switch in the group settings (**DONE 2026-11-29**) | none |
+| 4 | CLIENT-SESSION-61 | The stats catalog mirror (with `sessions`, single-only) (**DONE 2026-11-29**) | none (its old dependency on 41 is dropped) |
+| 5 | CLIENT-SESSION-54 | Propose and confirm ranking games (**DONE 2026-11-30**; it also built CLIENT-SESSION-57) | none |
+| 6 | CLIENT-SESSION-41 | My statistics and my games (Profile section) (**DONE 2026-11-30**: a Statistics tab; the shared `StatsTable` exists now) | 61, 64 |
+| 7 | CLIENT-SESSION-65 | The group's Statistics tab: Members list and member detail (**DONE 2026-12-01**: `SegmentTabs`, `StatsEmptyState`, clickable `StatsTable` rows, the responsive tab bar) | 41, 60, 64 |
+| 8 | CLIENT-SESSION-42 | Leaderboards: group, region, country, the refresh countdown (**DONE 2026-12-01**: `LeaderboardBoard`, `useLeaderboard`, the region/country modal; the "All" sport pill is gone; CLIENT-SESSION-72 filed for the admin rule screen) | 65, 64 |
+| 9 | CLIENT-SESSION-62 | The group's own list of stats in the settings (moved before 66 by the owner, 2026-12-01: the ranking rule must use the stats the group collects) (**DONE 2026-12-01**: it also built the rule editor and the popup, and made every settings toggle a switch) | 61, 60 |
+| 10 | CLIENT-SESSION-66 | The group's own ranking rule editor (after 62: its keys are the group's collected stats) (**DONE 2026-12-01, folded into CLIENT-SESSION-62**) | 42, 62 |
 
 **Phase 2 · group seasons**
 | # | Ticket | What | Depends on |
 |---|---|---|---|
-| 11 | CLIENT-GROUP-GEO-1 | Country and region on the group | none |
-| 12 | CLIENT-SESSION-43 | Season management: list, create, edit, cancel, status, announcements | 11, 65, 64 |
-| 13 | CLIENT-SESSION-67 | Season links (MANUAL) and finalise, with the early-finalise warning | 43 |
-| 14 | CLIENT-SESSION-68 | The season's statistics and leaderboard (`initRank`) | 43, 42 |
+| 11 | CLIENT-GROUP-GEO-1 | Country and region on the group (**DONE 2026-12-02**: the create form also shows the sport) | none |
+| 12 | CLIENT-SESSION-43 | Season management: list, create, edit, cancel, status, announcements (**DONE 2026-12-02**) | 11, 65, 64 |
+| 13 | CLIENT-SESSION-67 | Season sessions and finalise: the season's Sessions section, the session footer's season area, the early-finalise warning (**DONE 2026-12-02**) | 43 |
+| 14 | CLIENT-SESSION-68 | The season's statistics and leaderboard (`initRank`) (**DONE 2026-12-02**: the pills Statistics, Leaderboard, Sessions in the season detail) | 43, 42 |
 | 15 | CLIENT-SESSION-69 | The season's thread: comments and likes | 43 |
 | 16 | CLIENT-SESSION-70 | Season KPI progress and the season recap | 43, 68, **SESSION-86 (server, not built)** |
-| 17 | CLIENT-SESSION-71 | The right rail shows a leaderboard card instead of Trending and Group broadcasts (added 2026-11-29, owner request at the pickup of 64; it only needs 42 and 64, so it can be built right after 42) | 42, 64 |
+| 17 | CLIENT-SESSION-71 | The right rail shows a leaderboard card instead of Trending and Group broadcasts (added 2026-11-29, owner request at the pickup of 64; it only needs 42 and 64, so it can be built right after 42) (**DONE 2026-12-03**, with the sport's `record.leaderboard` choosing Single or Pairs) | 42, 64 |
 
 **Not in the chain, after it:** CLIENT-SESSION-56 (head-to-head screen: needs SESSION-76 and SESSION-87 on the server), CLIENT-SESSION-48 (shareable cards), CLIENT-SESSION-55 (who can see my statistics: needs SESSION-74), CLIENT-SESSION-44 (point adjustments: needs SESSION-56).
 

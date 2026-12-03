@@ -1,9 +1,17 @@
-import { IconCalendarEvent, IconMessage2, IconMessages, IconSettings, IconUsers } from '@tabler/icons-react';
+import {
+  IconCalendarEvent,
+  IconChartBar,
+  IconMessage2,
+  IconMessages,
+  IconSettings,
+  IconUsers,
+} from '@tabler/icons-react';
 import { useRef } from 'react';
+import { useMinWidth } from '@/shared/hooks/useMinWidth';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 
-export type GroupTabKey = 'posts' | 'sessions' | 'chat' | 'members' | 'settings';
+export type GroupTabKey = 'posts' | 'sessions' | 'statistics' | 'chat' | 'members' | 'settings';
 
 interface GroupTabsProps {
   activeTab: GroupTabKey;
@@ -16,6 +24,8 @@ const TABS: { key: GroupTabKey; Icon: typeof IconMessage2 }[] = [
   { key: 'posts', Icon: IconMessage2 },
   // CLIENT-GROUP-SESSION-2
   { key: 'sessions', Icon: IconCalendarEvent },
+  // CLIENT-SESSION-65: after Sessions, as the approved design orders the tabs
+  { key: 'statistics', Icon: IconChartBar },
   { key: 'chat', Icon: IconMessages },
   // GRP-3
   { key: 'members', Icon: IconUsers },
@@ -33,14 +43,19 @@ const TABS: { key: GroupTabKey; Icon: typeof IconMessage2 }[] = [
 export function GroupTabs({ activeTab, onChange, i18nOverridePrefix }: GroupTabsProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // CLIENT-SESSION-65: the 150px rail from 640px of viewport, a wrapping row above the content below it (the rail left about 160px for the content on a phone).
+  const isRail = useMinWidth(640);
 
   // Roving-tabindex keyboard nav (WAI-ARIA tabs pattern) — selection AND DOM
   // focus both move together, so a second arrow-key press continues from
   // wherever focus actually landed rather than the original button.
   const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
     let nextIndex: number | null = null;
-    if (event.key === 'ArrowDown') nextIndex = (index + 1) % TABS.length;
-    if (event.key === 'ArrowUp') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    // A rail (from 640px) moves with Up and Down, a row (below 640px) with Left and Right (WAI-ARIA tabs).
+    const next = isRail ? 'ArrowDown' : 'ArrowRight';
+    const previous = isRail ? 'ArrowUp' : 'ArrowLeft';
+    if (event.key === next) nextIndex = (index + 1) % TABS.length;
+    if (event.key === previous) nextIndex = (index - 1 + TABS.length) % TABS.length;
     if (event.key === 'Home') nextIndex = 0;
     if (event.key === 'End') nextIndex = TABS.length - 1;
     if (nextIndex !== null) {
@@ -53,9 +68,9 @@ export function GroupTabs({ activeTab, onChange, i18nOverridePrefix }: GroupTabs
   return (
     <div
       role="tablist"
-      aria-orientation="vertical"
+      aria-orientation={isRail ? 'vertical' : 'horizontal'}
       aria-label={t('tabs.ariaLabel')}
-      className="flex w-37.5 shrink-0 flex-col gap-0.5"
+      className="flex flex-row flex-wrap gap-1 sm:w-[clamp(7.5rem,24%,9.375rem)] sm:shrink-0 sm:flex-col sm:gap-0.5"
     >
       {TABS.map((tab, index) => {
         const isActive = tab.key === activeTab;

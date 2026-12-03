@@ -21,12 +21,10 @@ import com.sportconnect.session.record.SessionRecordVerification;
 import com.sportconnect.session.record.SessionRecordVerificationRepository;
 import com.sportconnect.session.repository.SessionParticipantRepository;
 import com.sportconnect.session.repository.SessionRepository;
-import com.sportconnect.session.stats.GroupH2hDoc;
 import com.sportconnect.session.stats.GroupMemberStats;
 import com.sportconnect.session.stats.GroupMemberStatsRepository;
-import com.sportconnect.session.stats.GroupStats;
 import com.sportconnect.session.stats.GroupStatsDoc;
-import com.sportconnect.session.stats.GroupStatsRepository;
+import com.sportconnect.session.stats.MemberH2hDoc;
 import com.sportconnect.session.stats.LeaderboardEntryRepository;
 import com.sportconnect.session.stats.PlayerStatsDoc;
 import com.sportconnect.session.stats.SessionStatsJob;
@@ -94,7 +92,6 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
     @Autowired private SessionStatsJobRepository jobRepository;
     @Autowired private UserSportStatsRepository userStatsRepository;
     @Autowired private GroupMemberStatsRepository groupMemberStatsRepository;
-    @Autowired private GroupStatsRepository groupH2hRepository;
     @Autowired private GroupMemberNumberService memberNumbers;
     @Autowired private com.sportconnect.group.repository.GroupMemberNumberRepository memberNumberRepository;
     @Autowired private com.sportconnect.group.repository.GroupMemberNumberCounterRepository memberNumberCounterRepository;
@@ -153,7 +150,6 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         boardRunRepository.deleteAll();
         boardChangeRepository.deleteAll();
         leaderboardRepository.deleteAll();
-        groupH2hRepository.deleteAll();
         memberNumberRepository.deleteAll();
         memberNumberCounterRepository.deleteAll();
         groupMemberStatsRepository.deleteAll();
@@ -250,16 +246,21 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
 
         runner.processDue();
 
-        GroupStats row = groupH2hRepository.findById(new GroupStats.Key(groupId, sportId)).orElseThrow();
-        GroupH2hDoc h2h = GroupH2hDoc.read(row);
-        assertThat(h2h.size()).isEqualTo(1);
-        assertThat(h2h.seq()).isEqualTo(2);
-        // the members are named by the group's permanent member numbers; one win each
-        assertThat(h2h.matchup(nums(aliceId, bobId), nums(carolId, danId))).containsExactly(1L, 1L, 2L);
-        assertThat(h2h.matchup(nums(danId, carolId), nums(bobId, aliceId))).containsExactly(1L, 1L, 2L);
-        assertThat(keySetOf(row.getH2h().get("h2h"))).containsExactly(GroupH2hDoc.matchupKey(
-                GroupH2hDoc.order(no(aliceId), no(bobId)), GroupH2hDoc.order(no(carolId), no(danId))));
-        assertThat(row.getH2h()).doesNotContainKey("members");       // the group module owns the numbers: no dictionary here
+        // SESSION-87: each member's own row holds their view; the keys are the group's permanent member numbers
+        MemberH2hDoc alice = h2h(aliceId);
+        assertThat(alice.seq()).isEqualTo(2);
+        assertThat(alice.against(no(carolId))).containsExactly(1L, 1L, 2L);
+        assertThat(alice.against(no(danId))).containsExactly(1L, 1L, 2L);
+        assertThat(alice.against(no(bobId))).isNull();                // a partner is not an opponent
+        assertThat(alice.withPartnerAgainst(no(bobId), nums(carolId, danId))).containsExactly(1L, 1L, 2L);
+        assertThat(alice.pairs().get(no(bobId)).keySet()).containsExactly(MemberH2hDoc.pairKey(nums(carolId, danId)));
+        // the other side sees the same games from its own side: the same two games, one win each
+        MemberH2hDoc carol = h2h(carolId);
+        assertThat(carol.withPartnerAgainst(no(danId), nums(bobId, aliceId))).containsExactly(1L, 1L, 2L);
+        assertThat(carol.against(no(aliceId))).containsExactly(1L, 1L, 2L);
+        // a member's row holds the numbers of the group, no user id and no dictionary
+        assertThat(groupMemberStatsRepository.findById(new GroupMemberStats.Key(groupId, aliceId, sportId)).orElseThrow().getH2h())
+                .containsOnlyKeys("seq", "opp", "pairs");
     }
 
     @Test
@@ -272,17 +273,17 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
 
         assertThat(runner.processDue()).isEqualTo(2);
 
-        GroupH2hDoc h2h = GroupH2hDoc.read(groupH2hRepository.findById(new GroupStats.Key(groupId, sportId)).orElseThrow());
-        assertThat(h2h.size()).isEqualTo(2);
-        assertThat(h2h.seq()).isEqualTo(3);
-        assertThat(h2h.matchup(nums(aliceId, bobId), nums(carolId, danId))).containsExactly(1L, 1L, 2L);
-        // alice and carol beat bob and dan. The wins follow the key (the smaller pair first), and the numbers come from random user
-        // ids, so which pair is first is not fixed: the winners' win is the first number only when their pair is the smaller one.
-        List<Integer> aliceCarol = nums(aliceId, carolId);
-        List<Integer> bobDan = nums(bobId, danId);
-        long[] expected = pairOrder(aliceCarol).compareTo(pairOrder(bobDan)) <= 0 ? new long[]{1L, 0L, 3L} : new long[]{0L, 1L, 3L};
-        assertThat(h2h.matchup(aliceCarol, bobDan)).containsExactly(expected[0], expected[1], expected[2]);
-        assertThat(h2h.matchup(bobDan, aliceCarol)).containsExactly(expected[0], expected[1], expected[2]);
+        // alice: game 1 won with bob against carol and dan, game 2 lost with bob against them, game 3 won with carol against bob and dan
+        MemberH2hDoc alice = h2h(aliceId);
+        assertThat(alice.seq()).isEqualTo(3);
+        assertThat(alice.against(no(carolId))).containsExactly(1L, 1L, 2L);
+        assertThat(alice.against(no(danId))).containsExactly(2L, 1L, 3L);
+        assertThat(alice.against(no(bobId))).containsExactly(1L, 0L, 3L);
+        assertThat(alice.pairCount()).isEqualTo(2);
+        assertThat(alice.withPartnerAgainst(no(bobId), nums(carolId, danId))).containsExactly(1L, 1L, 2L);
+        assertThat(alice.withPartnerAgainst(no(carolId), nums(bobId, danId))).containsExactly(1L, 0L, 3L);
+        // dan lost games 1 and 3 and won game 2, from dan's own side
+        assertThat(h2h(danId).against(no(aliceId))).containsExactly(1L, 2L, 3L);
     }
 
     @Test
@@ -308,7 +309,6 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
 
         assertThat(player(aliceId).personal().all().value("games")).isEqualTo(1.0);
         assertThat(groupMemberStatsRepository.findAll()).isEmpty();
-        assertThat(groupH2hRepository.findAll()).isEmpty();
         assertThat(boardRunRepository.findAll()).isEmpty();
     }
 
@@ -325,7 +325,6 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(player(aliceId).personal().all().value("games")).isEqualTo(1.0);              // the players are counted
         assertThat(player(aliceId).group("PARTNER", bobId.toString()).all().value("games")).isEqualTo(1.0);
         assertThat(groupMemberStatsRepository.findAll()).isEmpty();                                // the group rows are not written
-        assertThat(groupH2hRepository.findAll()).isEmpty();
         assertThat(boardRunRepository.findAll()).extracting(StatBoardRun::getScopeType).doesNotContain("GROUP");
 
         // the owner switches it on: only sessions counted from now on reach the group
@@ -352,7 +351,6 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
 
         assertThat(player(aliceId).personal().all().value("games")).isEqualTo(1.0);
         assertThat(groupMemberStatsRepository.findAll()).isEmpty();
-        assertThat(groupH2hRepository.findAll()).isEmpty();
     }
 
     @Test
@@ -469,6 +467,78 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(rankingMarks(job)).containsOnly(Map.entry(game, false));
         assertThat(player(aliceId).personal().all().value("games")).isEqualTo(1.0);
         assertThat(player(aliceId).personal().ranked().value("games")).isNull();
+    }
+
+    /** SESSION-88: stores the ranked-game status the way the records service would, without its checks. */
+    private void setStatus(Long recordId, com.sportconnect.session.api.dto.RankingStatus status, boolean loggedRanked) {
+        SessionRecord record = recordRepository.findById(recordId).orElseThrow();
+        record.setRankingStatus(status);
+        record.setRanked(loggedRanked);
+        if (status != com.sportconnect.session.api.dto.RankingStatus.NORMAL) {
+            record.setRankingRequestedBy(aliceId);
+            record.setRankingRequestedAt(Instant.now());
+        }
+        recordRepository.save(record);
+    }
+
+    @Test
+    void aPreparedGameIsIgnoredEvenWhenItHasAValidScore() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long prepared = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        setStatus(prepared, com.sportconnect.session.api.dto.RankingStatus.PREPARED, true);
+
+        runner.processDue();
+
+        SessionStatsJob job = jobRepository.findById(sessionId).orElseThrow();
+        assertThat(ignoredReasons(job)).containsEntry(prepared, "PREPARED");
+        assertThat(userStatsRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void aProposedGameCountsAsANormalGameWhoeverConfirmedIt() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long proposed = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        setStatus(proposed, com.sportconnect.session.api.dto.RankingStatus.PROPOSED, false);
+        // everyone confirmed, but the status was never moved to VERIFIED: the stored status is what the engine reads
+        for (UUID confirmer : List.of(aliceId, bobId, carolId, danId)) {
+            verificationRepository.save(SessionRecordVerification.builder().recordId(proposed).userId(confirmer)
+                    .revision(1).verifiedAt(Instant.now()).build());
+        }
+
+        runner.processDue();
+
+        SessionStatsJob job = jobRepository.findById(sessionId).orElseThrow();
+        assertThat(rankingMarks(job)).containsOnly(Map.entry(proposed, false));
+        assertThat(player(aliceId).personal().all().value("games")).isEqualTo(1.0);
+        assertThat(player(aliceId).personal().ranked().value("games")).isNull();
+    }
+
+    @Test
+    void aVerifiedGameWithAValidScoreCountsAsARankingGame() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long verified = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        setStatus(verified, com.sportconnect.session.api.dto.RankingStatus.VERIFIED, true);
+
+        runner.processDue();
+
+        SessionStatsJob job = jobRepository.findById(sessionId).orElseThrow();
+        assertThat(rankingMarks(job)).containsOnly(Map.entry(verified, true));
+        assertThat(player(aliceId).personal().ranked().value("games")).isEqualTo(1.0);
+    }
+
+    @Test
+    void aVerifiedGameWithNoScoreIsIgnoredAndOneWithUnequalSidesCountsAsANormalGame() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long unscored = recordWithScores(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), null, null);
+        Long unequal = game(sessionId, List.of(aliceId, bobId), List.of(carolId), 21, 10);
+        setStatus(unscored, com.sportconnect.session.api.dto.RankingStatus.VERIFIED, true);
+        setStatus(unequal, com.sportconnect.session.api.dto.RankingStatus.VERIFIED, false);
+
+        runner.processDue();
+
+        SessionStatsJob job = jobRepository.findById(sessionId).orElseThrow();
+        assertThat(ignoredReasons(job)).containsEntry(unscored, "VERIFIED_NO_SCORE");
+        assertThat(rankingMarks(job)).containsOnly(Map.entry(unequal, false));
     }
 
     @Test
@@ -816,7 +886,6 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(notes(sessionId)).containsExactly("STATISTICS_NOT_CONFIGURED");
         assertThat(userStatsRepository.findAll()).isEmpty();
         assertThat(groupMemberStatsRepository.findAll()).isEmpty();
-        assertThat(groupH2hRepository.findAll()).isEmpty();
         assertThat(boardRunRepository.findAll()).isEmpty();
 
         // adding the columns later does not recount a session already seen: that is the rebuild (SESSION-77)
@@ -844,7 +913,7 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void aSportWithColumnsAndNoGroupByCountsTotalsOnlyAndKeepsNoGroupingNoHeadToHead() {
+    void aSportWithColumnsAndNoGroupByCountsTotalsOnlyAndKeepsNoGroupingButItsGamesStillCountInTheHeadToHead() {
         Long plain = newSport(doublesSchema(Map.of("columns", List.of("games", "wins", "scoreFor")), null), true);
         Long sessionId = completedSession(groupId, venueId, 2, plain);
         Long ranked = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
@@ -860,7 +929,11 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(alice.personal().all().value("scoreAgainst")).isNull();    // not a column, so not counted
         assertThat(alice.scope("REGION", COUNTRY, REGION).counters().value("wins")).isEqualTo(1.0);
         assertThat(((Map<?, ?>) row.getScopes().get(0)).containsKey("groupings")).isFalse();     // no grouping: no empty node either
-        assertThat(groupH2hRepository.findAll()).isEmpty();          // no head-to-head without PARTNER
+        // SESSION-87: the head-to-head no longer needs PARTNER: the doubles game of this group session is one matchup (the member numbers are allocated for it)
+        MemberH2hDoc aliceH2h = h2h(groupId, plain, aliceId);
+        assertThat(aliceH2h.withPartnerAgainst(no(bobId), nums(carolId, danId))).containsExactly(1L, 0L, 1L);
+        assertThat(aliceH2h.against(no(carolId))).containsExactly(1L, 0L, 1L);
+        assertThat(h2h(groupId, plain, carolId).against(no(aliceId))).containsExactly(0L, 1L, 1L);      // the other side: one loss
     }
 
     @Test
@@ -909,21 +982,31 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void aPartnerSportBuildsNoHeadToHeadFromGamesThatAreNotTwoPairs() {
+    void aGroupSessionKeepsTheHeadToHeadOfEverySmallGameAndIgnoresATeamOfThree() {
         Long football = newSport(footballSchema(List.of(Map.of("by", "PARTNER"))), true);
         Long sessionId = completedSession(groupId, venueId, 2, football);
-        game(sessionId, List.of(aliceId, bobId, carolId), List.of(danId, hostId), 3, 1);    // three against two
-        game(sessionId, List.of(aliceId), List.of(danId), 2, 0);                            // a single
+        game(sessionId, List.of(aliceId, bobId, carolId), List.of(danId, hostId), 3, 1);    // three against two: not in the head-to-head
+        game(sessionId, List.of(aliceId), List.of(danId), 2, 0);                            // a single: one matchup (SESSION-87)
+        game(sessionId, List.of(bobId), List.of(carolId, danId), 1, 0);                     // one against two: one matchup
 
         runner.processDue();
 
-        assertThat(jobRepository.findById(sessionId).orElseThrow().getCounted()).isEqualTo(2);
-        assertThat(groupH2hRepository.findAll()).isEmpty();          // not a single pair against a pair: no row at all
+        assertThat(jobRepository.findById(sessionId).orElseThrow().getCounted()).isEqualTo(3);
+        MemberH2hDoc alice = h2h(groupId, football, aliceId);
+        assertThat(alice.seq()).isEqualTo(1);                          // the team of three is not a game of the head-to-head
+        assertThat(alice.against(no(danId))).containsExactly(1L, 0L, 1L);
+        assertThat(alice.against(no(hostId))).isNull();
+        assertThat(alice.pairCount()).isZero();
+        MemberH2hDoc bob = h2h(groupId, football, bobId);
+        assertThat(bob.seq()).isEqualTo(1);
+        assertThat(bob.against(no(carolId))).containsExactly(1L, 0L, 1L);        // one against two: a matchup against each of the two
+        assertThat(bob.against(no(danId))).containsExactly(1L, 0L, 1L);
+        assertThat(h2h(groupId, football, danId).against(no(bobId))).containsExactly(0L, 1L, 2L);   // dan lost twice, to alice and to bob's game
         assertThat(groupMemberStatsRepository.findAll()).isNotEmpty();
     }
 
     @Test
-    void aTeamGroupedSportCountsTeamCountersAndBuildsNoHeadToHead() {
+    void aTeamGroupedSportCountsTeamCountersAndKeepsTheHeadToHeadToo() {
         Long teamSport = newSport(doublesSchema(Map.of("columns", List.of("games", "wins"),
                 "groupBy", List.of(Map.of("by", "TEAM", "size", 2))), null), true);
         Long sessionId = completedSession(groupId, venueId, 2, teamSport);
@@ -935,7 +1018,9 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(row.getGroupings().keySet()).containsExactly("TEAM");
         assertThat(keysOf(row, "TEAM")).containsExactly(pair(aliceId, bobId));
         assertThat(PlayerStatsDoc.read(row).group("TEAM", pair(aliceId, bobId)).all().value("wins")).isEqualTo(1.0);
-        assertThat(groupH2hRepository.findAll()).isEmpty();
+        // SESSION-87: any sport's group-session game of one or two a side is in the head-to-head, a TEAM-grouped sport included
+        assertThat(h2h(groupId, teamSport, aliceId).against(no(carolId))).containsExactly(1L, 0L, 1L);
+        assertThat(h2h(groupId, teamSport, aliceId).withPartnerAgainst(no(bobId), nums(carolId, danId))).containsExactly(1L, 0L, 1L);
         assertThat(leaderboardRepository.findAll()).isEmpty();
     }
 
@@ -970,8 +1055,7 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
 
         assertThat(player(aliceId).personal().all().value("games")).isEqualTo(1.0);
         assertThat(member(aliceId).counters().value("games")).isEqualTo(1.0);
-        assertThat(GroupH2hDoc.read(groupH2hRepository.findById(new GroupStats.Key(groupId, sportId)).orElseThrow()).seq())
-                .isEqualTo(1);                                       // the head-to-head is not counted twice either
+        assertThat(h2h(aliceId).seq()).isEqualTo(1);                 // the head-to-head is not counted twice either
         SessionStatsJob again = jobRepository.findById(sessionId).orElseThrow();
         assertThat(again.getStatus()).isEqualTo(SessionStatsJob.Status.SKIPPED);
         assertThat(ignoredReasons(again).values()).containsOnly("ALREADY_COUNTED");
@@ -993,7 +1077,7 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
                     .isBefore(Instant.now().plus(Duration.ofMinutes(20)));
             // nothing was counted: the failed attempt rolled back as a whole, the head-to-head included
             assertThat(player(aliceId).personal().all().value("games")).isNull();
-            assertThat(groupH2hRepository.findAll().stream().map(g -> GroupH2hDoc.read(g).seq())).containsOnly(0L);
+            assertThat(groupMemberStatsRepository.findAll().stream().map(r -> MemberH2hDoc.read(r.getH2h()).seq())).containsOnly(0L);
 
             // not due yet: the next tick leaves it alone
             assertThat(runner.processDue()).isZero();
@@ -1050,8 +1134,7 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(jobRepository.findById(sessionId).orElseThrow().getStatus()).isEqualTo(SessionStatsJob.Status.DONE);
         assertThat(player(aliceId).personal().all().value("games")).isEqualTo(1.0);
         assertThat(member(aliceId).counters().value("games")).isEqualTo(1.0);
-        assertThat(GroupH2hDoc.read(groupH2hRepository.findById(new GroupStats.Key(groupId, sportId)).orElseThrow()).seq())
-                .isEqualTo(1);
+        assertThat(h2h(aliceId).seq()).isEqualTo(1);
     }
 
     @Test
@@ -1075,20 +1158,20 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
             assertThat(player(player).personal().all().value("games")).as("games of %s", player).isEqualTo(4.0);
             assertThat(member(player).counters().value("games")).as("group games of %s", player).isEqualTo(4.0);
         }
-        // the group's head-to-head row is the last lock every session takes: no game lost there either
-        GroupH2hDoc h2h = GroupH2hDoc.read(groupH2hRepository.findById(new GroupStats.Key(groupId, sportId)).orElseThrow());
-        assertThat(h2h.seq()).isEqualTo(4);
-        assertThat(h2h.size()).isEqualTo(2);
-        long[] first = h2h.matchup(nums(aliceId, bobId), nums(carolId, danId));
-        long[] second = h2h.matchup(nums(carolId, aliceId), nums(danId, bobId));
-        assertThat(first[0] + first[1]).isEqualTo(2);
-        assertThat(second[0] + second[1]).isEqualTo(2);
+        // the head-to-head lives in the member rows the counters are in: no game lost there either
+        MemberH2hDoc alice = h2h(aliceId);
+        assertThat(alice.seq()).isEqualTo(4);
+        assertThat(sum(alice.against(no(danId)))).isEqualTo(4);        // dan opposed alice in all four games
+        assertThat(sum(alice.against(no(carolId)))).isEqualTo(2);      // carol only in the two where they were on different sides
+        assertThat(sum(alice.against(no(bobId)))).isEqualTo(2);
+        assertThat(sum(alice.withPartnerAgainst(no(bobId), nums(carolId, danId)))).isEqualTo(2);
+        assertThat(sum(alice.withPartnerAgainst(no(carolId), nums(danId, bobId)))).isEqualTo(2);
+        assertThat(h2h(danId).seq()).isEqualTo(4);
     }
 
     @Test
     void sessionsOfOneGroupWithDisjointPlayersLoseNoGameOfTheHeadToHead() throws Exception {
-        // two foursomes who share nobody: the group's head-to-head row is the only row the sessions have in common, so
-        // only the lock on that row (taken last, after the player rows) stands between two sessions and a lost update
+        // two foursomes who share nobody: the sessions have no member row in common, only the group's member-number counter and the board runs
         UUID eve = createUser("eve");
         UUID fay = createUser("fay");
         UUID gus = createUser("gus");
@@ -1111,13 +1194,10 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(jobRepository.findAll()).hasSize(8);
         assertThat(jobRepository.findAll().stream().map(j -> j.getStatus() + " " + j.getLastError()).toList())
                 .as("every session is counted, none left to retry").allMatch(s -> s.startsWith("DONE"));
-        GroupH2hDoc h2h = GroupH2hDoc.read(groupH2hRepository.findById(new GroupStats.Key(groupId, sportId)).orElseThrow());
-        assertThat(h2h.seq()).isEqualTo(8);
-        assertThat(h2h.size()).isEqualTo(2);
-        assertThat(h2h.matchup(nums(aliceId, bobId), nums(carolId, danId))[0]
-                + h2h.matchup(nums(aliceId, bobId), nums(carolId, danId))[1]).isEqualTo(4);
-        assertThat(h2h.matchup(nums(eve, fay), nums(gus, hal))[0]
-                + h2h.matchup(nums(eve, fay), nums(gus, hal))[1]).isEqualTo(4);
+        assertThat(h2h(aliceId).seq()).isEqualTo(4);
+        assertThat(sum(h2h(aliceId).withPartnerAgainst(no(bobId), nums(carolId, danId)))).isEqualTo(4);
+        assertThat(h2h(eve).seq()).isEqualTo(4);
+        assertThat(sum(h2h(eve).withPartnerAgainst(no(fay), nums(gus, hal)))).isEqualTo(4);
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------------------
@@ -1163,10 +1243,18 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
                 .map(PlayerStatsDoc::read).orElseGet(() -> PlayerStatsDoc.read(new UserSportStats(userId, sportId)));
     }
 
-    /** The order {@code GroupH2hDoc} puts two pairs in: each pair's two numbers smaller first, compared as text of fixed width. */
-    private String pairOrder(List<Integer> pair) {
-        List<Integer> sorted = pair.stream().sorted().toList();
-        return String.format("%010d.%010d", sorted.get(0), sorted.get(1));
+    /** SESSION-87: one member's head-to-head, read from their own group member row. */
+    private MemberH2hDoc h2h(Long group, Long sport, UUID user) {
+        return MemberH2hDoc.read(groupMemberStatsRepository.findById(new GroupMemberStats.Key(group, user, sport)).orElseThrow().getH2h());
+    }
+
+    private MemberH2hDoc h2h(UUID user) {
+        return h2h(groupId, sportId, user);
+    }
+
+    /** Wins plus losses of a head-to-head entry (draws are not allowed in these sports). */
+    private static long sum(long[] entry) {
+        return entry[0] + entry[1];
     }
 
     /** The group's permanent member numbers of these users, in this order (allocated the first time, as the engine does). */
@@ -1311,6 +1399,16 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         SessionRecord record = recordRepository.findById(recordId).orElseThrow();
         record.setRankingRequestedBy(proposer);
         record.setRankingRequestedAt(Instant.now());
+        // SESSION-88: the status is stored. Every named player confirmed = VERIFIED (a ranking game), otherwise PROPOSED (a normal game).
+        java.util.Set<String> named = new java.util.HashSet<>();
+        for (Object team : (List<?>) record.getData().get("teams")) {
+            for (Object player : (List<?>) ((Map<?, ?>) team).get("players")) {
+                named.add(String.valueOf(player));
+            }
+        }
+        boolean everyoneConfirmed = confirmers.stream().map(UUID::toString).collect(java.util.stream.Collectors.toSet()).containsAll(named);
+        record.setRankingStatus(everyoneConfirmed ? com.sportconnect.session.api.dto.RankingStatus.VERIFIED
+                : com.sportconnect.session.api.dto.RankingStatus.PROPOSED);
         recordRepository.save(record);
         for (UUID confirmer : confirmers) {
             verificationRepository.save(SessionRecordVerification.builder().recordId(recordId).userId(confirmer)

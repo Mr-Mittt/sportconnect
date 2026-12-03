@@ -1,4 +1,6 @@
+import { isRankedGame } from './resultTypes';
 import type {
+  RankingStatus,
   RecordChangeSetRequest,
   RecordChangeSetResponse,
   RecordData,
@@ -36,6 +38,15 @@ export interface DraftRow {
   /** Display position (#n). A rejected row keeps the number it had before Save. */
   number: number;
   rejection: RowRejection | null;
+  /**
+   * CLIENT-SESSION-54: the row is a ranked game. A saved row takes it from its record's status (PREPARED, PROPOSED or VERIFIED);
+   * a new row from the "Ranked game" checkbox (sent as `isRanked` on the add). It never changes on a saved row.
+   */
+  isRanked: boolean;
+  /** A saved ranked game's stored status; null for a new row and for a normal game. */
+  status: RankingStatus | null;
+  /** The players who confirmed a saved ranked game's current content (empty otherwise). */
+  confirmedBy: string[];
 }
 
 export interface Draft {
@@ -50,6 +61,8 @@ export interface DraftOptions {
   maxRecords: number;
   /** Every user named in a record's `data` (sent beside it as `playerIds` so the server can check them). */
   playersOf: (data: RecordData) => string[];
+  /** CLIENT-SESSION-54: new rows start as ranked games (a SCHEDULED session takes nothing else); the checkbox is then fixed. */
+  newRowsRanked?: boolean;
   /** Test seam; defaults to `crypto.randomUUID`. */
   newRef?: () => string;
 }
@@ -72,7 +85,10 @@ export function sameData(a: unknown, b: unknown): boolean {
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
   const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length && keys.every((key) => key in right && sameData(left[key], right[key]));
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => key in right && sameData(left[key], right[key]))
+  );
 }
 
 /** A new, not yet rejected row that still equals the empty record: the always-present placeholder. */
@@ -118,7 +134,9 @@ export function orderedRows(draft: Draft, options: DraftOptions): DraftRow[] {
 function renumber(rows: DraftRow[], options: DraftOptions): DraftRow[] {
   const ordered = orderedRows({ rows }, options).filter((row) => row.rejection === null);
   const numbers = new Map(ordered.map((row, index) => [row.key, index + 1]));
-  return rows.map((row) => (numbers.has(row.key) ? { ...row, number: numbers.get(row.key) as number } : row));
+  return rows.map((row) =>
+    numbers.has(row.key) ? { ...row, number: numbers.get(row.key) as number } : row,
+  );
 }
 
 function newPlaceholder(options: DraftOptions): DraftRow {
@@ -132,6 +150,21 @@ function newPlaceholder(options: DraftOptions): DraftRow {
     deleted: false,
     number: 0,
     rejection: null,
+    isRanked: options.newRowsRanked === true,
+    status: null,
+    confirmedBy: [],
+  };
+}
+
+/** The ranked-game fields of a saved row, from its record. */
+function rankedFields(
+  record: SessionRecord,
+): Pick<DraftRow, 'isRanked' | 'status' | 'confirmedBy'> {
+  const ranked = isRankedGame(record);
+  return {
+    isRanked: ranked,
+    status: ranked ? (record.status ?? null) : null,
+    confirmedBy: ranked ? (record.ranking?.confirmedBy ?? []) : [],
   };
 }
 
@@ -157,6 +190,7 @@ export function createDraft(records: SessionRecord[], options: DraftOptions): Dr
     deleted: false,
     number: index + 1,
     rejection: null,
+    ...rankedFields(record),
   }));
   return normalize(rows, options);
 }
@@ -165,6 +199,43 @@ export function createDraft(records: SessionRecord[], options: DraftOptions): Dr
 export function editRow(draft: Draft, key: string, data: RecordData, options: DraftOptions): Draft {
   return normalize(
     draft.rows.map((row) => (row.key === key ? { ...row, current: data } : row)),
+    options,
+  );
+}
+
+/**
+ * CLIENT-SESSION-54: a saved row after its record changed on the server without the user editing it (a proposal went through):
+ * it takes the record's data, status and confirmations, so it moves into the group of its new kind.
+ */
+export function refreshRow(draft: Draft, record: SessionRecord, options: DraftOptions): Draft {
+  return normalize(
+    draft.rows.map((row) =>
+      row.id === record.id
+        ? {
+            ...row,
+            initial: record.data,
+            current: record.data,
+            deleted: false,
+            rejection: null,
+            ...rankedFields(record),
+          }
+        : row,
+    ),
+    options,
+  );
+}
+
+/** The "Ranked game" checkbox of a new row (a saved row's kind never changes). */
+export function setRowRanked(
+  draft: Draft,
+  key: string,
+  ranked: boolean,
+  options: DraftOptions,
+): Draft {
+  return normalize(
+    draft.rows.map((row) =>
+      row.key === key && row.id === null ? { ...row, isRanked: ranked } : row,
+    ),
     options,
   );
 }
@@ -202,10 +273,19 @@ export function diffDraft(draft: Draft, options: DraftOptions): RecordChangeSetR
     if (row.id !== null) {
       if (row.deleted) changes.delete.push(row.id);
       else if (row.initial !== null && !sameData(row.current, row.initial)) {
-        changes.update.push({ id: row.id, playerIds: options.playersOf(row.current), data: row.current });
+        changes.update.push({
+          id: row.id,
+          playerIds: options.playersOf(row.current),
+          data: row.current,
+        });
       }
     } else if (!isPlaceholder(row, options) && row.clientRef !== null) {
-      changes.add.push({ clientRef: row.clientRef, playerIds: options.playersOf(row.current), data: row.current });
+      changes.add.push({
+        clientRef: row.clientRef,
+        playerIds: options.playersOf(row.current),
+        data: row.current,
+        ...(row.isRanked ? { isRanked: true } : {}),
+      });
     }
   }
   return changes;
@@ -250,8 +330,16 @@ export function applyResponse(
       const rejection = byId.get(row.id) as RowRejection;
       kept.push(
         record !== undefined
-          ? { ...row, initial: record.data, deleted: false, rejection }
-          : { ...row, key: `new-${newRef(options)}`, id: null, clientRef: newRef(options), initial: null, deleted: false, rejection },
+          ? { ...row, initial: record.data, deleted: false, rejection, ...rankedFields(record) }
+          : {
+              ...row,
+              key: `new-${newRef(options)}`,
+              id: null,
+              clientRef: newRef(options),
+              initial: null,
+              deleted: false,
+              rejection,
+            },
       );
     }
   }
@@ -268,6 +356,7 @@ export function applyResponse(
       deleted: false,
       number: 0,
       rejection: null,
+      ...rankedFields(record),
     }));
   return normalize([...saved, ...kept], options);
 }

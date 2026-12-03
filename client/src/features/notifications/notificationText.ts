@@ -88,6 +88,9 @@ export function getNotificationText(notification: Notification): NotificationTex
     // SESSION-24: deliberately field-agnostic — fires on any successful updateSession call.
     case 'session.record.changed':
       return [actor, plain(i18next.t('enums:notifications.sessionRecordChanged')), entity];
+    // The server sends one event for a first ask and for a re-ask after an edit, so the wording is the same for both.
+    case 'session.record.verification_requested':
+      return [actor, plain(i18next.t('enums:notifications.sessionRecordVerificationRequested')), entity];
     case 'session.details.updated':
       return [actor, plain(i18next.t('enums:notifications.sessionDetailsUpdated')), entity];
     // U13 / CLIENT-NOTIF-5 — `entityType` is USER, not SESSION, so there is no

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SportHub - group stats list and ranking rule (design reference for CLIENT-SESSION-62 and 66)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.29.0/dist/tabler-icons.min.css">
+<style>
+  /* Tokens copied hex for hex from client/src/index.css (light theme only). */
+  :root {
+    --surface-0: #f7f7f4; --surface-1: #f1efe8; --surface-2: #ffffff;
+    --text-primary: #1a1a18; --text-secondary: #5f5e5a; --text-muted: #6e6d66;
+    --text-accent: #185fa5; --text-danger: #a32d2d; --text-success: #15803d;
+    --bg-accent: #e6f1fb; --bg-danger: #fbe9e9;
+    --border: rgba(44,44,42,0.12); --border-strong: rgba(44,44,42,0.24); --border-accent: #378add;
+    --accent-solid: #185fa5; --amber-50: #fbf1de; --amber-800: #7a4f06;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 20px 12px 80px; }
+  button, select, input { font-family: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--border-accent); outline-offset: 1px; }
+  .page { max-width: 1280px; margin: 0 auto; }
+  .note { font-size: 13px; color: var(--text-secondary); background: var(--surface-1); border: 0.5px solid var(--border);
+          border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; line-height: 1.5; }
+  .note b { color: var(--text-primary); font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 14px; }
+  .bar .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .bar .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-right: 2px; }
+  .chip-btn { border: 0.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-secondary);
+              font-size: 12px; padding: 5px 10px; border-radius: 16px; }
+  .chip-btn.on { background: var(--bg-accent); border-color: var(--border-accent); color: var(--text-accent); font-weight: 500; }
+  h2.sec { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 30px 0 10px; }
+  .frame { margin: 0 auto; container-type: inline-size; max-width: 100%; }
+  .card { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px; }
+  .sub { font-size: 12px; color: var(--text-muted); }
+
+  /* the settings section: title row, then the switch row, then the collapsible parts */
+  .sect-title { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 600; padding: 2px 0 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 0.5px solid var(--border); }
+  .row .l { min-width: 0; }
+  .row .t { font-size: 13px; font-weight: 500; }
+  .row .d { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  /* the switch (role=switch): a track and a thumb; on = accent track. Text name is the row label; state is also spoken. */
+  .sw { position: relative; width: 36px; height: 20px; border-radius: 10px; border: 0.5px solid var(--border-strong); background: var(--surface-1);
+        padding: 0; flex-shrink: 0; transition: background .15s; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface-2);
+               border: 0.5px solid var(--border-strong); transition: transform .15s; }
+  .sw[aria-checked="true"] { background: var(--accent-solid); border-color: var(--accent-solid); }
+  .sw[aria-checked="true"]::after { transform: translateX(16px); border-color: var(--surface-2); }
+  .sw:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* collapsible parts */
+  .part { border-top: 0.5px solid var(--border); }
+  .part-head { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; padding: 12px 0;
+               font-size: 13px; font-weight: 600; color: var(--text-primary); text-align: left; gap: 8px; }
+  .part-head .hint-r { font-size: 11px; font-weight: 400; color: var(--text-muted); margin-left: auto; }
+  .part-head i { font-size: 16px; color: var(--text-muted); transition: transform .15s; }
+  .part.open .part-head i { transform: rotate(180deg); }
+  .part-body { display: none; padding: 0 0 14px; }
+  .part.open .part-body { display: block; }
+  .stat { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 0.5px solid var(--border); }
+  .stat:first-child { border-top: 0; }
+  .stat .nm { font-size: 13px; }
+  .stat .why { font-size: 11px; color: var(--text-muted); }
+  .cfg { margin: 4px 0 6px 0; padding: 10px 12px; background: var(--surface-1); border: 0.5px solid var(--border); border-radius: 8px; font-size: 12px; }
+  .cfg .cap { color: var(--text-secondary); margin-bottom: 6px; }
+  .cfg label { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 12px; }
+  .seg { display: inline-flex; border: 0.5px solid var(--border-strong); border-radius: 16px; overflow: hidden; margin-top: 6px; }
+  .seg button { border: 0; background: var(--surface-2); font-size: 12px; padding: 4px 12px; color: var(--text-secondary); }
+  .seg button.on { background: var(--bg-accent); color: var(--text-accent); font-weight: 500; }
+
+  /* ranking: four fixed slots */
+  .src { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; display: flex; gap: 6px; align-items: center; }
+  .src b { color: var(--text-primary); font-weight: 600; }
+  .slot { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; }
+  .slot .n { font-size: 12px; color: var(--text-muted); text-align: center; }
+  .sel { height: 32px; border: 0.5px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); padding: 0 10px; font-size: 13px; width: 100%; color: var(--text-primary); }
+  .sel.empty { color: var(--text-muted); }
+  .dir { display: inline-flex; border: 0.5px solid var(--border-strong); border-radius: 16px; overflow: hidden; height: 32px; }
+  .dir button { border: 0; background: var(--surface-2); font-size: 12px; padding: 0 10px; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 3px; }
+  .dir button.on { background: var(--bg-accent); color: var(--text-accent); font-weight: 500; }
+  .dir[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+  .minrow { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+  .minrow input { width: 64px; height: 32px; border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 0 8px; font-size: 13px; text-align: center; }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .foot .sp { flex: 1; }
+  .btn { height: 32px; border-radius: 8px; border: 0.5px solid var(--border-strong); background: var(--surface-2); font-size: 13px; padding: 0 12px; color: var(--text-primary); }
+  .btn.primary { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .fine { font-size: 11px; color: var(--text-muted); margin-top: 8px; }
+  .err { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-danger); background: var(--bg-danger);
+         border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+  .warn { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--amber-800); background: var(--amber-50);
+          border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+  .ro { font-size: 13px; line-height: 1.6; }
+  .ro .k { color: var(--text-muted); }
+
+  /* leaderboard popup */
+  .lb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .lb-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .ibtn { border: 0.5px solid var(--border-strong); background: var(--surface-2); border-radius: 16px; font-size: 12px; padding: 4px 10px; color: var(--text-secondary);
+          display: inline-flex; align-items: center; gap: 4px; }
+  .pop { border: 0.5px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); padding: 12px 14px; width: 300px; max-width: 100%;
+         box-shadow: 0 6px 24px rgba(26,26,24,.12); margin-left: auto; }
+  .pop h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+  .pop ol { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+  .pop li { margin: 2px 0; }
+  .pop .meta { font-size: 12px; color: var(--text-secondary); }
+  .skel { height: 10px; background: var(--surface-1); border-radius: 5px; margin: 8px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note">
+    <b>Design reference for CLIENT-SESSION-62 (the group's own list of stats) and CLIENT-SESSION-66 (the ranking rule), drawn 2026-12-01 from the owner's brief.</b>
+    The screens live in the group's <b>Settings tab</b>, inside the <b>Statistics and leaderboard</b> section, under its switch. Three <b>collapsible parts, collapsed by default</b>:
+    <b>Statistics</b> (one list for the whole group: a switch per stat, and the <code>sessions</code> options), <b>Ranking · Single / Cá nhân</b> (every sport) and
+    <b>Ranking · Pair / Đôi</b> (only a sport that groups by PARTNER; a TEAM sport such as football has no pair board). Every on/off in the Settings tab is a
+    <b>switch</b>. A ranking part is <b>four fixed slots</b>: a dropdown of the group's collected stats and an ASC / DESC toggle (DESC by default), in priority order; plus
+    "Listed from N games". Each part saves with its own <b>Save</b>; "Use the sport's list / rule" clears the group's own. An owner or admin edits; a member reads. The Leaderboard has a
+    <b>Ranking rule</b> button that opens a popup (3) with <b>Change</b> for an owner or admin, which opens this part. Light theme only. Width and state switches resize the frame, not the browser.
+  </div>
+
+  <div class="bar" role="group" aria-label="Preview controls">
+    <div class="grp"><span class="lbl">Width</span> <button class="chip-btn" data-w="375">375</button><button class="chip-btn" data-w="768">768</button><button class="chip-btn on" data-w="480">480 (card)</button></div>
+    <div class="grp"><span class="lbl">Me</span> <button class="chip-btn on" data-r="owner">Owner or admin</button><button class="chip-btn" data-r="member">Member</button></div>
+    <div class="grp"><span class="lbl">Sport</span> <button class="chip-btn on" data-s="badminton">Badminton (single + pair)</button><button class="chip-btn" data-s="football">Football (single only)</button></div>
+    <div class="grp"><span class="lbl">State</span> <button class="chip-btn on" data-t="plain">Plain</button><button class="chip-btn" data-t="inuse">Stat in use (409)</button><button class="chip-btn" data-t="invalid">Invalid rule (400)</button><button class="chip-btn" data-t="off">Group switch off</button></div>
+    <div class="grp"><span class="lbl">Parts</span> <button class="chip-btn" data-o="none">All collapsed</button><button class="chip-btn on" data-o="all">All open</button></div>
+  </div>
+
+  <h2 class="sec">1 · Settings tab, "Statistics and leaderboard" section</h2>
+  <div class="frame" id="f1"><div id="settings"></div></div>
+
+  <h2 class="sec">2 · Other settings rows as switches (Permission and Privacy)</h2>
+  <div class="frame" id="f2"><div id="others"></div></div>
+
+  <h2 class="sec">3 · Leaderboard: "Ranking rule" popup</h2>
+  <div class="frame" id="f3"><div id="popup"></div></div>
+</div>
+
+<script>
+  var state = { w: 480, r: 'owner', s: 'badminton', t: 'plain', o: 'all' };
+  var STATS = [
+    ['games','Games',null], ['wins','Won',null], ['losses','Lost',null], ['winRate','Win rate','Needs Games and Won'],
+    ['winDiff','Wins +/-','Needs Won and Lost'], ['scoreFor','Points for',null], ['scoreAgainst','Points against',null],
+    ['scoreDiff','Pts +/-','Needs Points for and Points against'], ['sessions','Sessions',null]
+  ];
+  /* sample: the sport disables Points against (so Pts +/- is off by its operand); Wins +/- is not in the sport's list */
+  var OFF = { scoreAgainst: 'Turned off by the sport', scoreDiff: 'Needs a stat the sport turned off', winDiff: null };
+  var ON = { games: 1, wins: 1, losses: 1, winRate: 1, scoreFor: 1, sessions: 1 };
+  function sw(on, label, dis) { return '<button class="sw" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + label + '"' + (dis ? ' disabled' : '') + '></button>'; }
+  function me() { return state.r === 'owner'; }
+
+  function statsPart() {
+    var rows = STATS.map(function (s) {
+      var key = s[0]; var off = OFF[key] !== undefined && OFF[key] !== null;
+      var on = !!ON[key]; var why = off ? OFF[key] : (key === 'winDiff' ? 'Not in the sport\'s list: you can add it' : '');
+      var control = me() ? sw(on, s[1], off) : '<span class="sub">' + (on ? 'On' : 'Off') + '</span>';
+      var cfg = '';
+      if (key === 'sessions' && on) cfg = '<div class="cfg"><div class="cap">A session counts for a member when:</div>' +
+        '<label><input type="checkbox" checked' + (me() ? '' : ' disabled') + '> they joined it</label><label><input type="checkbox" checked' + (me() ? '' : ' disabled') + '> they played at least one game</label>' +
+        '<div class="seg" role="group" aria-label="Combine"><button class="on">Either</button><button>Both</button></div></div>';
+      return '<div><div class="stat"><div><div class="nm">' + s[1] + '</div>' + (why ? '<div class="why">' + why + '</div>' : '') + '</div>' + control + '</div>' + cfg + '</div>';
+    }).join('');
+    var foot = me() ? '<div class="foot"><button class="btn">Use the sport\'s list</button><span class="sp"></span><button class="btn primary">Save</button></div>' +
+      '<div class="fine">Counts sessions from now on and is announced in the group. A stat the group\'s own ranking rule names cannot be turned off until the rule changes.</div>' : '';
+    var err = state.t === 'inuse' ? '<div class="err" role="alert"><i class="ti ti-alert-circle"></i><div>Won is used by the Single ranking rule of this group. Change or remove the rule first.</div></div>' : '';
+    return rows + err + foot;
+  }
+
+  function slots(kind) {
+    var opts = ['Won','Games','Lost','Win rate','Points for','Pts +/-'].concat(kind === 'single' ? ['Sessions'] : []);
+    var set = kind === 'single' ? [['Won','DESC'],['Games','ASC'],[null,'DESC'],[null,'DESC']] : [['Win rate','DESC'],['Won','DESC'],[null,'DESC'],[null,'DESC']];
+    return set.map(function (s, i) {
+      var chosen = s[0];
+      var select = '<select class="sel' + (chosen ? '' : ' empty') + '" aria-label="Ranking key ' + (i + 1) + '"' + (me() ? '' : ' disabled') + '>' +
+        '<option>' + (chosen || 'None') + '</option></select>';
+      var dir = '<div class="dir" role="group" aria-label="Direction ' + (i + 1) + '"' + (!chosen || !me() ? ' aria-disabled="true"' : '') + '>' +
+        '<button class="' + (s[1] === 'DESC' ? 'on' : '') + '"><i class="ti ti-sort-descending"></i>High first</button>' +
+        '<button class="' + (s[1] === 'ASC' ? 'on' : '') + '"><i class="ti ti-sort-ascending"></i>Low first</button></div>';
+      return '<div class="slot"><span class="n">' + (i + 1) + '</span>' + select + dir + '</div>';
+    }).join('');
+  }
+  function rankPart(kind) {
+    var title = kind === 'single' ? 'Ranking · Single / Cá nhân' : 'Ranking · Pair / Đôi';
+    var source = kind === 'single' ? 'This group\'s own rule' : 'The sport\'s rule';
+    var own = kind === 'single';
+    var body = '<div class="src"><i class="ti ti-' + (own ? 'users' : 'trophy') + '"></i>Ordered by <b>' + source + '</b>' + (own ? '' : ' (this group has none)') + '</div>' +
+      slots(kind) +
+      '<div class="minrow"><span>Listed from</span><input value="' + (kind === 'single' ? '5' : '5') + '"' + (me() ? '' : ' disabled') + ' aria-label="Minimum games"><span>games</span></div>';
+    var extra = '';
+    if (state.t === 'invalid' && kind === 'single') extra = '<div class="err" role="alert"><i class="ti ti-alert-circle"></i><div>Sessions applies to a single player only, so a Pair ranking cannot use it.</div></div>';
+    if (state.t === 'inuse' && kind === 'single') extra = '';
+    var warn = kind === 'pair' ? '<div class="warn"><i class="ti ti-info-circle"></i><div>The sport\'s rule names a stat this group does not collect (Pts +/-). Its key is ignored; with no key left there is no pair board.</div></div>' : '';
+    var foot = me() ? '<div class="foot"><button class="btn"' + (own ? '' : ' disabled') + '>Use the sport\'s rule</button><span class="sp"></span><button class="btn primary">Save</button></div>' +
+      '<div class="fine">Applies at the next build, which starts soon after you save. Up to four keys, each used once.</div>' : '';
+    return partWrap(title, body + extra + warn + foot, own ? 'Group rule' : 'Sport rule');
+  }
+  function partWrap(title, body, hint) {
+    return '<div class="part' + (state.o === 'all' ? ' open' : '') + '"><button class="part-head" aria-expanded="' + (state.o === 'all') + '">' + title +
+      '<span class="hint-r">' + hint + '</span><i class="ti ti-chevron-down"></i></button><div class="part-body">' + body + '</div></div>';
+  }
+  function renderSettings() {
+    var el = document.getElementById('settings');
+    var off = state.t === 'off';
+    var swRow = '<div class="row" style="border-top:0;padding-top:0"><div class="l"><div class="t">Statistics and leaderboard</div><div class="d">Count the group\'s games, rank the members and run seasons.</div></div>' + (me() ? sw(!off, 'Statistics and leaderboard', false) : '<span class="sub">' + (off ? 'Off' : 'On') + '</span>') + '</div>';
+    var note = off ? '<div class="warn"><i class="ti ti-info-circle"></i><div>Statistics are off for this group. What was counted stays shown; the lists below are read-only until you turn them on.</div></div>' : '';
+    var saved = state.s === 'badminton';
+    var parts = partWrap('Statistics', (off ? '' : '') + statsPart(), 'Shared by every board') + rankPart('single') + (saved ? rankPart('pair') : '');
+    el.innerHTML = '<div class="card"><div class="sect-title">Statistics and leaderboard</div>' + swRow + note + '<div style="opacity:' + (off ? '.6' : '1') + '">' + parts + '</div></div>';
+    el.querySelectorAll('.part-head').forEach(function (h) { h.onclick = function () { h.parentElement.classList.toggle('open'); }; });
+  }
+  function renderOthers() {
+    document.getElementById('others').innerHTML = '<div class="card"><div class="sect-title">Permission</div>' +
+      '<div class="row" style="border-top:0"><div class="l"><div class="t">Members can post</div><div class="d">Any member can write in the group feed.</div></div>' + sw(true, 'Members can post', false) + '</div>' +
+      '<div class="row"><div class="l"><div class="t">Members can broadcast</div><div class="d">Pin a message to everyone\'s rail.</div></div>' + sw(false, 'Members can broadcast', false) + '</div>' +
+      '<div class="row"><div class="l"><div class="t">Members can invite</div><div class="d">Members can invite friends.</div></div>' + sw(true, 'Members can invite', false) + '</div></div>' +
+      '<div class="card" style="margin-top:12px"><div class="sect-title">General</div>' +
+      '<div class="row" style="border-top:0"><div class="l"><div class="t">Private group</div><div class="d">Only invited people can join. Public groups can be found and joined by anyone.</div></div>' + sw(false, 'Private group', false) + '</div></div>';
+  }
+  function renderPopup() {
+    var canChange = me();
+    document.getElementById('popup').innerHTML = '<div class="card"><div class="lb-head"><h3 class="lb-title">Leaderboard</h3>' +
+      '<button class="ibtn" aria-haspopup="dialog" aria-expanded="true"><i class="ti ti-list-numbers"></i>Ranking rule</button></div>' +
+      '<div class="pop" role="dialog" aria-label="Ranking rule"><h4>Ranked by (Single)</h4><ol><li>Won <span class="meta">(high first)</span></li><li>Games <span class="meta">(low first)</span></li></ol>' +
+      '<div class="meta">Listed from 5 games · set by this group</div>' +
+      '<div class="meta" style="margin-top:4px">Pairs: the sport\'s rule · Win rate, Won</div>' +
+      (canChange ? '<div class="foot"><span class="sp"></span><button class="btn primary"><i class="ti ti-settings"></i> Change</button></div><div class="fine">Opens Settings, Statistics and leaderboard, Ranking · Single.</div>' : '') +
+      '</div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div></div>';
+  }
+  function frameWidth() { ['f1','f2','f3'].forEach(function (id) { document.getElementById(id).style.width = state.w + 'px'; }); }
+  function render() { frameWidth(); renderSettings(); renderOthers(); renderPopup(); }
+  document.querySelectorAll('.bar .chip-btn').forEach(function (b) {
+    b.onclick = function () {
+      var g = b.parentElement; g.querySelectorAll('.chip-btn').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on');
+      if (b.dataset.w) state.w = +b.dataset.w; if (b.dataset.r) state.r = b.dataset.r; if (b.dataset.s) state.s = b.dataset.s;
+      if (b.dataset.t) state.t = b.dataset.t; if (b.dataset.o) state.o = b.dataset.o; render();
+    };
+  });
+  render();
+</script>
+</body>
+</html>

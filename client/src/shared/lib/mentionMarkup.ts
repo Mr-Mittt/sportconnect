@@ -5,15 +5,17 @@
  */
 
 export type Segment =
-  | { kind: 'text'; text: string }
-  | { kind: 'mention'; userId: string; name: string };
+  { kind: 'text'; text: string } | { kind: 'mention'; userId: string; name: string };
 
 /** A user id is a uuid today; any token without blanks or parentheses reads, so a different id format never breaks a thread. */
 const USER_ID = '[^()\\s]+';
 
 /** The name as stored: no brackets or parentheses (they would break the markup), single spaces. */
 export function cleanName(name: string): string {
-  const cleaned = name.replace(/[[\]()]/g, '').replace(/\s+/g, ' ').trim();
+  const cleaned = name
+    .replace(/[[\]()]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return cleaned === '' ? '?' : cleaned;
 }
 
@@ -59,7 +61,9 @@ export function serialize(segments: Segment[]): string {
 
 /** What a reader sees, and what copy gives: tags as `@Full Name`. */
 export function plainText(segments: Segment[]): string {
-  return segments.map((segment) => (segment.kind === 'text' ? segment.text : `@${segment.name}`)).join('');
+  return segments
+    .map((segment) => (segment.kind === 'text' ? segment.text : `@${segment.name}`))
+    .join('');
 }
 
 /** The length of what would be stored; the comment limit counts this. */

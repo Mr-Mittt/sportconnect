@@ -82,8 +82,9 @@ After implementation:
    cd client && npm start
    ```
 6. If any `client/e2e/**` spec file was added, removed, or had a test added/removed/materially
-   changed, run the relevant Playwright project (`pnpm e2e`; `pnpm test:visual` is not run here, visual
-   regression is on demand through `client-visual`) and **update
+   changed, run the **affected** Playwright specs (`pnpm exec playwright test --project=e2e <specs> --workers=1`; the full
+   project runs in CI, and locally only when the diff touches shared infrastructure, see `/workon` Phase 5
+   step 3; `pnpm test:visual` is not run here, visual regression is on demand through `client-visual`) and **update
    `client/docs/E2E_OVERVIEW.md`'s catalog to match** (directory listing in §3, per-file test table in
    §6) before calling this done — that doc is the living reference for every e2e test case and easily
    goes stale silently otherwise.

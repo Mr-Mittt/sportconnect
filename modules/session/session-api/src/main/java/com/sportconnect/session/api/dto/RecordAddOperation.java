@@ -33,4 +33,11 @@ public class RecordAddOperation {
 
     /** The sport-specific payload (sides, winner, ...). Stored as sent; its shape is the client's. */
     private Map<String, Object> data;
+
+    /**
+     * SESSION-88: {@code true} logs the game as a ranked game (stored as {@code PREPARED}: it waits for the confirmation of the
+     * players named in it); missing or {@code false} logs a normal game. Needs a {@code JOINED} caller and a sport whose statistics
+     * are on; the only kind of game that may be logged in a {@code SCHEDULED} session.
+     */
+    private Boolean isRanked;
 }

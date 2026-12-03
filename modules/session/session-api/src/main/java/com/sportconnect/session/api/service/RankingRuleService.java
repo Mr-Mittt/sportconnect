@@ -29,6 +29,16 @@ public interface RankingRuleService {
     /** Every rule of the sport, the sport default first. */
     List<RankingRuleResponse> list(Long sportId);
 
+    /**
+     * SESSION-90: the sport's default ranking rules (the SPORT scope only), one per board kind that has one, for any signed-in user. A
+     * country's or a group's own rule is never returned (a country rule never applies to a group board, 2026-11-26; a group's own are
+     * read by {@link #listGroupRules}). The rules are returned as the admin set them, not narrowed by any group's stat list.
+     *
+     * @throws com.sportconnect.common.exception.NotFoundException 404 {@code SPORT_NOT_FOUND}: the sport is missing or its statistics
+     *                                                             switch is off
+     */
+    List<RankingRuleResponse> listSportDefaultRules(Long sportId);
+
     /** Removes a rule (the boards it covered fall back to a broader rule, or lose that kind of board) and marks them for a rebuild. */
     void delete(Long sportId, String scopeType, Long scopeId, String kind);
 

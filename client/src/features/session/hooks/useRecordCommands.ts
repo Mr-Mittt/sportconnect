@@ -73,7 +73,13 @@ export function useRecordCommands(
   }
 
   const { schema, access, names, playerIds, records } = result;
-  const available = sessionId !== null && schema !== null && access.visible && access.canEdit;
+  // Before the start (SCHEDULED) only a ranked game can be logged, and a command adds a normal one: the commands are off.
+  const available =
+    sessionId !== null &&
+    schema !== null &&
+    access.visible &&
+    access.canEdit &&
+    access.rankedOnly !== true;
 
   const players = useMemo(
     () =>
@@ -92,7 +98,10 @@ export function useRecordCommands(
       avatarUrl: names.get(player.id)?.avatarUrl ?? null,
       isCurrentUser: player.id === currentUserId,
     }));
-    return [...options.filter((option) => option.isCurrentUser), ...options.filter((option) => !option.isCurrentUser)];
+    return [
+      ...options.filter((option) => option.isCurrentUser),
+      ...options.filter((option) => !option.isCurrentUser),
+    ];
   }, [players, names, currentUserId]);
   const hints = useMemo(
     () =>
@@ -117,7 +126,10 @@ export function useRecordCommands(
     (count: number) => {
       counter.current += 1;
       const id = counter.current;
-      const text = count < 2 ? t('comments.command.invalid') : t('comments.command.invalidRepeated', { count });
+      const text =
+        count < 2
+          ? t('comments.command.invalid')
+          : t('comments.command.invalidRepeated', { count });
       setNotices((previous) => {
         const rest = previous.filter((notice) => !notice.invalid);
         return [{ id, text, invalid: true }, ...rest].slice(0, MAX_NOTICES);
@@ -145,7 +157,13 @@ export function useRecordCommands(
       const changes: RecordChangeSetRequest = {
         add:
           operation.kind === 'add'
-            ? [{ clientRef: crypto.randomUUID(), playerIds: operation.playerIds, data: operation.data }]
+            ? [
+                {
+                  clientRef: crypto.randomUUID(),
+                  playerIds: operation.playerIds,
+                  data: operation.data,
+                },
+              ]
             : [],
         update:
           operation.kind === 'upd'
@@ -172,7 +190,19 @@ export function useRecordCommands(
       );
       return { handled: true, accepted: true };
     },
-    [available, schema, players, records, push, pushInvalid, invalidStreak, mutation, sessionId, tErrors, t],
+    [
+      available,
+      schema,
+      players,
+      records,
+      push,
+      pushInvalid,
+      invalidStreak,
+      mutation,
+      sessionId,
+      tErrors,
+      t,
+    ],
   );
 
   if (!available) return undefined;

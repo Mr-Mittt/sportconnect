@@ -191,6 +191,61 @@ class StatsDocsSpec extends Specification {
         GroupStatsDoc.read(row).groupings() == [:]
     }
 
+    def "SESSION-87: a member row carries the head-to-head in its own column, beside the counters, and a row with none has an empty column"() {
+        given:
+        def row = new GroupMemberStats(5L, alice, 1L)
+        def doc = GroupStatsDoc.read(row)
+        doc.counters().add(Outcome.WIN, [scoreFor: 21d], stats)
+        doc.h2h().addGame(1, [1, 2], [3, 4], Outcome.WIN, false)
+
+        when:
+        doc.writeTo(row)
+        def again = GroupStatsDoc.read(row)
+
+        then:
+        row.h2h.keySet() == ['seq', 'opp', 'pairs'] as Set
+        row.stats.keySet() == ['counters'] as Set                   // not in the stats document
+        again.h2h().against(3) == [1L, 0L, 1L] as long[]
+        again.h2h().withPartnerAgainst(2, [4, 3]) == [1L, 0L, 1L] as long[]
+        GroupStatsDoc.read(new GroupMemberStats(5L, bob, 1L)).h2h().isEmpty()
+        (new GroupMemberStats(5L, bob, 1L)).h2h == [:]
+    }
+
+    def "SESSION-87: a reader's projection reads the counters and groupings only, never the history or the head-to-head"() {
+        given:
+        def row = new GroupMemberStats(5L, alice, 1L)
+        def doc = GroupStatsDoc.read(row)
+        doc.counters().add(Outcome.WIN, [scoreFor: 21d], stats)
+        doc.group('PARTNER', bob.toString()).add(Outcome.WIN, [scoreFor: 21d], stats)
+        doc.addPointer(7L, true)
+        doc.h2h().addGame(1, [1], [2], Outcome.WIN, false)
+        doc.writeTo(row)
+
+        when:
+        def view = GroupStatsDoc.readCounters(MemberStatsView.of(row))
+
+        then:
+        view.counters().value('games') == 1d
+        view.group('PARTNER', bob.toString()).value('wins') == 1d
+        !view.hasPointer(7L)
+        view.h2h().isEmpty()
+    }
+
+    def "SESSION-87: subtracting a contribution takes its head-to-head back out with its counters"() {
+        given:
+        def row = new GroupMemberStats(5L, alice, 1L)
+        def doc = GroupStatsDoc.read(row)
+        2.times { doc.h2h().addGame(1, [1], [2], Outcome.WIN, false) }
+        def gone = GroupStatsDoc.read(new GroupMemberStats(5L, alice, 1L))
+        gone.h2h().addGame(1, [1], [2], Outcome.WIN, false)
+
+        when:
+        doc.subtract(gone, [] as Set)
+
+        then:
+        doc.h2h().against(2)[0] == 1L
+    }
+
     def "a group member's stats are counters and groupings, with the history beside them, and no ranked split"() {
         given:
         def row = new GroupMemberStats(5L, alice, 1L)

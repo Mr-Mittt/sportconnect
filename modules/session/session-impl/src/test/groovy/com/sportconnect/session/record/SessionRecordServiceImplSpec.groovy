@@ -7,6 +7,7 @@ import com.sportconnect.common.exception.ForbiddenException
 import com.sportconnect.common.exception.NotFoundException
 import com.sportconnect.common.exception.ResourceNotFoundException
 import com.sportconnect.session.api.dto.ParticipantStatus
+import com.sportconnect.session.api.dto.RankingStatus
 import com.sportconnect.session.api.dto.RecordAddOperation
 import com.sportconnect.session.api.dto.RecordChangeSetRequest
 import com.sportconnect.session.api.dto.RecordOperationStatus
@@ -82,7 +83,7 @@ class SessionRecordServiceImplSpec extends Specification {
             args[2].findAll { joined == null || joined.contains(it) }.collect { new SessionParticipant(userId: it, sessionId: SESSION_ID, status: ParticipantStatus.JOINED) }
         }
         recordRepository.findBySessionIdOrderByIdAsc(SESSION_ID) >> { listed }
-        rankingSupport.rankingFor(_, _) >> [:]
+        rankingSupport.rankingFor(_) >> [:]
         recordRepository.findForUpdate(SESSION_ID, _) >> { locked }
         recordRepository.findBySessionIdAndClientRequestIdIn(SESSION_ID, _) >> { replays }
         recordRepository.countBySessionId(SESSION_ID) >> { liveCount }
@@ -139,7 +140,7 @@ class SessionRecordServiceImplSpec extends Specification {
         failing.require(_, _, _, _, _, _) >> { throw new NotFoundException("SESSION_NOT_FOUND", "no", null) }
 
         when:
-        other.getRecords(99L, caller)
+        other.getRankedRecords(99L, caller)
 
         then:
         thrown(NotFoundException)
@@ -669,11 +670,14 @@ class SessionRecordServiceImplSpec extends Specification {
         0 * sessionOutboxWriter.record(*_)
     }
 
-    def "records come back with the ids and content the client needs"() {
+    def "the normal list asks for NORMAL records only and the ranked list for the other three, oldest first"() {
         given:
-        listed = [row(1L), row(2L)]
+        recordRepository.findBySessionIdAndRankingStatusInOrderByIdAsc(SESSION_ID, [RankingStatus.NORMAL]) >> [row(1L), row(2L)]
+        recordRepository.findBySessionIdAndRankingStatusInOrderByIdAsc(SESSION_ID,
+                [RankingStatus.PREPARED, RankingStatus.PROPOSED, RankingStatus.VERIFIED]) >> [row(3L)]
 
         expect:
-        service.getRecords(SESSION_ID, caller)*.id == [1L, 2L]
+        service.getNormalRecords(SESSION_ID, caller)*.id == [1L, 2L]
+        service.getRankedRecords(SESSION_ID, caller)*.id == [3L]
     }
 }

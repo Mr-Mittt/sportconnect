@@ -109,9 +109,30 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     /** SESSION-70 — the import's skip rule, asked once for the whole batch: the group's sessions starting at any of these instants (the caller compares the titles). */
     List<Session> findByGroupIdAndScheduledStartIn(Long groupId, Collection<Instant> scheduledStarts);
 
-    /** SESSION-55 slice 2: a group's sessions in one status whose start lies in [from, to): the sessions an AUTO season sweeps at finalise (an indexed range on the group). */
-    List<Session> findByGroupIdAndStatusAndScheduledStartGreaterThanEqualAndScheduledStartLessThan(
-            Long groupId, SessionStatus status, Instant from, Instant to);
+    /**
+     * SESSION-55 slice 2, SESSION-91: a group's sessions in one status whose <b>end</b> ({@code COALESCE(scheduledEndAt, scheduledStart)}) lies in
+     * [from, to): the sessions an AUTO season sweeps at finalise. It runs once per season, bounded by the group (its index) and the status.
+     */
+    @Query("SELECT s FROM Session s WHERE s.groupId = :groupId AND s.status = :status "
+            + "AND COALESCE(s.scheduledEndAt, s.scheduledStart) >= :from AND COALESCE(s.scheduledEndAt, s.scheduledStart) < :to")
+    List<Session> findByGroupAndStatusEndingIn(@Param("groupId") Long groupId, @Param("status") SessionStatus status,
+                                               @Param("from") Instant from, @Param("to") Instant to);
+
+    /**
+     * SESSION-92: a page of the group's sessions in these statuses whose <b>end</b> ({@code COALESCE(scheduledEndAt, scheduledStart)}) lies in
+     * [from, to), except the {@code excluded} ids, newest start first: the sessions an AUTO season has (the excluded ids are its unlinked ones; an
+     * empty set must be sent as a sentinel, an empty {@code IN} is not portable). The caller's {@code Pageable} must be unsorted (the order is here).
+     */
+    @Query("SELECT s FROM Session s WHERE s.groupId = :groupId AND s.status IN :statuses "
+            + "AND COALESCE(s.scheduledEndAt, s.scheduledStart) >= :from AND COALESCE(s.scheduledEndAt, s.scheduledStart) < :to "
+            + "AND s.id NOT IN :excluded ORDER BY s.scheduledStart DESC, s.id DESC")
+    Page<Session> findInSeasonWindow(@Param("groupId") Long groupId, @Param("statuses") Collection<SessionStatus> statuses,
+                                     @Param("from") Instant from, @Param("to") Instant to, @Param("excluded") Collection<Long> excluded,
+                                     Pageable pageable);
+
+    /** SESSION-92: a page of these sessions, newest start first (the sessions a MANUAL season has linked). The {@code ids} must not be empty. */
+    @Query("SELECT s FROM Session s WHERE s.id IN :ids ORDER BY s.scheduledStart DESC, s.id DESC")
+    Page<Session> findByIdsNewestFirst(@Param("ids") Collection<Long> ids, Pageable pageable);
 
     /** SESSION-GROUP-5 — the duplicate guard of the generator (also enforced by the unique index on the pair). */
     boolean existsByRecurrenceIdAndOccurrenceDate(Long recurrenceId, java.time.LocalDate occurrenceDate);

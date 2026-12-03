@@ -53,7 +53,9 @@ describe('resolvePaste', () => {
     expect(resolvePaste(':add @Anna 1 vs 2 x', people).segments).toEqual([
       { kind: 'text', text: ':add @Anna 1 vs 2 x' },
     ]);
-    expect(resolvePaste('mail a@An b', people).segments).toEqual([{ kind: 'text', text: 'mail a@An b' }]);
+    expect(resolvePaste('mail a@An b', people).segments).toEqual([
+      { kind: 'text', text: 'mail a@An b' },
+    ]);
   });
 
   it('picks the first of two equally long names, ignoring case', () => {
@@ -61,7 +63,11 @@ describe('resolvePaste', () => {
       { id: 'a', name: 'Nam' },
       { id: 'b', name: 'Nam' },
     ];
-    expect(resolvePaste('@nam 1 @', twins).segments[0]).toEqual({ kind: 'mention', userId: 'a', name: 'Nam' });
+    expect(resolvePaste('@nam 1 @', twins).segments[0]).toEqual({
+      kind: 'mention',
+      userId: 'a',
+      name: 'Nam',
+    });
   });
 
   it('has no trailing query when the text does not end in an @ word', () => {

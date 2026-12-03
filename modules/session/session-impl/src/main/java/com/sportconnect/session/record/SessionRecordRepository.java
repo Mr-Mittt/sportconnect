@@ -1,5 +1,6 @@
 package com.sportconnect.session.record;
 
+import com.sportconnect.session.api.dto.RankingStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -14,6 +15,9 @@ import java.util.UUID;
 public interface SessionRecordRepository extends JpaRepository<SessionRecord, Long> {
 
     List<SessionRecord> findBySessionIdOrderByIdAsc(Long sessionId);
+
+    /** SESSION-88: the session's records in these statuses (the ranked list: PREPARED, PROPOSED, VERIFIED; the normal list: NORMAL). */
+    List<SessionRecord> findBySessionIdAndRankingStatusInOrderByIdAsc(Long sessionId, Collection<RankingStatus> statuses);
 
     long countBySessionId(Long sessionId);
 

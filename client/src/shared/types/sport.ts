@@ -29,6 +29,8 @@ export interface SportResponse {
   minPlayers: number | null;
   maxPlayers: number | null;
   isActive: boolean;
+  /** SPORT-19: the sport's one switch for statistics and ranking (SESSION-53). Optional: absent reads as off. */
+  statisticsEnabled?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +46,8 @@ export interface SportCatalogEntry {
   /** SPORT-4: threaded through from `SportResponse.iconUrl` — previously
    * dropped here. */
   iconUrl: string | null;
+  /** CLIENT-SESSION-54: the sport's statistics and ranking switch (`SportResponse.statisticsEnabled`); absent reads as off. */
+  statisticsEnabled?: boolean;
 }
 
 /** 1:1 with `UserSportProfileResponse` (`modules/sport/sport-api`) — the raw

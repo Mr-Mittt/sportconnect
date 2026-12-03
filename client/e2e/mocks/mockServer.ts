@@ -6,7 +6,7 @@ import { getResponse } from 'msw';
 import { handlers } from './handlers/index.ts';
 import { resetChatHandlersState } from './handlers/chat.ts';
 import { resetFeedSession, seedPostsState } from './handlers/feed.ts';
-import { resetFriendHandlersState } from './handlers/friends.ts';
+import { resetFriendHandlersState, seedMyPlaceState } from './handlers/friends.ts';
 import { resetGroupHandlersState, seedJoinRequestsState } from './handlers/groups.ts';
 import { resetLocationHandlersState } from './handlers/locations.ts';
 import { resetNotificationHandlersState, seedNotificationsState } from './handlers/notifications.ts';
@@ -162,7 +162,6 @@ function sendJson(res: ServerResponse, status: number, data: unknown): void {
 const OVERRIDE_NAMES: ReadonlySet<keyof SessionOverrides> = new Set([
   'feedError',
   'feedEmpty',
-  'trendingError',
   'broadcastsError',
   'groupsError',
   'refreshExpired',
@@ -177,6 +176,7 @@ const OVERRIDE_NAMES: ReadonlySet<keyof SessionOverrides> = new Set([
   'emailUnverified',
   'resultsOngoing',
   'resultsRecords',
+  'resultsRanked',
 ]);
 
 /**
@@ -211,6 +211,12 @@ async function handleAdminRoute(
 
   if (action === 'requests' && req.method === 'GET') {
     sendJson(res, 200, requestLogs.get(sessionId) ?? []);
+    return;
+  }
+
+  if (action === 'seed-my-place' && req.method === 'POST') {
+    seedMyPlaceState(sessionId);
+    sendJson(res, 200, { seeded: true });
     return;
   }
 

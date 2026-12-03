@@ -51,7 +51,9 @@ export function formatSessionTimeRange(
   const shownEnd = distinctEnd(startIso, endIso);
   if (shownEnd === null) return start;
   const endDate = new Date(shownEnd);
-  const end = isSameDay(new Date(startIso), endDate) ? format(endDate, 'HH:mm') : formatLocalized(endDate, 'monthDayTime');
+  const end = isSameDay(new Date(startIso), endDate)
+    ? format(endDate, 'HH:mm')
+    : formatLocalized(endDate, 'monthDayTime');
   return `${start} – ${end}`;
 }
 

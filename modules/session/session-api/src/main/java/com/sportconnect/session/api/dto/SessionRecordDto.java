@@ -25,6 +25,10 @@ public class SessionRecordDto {
     private Instant createdAt;
     private UUID updatedBy;
     private Instant updatedAt;
-    /** SESSION-72: the record's state as a ranking game (additive). */
+    /** SESSION-88: true when the game was logged as a ranked game; false for a normal game, also one that was proposed later. */
+    private Boolean isRanked;
+    /** SESSION-88: the stored ranked-game status ({@link RankingStatus}). */
+    private RankingStatus status;
+    /** SESSION-72: who asked for it to be ranked and who has confirmed it. */
     private RecordRankingDto ranking;
 }

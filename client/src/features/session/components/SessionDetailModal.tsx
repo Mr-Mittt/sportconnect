@@ -60,6 +60,8 @@ import type { RecordCommandsData } from '../hooks/useRecordCommands';
 import type { SessionResultData } from '../hooks/useSessionResultData';
 import { missingForSession } from '../sessionReadiness';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
+import { SessionSeasonArea } from '@/features/groups/seasons/components/SessionSeasonArea';
+import type { SessionSeasonAreaData } from '@/features/groups/seasons/seasonAreaState';
 
 /** A group session can be cancelled until it ends (the server answers `409 SESSION_NOT_CANCELLABLE` for COMPLETED and CANCELLED). */
 const CANCELLABLE_STATUSES: ReadonlySet<SessionStatus> = new Set<SessionStatus>(['PREPARING', 'SCHEDULED', 'ONGOING']);
@@ -91,6 +93,8 @@ interface SessionDetailModalProps {
   /** Creator (standalone) or owner/admin (group-linked) — resolved by the caller, same
    * canManageMembers-derived gate the create flow uses. */
   canManage: boolean;
+  /** CLIENT-SESSION-67: the season area of a group session's bottom bar (left-aligned); `null` or absent shows none (a standalone session, a viewer outside the group). */
+  seasonArea?: SessionSeasonAreaData | null;
 
   /** CLIENT-SESSION-10: the header's sport chip — same shape/lookup `SessionCard` already
    * uses (`sportKeyForId(session.sportId)` → `sportsByKey[key]`). Every page rendering this modal
@@ -439,6 +443,7 @@ export function SessionDetailModal({
   recordCommands,
   currentUserId,
   canManage,
+  seasonArea,
   onConfirmCancel,
   isCancelling,
   isCancelError,
@@ -1003,6 +1008,8 @@ export function SessionDetailModal({
                     windowClosed={result.access.windowClosed}
                     currentUserId={currentUserId}
                     playerIds={result.playerIds}
+                    sessionId={session.id}
+                    rankingEnabled={result.rankingEnabled}
                     onUpdate={() => setIsResultDialogOpen(true)}
                   />
                 )}
@@ -1061,35 +1068,7 @@ export function SessionDetailModal({
           </div>
 
           {session !== undefined && (
-            <div className="border-hairline-t flex flex-col gap-2.5 border-border px-4 py-3">
-              {/* CLIENT-SESSION-34: the host's way out of PREPARING (SESSION-46 has no automatic flip). */}
-              {canManage && session.status === 'PREPARING' && (
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-2xs text-text-muted">{t('detail.markScheduledHint')}</span>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={missing.length > 0}
-                    onClick={() => onScheduleConfirmOpenChange(true)}
-                  >
-                    {t('detail.markScheduled')}
-                  </Button>
-                </div>
-              )}
-              {/* CLIENT-GROUP-SESSION-1: the host, or the group's owner or admin, can cancel a group session that has not ended. */}
-              {canManage && session.groupId !== null && CANCELLABLE_STATUSES.has(session.status) && (
-                <div className="flex justify-end">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isCancelling}
-                    onClick={() => setConfirming('cancelSession')}
-                    className="border-text-danger text-text-danger hover:bg-bg-accent"
-                  >
-                    {t('detail.cancelSession')}
-                  </Button>
-                </div>
-              )}
+            <div className="border-hairline-t flex flex-col gap-2 border-border px-4 py-3">
               {isCancelError && (
                 <p role="alert" className="text-2sm text-text-danger">
                   {t('detail.cancelSessionError')}
@@ -1106,57 +1085,97 @@ export function SessionDetailModal({
                 </p>
               )}
 
-              {participationAction !== null && !isLeaveHiddenForCreator && (
-                <div className="flex justify-center gap-2">
-                  {participationAction.kind === 'CANCEL' && (
-                    // CLIENT-SESSION-30: REQUESTED → the one action is Cancel; say why it's still pending.
-                    <p className="self-center text-2xs text-text-muted">
-                      {t('detail.waitingForHost')}
-                    </p>
+              {/* Every button of the footer is on one row (owner, 2026-12-02): the season area on the left, the session's own actions on the right;
+                  the row wraps only when the dialog is too narrow for it. */}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                {/* CLIENT-SESSION-67: the season this group session is in (or can be added to), left-aligned; nothing for a standalone session. */}
+                {session.groupId !== null && seasonArea !== undefined && seasonArea !== null ? (
+                  <div className="flex min-w-0 justify-start">
+                    <SessionSeasonArea data={seasonArea} />
+                  </div>
+                ) : (
+                  <span aria-hidden="true" />
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {/* CLIENT-SESSION-34: the host's way out of PREPARING (SESSION-46 has no automatic flip). */}
+                  {canManage && session.status === 'PREPARING' && (
+                    <>
+                      <span className="text-2xs text-text-muted">{t('detail.markScheduledHint')}</span>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={missing.length > 0}
+                        onClick={() => onScheduleConfirmOpenChange(true)}
+                      >
+                        {t('detail.markScheduled')}
+                      </Button>
+                    </>
                   )}
-                  {participationAction.kind === 'JOIN' && (
-                    // How a join is decided ("Auto approval" / "Need host approval"), shown only to someone who can
-                    // still join: it moved here from the creator line (owner, 2026-11-20).
-                    <p className="self-center text-2xs text-text-muted">
-                      {session.autoApprove
-                        ? i18next.t('enums:sessionApproval.auto')
-                        : i18next.t('enums:sessionApproval.hostApproval')}
-                    </p>
-                  )}
-                  {participationAction.kind === 'LEAVE' && (
-                    // SESSION-65: why the button will go away, while it is still there.
-                    <p className="self-center text-2xs text-text-muted">
-                      {t('detail.leaveHint', { minutes: LEAVE_CUTOFF_MINUTES })}
-                    </p>
-                  )}
-                  {participationAction.kind === 'ACCEPT' && (
-                    <Button variant="outline" disabled={isJoining || isLeaving} onClick={onLeave}>
-                      <ActionButtonContent
-                        Icon={IconX}
-                        isPending={isLeaving}
-                        pendingLabel={t('detail.pending.DECLINE')}
-                        idleLabel={t('detail.decline')}
-                      />
+                  {/* CLIENT-GROUP-SESSION-1: the host, or the group's owner or admin, can cancel a group session that has not ended. */}
+                  {canManage && session.groupId !== null && CANCELLABLE_STATUSES.has(session.status) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isCancelling}
+                      onClick={() => setConfirming('cancelSession')}
+                      className="border-text-danger text-text-danger hover:bg-bg-accent"
+                    >
+                      {t('detail.cancelSession')}
                     </Button>
                   )}
-                  <Button
-                    variant={isAcceptOrJoin ? 'primary' : 'outline'}
-                    disabled={isJoining || isLeaving}
-                    onClick={
-                      isAcceptOrJoin
-                        ? onJoin
-                        : () => setConfirming(participationAction.kind === 'CANCEL' ? 'cancel' : 'leave')
-                    }
-                  >
-                    <ActionButtonContent
-                      Icon={PARTICIPATION_ACTION_ICON[participationAction.kind]}
-                      isPending={isAcceptOrJoin ? isJoining : isLeaving}
-                      pendingLabel={t(`detail.pending.${participationAction.kind}`)}
-                      idleLabel={participationAction.label}
-                    />
-                  </Button>
+                  {participationAction !== null && !isLeaveHiddenForCreator && (
+                    <>
+                      {participationAction.kind === 'CANCEL' && (
+                        // CLIENT-SESSION-30: REQUESTED → the one action is Cancel; say why it's still pending.
+                        <p className="self-center text-2xs text-text-muted">
+                          {t('detail.waitingForHost')}
+                        </p>
+                      )}
+                      {participationAction.kind === 'JOIN' && (
+                        // How a join is decided ("Auto approval" / "Need host approval"), shown only to someone who can
+                        // still join: it moved here from the creator line (owner, 2026-11-20).
+                        <p className="self-center text-2xs text-text-muted">
+                          {session.autoApprove
+                            ? i18next.t('enums:sessionApproval.auto')
+                            : i18next.t('enums:sessionApproval.hostApproval')}
+                        </p>
+                      )}
+                      {participationAction.kind === 'LEAVE' && (
+                        // SESSION-65: why the button will go away, while it is still there.
+                        <p className="self-center text-2xs text-text-muted">
+                          {t('detail.leaveHint', { minutes: LEAVE_CUTOFF_MINUTES })}
+                        </p>
+                      )}
+                      {participationAction.kind === 'ACCEPT' && (
+                        <Button variant="outline" disabled={isJoining || isLeaving} onClick={onLeave}>
+                          <ActionButtonContent
+                            Icon={IconX}
+                            isPending={isLeaving}
+                            pendingLabel={t('detail.pending.DECLINE')}
+                            idleLabel={t('detail.decline')}
+                          />
+                        </Button>
+                      )}
+                      <Button
+                        variant={isAcceptOrJoin ? 'primary' : 'outline'}
+                        disabled={isJoining || isLeaving}
+                        onClick={
+                          isAcceptOrJoin
+                            ? onJoin
+                            : () => setConfirming(participationAction.kind === 'CANCEL' ? 'cancel' : 'leave')
+                        }
+                      >
+                        <ActionButtonContent
+                          Icon={PARTICIPATION_ACTION_ICON[participationAction.kind]}
+                          isPending={isAcceptOrJoin ? isJoining : isLeaving}
+                          pendingLabel={t(`detail.pending.${participationAction.kind}`)}
+                          idleLabel={participationAction.label}
+                        />
+                      </Button>
+                    </>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
           )}
         </DialogContent>
@@ -1234,6 +1253,8 @@ export function SessionDetailModal({
             names={result.names}
             locale={result.locale}
             currentUserId={currentUserId}
+            rankedOnly={result.access.visible && result.access.rankedOnly === true}
+            rankingEnabled={result.rankingEnabled}
           />
         )}
       {session !== undefined && (

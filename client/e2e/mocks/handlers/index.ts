@@ -5,12 +5,16 @@ import { chatHandlers } from './chat.ts';
 import { feedHandlers } from './feed.ts';
 import { friendHandlers } from './friends.ts';
 import { groupHandlers } from './groups.ts';
+import { headToHeadHandlers } from './headToHead.ts';
 import { locationHandlers } from './locations.ts';
 import { notificationHandlers } from './notifications.ts';
 import { preferenceHandlers } from './preferences.ts';
 import { referenceHandlers } from './reference.ts';
 import { sessionHandlers } from './sessions.ts';
 import { sportHandlers } from './sport.ts';
+import { leaderboardHandlers } from './leaderboard.ts';
+import { seasonStatsHandlers } from './seasonStats.ts';
+import { statsHandlers } from './stats.ts';
 
 export const handlers: HttpHandler[] = [
   ...authHandlers,
@@ -25,4 +29,8 @@ export const handlers: HttpHandler[] = [
   ...preferenceHandlers,
   ...referenceHandlers,
   ...adminImportHandlers,
+  ...statsHandlers,
+  ...leaderboardHandlers,
+  ...seasonStatsHandlers,
+  ...headToHeadHandlers,
 ];

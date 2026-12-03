@@ -540,7 +540,8 @@
         "winDiff": "Win +/-",
         "scoreFor": "Pts for",
         "scoreAgainst": "Pts against",
-        "scoreDiff": "Pts +/-"
+        "scoreDiff": "Pts +/-",
+        "sessions": "Sessions"
       }
     },
     "dialog": {
@@ -559,7 +560,17 @@
       "saved": "Results saved",
       "rowNumber": "#{{n}}",
       "newGame": "New",
-      "rejectedHeading": "Not saved"
+      "rejectedHeading": "Not saved",
+      "newGames": "New games",
+      "rankedCheckbox": "Ranked game: the other players are asked to confirm it",
+      "rankedMissing": {
+        "confirmed": "All players confirmed ({{done}}/{{total}})",
+        "scored": "Scored"
+      },
+      "rankedPlayersOnly": "Only the players in a ranked game can change or delete it.",
+      "rankedReset": "Saving a change to this game asks all {{total}} players to confirm it again.",
+      "rankedOnlyHint": "Before the session starts, only a ranked game can be prepared.",
+      "sidesDiffer": "A ranked game needs the same number of players on each side."
     },
     "row": {
       "delete": "Delete result {{n}}",
@@ -579,11 +590,54 @@
       "PLAYER_BOTH_TEAMS": "A player can't be on both sides.",
       "SCORE_MISSING": "Enter the score.",
       "SCORE_RULE": "This score isn't valid.",
+      "SCORES_EQUAL": "The scores can't be equal: this sport has no draws.",
       "UNREADABLE": "This result can't be read.",
       "PLAYERS_MIN_one": "Select the player.",
       "PLAYERS_MIN_other": "Select at least {{count}} players."
     },
-    "latestHint": "Showing the last {{count}} of {{total}} results.",
+    "ranking": {
+      "confirmButton": "Confirm this ranked game",
+      "declineButton": "Decline this ranked game",
+      "detailsButton": "Game details",
+      "notCounted": "Not counted: the 24 hours to confirm this game have passed.",
+      "proposeButton": "Propose as a ranked game",
+      "sizesDiffer": "Cannot be a ranked game: the two sides do not have the same number of players",
+      "propose": {
+        "title": "Propose as a ranked game",
+        "intro": "Everyone in the game is asked to confirm it. Until all of them confirm, it counts as a normal game. The score below is saved with the proposal.",
+        "readOnly": "The players are read-only. Only the score can change.",
+        "cancel": "Cancel",
+        "submit": "Propose",
+        "proposing": "Proposing…",
+        "noScore": "Enter the score of both teams.",
+        "scoreInvalid": "Check the score. A ranked game needs a valid score.",
+        "error": "Couldn't propose this game. Try again."
+      },
+      "confirmedLabel": "Confirmed",
+      "waitingLabel": "Waiting",
+      "confirmError": "Could not confirm. Only a player named in this game can confirm it.",
+      "dialog": {
+        "summary": "{{name}} proposes a ranked game",
+        "versus": "vs",
+        "confirmed": "Confirmed",
+        "thinking": "Declined / still thinking",
+        "wait": "Wait",
+        "letsGo": "Let's go",
+        "saving": "Saving…",
+        "decline": "Next time, bro"
+      },
+      "details": {
+        "title": "Ranked game",
+        "allConfirmed": "All players confirmed ({{done}}/{{total}})",
+        "hasScore": "Has score"
+      }
+    },
+    "groups": {
+      "ranked": "Ranked games ({{count}})",
+      "normal": "Normal games ({{count}})",
+      "collapse": "Collapse {{title}}",
+      "expand": "Expand {{title}}"
+    },
     "copyId": "Copy result id",
     "myRecords": "My results",
     "myRecordsEmpty": "None of the results include you."

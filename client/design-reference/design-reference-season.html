@@ -132,13 +132,22 @@
   .rc { border: 0.5px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface-0); }
   .rc .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); display: flex; gap: 4px; align-items: center; } .rc .v { font-size: 15px; font-weight: 600; margin-top: 6px; } .rc .s { font-size: 12px; color: var(--text-secondary); }
   .sec { font-size: 13px; font-weight: 600; margin: 16px 0 8px; }
+  /* CLIENT-SESSION-67: the session detail's bottom bar (season area on the left) and the hover tip of a disabled button */
+  .mfoot { border: 0.5px solid var(--border); border-radius: 12px; background: var(--surface-0); overflow: hidden; max-width: 560px; }
+  .mfoot .mb { padding: 14px 16px; } .mfoot .mb .t { font-size: 15px; font-weight: 600; } .mfoot .mb .d { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .mfoot .bar2 { border-top: 0.5px solid var(--border); padding: 10px 16px; display: grid; gap: 10px; }
+  .sarea { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sarea .shint { font-size: 12px; color: var(--text-muted); display: inline-flex; gap: 4px; align-items: center; } .sarea .shint b { color: var(--text-primary); font-weight: 500; }
+  /* the season hint is two lines (owner, 2026-12-02): the name, then a calendar icon and the first and last day */
+  .sarea .sh2 { display: flex; flex-direction: column; font-size: 12px; color: var(--text-muted); } .sarea .sh2 b { color: var(--text-primary); font-weight: 500; } .sarea .sh2 span { display: inline-flex; gap: 4px; align-items: center; }
+  .tipwrap { position: relative; display: inline-block; } .tipwrap .tip { position: absolute; left: 0; top: calc(100% + 6px); z-index: 2; font-size: 12px; background: var(--text-primary); color: var(--surface-0); border-radius: 6px; padding: 6px 8px; white-space: nowrap; }
   .gt { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 0 0 8px; }
 </style>
 </head>
 <body>
 <div class="page">
   <div class="note">
-    <b>Design reference for the season screens: CLIENT-SESSION-43 (list, create and edit, detail header), 67 (links and finalise), 68 (statistics and board), 69 (thread) and 70 (KPI and recap, layout only), drawn by CLIENT-SESSION-64</b> from the tokens of <code>client/src/index.css</code>, light theme only.
+    <b>Design reference for the season screens: CLIENT-SESSION-43 (list, create and edit, detail header), 67 (the season's Sessions section, the session detail's season area and finalise; rescoped by the owner on 2026-12-02: no picker), 68 (statistics and board), 69 (thread) and 70 (KPI and recap, layout only), drawn by CLIENT-SESSION-64</b> from the tokens of <code>client/src/index.css</code>, light theme only.
     Status chips follow the session status look (dot and label; FINALISED has a lock). Rules drawn from the contract: a season is at most 31 days, you pick dates (the last day is included, read in the group's timezone), a group has at most 2 open seasons and they cannot overlap; <b>edit only while SCHEDULED and not started</b>, <b>cancel while SCHEDULED or ONGOING</b>, <b>links only on a MANUAL season while ONGOING or COMPLETED</b>, <b>finalise only when COMPLETED</b> (it is also done by itself 24 hours after the end).
     On the board of a <b>FINALISED</b> season the movement (arrow and number) is the move from the rank the season started at (<code>initRank</code>) to the final rank, only for a subject that has both. On other seasons it is the move since the last build, as on the group board.
     The switches change the frame, not the browser.
@@ -148,7 +157,7 @@
     <div class="grp"><span class="lbl">Width</span>
       <button class="chip-btn" data-w="375">375</button><button class="chip-btn" data-w="768">768</button><button class="chip-btn on" data-w="1280">1280</button></div>
     <div class="grp"><span class="lbl">Screen</span>
-      <button class="chip-btn on" data-v="list">Season list</button><button class="chip-btn" data-v="create">Create form</button><button class="chip-btn" data-v="edit">Edit form</button><button class="chip-btn" data-v="detail">Season detail</button></div>
+      <button class="chip-btn on" data-v="list">Season list</button><button class="chip-btn" data-v="create">Create form</button><button class="chip-btn" data-v="edit">Edit form</button><button class="chip-btn" data-v="detail">Season detail</button><button class="chip-btn" data-v="footer">Session footer</button></div>
     <div class="grp"><span class="lbl">Me</span>
       <button class="chip-btn on" data-r="admin">Owner or admin</button><button class="chip-btn" data-r="member">Member</button></div>
   </div>
@@ -158,7 +167,7 @@
 </div>
 
 <script>
-var S = { w:1280, v:'list', r:'admin', status:'ONGOING', mode:'AUTO', inherit:true, seg:'stats', unfinished:true, none:false, empty:false, limit:false, error:false };
+var S = { fcase:'in', w:1280, v:'list', r:'admin', status:'ONGOING', mode:'AUTO', inherit:true, seg:'stats', unfinished:true, none:false, empty:false, limit:false, error:false };
 function av(t, s) { return '<span class="avatar' + (s ? ' s' : '') + '" aria-hidden="true">' + t + '</span>'; }
 function ini(n) { return n.split(' ').map(function(x){ return x[0]; }).join('').slice(0,2).toUpperCase(); }
 function empty(icon, title, text, act) { return '<div class="empty"><i class="ti ' + icon + '" aria-hidden="true"></i><div class="t">' + title + '</div>' + text + (act ? '<div class="act">' + act + '</div>' : '') + '</div>'; }
@@ -180,6 +189,7 @@ function opts() {
         (S.status === 'COMPLETED' ? grp('Finalise', btns('', 'unfinished', [[true,'Unfinished sessions inside'],[false,'None unfinished']])) : '') +
         grp('Segment', btns('', 'seg', [['stats','Statistics'],['board','Leaderboard'],['sessions','Sessions'],['talk','Discussion'],['kpi','KPI and recap']]));
   }
+  if (S.v === 'footer') h = grp('Session', btns('', 'fcase', [['in','In the season'],['out','Not in it (manual)'],['readd','Unlinked (auto)'],['none','No season fits'],['draft','Draft'],['cancelled','Cancelled']]));
   document.getElementById('opts').innerHTML = h;
   document.querySelectorAll('[data-o]').forEach(function(b){ b.addEventListener('click', function(){ var v = b.getAttribute('data-val'); S[b.getAttribute('data-o')] = (v === 'true' ? true : v === 'false' ? false : v); render(); }); });
 }
@@ -258,14 +268,19 @@ function boardSeg() {
   return top + note + boardRows();
 }
 function sessionsSeg() {
-  if (S.mode === 'AUTO') return empty('ti-refresh', 'Counted automatically', 'Every session of the group inside the dates counts. Nothing to pick.');
-  if (S.status === 'SCHEDULED') return empty('ti-list-check', 'Sessions can be picked once the season starts', '');
+  /* CLIENT-SESSION-67: the sessions IN the season (SESSION-92), both modes, newest start first, 20 per page. Adding is from the session itself. */
   var frozen = S.status === 'FINALISED' || S.status === 'CANCELLED';
   var admin = S.r === 'admin' && !frozen;
-  var L = [['Monday night',' 23 Nov, 19:00',true,null],['Saturday doubles','21 Nov, 08:00',true,'remove'],['Club night','17 Nov, 19:00',false,'add'],['Friday friendly','14 Nov, 19:30',true,null]];
-  return (admin ? '<div class="hint"><i class="ti ti-info-circle" aria-hidden="true"></i><div>Sessions of the group that start inside the season. <b>Taking a session out removes its games from the numbers at once.</b> Up to 20 changes per save.</div></div>' : '<div class="frozen"><i class="ti ti-lock" aria-hidden="true"></i>The sessions are frozen with the season.</div>') +
-    L.map(function(x){ var on = x[2] && x[3] !== 'remove' || x[3] === 'add'; return '<div class="pick' + (on ? ' on' : '') + '"><span class="ck" role="checkbox" aria-checked="' + on + '" aria-label="' + x[0] + '">' + (on ? '<i class="ti ti-check" aria-hidden="true"></i>' : '') + '</span><div><div class="t">' + x[0] + '</div><div class="d">' + x[1] + '</div></div>' + (admin && x[3] ? '<span class="chgtag">' + (x[3] === 'add' ? 'Will be added' : 'Will be removed') + '</span>' : '') + '</div>'; }).join('') +
-    (admin ? '<div class="acts" style="margin-top:10px"><button class="btn primary">Save changes (2)</button><button class="btn">Reset</button></div>' : '');
+  if (S.none) return empty('ti-calendar-off', S.mode === 'AUTO' ? 'No session in this season yet' : 'No session added yet', S.mode === 'AUTO' ? 'Sessions of the group that end inside the dates show here.' : 'Open a session of the group and use “Add to season”.');
+  var L = [['Late rally','30 Nov, 21:30 – 23:00','SCHEDULED'],['Club night','30 Nov, 20:00 – 22:00','ONGOING'],['Monday night','23 Nov, 19:00 – 21:00','COMPLETED'],['Saturday doubles','21 Nov, 08:00 – 10:00','COMPLETED']];
+  if (S.mode === 'MANUAL') L.push(['Friday friendly','14 Nov, 19:30 – 21:30','CANCELLED']);   /* a linked session cancelled later stays, marked not counted; an AUTO season never lists a cancelled one */
+  var note = frozen
+    ? '<div class="frozen"><i class="ti ti-lock" aria-hidden="true"></i>The numbers are frozen. These are the sessions that counted.</div>'
+    : (admin ? '<div class="hint"><i class="ti ti-info-circle" aria-hidden="true"></i><div>' + (S.mode === 'AUTO' ? 'Every session of the group that ends inside the dates counts.' : 'Only the sessions you add count.') + ' Add a session back from the session itself. <b>Removing a session takes its games out of the numbers at once.</b></div></div>' : '');
+  return note + L.map(function(x){
+    var tag = x[2] === 'CANCELLED' ? '<span class="chgtag">Cancelled, not counted</span>' : (x[2] === 'SCHEDULED' || x[2] === 'ONGOING' ? '<span class="chgtag">' + (x[2] === 'SCHEDULED' ? 'Scheduled' : 'Ongoing') + '</span>' : '');
+    return '<div class="pick"><div><div class="t">' + x[0] + '</div><div class="d">' + x[1] + '</div></div>' + tag + (admin ? '<button class="btn danger" aria-label="Remove ' + x[0] + ' from the season">Remove</button>' : '') + '</div>';
+  }).join('') + '<div style="text-align:center;margin-top:8px"><button class="btn">Load more</button></div>';
 }
 function talkSeg() {
   var disabled = S.status === 'CANCELLED';
@@ -292,17 +307,38 @@ function detailView() {
   var frozen = (st === 'FINALISED' ? '<div class="frozen"><i class="ti ti-lock" aria-hidden="true"></i>Finalised on 2 Dec. The numbers are frozen.</div>' : st === 'CANCELLED' ? '<div class="frozen"><i class="ti ti-ban" aria-hidden="true"></i>This season was cancelled. The numbers are frozen at what was counted.</div>' : st === 'COMPLETED' ? '<div class="frozen"><i class="ti ti-clock-hour-4" aria-hidden="true"></i>It is finalised by itself on 2 Dec, 00:00 (24 hours after it ends). Until then the numbers can still change.</div>' : st === 'SCHEDULED' ? '<div class="frozen"><i class="ti ti-calendar-event" aria-hidden="true"></i>Starts on 1 Dec.</div>' : '');
   var warn = '';
   if (admin && st === 'COMPLETED' && S.unfinished) warn = '<div class="warn" role="alert"><b><i class="ti ti-alert-triangle" aria-hidden="true"></i>2 sessions of this season are not finished yet</b>Club night (30 Nov, 20:00) and Late rally (30 Nov, 21:30). If you finalise now they are left out for good. Waiting gives them time to finish; the season finalises by itself later.<div class="acts"><button class="btn amber">Finalise now anyway</button><button class="btn">Wait for the automatic finalise</button></div></div>';
-  var segs = [['stats','Statistics'],['board','Leaderboard']].concat(S.mode === 'MANUAL' ? [['sessions','Sessions']] : [], [['talk','Discussion'],['kpi','KPI and recap']]);
-  var seg = S.seg === 'sessions' && S.mode !== 'MANUAL' ? 'sessions' : S.seg;
+  var segs = [['stats','Statistics'],['board','Leaderboard'],['sessions','Sessions'],['talk','Discussion'],['kpi','KPI and recap']];
+  var seg = S.seg;
   var pills = '<div class="pills" role="tablist" aria-label="Season">' + segs.map(function(x){ var on = seg === x[0]; return '<button class="pill' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '" data-seg="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   var body = { stats: statsSeg, board: boardSeg, sessions: sessionsSeg, talk: talkSeg, kpi: kpiSeg }[seg]();
   return '<div class="card"><div class="dhead"><div class="card-head" style="margin:0"><h3>November 2026</h3>' + chip(st) + '</div><div class="meta">' + meta + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + frozen + '</div></div>' +
     '<div class="card">' + warn + pills + body + '</div>';
 }
 
+/* ---- 5. the session detail's footer: ONE row of buttons (owner, 2026-12-02): the season area on the left (CLIENT-SESSION-67), the session's own actions on the right.
+   Owner or admin: a season button and, on its right, the season's name; a member: the hint only. Only a group session has it. The tip on a disabled button shows on hover and on focus. */
+function footerView() {
+  var admin = S.r === 'admin', c = S.fcase, name = 'November 2026';
+  var area;
+  if (admin) {
+    var label = c === 'in' ? 'Remove from season' : c === 'readd' ? 'Re-add to season' : 'Add to season';
+    var disabled = c === 'none' || c === 'draft' || c === 'cancelled';
+    var tip = c === 'none' ? 'No season run on during this session time' : c === 'draft' ? 'A draft session cannot be added to a season' : c === 'cancelled' ? 'A cancelled session cannot be added to a season' : '';
+        var btn = '<button class="btn' + (c === 'in' ? '' : ' primary') + '"' + (disabled ? ' disabled aria-describedby="stip"' : '') + '>' + label + '</button>';
+    area = '<div class="sarea">' + (disabled ? '<span class="tipwrap">' + btn + '<span class="tip" id="stip" role="tooltip">' + tip + '</span></span>' : btn) +
+      (disabled ? '' : '<span class="sh2"><b>' + name + '</b><span><i class="ti ti-calendar-event" aria-hidden="true"></i>Nov 1 – Nov 30, 2026</span></span>') + '</div>';
+  } else {
+    area = '<div class="sarea">' + (c === 'in' ? '<span class="sh2"><b>' + name + '</b><span><i class="ti ti-calendar-event" aria-hidden="true"></i>Nov 1 – Nov 30, 2026</span></span>' : '<span class="shint"><i class="ti ti-calendar-event" aria-hidden="true"></i>No season</span>') + '</div>';
+  }
+  return '<div class="mfoot"><div class="mb"><div class="t">Saturday doubles</div><div class="d">Group session · 21 Nov, 08:00 – 10:00</div></div><div class="bar2"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px">' + area +
+    '<div style="display:flex;gap:8px;margin-left:auto">' + (admin ? '<button class="btn danger">Cancel session</button>' : '') + '<button class="btn">Leave</button></div></div></div></div>' +
+    (admin && (c === 'none' || c === 'draft' || c === 'cancelled') ? '<div style="height:30px"></div>' : '') +
+    '<div class="hint" style="max-width:560px;margin-top:10px"><i class="ti ti-info-circle" aria-hidden="true"></i><div>All the buttons of the bottom bar are on one row: the season area on the left, Cancel session and the join or leave action on the right (the row wraps only on a narrow dialog). A standalone session has no season area. The tip of a disabled button is drawn open here; in the app it shows on hover and on keyboard focus.</div></div>';
+}
+
 function render() {
   opts();
-  var h = S.v === 'list' ? listView() : S.v === 'detail' ? detailView() : formView();
+  var h = S.v === 'list' ? listView() : S.v === 'detail' ? detailView() : S.v === 'footer' ? footerView() : formView();
   document.getElementById('out').innerHTML = h;
   document.getElementById('f').style.width = S.w + 'px';
   document.querySelectorAll('[data-seg]').forEach(function(b){ b.addEventListener('click', function(){ S.seg = b.getAttribute('data-seg'); render(); }); });

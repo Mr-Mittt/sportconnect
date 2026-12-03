@@ -4,6 +4,7 @@ import com.sportconnect.common.auth.SecurityUtils;
 import com.sportconnect.common.dto.ApiResponse;
 import com.sportconnect.session.api.dto.RecordChangeSetRequest;
 import com.sportconnect.session.api.dto.RecordChangeSetResponse;
+import com.sportconnect.session.api.dto.RecordRankingRequest;
 import com.sportconnect.session.api.dto.SessionRecordDto;
 import com.sportconnect.session.api.service.SessionRecordService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,22 +36,40 @@ public class SessionRecordController {
 
     private final SessionRecordService sessionRecordService;
 
-    @Operation(summary = "List a session's result records",
-            description = "Oldest first. A group session's records are open to its group members, a "
-                    + "standalone session's to its JOINED participants.")
+    @Operation(summary = "List a session's ranked games",
+            description = "SESSION-88: every record that is a ranked game or waiting to become one (status PREPARED, PROPOSED or "
+                    + "VERIFIED), oldest first. Replaces the single list of all records. A group session's records are open to its "
+                    + "group members, a standalone session's to its JOINED participants.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Records returned"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "SESSION_RECORD_NOT_ALLOWED"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "SESSION_NOT_FOUND")
     })
-    @GetMapping
+    @GetMapping("/ranked")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<ApiResponse<List<SessionRecordDto>>> getRecords(
+    public ResponseEntity<ApiResponse<List<SessionRecordDto>>> getRankedRecords(
             @PathVariable Long sessionId, Authentication authentication) {
-        List<SessionRecordDto> records = sessionRecordService.getRecords(
+        List<SessionRecordDto> records = sessionRecordService.getRankedRecords(
                 sessionId, SecurityUtils.extractUserId(authentication));
-        return ResponseEntity.ok(ApiResponse.success("Records retrieved successfully", records));
+        return ResponseEntity.ok(ApiResponse.success("Ranked records retrieved successfully", records));
+    }
+
+    @Operation(summary = "List a session's normal games",
+            description = "SESSION-88: the records with status NORMAL, oldest first. Same access as the ranked list.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Records returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "SESSION_RECORD_NOT_ALLOWED"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "SESSION_NOT_FOUND")
+    })
+    @GetMapping("/normal")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<List<SessionRecordDto>>> getNormalRecords(
+            @PathVariable Long sessionId, Authentication authentication) {
+        List<SessionRecordDto> records = sessionRecordService.getNormalRecords(
+                sessionId, SecurityUtils.extractUserId(authentication));
+        return ResponseEntity.ok(ApiResponse.success("Normal records retrieved successfully", records));
     }
 
     @Operation(summary = "Apply a change set to a session's result records",
@@ -79,37 +98,41 @@ public class SessionRecordController {
         return ResponseEntity.ok(ApiResponse.success("Records updated successfully", response));
     }
 
-    @Operation(summary = "Propose a record as a ranking game",
-            description = "Only a JOINED participant, while the session is SCHEDULED, ONGOING or COMPLETED and no later than "
-                    + "24 hours after it ended. The record must be valid and either rankable (a complete score with the first "
-                    + "team ahead) or a planned game with no score yet. Proposing again changes nothing. Tells every other "
-                    + "active player named in the record. Returns the record with its ranking state.")
+    @Operation(summary = "Propose a normal game as a ranking game",
+            description = "SESSION-88: only a player named in the game, while the session is SCHEDULED, ONGOING or COMPLETED and no "
+                    + "later than 24 hours after it ended. The body is the game as the proposer sees it ({ playerIds?, data }): it "
+                    + "must name the same players on the same sides as the stored game and its score must make the game rankable. "
+                    + "The submitted game is saved (the revision is raised only if it changed), the game becomes PROPOSED and "
+                    + "counts as a normal game until every named player confirmed it, and every other active player named in it is "
+                    + "told. Returns the record.")
     @ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Proposed (or already proposed)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Proposed"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "SESSION_RECORD_INVALID or SESSION_RECORD_TOO_LARGE"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "SESSION_RECORD_NOT_ALLOWED or SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "SESSION_RECORD_NOT_ALLOWED or SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "SESSION_NOT_FOUND or SESSION_RECORD_NOT_FOUND"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "SESSION_RECORD_NOT_LOGGABLE, SESSION_RECORD_WINDOW_CLOSED, SESSION_RECORD_RANKING_NOT_AVAILABLE or SESSION_RECORD_RANKING_NOT_RANKABLE (errorParams.reason)")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "SESSION_RECORD_NOT_LOGGABLE, SESSION_RECORD_WINDOW_CLOSED, SESSION_RECORD_RANKING_NOT_AVAILABLE, SESSION_RECORD_RANKING_ALREADY_REQUESTED, SESSION_RECORD_RANKING_PLAYERS_CHANGED, SESSION_RECORD_PLAYER_NOT_JOINED or SESSION_RECORD_RANKING_NOT_RANKABLE (errorParams.reason)")
     })
     @PostMapping("/{recordId}/ranking-request")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<SessionRecordDto>> requestRanking(
-            @PathVariable Long sessionId, @PathVariable Long recordId, Authentication authentication) {
+            @PathVariable Long sessionId, @PathVariable Long recordId, Authentication authentication,
+            @RequestBody RecordRankingRequest request) {
         SessionRecordDto record = sessionRecordService.requestRanking(
-                sessionId, recordId, SecurityUtils.extractUserId(authentication));
+                sessionId, recordId, SecurityUtils.extractUserId(authentication), request);
         return ResponseEntity.ok(ApiResponse.success("Ranking game proposed", record));
     }
 
     @Operation(summary = "Confirm a proposed ranking game",
-            description = "Only a player named in the record, in the same window as the proposal; the record must be proposed "
-                    + "and rankable (a planned game with no score cannot be confirmed). Confirming again does nothing. "
-                    + "Returns the record with its ranking state.")
+            description = "Only a player named in the record, in the same window as the proposal; the record must be PREPARED or "
+                    + "PROPOSED, and may have no valid score yet (SESSION-88). Confirming again does nothing. The last confirmation of "
+                    + "the current content makes it VERIFIED. Returns the record.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Confirmed (or already confirmed)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "SESSION_RECORD_NOT_ALLOWED or SESSION_RECORD_VERIFY_NOT_A_PLAYER"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "SESSION_NOT_FOUND or SESSION_RECORD_NOT_FOUND"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "SESSION_RECORD_NOT_LOGGABLE, SESSION_RECORD_WINDOW_CLOSED, SESSION_RECORD_RANKING_NOT_AVAILABLE, SESSION_RECORD_NOT_PROPOSED or SESSION_RECORD_RANKING_NOT_RANKABLE")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "SESSION_RECORD_NOT_LOGGABLE, SESSION_RECORD_WINDOW_CLOSED, SESSION_RECORD_RANKING_NOT_AVAILABLE or SESSION_RECORD_NOT_PROPOSED")
     })
     @PostMapping("/{recordId}/verify")
     @PreAuthorize("hasRole('USER')")

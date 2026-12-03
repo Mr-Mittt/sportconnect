@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLocaleStore } from '@/app/localeStore';
 import { useResultSchema } from '@/shared/hooks/useResultSchema';
+import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { getApiError } from '@/shared/lib/apiError';
 import { parseRecordSchema, type RecordSchema } from '../recordSchema';
 import { getResultAccess, type ResultAccess } from '../resultAccess';
@@ -24,6 +25,8 @@ export interface SessionResultData {
   /** The JOINED participants a record's players can be picked from, in roster order. */
   playerIds: string[];
   locale: 'en' | 'vi';
+  /** CLIENT-SESSION-54: the sport's statistics switch is on, so a game can be ranked (no ranking marks or buttons when off). */
+  rankingEnabled: boolean;
 }
 
 /**
@@ -38,9 +41,11 @@ export function useSessionResultData(
 ): SessionResultData {
   const locale = useLocaleStore((state) => state.locale);
   const rawSchema = useResultSchema(session?.sportId);
+  const catalog = useSportCatalog();
+  const rankingEnabled = catalog.data.find((sport) => sport.id === session?.sportId)?.statisticsEnabled === true;
   const schema = useMemo(() => parseRecordSchema(rawSchema.data), [rawSchema.data]);
   const access: ResultAccess =
-    session === undefined ? { visible: false } : getResultAccess(session, schema !== null, new Date());
+    session === undefined ? { visible: false } : getResultAccess(session, schema !== null, new Date(), rankingEnabled);
   const recordsQuery = useSessionRecords(sessionId ?? undefined, access.visible);
   const isForbidden = recordsQuery.isError && getApiError(recordsQuery.error).category === 'FORBIDDEN';
   const names = useMemo(() => buildPlayerNames(participants), [participants]);
@@ -56,5 +61,6 @@ export function useSessionResultData(
     names,
     playerIds,
     locale: locale === 'vi' ? 'vi' : 'en',
+    rankingEnabled,
   };
 }

@@ -8,25 +8,38 @@ import java.util.Map;
 /**
  * SESSION-53: the working copy of one {@link GroupMemberStats} row. {@code stats} is {@code {counters, groupings: {<by>:
  * {<key>: counters}}}} over all the games of the group's sessions (ranking or not), {@code history} the pointers of
- * {@link StatsHistory}. The shapes are documented in {@code documentation/md/STATISTICS_JSONB_REFERENCE.md}.
+ * {@link StatsHistory}, and (SESSION-87) {@code h2h} the member's own head-to-head ({@link MemberH2hDoc}). The shapes are documented in {@code documentation/md/STATISTICS_JSONB_REFERENCE.md}.
  */
 public final class GroupStatsDoc {
 
     private StatsCounters counters;
     private final Map<String, Map<String, StatsCounters>> groupings;
     private List<Object> history;
+    private final MemberH2hDoc h2h;
 
-    private GroupStatsDoc(StatsCounters counters, Map<String, Map<String, StatsCounters>> groupings, List<Object> history) {
+    private GroupStatsDoc(StatsCounters counters, Map<String, Map<String, StatsCounters>> groupings, List<Object> history, MemberH2hDoc h2h) {
         this.counters = counters;
         this.groupings = groupings;
         this.history = history;
+        this.h2h = h2h;
     }
 
+    /**
+     * The counters and groupings of a row read as a {@link MemberStatsView} (a reader's projection): no history and no head-to-head, so a
+     * document read this way is for showing and ranking, never for {@link #writeTo}.
+     */
+    public static GroupStatsDoc readCounters(MemberStatsView view) {
+        Map<String, Object> stats = view.stats() == null ? Map.of() : view.stats();
+        return new GroupStatsDoc(StatsCounters.decode(stats.get("counters")),
+                StatsGroupings.read(stats.get("groupings"), StatsCounters::decode), new ArrayList<>(), MemberH2hDoc.read(null));
+    }
+
+    /** The whole row, for a write. */
     public static GroupStatsDoc read(MemberStatsRow row) {
         Map<String, Object> stats = row.getStats() == null ? Map.of() : row.getStats();
         List<Object> history = row.getHistory() == null ? new ArrayList<>() : new ArrayList<>(row.getHistory());
         return new GroupStatsDoc(StatsCounters.decode(stats.get("counters")),
-                StatsGroupings.read(stats.get("groupings"), StatsCounters::decode), history);
+                StatsGroupings.read(stats.get("groupings"), StatsCounters::decode), history, MemberH2hDoc.read(row.getH2h()));
     }
 
     public void writeTo(MemberStatsRow row) {
@@ -38,11 +51,17 @@ public final class GroupStatsDoc {
         }
         row.setStats(stats);
         row.setHistory(new ArrayList<>(history));
+        row.setH2h(h2h.toMap());
         row.setUpdatedAt(java.time.Instant.now());
     }
 
     public StatsCounters counters() {
         return counters;
+    }
+
+    /** SESSION-87: the member's head-to-head, written back with the row. */
+    public MemberH2hDoc h2h() {
+        return h2h;
     }
 
     /** SESSION-73: every group the member has counters for, {@code by} dimension then key, for reading only. */
@@ -83,6 +102,7 @@ public final class GroupStatsDoc {
             }
         });
         history = StatsHistory.removeAll(history, recordIds);
+        h2h.subtract(contribution.h2h);
     }
 
     public boolean hasPointer(long recordId) {

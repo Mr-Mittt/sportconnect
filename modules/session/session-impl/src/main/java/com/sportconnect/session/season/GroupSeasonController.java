@@ -5,6 +5,10 @@ import com.sportconnect.common.dto.ApiResponse;
 import com.sportconnect.session.api.dto.CreateSeasonRequest;
 import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadOpponentsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPairResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPairsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPlayerResponse;
 import com.sportconnect.session.api.dto.LeaderboardRefreshResponse;
 import com.sportconnect.session.api.dto.LeaderboardResponse;
 import com.sportconnect.session.api.dto.SeasonDefaultsResponse;
@@ -145,6 +149,54 @@ public class GroupSeasonController {
                         Math.max(page, 0), Math.max(1, Math.min(size, MAX_PAGE_SIZE)))));
     }
 
+    @Operation(summary = "A member against every opponent in the season", description = "SESSION-76: any member; the group's head-to-head shape over the season's own member rows.")
+    @GetMapping("/{seasonId}/h2h/members/{userId}/opponents")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<HeadToHeadOpponentsResponse>> h2hOpponents(@PathVariable Long groupId, @PathVariable Long seasonId,
+                                                                                @PathVariable UUID userId,
+                                                                                @RequestParam(defaultValue = "0") int page,
+                                                                                @RequestParam(defaultValue = "20") int size,
+                                                                                Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Season head-to-head opponents retrieved successfully",
+                seasonService.getHeadToHeadOpponents(groupId, seasonId, SecurityUtils.extractUserId(authentication), userId,
+                        Math.max(page, 0), Math.max(1, Math.min(size, MAX_PAGE_SIZE)))));
+    }
+
+    @Operation(summary = "A member against one player in the season", description = "SESSION-76: any member; record is null when they never met.")
+    @GetMapping("/{seasonId}/h2h/members/{userId}/opponents/{opponentId}")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<HeadToHeadPlayerResponse>> h2hPlayer(@PathVariable Long groupId, @PathVariable Long seasonId,
+                                                                          @PathVariable UUID userId, @PathVariable UUID opponentId,
+                                                                          Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Season head-to-head against the player retrieved successfully",
+                seasonService.getHeadToHeadPlayer(groupId, seasonId, SecurityUtils.extractUserId(authentication), userId, opponentId)));
+    }
+
+    @Operation(summary = "A member and their partner against every opposing pair in the season", description = "SESSION-76: doubles only; any member.")
+    @GetMapping("/{seasonId}/h2h/members/{userId}/partners/{partnerId}/pairs")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<HeadToHeadPairsResponse>> h2hPairs(@PathVariable Long groupId, @PathVariable Long seasonId,
+                                                                        @PathVariable UUID userId, @PathVariable UUID partnerId,
+                                                                        @RequestParam(defaultValue = "0") int page,
+                                                                        @RequestParam(defaultValue = "20") int size,
+                                                                        Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Season head-to-head pairs retrieved successfully",
+                seasonService.getHeadToHeadPairs(groupId, seasonId, SecurityUtils.extractUserId(authentication), userId, partnerId,
+                        Math.max(page, 0), Math.max(1, Math.min(size, MAX_PAGE_SIZE)))));
+    }
+
+    @Operation(summary = "A member and their partner against one opposing pair in the season", description = "SESSION-76: doubles only; any member; record is null when they never met it.")
+    @GetMapping("/{seasonId}/h2h/members/{userId}/partners/{partnerId}/pairs/{opposingA}/{opposingB}")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<HeadToHeadPairResponse>> h2hPair(@PathVariable Long groupId, @PathVariable Long seasonId,
+                                                                      @PathVariable UUID userId, @PathVariable UUID partnerId,
+                                                                      @PathVariable UUID opposingA, @PathVariable UUID opposingB,
+                                                                      Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Season head-to-head against the pair retrieved successfully",
+                seasonService.getHeadToHeadPair(groupId, seasonId, SecurityUtils.extractUserId(authentication), userId, partnerId,
+                        opposingA, opposingB)));
+    }
+
     @Operation(summary = "The season's leaderboard", description = "SESSION-55: any member; the group board's shape with the season's own ranks and initRank.")
     @GetMapping("/{seasonId}/leaderboard")
     @PreAuthorize("hasRole('USER')")
@@ -166,19 +218,22 @@ public class GroupSeasonController {
                 seasonService.refreshLeaderboard(groupId, seasonId, SecurityUtils.extractUserId(authentication))));
     }
 
-    @Operation(summary = "The sessions linked to a manual season", description = "SESSION-55: any member.")
+    @Operation(summary = "The sessions in a season", description = "SESSION-55, SESSION-91, SESSION-92: any member; a page (default 20) newest start first, each with its end time, status and whether the season counted it. MANUAL: the linked sessions; AUTO: the group's sessions ending in the window, except the unlinked ones.")
     @GetMapping("/{seasonId}/sessions")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<ApiResponse<List<SeasonLinkedSessionResponse>>> links(@PathVariable Long groupId, @PathVariable Long seasonId,
+    public ResponseEntity<ApiResponse<Page<SeasonLinkedSessionResponse>>> links(@PathVariable Long groupId, @PathVariable Long seasonId,
+                                                                                @RequestParam(defaultValue = "0") int page,
+                                                                                @RequestParam(defaultValue = "20") int size,
                                                                                 Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success("Season sessions retrieved successfully",
-                seasonService.getLinks(groupId, seasonId, SecurityUtils.extractUserId(authentication))));
+                seasonService.getLinks(groupId, seasonId, SecurityUtils.extractUserId(authentication),
+                        PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, MAX_PAGE_SIZE))))));
     }
 
-    @Operation(summary = "Link and unlink sessions of a manual season", description = "SESSION-55: owner or admin; only a MANUAL season that is ONGOING or COMPLETED; at most 20 ids per list.")
+    @Operation(summary = "Link and unlink sessions of a season", description = "SESSION-55, SESSION-91, SESSION-92: owner or admin; a season that is SCHEDULED, ONGOING or COMPLETED, MANUAL (link, unlink) or AUTO (unlink, put back); at most 20 ids per list; answers the first page of the season's sessions.")
     @PutMapping("/{seasonId}/sessions")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<ApiResponse<List<SeasonLinkedSessionResponse>>> updateLinks(@PathVariable Long groupId, @PathVariable Long seasonId,
+    public ResponseEntity<ApiResponse<Page<SeasonLinkedSessionResponse>>> updateLinks(@PathVariable Long groupId, @PathVariable Long seasonId,
                                                                                       @RequestBody SeasonLinksRequest request,
                                                                                       Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success("Season sessions updated successfully",

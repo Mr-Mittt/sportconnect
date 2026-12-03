@@ -88,7 +88,7 @@ polls its `url` until it responds, before running any test:
 
 ```ts
 webServer: [
-  { command: 'node e2e/mocks/mockServer.ts', url: `${MOCK_SERVER_URL}/__mock/health`, reuseExistingServer: !process.env.CI },
+  { command: 'node e2e/mocks/mockServer.ts', url: `${MOCK_SERVER_URL}/__mock/health`, reuseExistingServer: false },
   { command: 'pnpm exec vite --port 5174 --strictPort', url: 'http://localhost:5174', reuseExistingServer: !process.env.CI,
     env: { VITE_API_PROXY_TARGET: MOCK_SERVER_URL } },
 ],
@@ -117,9 +117,10 @@ the ambiguity; `package.json`'s `dev` script is just `vite` with no extra flags,
    prefix-stripped shape `vite.config.ts`'s `/api/chat` rewrite already produces for the real service,
    so no separate mock-server instance or route-prefix special-casing is needed.
 
-`reuseExistingServer: !process.env.CI` — locally, if something is already answering on that URL (a
-mock server you started by hand, or a leftover process from an earlier interrupted run), Playwright
-reuses it instead of spawning a new one. In CI this is always `false`: CI always starts fresh.
+The **mock server** is never reused (`reuseExistingServer: false`, CLIENT-SESSION-68): a leftover one has the old handlers, so a new
+handler answered 404 and the failure looked like an app bug. If the port is taken Playwright now stops at once; kill the straggler
+(`netstat -ano | findstr :9876`) and run again. The **Vite server** keeps `reuseExistingServer: !process.env.CI` — locally, if something is
+already answering on 5174, Playwright reuses it; in CI that is always `false`.
 
 **Gotcha, hit for real repeatedly (MSW-1's own verification, CLIENT-SESSION-3, CLIENT-SESSION-9,
 FEED-3, GRP-2, GRP-8):** if a previous `pnpm e2e`/`pnpm dev` run gets interrupted (Ctrl+C, crashed
@@ -189,9 +190,10 @@ fixture or a plain `fetch()` — no more browser-JS injection.
 | `/__mock/sessions/:id/reset` | POST | Reset one session's state + overrides + request log to defaults |
 | `/__mock/sessions/:id/requests` | GET | The session's request log (`{method, path, timestamp}[]`) — proves a request actually reached the mock server |
 | `/__mock/sessions/:id/seed-paginated-feed` | POST | Replace the session's feed with the 21-post pagination fixture (`paginatedFeedFixture.ts`) |
+| `/__mock/sessions/:id/seed-my-place` | POST | Give the test user a place (Vietnam, Hanoi: country 1, region 101, the one the leaderboard mocks serve boards for) — CLIENT-SESSION-71 |
 | `/__mock/sessions/:id/override/:name` | POST | Flip one `SessionOverrides` flag on (see `overrides.ts`) |
 
-Override names: `feedError`, `feedEmpty`, `trendingError`, `broadcastsError`, `groupsError`,
+Override names: `feedError`, `feedEmpty`, `broadcastsError`, `groupsError`,
 `refreshExpired`, `sportProfilesEmpty`, `createPostFailOnce` (this last one self-consumes — only the
 *next* `POST /posts` for that session fails, then reverts to normal).
 
@@ -220,6 +222,7 @@ e2e/
     auth-journey.spec.ts
     feed-groups-journey.spec.ts # FEED-10, CLIENT-MODAL-1
     group-settings.spec.ts
+    group-statistics-setting.spec.ts # CLIENT-SESSION-60
     group-recurrence-form.spec.ts # CLIENT-GROUP-SESSION-5
     group-members.spec.ts
     group-session-shortcut.spec.ts # CLIENT-GROUP-SESSION-1
@@ -233,6 +236,16 @@ e2e/
     matches-journey.spec.ts   # CLIENT-SESSION-1/CLIENT-SESSION-4/CLIENT-SESSION-5/CLIENT-SESSION-6/CLIENT-SESSION-8/CLIENT-SESSION-9/CLIENT-SESSION-17/CLIENT-SESSION-22/CLIENT-SESSION-23
     session-form-layout.spec.ts # CLIENT-SESSION-34
     session-results.spec.ts   # CLIENT-GL-38, CLIENT-GL-39
+    session-ranked-games.spec.ts   # CLIENT-SESSION-54
+    profile-statistics.spec.ts   # CLIENT-SESSION-41
+    group-statistics.spec.ts     # CLIENT-SESSION-65, 42, 56
+    leaderboard.spec.ts          # CLIENT-SESSION-42
+    group-stats-config.spec.ts   # CLIENT-SESSION-62
+    group-geo.spec.ts            # CLIENT-GROUP-GEO-1
+    group-seasons.spec.ts        # CLIENT-SESSION-43, 67
+    group-season-sessions.spec.ts # CLIENT-SESSION-67
+    group-season-statistics.spec.ts # CLIENT-SESSION-68, 56
+    session-season-area.spec.ts  # CLIENT-SESSION-67
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
@@ -240,6 +253,7 @@ e2e/
     notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7
     admin-route-guard.spec.ts # ADMIN-1, ADMIN-4
     admin-sports.spec.ts      # ADMIN-2, ADMIN-4
+    admin-sports-statistics.spec.ts # SPORT-19
     admin-import.spec.ts      # CLIENT-ADMIN-IMPORT-1
     profile-journey.spec.ts   # PROFILE-8
     locale.spec.ts            # CLIENT-I18N-1, CLIENT-I18N-7, CLIENT-I18N-8, CLIENT-I18N-9, CLIENT-I18N-10, CLIENT-I18N-11, CLIENT-I18N-12
@@ -263,6 +277,9 @@ e2e/
     app-groups.spec.ts        # GRP-10
     app-session-detail-modal.spec.ts  # CLIENT-SESSION-12/CLIENT-SESSION-23
     app-session-results.spec.ts       # CLIENT-GL-38
+    app-profile-statistics.spec.ts    # CLIENT-SESSION-41
+    app-group-statistics.spec.ts      # CLIENT-SESSION-65
+    app-leaderboard.spec.ts           # CLIENT-SESSION-42
     app-discover-panel.spec.ts  # CLIENT-SESSION-31
     app-discover-modal.spec.ts  # CLIENT-SESSION-31
     discoverClip.ts           # CLIENT-SESSION-31 — shared helpers (clipAround, settle, pinDiscoverCountsToDate), not a spec
@@ -421,18 +438,17 @@ line by default; `profile-journey.spec.ts` step 6 picks a real country/region/la
 |---|---|---|
 | `shell renders and NavTabs navigate between routes` | Seeds session → Home Feed heading + "SportHub" title visible → click Friends tab → Friends heading + `/friends` URL → click Home tab → back to Home Feed | Baseline shell smoke test, no edge cases |
 
-### `e2e/flows/home-feed-journey.spec.ts` (HF-11, one main `test()` with 8 steps, plus one separate `test()`)
+### `e2e/flows/home-feed-journey.spec.ts` (HF-11, one main `test()` with 8 steps, plus three separate `test()`s)
 
-Uses the **default** 3-post fixture set (`mockPost`/`mockGroupPost`/`mockBasketballPost`) — no seeding
-helpers called.
+Uses the **default** 3-post fixture set (`mockPost`/`mockGroupPost`/`mockBasketballPost`); the main test calls `seedMyPlace(mockSessionId)` first (CLIENT-SESSION-71: the rail's leaderboard card reads my place, and the default profile has none).
 
 | Step | What it checks | Notes |
 |---|---|---|
-| 1. load | Badminton (the first profile) is the active pill → `mockGroupSession` ("Friday 5-a-side", seeded JOINED) renders in Upcoming, `mockDiscoverableSession` renders in the Discover region, Pickleball's "Sunday pickup run" does not | |
-| 2. Pickleball pill | Feed filters to 1 (Priya Shah's post); Upcoming Matches filters to **2** (`mockSession` + `mockOwnedGroupSession`, both Pickleball); Trending/Broadcasts **unchanged** | **SPORT-3:** renamed from "Basketball pill" — with only 2 real sports, `mockSession`/`mockOwnedGroupSession` now share Pickleball, so the matches count is 2, not 1 (the old "one session per sport" 1:1:1 split isn't representable). Trending/broadcasts are deliberately global, not sport-scoped (HF-5/HF-6 resolved open question). Unaffected by CLIENT-SESSION-12 — both new sessions are Badminton |
+| 1. load | Badminton (the first profile) is the active pill → `mockGroupSession` ("Friday 5-a-side", seeded JOINED) renders in Upcoming, `mockDiscoverableSession` renders in the Discover region, Pickleball's "Sunday pickup run" does not; **CLIENT-SESSION-71:** the rail's last card is the Leaderboard (3 rows of the Badminton region board, subtitle names the sport), and Trending hashtags and Group broadcasts are gone | |
+| 2. Pickleball pill | Feed filters to 1 (Priya Shah's post); Upcoming Matches filters to **2** (`mockSession` + `mockOwnedGroupSession`, both Pickleball); the Leaderboard card's subtitle now names **Pickleball** (CLIENT-SESSION-71) | **SPORT-3:** renamed from "Basketball pill" — with only 2 real sports, `mockSession`/`mockOwnedGroupSession` now share Pickleball, so the matches count is 2, not 1 (the old "one session per sport" 1:1:1 split isn't representable). Trending/broadcasts are deliberately global, not sport-scoped (HF-5/HF-6 resolved open question). Unaffected by CLIENT-SESSION-12 — both new sessions are Badminton |
 | 3. "All" | Filters clear back to 3 articles, **4** match CTAs | CLIENT-SESSION-12, same as step 1 |
 | 4. like toggle | `likeCount` 3→4→3, `aria-pressed` flips | Optimistic — no network wait asserted |
-| 5. hashtag click | Opens `HashtagPostsModal` with 2 matching posts (`mockPost`+`mockGroupPost`, both tagged `fridayrun`); reachable from both an inline post tag and the Trending row; Escape closes it; **no URL change** | Modal, not a route — user decision, see FEED-6's delta |
+| 5. hashtag click | Opens `HashtagPostsModal` with 2 matching posts (`mockPost`+`mockGroupPost`, both tagged `fridayrun`); reachable from an inline post tag (the Trending row, a second way in, was removed by CLIENT-SESSION-71); Escape closes it; **no URL change** | Modal, not a route — user decision, see FEED-6's delta |
 | 6. match CTA | "View details" opens `SessionDetailModal` in place, no URL change → Close returns to the rail | CLIENT-SESSION-9 (same-day follow-up): previously navigated to `/matches?session={id}`, switching the user away from Home Feed — now reuses the page's own `discoverModalData.onViewDetails`, same as clicking a card inside the Discover modal. Matches come from `mocks/handlers/sessions.ts`'s default session fixture set (CLIENT-SESSION-12: grew from 3 to 5 upcoming sessions, rail still caps display at 4) |
 | 7. "Add sport" | Pill is **not** `aria-disabled`; clicking it opens `NoSportsToAddDialog` ("Nothing left to add"), dismissed with OK | **SPORT-5 reverses HF-2 here** — this step previously asserted `aria-disabled="true"`. A disabled control cannot explain itself, so the pill now always fires, re-reads the catalogue, and states the outcome. **SPORT-3:** still relies on the fixture user holding a profile for every sport the live catalog serves (2), not a numeric "3-sport cap" |
 | 8. delete | "..." menu only on the caller's own post (not Priya Shah's); delete removes it, count 3→2 | |
@@ -475,6 +491,13 @@ helpers called.
 | reload while logged in stays authenticated | After `signIn`, a reload restores the session from the refresh cookie |
 | expired session, then protected deep link | Logout forced to 401 once still signs the user out locally (only a 503 keeps the session); then `signIn(page, 'user', { path: '/friends' })` returns to `/friends` (ProtectedRoute return-to through the redirect) |
 
+**Separate tests (CLIENT-SESSION-71):**
+
+| Test | What it checks | Why it exists |
+|---|---|---|
+| a caller with no place | the default profile has no country, so the Leaderboard card says "Add your country in your profile…", lists no row and has no See all | The no-place state of the rail card. |
+| the card's See all | with a place (`seedMyPlace`), See all opens the wider boards (region and country) in a dialog over the page, no URL change; Escape closes it | The place card's See all. |
+
 ### `e2e/flows/feed-groups-journey.spec.ts` (FEED-10 + CLIENT-MODAL-1, one `test()` with 9 steps + 7 separate `test()`s)
 
 Uses `seedPaginatedFeedOnNextLoad(mockSessionId)` — replaces the feed with **21 posts** before the
@@ -492,7 +515,7 @@ This spec destructures `mockSessionId` directly (needed by the seed/override adm
 | 4. create post (simulated failure) | `simulateCreatePostFailOnce(mockSessionId)` first → first submit fails with error text, composer clears anyway → retry succeeds, count → 22 | FEED-10's required "at least one MSW-simulated error response" acceptance criterion |
 | 5. switch to group feed | Click "Friday Night Football" (`mockGroup`) in `GroupSpaceSwitcher` → 1 article (the seeded GROUP_POST) | Scoped query — "Friday Night Football" also appears as a broadcast-rail row, an ambiguous unscoped match |
 | 6. create a group | Back to "All" (group switcher) → `GroupDiscoveryPanel`'s "Create Group" button → "Sunday Runners" (no manual sport pick) → appears selected in switcher, "No posts yet for this sport." | GRP-1: `GroupSpaceSwitcher`'s own "Group options" dropdown was removed (redundant with the panel's Join/Create entry points) — the panel only renders in the "All" state, hence the extra click back. **GRP-8 delta:** step 5's group selection now also drives this page's own sport pill to Badminton (`groupsPageStore.selectGroup`'s derivation; SPORT-3: was Football before the real catalog shrank to Badminton/Pickleball) — deselecting the *group* via the group switcher's "All" leaves the *sport* pill on Badminton, so `CreateGroupModal` opens already `lockedSport`-locked to it (no `#create-group-sport` select to interact with — asserts `toHaveCount(0)` instead of `selectOption`) |
-| 7. Trending + Broadcasts | 1 trending row, 1 broadcast row (expired one excluded) | Unaffected by the postsState replacement — separate handler state |
+| 7. the Leaderboard card (CLIENT-SESSION-71) | in "Friday Night Football" the rail's last card is the group board: subtitle "Friday Night Football · Group board", the first 10 rows then a dashed divider and my own row (rank 22, "(You)"); Trending hashtags and Group broadcasts are gone; See all opens the Statistics tab on its Leaderboard pill | Replaces the old Trending and Broadcasts step. |
 | 8. Broadcast toggle permission | Absent for `mockGroup` (member) → reset sport pill to "All" → present for `mockOwnedGroup` (owner, Pickleball) | **GRP-8 delta:** the group switcher list is sport-filtered by this page's own pill (unchanged design), which now reliably stays on Badminton from steps 5–6 — `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball) isn't reachable in that filtered list until the sport pill is explicitly reset to "All" first |
 | 9. SPORT-1 sport filter | Pickleball pill → 1 article (the seeded index-20 post); back to All → 22 | SPORT-3: renamed from Basketball. Waits for Home Feed's own `<h1>` before clicking — `GroupsPage`/`HomeFeedPage` share `SportSwitcher`'s exact accessible name ("Sport filter" group), and under a slow route transition the previous page's pill can still be attached, so an unscoped click can silently land on the wrong page's button (reproduced under parallel headless runs) |
 
@@ -550,6 +573,17 @@ The group Settings tab: three collapsible sections (General, Permission, Session
 | Sessions: failures | A forced 403 `SESSION_GROUP_ADMIN_REQUIRED` on the switch shows "Only the group owner or an admin can do that." (no server prose) and the switch stays On; a forced 404 `SESSION_RECURRENCE_NOT_FOUND` on a delete (after "Leave it there" on the scheduled-sessions question) shows "This configuration no longer exists." and the list is unchanged |
 
 **Not covered here** (see `useSettingsUnsavedGuard.test.tsx` / `GroupSettingsTab.test.tsx` / `GroupSessionsConfigSection.test.tsx`): the guard's third trigger (`beforeunload`, the browser's own prompt), a cancel that really removes sessions from the Sessions tab (the mock has no regular sessions; `useGroupSessionsConfigData.test.tsx` covers the refresh), and the Add and Edit forms (CLIENT-GROUP-SESSION-5).
+
+### `e2e/flows/group-statistics-setting.spec.ts` (CLIENT-SESSION-60, 2 `test()`s)
+
+The group Settings tab's "Statistics and leaderboard" section (the group's one switch, SESSION-78). `mockOwnedGroup` ("Weekend Tennis Ladder", the test user owns it) has the switch off, `mockGroup` ("Friday Night Football", the test user only belongs to it) has it on. A group with no stored settings answers `statisticsEnabled: null` in the mock and its `PUT` is refused with a coded 409 (the section is hidden then; that case is covered by Vitest, not here).
+
+| Test | Asserts |
+|---|---|
+| the owner turns it on and off, each after a confirmation, and it survives a reload | The section starts collapsed; opening it shows the hint. Clicking the Off pill opens "Turn on statistics and leaderboard?" (it mentions the group sees a post); Cancel keeps it off; confirming turns it On. Clicking On opens "Turn off statistics and leaderboard?" ("What was counted stays visible"); confirming turns it Off. Turned On again and reloaded, the mock still reads On. |
+| a plain member sees the state and cannot change it | On `mockGroup` the section opens to the plain text "On" and there is no pill button. |
+
+Related docs: `client/docs/MVP/CLIENT-SESSION-60_GROUP_STATISTICS_AND_LEADERBOARD_SWITCH.md`.
 
 ### `e2e/flows/group-recurrence-form.spec.ts` (CLIENT-GROUP-SESSION-5, 6 `test()`s)
 
@@ -1027,6 +1061,18 @@ it rather than being left describing the old behaviour.
 
 Related docs: `client/docs/MVP/ADMIN-2_SPORT_ADMIN_MASTER_DETAIL_PAGE.md`.
 
+### `e2e/flows/admin-sports-statistics.spec.ts` (SPORT-19, 3 `test()`s)
+
+The statistics and ranking switch inside the "Record schema" section of the admin sport detail. The mock catalogue (`e2e/mocks/handlers/sport.ts`, `defaultAdminSportCatalog`) seeds Badminton on (its record schema lists scoreboard columns), Pickleball off, and Tennis on with no record schema. Admin screens are English-only, so the locators use English text.
+
+| Test | Asserts |
+|---|---|
+| turning it on saves at once and survives a reload | `/admin/sports/3` (Pickleball, off): clicking the switch shows no dialog and the saved state (`aria-checked`) turns true; after `page.reload()` it is still true (the mock stored the PUT). |
+| turning it off asks first, and cancel keeps it on | `/admin/sports/1` (Badminton, on): clicking opens "Switch off statistics and ranking?" naming the sport; Cancel closes it and the switch stays on; clicking again and "Switch off" saves, the switch turns off and stays off after a reload. |
+| notes that an on sport with no scoreboard columns collects nothing | `/admin/sports/4` (Tennis, on, no schema): the `note` role mentions `STATISTICS_NOT_CONFIGURED`; `/admin/sports/1` (Badminton, on, columns listed): no note. |
+
+Related docs: `client/docs/MVP/SPORT-19_ADMIN_SWITCH_FOR_A_SPORTS_STATISTICS_AND_RANKING.md`.
+
 ### `e2e/flows/admin-import.spec.ts` (CLIENT-ADMIN-IMPORT-1, 3 `test()`s)
 
 The admin page `/admin/import` that imports finished sessions with their games (SESSION-70's preview and apply, the file made by
@@ -1465,6 +1511,178 @@ resolve caused real `toHaveScreenshot` stability-check flakiness during developm
 Windows noise) → waits for `document.fonts.ready` → full-page screenshot compared against
 `e2e/visual/__screenshots__/groups-{state}-{width}.png`. Same known-Windows-noise caveat as
 `app-home-feed.spec.ts` above.
+
+### `e2e/flows/session-ranked-games.spec.ts` (CLIENT-SESSION-54, 1 `test()`: 5 steps)
+
+`overrides.resultsRanked` (seed `seedResultsRankedOnNextLoad`, on top of the results seed) turns the sports' statistics on (`GET /api/sports`) and adds a PREPARED ranked game the fixture friend prepared with the caller in it, next to the two normal games. The mock server answers `GET .../records/ranked` and `/records/normal`, `POST .../ranking-request` and `POST .../verify` like SESSION-88.
+
+| Step | What it does | Why it exists |
+|---|---|---|
+| 1. groups | "Results (3)", "Ranked games (1)" above "Normal games (2)"; the Confirm button is there | Two groups, ranked first, counted in the heading. |
+| 2. folding | Expand the section: each group has a Collapse header; fold and unfold the ranked one | Foldable groups, open by default. |
+| 3. confirm | Confirm this ranked game → the centred dialog ("Priya Shah proposes a ranked game", Wait, Let's go) → Let's go → the button is gone; Game details lists both conditions green and no warning | The confirmation dialog, the verify call and the conditions list. |
+| 4. propose | Propose as a ranked game on a normal game → the dialog (players read-only) → Propose → "Ranked games (2)", "Normal games (1)" | The propose call and the move between groups. |
+| 5. record dialog | Update → the same two group headers and an unticked Ranked game checkbox | The dialog's groups and the new-row checkbox. |
+
+### `e2e/flows/profile-statistics.spec.ts` (CLIENT-SESSION-41, 1 `test()`: 5 steps)
+
+The Profile page's **Statistics** tab. `mockUser` holds a Badminton profile (sportId 1, the default pill) and a Pickleball one (3); `e2e/mocks/handlers/stats.ts` answers `GET /api/stats/me` and `/me/games` like SESSION-73: Badminton has statistics on (25 partners, two places, 45 counted games), every other sport has them off (no columns).
+
+| Step | What it does | Why it exists |
+|---|---|---|
+| 1. totals | Statistics tab → the Totals table has All, Ranking and Normal; Won 27, Win rate "60%" (a ratio shown as a percentage), Pts +/- "+51" (signed); an "Updated …" time and the 24-hour note | The totals, the number formats and the lag note. |
+| 2. places | "Vietnam, Hanoi" and "Vietnam" (names from the reference data); two View board links, both disabled | The place names and the disabled board links (CLIENT-SESSION-42 enables them). |
+| 3. partners | "20 of 25", 40 name nodes (table and cards both list each row), Load more → "25 of 25", the button is gone | Page-number paging to the total. |
+| 4. games | 20 games; the outcome words (Won, Draw), the Ranking badge, "Untitled session"; Load more twice by cursor → 45, the button is gone | Cursor paging, the outcome and ranking marks, the title fallback. |
+| 5. statistics off | Pickleball pill → "Statistics are not shown for this sport.", no Totals table, "No game yet."; Badminton again → the numbers return | The off state follows the Profile sport pill. |
+
+### `e2e/flows/group-statistics.spec.ts` (CLIENT-SESSION-65, 56, 3 `test()`s)
+
+The group's **Statistics** tab. `mockGroup` ("Friday Night Football", member only, Badminton) has statistics on and 24 members (2 pages: 20 + 4); `mockOwnedGroup` ("Weekend Tennis Ladder", the test user owns it) has them off. Handlers in `e2e/mocks/handlers/stats.ts` (`/api/sessions/group/:groupId/stats` and `.../stats/members/:userId`).
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| members list: 1. tabs and list | the tab order Posts, Sessions, Statistics, Chat, Members, Settings; "20 of 24", the 24-hour note, no segment control | The tab, paging header, hidden segment control. |
+| 2. columns and Load more | the first card carries the group's five columns in order (no points difference); Load more → "24 of 24", the button is gone | The group's own columns, page paging. |
+| 3. member detail | a card opens Member 3: name, totals in the member's own card in one line (games 24, win rate 63%, the stats on one row), no Totals card and no Partners list | The tappable card (the bug this flow found), the detail and the folded totals (CLIENT-SESSION-56). |
+| 3b. head-to-head (CLIENT-SESSION-56) | in the detail: the "All time" chip; one card, "Most won against" Linh Tran (7 W) and "Most lost to" Tuan Do (5 L); two pills; 10 of 12 opponents, Show all → 12; the "With a partner" pill replaces the opponents list, loads all 22 partners into the select, first partner "Against all pairs 36 games", 10 pairs each with two names, Load more → 12, no cap note; the second partner → 3 pairs and "Older games may not be listed" | The section inside the member detail, its paging and the cap note, from `e2e/mocks/handlers/headToHead.ts`. |
+| 4. back | Back to the members' statistics → "24 of 24" | The list survives the detail. |
+| owner, statistics off | "Statistics are off for this group", the turn-on hint, no list, "Go to group settings" opens the Settings tab | The off state and the link to Settings. |
+
+### `e2e/flows/leaderboard.spec.ts` (CLIENT-SESSION-42, 4 `test()`s)
+
+The leaderboards. `mockGroup` ("Friday Night Football", member) has a board of 24 players (ranks 1, 1, 3 …, the test user at 22 so on page 2) and 4 pairs; `mockOwnedGroup` (owner, the group switch off) keeps its last board; the Profile place rows open region 101 and country 1. Handlers: `e2e/mocks/handlers/leaderboard.ts`. Because Home Feed and Groups have no "All" pill, a Pickleball group is reached with `pickSportPill(page, 'Pickleball')` (`mocks/fixtures.ts`).
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| group board: 1. pills | Members and Leaderboard pills, centred in the card (their centre within 4px of the card's) | The control the owner saw left-aligned. |
+| 2. entries | ranked line, 21 cards (20 + my pinned), ranks 1, 1, 3, 4, rank changes, 3 medals, the rank numbers one column, the medal, the first avatar of an entry without a medal and both stat lines on one x, no Build now for a member | Ties, medals and the alignment the owner asked for. |
+| 3. pinned | one divider "Your place", my row marked (You) at 22 | My place off the loaded page. |
+| 4. Load more | 24 cards, no pinned copy, no button | Cursor paging. |
+| 5. Pairs | 4 cards, two names on the rank's line | The pair format. |
+| 6. Wider boards | this profile has no country: the modal asks for one | The no-country path. |
+| statistics off | the last board, a note, no Build now | A switched-off group. |
+| owner builds | turn statistics on, Build now, "Available again in 60 min", survives a pill switch | The cooldown. |
+| place board | Profile place row opens the region board in a modal; Pairs; the country row | The modal. |
+
+`e2e/flows/group-statistics.spec.ts` also covers the members list (me first with (You), the "Member name" search finding a page-2 member, accents and no-match) and, in a third `test()`, the tab rail narrowing between 768 and 1280px.
+
+### `e2e/flows/group-stats-config.spec.ts` (CLIENT-SESSION-62, 2 `test()`s, 10 steps in the first)
+
+The group's stats list and ranking rules in the Settings tab's "Statistics and leaderboard" section, and the Leaderboard's "Ranking rule" popup. `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball: a Single board only; the test user owns it, switch off at first) is the owner's group; `mockGroup` ("Friday Night Football", Badminton: groups by PARTNER, so a Pair part; member) the reader's. The mock sport lists games, wins, losses, win rate, points for and sessions, turns Points against off (so Pts +/- is off by its operand) and does not list Wins +/-. Handlers: `e2e/mocks/handlers/groups.ts` (`statsConfig`, `effectiveStatsConfig`, `/leaderboard/rules`); the PARTNER `groupBy` is in `mocks/fixtures.ts`.
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| owner: 1. switches | the Permission "Allow member posts" and General "Private group" are `role=switch`, the old "Label: On" button names are gone | Every Settings toggle is a switch. |
+| 2. parts | turn statistics on: Statistics and Ranking · Single, both collapsed, no Pair part for Pickleball | The part list follows the sport's groupBy. |
+| 3. statistics | nine switches; Pts against and Pts +/- disabled with their reasons; Win +/- can be added; Save disabled | Stat reasons. |
+| 4. save | turn Win +/- on, the blue Save asks first (the group is told), saved, Save disabled again, Reset to default enabled | One Save with a confirmation. |
+| 5. ranking | four slots, Won then Games (Low first), a chosen slot has a red cross that clears it (no None option), 0 games is refused ("above 0"), listed from 5 games, a stat is taken by one slot only, Save; source becomes the group's own | The four-slot editor. |
+| 6. in use | turn Won off while the rule names it: 409 in plain words; Undo (asked first) rolls the change back | `SESSION_GROUP_STAT_IN_USE`, Undo. |
+| 7. reset the rule | Reset to default after a confirmation fills the slots and the minimum with the sport's rule (the page serves `GET /api/sessions/ranking/rules/3`: wins, win rate, listed from 3 games), nothing saved; the minimum changed to 4 and Save makes it the group's own rule; Reset again and Save removes the group's own rule (source is the sport's), Reset disabled (CLIENT-SESSION-73) | Reset is a draft change; an unchanged sport rule saves as no rule of its own. |
+| 8. popup | Leaderboard, Ranking rule shows the order; Change opens the Settings tab with Ranking · Single open | The popup and its navigation. |
+| 9. reset the list | Reset to default (the page serves the sport's own list through `page.route`) fills the form, Save clears the group's own list, Reset disabled | Reset to default = the sport's stats and config. |
+| 10. leave guard | switch a stat, fold the part, click another group tab: the dialog says "Discard them, or save before leaving?"; Check unsaved changes stays, opens the part again and blinks exactly the changed row; Undo, then leaving is free | One leave guard for all the Save buttons, blinking the changed content. |
+| member | Statistics, Ranking · Single and Ranking · Pair (Badminton) are read-only: no switches, no Save, disabled slots, no Sessions in the Pair slot; the popup has no Change | The reader's view and the Pair part. |
+
+`group-settings` step 5 now ends the Permission edit with Check unsaved changes (the changed toggle blinks), Undo (asked first) and the blue Save, then leaves without a prompt. `group-settings`, `group-statistics-setting` and `leaderboard` now find the toggles by `role=switch` (their old locators named the pill buttons "Label: On / Off").
+
+### `e2e/flows/group-seasons.spec.ts` (CLIENT-SESSION-43, 2 `test()`s)
+
+The Seasons segment of the group's Statistics tab (`design-reference-season.html`). `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball, the test user owns it, the group's statistics switch off) has one open season (Autumn ladder, ongoing, from the group's ranks) and three finished (Winter league, completed, CLIENT-SESSION-67; Summer cup, finalised; Spring test, cancelled); `mockGroup` ("Friday Night Football", a member) has one ongoing season (Friday ladder). Dates are relative to today. The mock enforces the server's rules (name, not in the past, end not before start, 31 days, at most 2 open seasons, no overlap with a season that is not cancelled, edit only before the start, cancel from scheduled or ongoing).
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| owner: 1. list | the list is newest start first (Autumn ladder, Winter league, Summer cup, Spring test) with each status chip, Winter league completed; Create season is enabled | The list and one open place used. |
+| owner: 2. filters | Open shows only Autumn ladder, Finished the other two, All again | The status filter reaches the server. |
+| owner: 3. ongoing detail | opens in place with Cancel season and no Edit; Back returns | Actions follow the status. |
+| owner: 4. finalised detail | the frozen note and no action | Final seasons are read-only. |
+| owner: 5. create form | the stat list and rule are read-only with the tip; with a name entered, Back asks "Leave without saving?" (Keep editing keeps the draft), another segment pill asks too, another group tab goes through the page's unsaved-changes dialog worded for the season and Check unsaved changes stays and blinks the form, Discard then Leave returns to the list; a start in the past shows its line and disables Create; a last day beyond 31 days is cut to the limit; the no-overlap hint is shown; valid dates and Manual are accepted | The form rules, the 31-day limit, the read-only decision and the leave guard. |
+| owner: 6. created | the new season opens scheduled and manual with Edit and Cancel season; the group now has 2 open seasons: Create is disabled with the hint | The limit. |
+| owner: 7. overlap | editing into the ongoing season refuses with `These dates overlap with season "Autumn ladder"` and keeps the draft | The coded overlap line naming the season. |
+| owner: 8. edit | a change that does not overlap is saved and the season shows again | The edit path. |
+| owner: 9. cancel | Cancel season asks first (Keep the season changes nothing), confirming cancels it, and Create is enabled again | Cancel and the freed place. |
+| member | the list is readable, there is no Create season, and the detail has no action | The reader's view. |
+
+`group-statistics` (step 1) and `leaderboard` (step 1) now expect the third pill, Seasons.
+
+### `e2e/flows/group-season-sessions.spec.ts` (CLIENT-SESSION-67, 3 `test()`s)
+
+A season's detail: the **Sessions** section and Finalise now (`design-reference-season.html`). `mockOwnedGroup` has "Autumn ladder" (ongoing, AUTO, four sessions in it and one outside), "Winter league" (completed, MANUAL, with "Late rally" still ongoing) and the finalised "Summer cup"; `mockGroup` (a member) has "Friday ladder". The mock handlers are `e2e/mocks/handlers/groups.ts`: the season's sessions list, the link call, finalise.
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| owner, ongoing season: 1. the list | four sessions, newest first ("Ladder night" scheduled on top), the AUTO hint, Remove on each, the cancelled session not listed | The sessions in an AUTO season. |
+| owner, ongoing season: 2. Remove | asks first and says the games come out of the numbers at once; confirming takes the session out of the list | The unlink flow. |
+| owner, ongoing season: 3. no finalise | an ongoing season has no Finalise now | Finalise is for a completed season. |
+| owner, completed season: 1. the warning | names the unfinished session ("Late rally"), says finalising now leaves it out; Wait hides it | The early-finalise warning. |
+| owner, completed season: 2. finalise | Finalise now says what it does, then the season is finalised: the note says the numbers are frozen, no Finalise now | The finalise flow. |
+| owner, completed season: 3. read-only | the finalised season lists its sessions without Remove | A frozen season. |
+| member | one session in the list, no Remove, no Finalise now | The reader's view. |
+
+### `e2e/flows/group-season-statistics.spec.ts` (CLIENT-SESSION-68, 56, 2 `test()`s)
+
+A season's **Statistics** and **Leaderboard** pills (`design-reference-season.html`). The detail opens on Statistics with the pills Statistics | Leaderboard | Sessions. `mockOwnedGroup` has "Autumn ladder" (ongoing, from the group's ranks: three members, a board with arrows, Build now), "Summer cup" (finalised from the group's ranks: the final board with Started) and "Winter league" (completed, nothing counted); `mockGroup` has "Friday ladder". Handlers: `e2e/mocks/handlers/seasonStats.ts`. The width of the page makes the board cards, so the spec reads the card's "Started: #N" and the hidden table's header by count.
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| owner: 1. Statistics | the pills, the 24-hour note and the season's members | The default pill. |
+| owner: 2. a member | opens in place; its Head-to-head section names "Season: Autumn ladder", lists 4 opponents and has no partner part (CLIENT-SESSION-56); goes back | The member detail through the season's endpoint and the season's head-to-head. |
+| owner: 3. Leaderboard | when it was built, the arrows since the last build, no Started column | An ongoing season's board. |
+| owner: 4. Pairs | the pairs board of the season | The kind switch. |
+| owner: 5. Build now | builds the season's board, then the countdown disables the button | The season's own refresh and cooldown. |
+| owner: 6. Sessions | the Sessions pill still shows the sessions section | CLIENT-SESSION-67's section moved under a pill. |
+| owner: 7. a finalised season | the final board: no 24-hour note, "Final board, ranked …", the Started column, "Started: #4" and "#1", none for the subject with no initial rank, no Build now | `initRank` only on a finalised season that started from the group's ranks. |
+| owner: 8. nothing counted | "Nothing counted yet" and "No board yet." | The empty states, not errors. |
+| member | the numbers and the board, no Build now | The reader's view. |
+
+`group-season-sessions` (step 1 of each test) now opens the **Sessions** pill first.
+
+### `e2e/flows/session-season-area.spec.ts` (CLIENT-SESSION-67, 2 `test()`s)
+
+The season area of a group session's detail, the left side of the one row of buttons of its bottom bar (`design-reference-season.html`, "Session footer"). The owner of `mockOwnedGroup` opens "Ladder night" from the group's Today's session shortcut; the mock says it is in the ongoing AUTO season "Autumn ladder".
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| remove and add back: 1. in the season | Remove from season with the season name beside it, on the left, on the same line as Cancel session | The area and the one-row footer. |
+| remove and add back: 2. confirm | Remove asks first and says the games come out of the numbers at once; Keep it changes nothing | The confirmation. |
+| remove and add back: 3. removed | confirming turns the button into Re-add to season (an AUTO season) | The AUTO unlink. |
+| remove and add back: 4. re-added | Re-add to season puts it back at once | The re-link. |
+| a cancelled session | after the host cancels the session, Add to season is disabled and its tip says a cancelled session cannot be added, shown on hover | The disabled button and its tip (the no-season and draft tips are Vitest's). |
+
+### `e2e/flows/group-geo.spec.ts` (CLIENT-GROUP-GEO-1, 3 `test()`s)
+
+A group's country and region (B25). `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball, the test user owns it) and `mockGroup` ("Friday Night Football", Badminton, a member) are both in Vietnam, Hanoi; the reference mock has Vietnam (Hanoi, Ho Chi Minh City) and Singapore (no regions). The default test profile has no country, so the pre-fill test routes `GET /api/users/me` itself.
+
+| Test / step | What it does | Why it exists |
+|---|---|---|
+| create: 1. form | the Create group form shows the active sport, the profile's country and region and the pre-fill hint; another country clears the region and Create waits for a new one | Pre-fill, both required, region follows the country. |
+| create: 2. header | the new group is selected and the header shows " · Vietnam, Hanoi" | The place under the group name. |
+| owner: 1-2 | the header shows the place; General has a Location part with the saved pair and Save and Undo disabled | Display and the clean state. |
+| owner: 3 | Undo asks first and puts the saved region back | Undo. |
+| owner: 4 | a country with no region cannot be saved (both or neither) | The pair rule. |
+| owner: 5 | an unsaved location asks when leaving; Check unsaved changes stays and exactly one field (the Region) blinks | The leave guard and the blink of the changed field. |
+| owner: 6 | a refused region (`REGION_UNKNOWN`) shows its coded line under the part and keeps the draft | Coded error copy. |
+| owner: 7 | Save sends the pair, the header follows, the part is clean and leaving is free | The save path. |
+| member | the header shows the place; General shows it as text, with no selects and no Save | The reader's view. |
+
+`feed-groups-journey` (steps 6 and the failed create) and `group-errors` (create with a taken name) now pick a country and region through `fillCreateGroupGeo` (the default profile has none) and expect the Sport select pre-filled; `group-settings` finds the Permission Save and Undo inside the Permission footer (`permission-footer`), because the Location part has a Save of its own.
+
+### `e2e/visual/app-leaderboard.spec.ts` (CLIENT-SESSION-42, `visual-regression` project, 6 `test()`s)
+
+`groups — leaderboard @ <w>px` → `group-leaderboard-<w>.png` (full page) and `profile — place board modal @ <w>px` → `profile-place-board-<w>.png` (dialog-scoped), at 375, 768, 1280. New baselines, generated on Linux (BASELINE-UPDATE-1).
+
+### CLIENT-SESSION-42: specs reworked because the "All" sport pill is gone
+
+`feed-groups-journey`, `home-feed-journey`, `group-invitations`, `group-errors`, `group-statistics`, `group-statistics-setting`, `group-settings`, `group-recurrence-form`, `group-members`, `group-session-shortcut`, `group-sessions-tab`, `post-tags`, `session-share`, `a11y` and the visual `app-groups` / `app-sport-reactivate`: a page now opens on Badminton, so they pick the Pickleball pill first (`pickSportPill`), the counts are the Badminton view's, the create-group modal has no Sport select, and the deactivated-sport group nudge restores a saved Pickleball view instead of clicking the muted pill.
+
+### `e2e/visual/app-group-statistics.spec.ts` (CLIENT-SESSION-65, `visual-regression` project, 3 `test()`s)
+
+Full page: `groups — statistics tab @ <w>px` → `group-statistics-<w>.png` (375, 768, 1280). The group's Members list with 20 of 24 members; the "Updated" time is masked. New baselines, generated on Linux (BASELINE-UPDATE-1).
+
+### `e2e/visual/app-profile-statistics.spec.ts` (CLIENT-SESSION-41, `visual-regression` project, 3 `test()`s)
+
+Full page like `app-profile.spec.ts`: `profile — statistics @ <w>px` → `profile-statistics-<w>.png` (375, 768, 1280). Badminton's Statistics tab with every card drawn (totals, places, 20 of 25 partners, 20 of 45 games); the "Updated" time is masked (it is the browser's local time). New baselines, generated by `client-visual`.
 
 ### `e2e/visual/app-session-results.spec.ts` (CLIENT-GL-38, `visual-regression` project, 6 `test()`s)
 

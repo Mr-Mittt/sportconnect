@@ -6,8 +6,8 @@ Every scheduled job, start-up runner and background worker the Java server runs,
 
 | Job | Class (module) | Trigger | Does what | Where it runs | Switches (test profile) | Doc |
 |---|---|---|---|---|---|---|
-| Session outbox relay | `SessionOutboxRelayJob` (session-impl) over `OutboxRelay` (common) | `fixedDelay` 10 s | Publishes pending `session_outbox_events` rows to RabbitMQ (same shape as the user relay, which takes the 50 oldest pending) | scheduler thread | none | SESSION-15, SESSION-17 |
-| User outbox relay | `UserOutboxRelayJob` (user-impl) over `OutboxRelay` | `fixedDelay` 10 s | Same for `user_outbox_events` | scheduler thread | none | U13 |
+| Session outbox relay | `SessionOutboxRelayJob` (session-impl) over `OutboxRelay` (common) | `fixedDelay` 10 s (switch `app.outbox.relay.enabled`, on by default, off in tests) | Publishes pending `session_outbox_events` rows to RabbitMQ (same shape as the user relay, which takes the 50 oldest pending) | scheduler thread | none | SESSION-15, SESSION-17 |
+| User outbox relay | `UserOutboxRelayJob` (user-impl) over `OutboxRelay` | `fixedDelay` 10 s (same switch) | Same for `user_outbox_events` | scheduler thread | none | U13 |
 | Session lifecycle | `SessionGenerationJob` (session-impl) | three crons, every 15 min (`0 */15 * * * *`) | `startOngoingSessions`, `closePastSessions`, `cancelUnpreparedSessions` | scheduler thread | none | SESSION-2, SESSION-GROUP-5 |
 | Group session generation drain | `GroupSessionGenerationDrainJob` (session-impl) | `fixedDelay` 60 s, `initialDelay` 60 s | Nudges `GroupSessionGenerationWorker`; its clock is also the retry backoff's (1, 5, 15, 60 min) | **dedicated thread** `group-session-generation`, one per instance, queue of one with a discard policy | `app.session.generation.safety-net` (off), `app.session.generation.async` (off: drains on the caller) | SESSION-GROUP-5, GROUP_SESSION_DESIGN.md |
 | Group session generation, event triggers | `GroupSessionGenerationListener` (session-impl) | start-up and after-commit events | Plans inline, then nudges the same worker | caller, then the worker | same | SESSION-GROUP-5 |

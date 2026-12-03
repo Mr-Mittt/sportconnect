@@ -65,6 +65,8 @@
     "GROUP_SESSION_RECURRENCE_ADDED": "{{name}} added a {{mode}} session on {{day}} at {{time}}",
     "GROUP_SESSION_RECURRENCE_UPDATED": "{{name}} changed the {{mode}} session on {{day}} at {{time}}",
     "GROUP_SESSION_RECURRENCE_DELETED": "{{name}} deleted the {{mode}} session on {{day}} at {{time}}",
+    "GROUP_STATISTICS_ON": "{{name}} turned on statistics and the leaderboard",
+    "GROUP_STATISTICS_OFF": "{{name}} turned off statistics and the leaderboard",
     "GROUP_SESSION_GENERATION_ON": "{{name}} turned on regular sessions ({{mode}})",
     "GROUP_SESSION_GENERATION_OFF": "{{name}} turned off regular sessions",
     "GROUP_SESSION_MODE_CHANGED": "{{name}} changed the recurrence to {{mode}}",
@@ -75,7 +77,12 @@
     "dayPhrase": {
       "WEEKLY": "{{day}}",
       "MONTHLY": "the {{day}}"
-    }
+    },
+    "GROUP_STATS_CONFIG_CHANGED": "{{name}} changed the statistics list of the group",
+    "GROUP_SEASON_CREATED": "{{by}} created the season {{name}} ({{startDate}} to {{endDate}})",
+    "GROUP_SEASON_STARTED": "The season {{name}} started ({{startDate}} to {{endDate}})",
+    "GROUP_SEASON_FINALISED": "The season {{name}} is finalised ({{startDate}} to {{endDate}})",
+    "GROUP_SEASON_CANCELLED": "{{by}} cancelled the season {{name}} ({{startDate}} to {{endDate}})"
   },
   "notifications": {
     "someone": "Someone",
@@ -99,6 +106,7 @@
     "sessionGroupCancelled": " cancelled ",
     "sessionDetailsUpdated": " updated ",
     "sessionRecordChanged": " updated the result of ",
+    "sessionRecordVerificationRequested": " asked you to confirm a ranked game in ",
     "friendRequestCreated": " wants to be your friend",
     "friendRequestAccepted": " is now your friend"
   }

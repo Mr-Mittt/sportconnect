@@ -10,11 +10,7 @@ export const MAX_QUERY_WORD_LENGTH = 30;
 
 /** Lower-case, no accents (`đ` is `d`): the form two names are compared in. */
 export function foldName(value: string): string {
-  return value
-    .toLocaleLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/đ/g, 'd');
+  return value.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
 }
 
 /** The words of a query in folded form, cut to the server's limits. */

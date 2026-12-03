@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -26,6 +26,7 @@ test('Group Members tab — owner sees all 5 sections, accept/decline, filtering
 }) => {
   await seedAuthenticatedSession(page, '/groups');
   const groupSwitcher = page.getByRole('group', { name: 'Group filter' });
+  await pickSportPill(page, 'Pickleball');
   await groupSwitcher.getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
   await page.getByRole('tab', { name: 'Members' }).click();
 

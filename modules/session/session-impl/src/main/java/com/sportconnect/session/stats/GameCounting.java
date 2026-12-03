@@ -67,10 +67,17 @@ public final class GameCounting {
         groups.forEach((by, keys) -> keys.forEach(key -> counters.apply(by, key).add(p.outcome(), p.metrics(), stats.collectedForCombos())));
     }
 
-    /** A game of two teams of exactly two players: the only game the head-to-head counts. */
-    public static boolean isTwoPairs(RecordFacts facts) {
+    /**
+     * SESSION-87 (owner, 2026-12-03): a game the head-to-head counts: two teams of one or two players each (singles, one against two, doubles),
+     * whatever the sport's grouping. A game with a team of three or more is not counted there (it counts everywhere else).
+     */
+    public static boolean isHeadToHeadGame(RecordFacts facts) {
         List<List<UUID>> teams = facts.teams();
-        return teams.size() == 2 && teams.get(0).size() == 2 && teams.get(1).size() == 2;
+        return teams.size() == 2 && countedSize(teams.get(0)) && countedSize(teams.get(1));
+    }
+
+    private static boolean countedSize(List<UUID> team) {
+        return !team.isEmpty() && team.size() <= MemberH2hDoc.MAX_TEAM_SIZE;
     }
 
     /** How the game ended for the first team, from the outcome of its first player. */

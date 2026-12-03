@@ -3,7 +3,7 @@ import type { Location } from '@/shared/types/location';
 // Typed 1:1 against the real backend DTOs (modules/session/session-api/.../dto/) — SessionResponse,
 // SessionParticipantResponse, SessionType, SessionStatus, ParticipantStatus. Lives in shared/ (not
 // features/session/) because both the Matches page and the cross-page UpcomingMatches rail card
-// need it — the same reasoning shared/types/rail.ts already documents for SportKey/SportProfile.
+// need it — the same reasoning shared/types/sport.ts documents for SportKey/SportProfile.
 
 // TOURNAMENT/TRAINING are reserved backend enum values with no supporting logic yet
 // (modules/session/session-impl/CLAUDE.md) — included here for type-completeness only.

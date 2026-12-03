@@ -6,7 +6,20 @@
 /** A record's payload. Players, sides, winner and scores all live inside; the server never reads it. */
 export type RecordData = Record<string, unknown>;
 
-/** `GET /api/sessions/{id}/records` item (oldest first). There is no `players` field: read it from `data`. */
+/** SESSION-88: a game's stored ranked-game status. NORMAL = a normal game; the other three are the ranked group. */
+export type RankingStatus = 'NORMAL' | 'PREPARED' | 'PROPOSED' | 'VERIFIED';
+
+/** SESSION-72: who prepared or proposed a game and who has confirmed its current content. */
+export interface RecordRanking {
+  requestedBy: string | null;
+  confirmedBy: string[];
+}
+
+/**
+ * A record of `GET /api/sessions/{id}/records/ranked` or `/records/normal` (SESSION-88; the old `GET .../records` is gone), oldest
+ * first. There is no `players` field: read it from `data`. `isRanked` = logged as a ranked game; `status` is the stored status.
+ * The three new fields are optional so a record built by older code or a test still type-checks (absent = a normal game).
+ */
 export interface SessionRecord {
   id: number;
   data: RecordData;
@@ -14,6 +27,14 @@ export interface SessionRecord {
   createdAt: string;
   updatedBy: string | null;
   updatedAt: string;
+  isRanked?: boolean;
+  status?: RankingStatus;
+  ranking?: RecordRanking | null;
+}
+
+/** The ranked group: PREPARED, PROPOSED or VERIFIED (the normal group is everything else). */
+export function isRankedGame(record: Pick<SessionRecord, 'status'>): boolean {
+  return record.status !== undefined && record.status !== 'NORMAL';
 }
 
 /** Mirrors `RecordOperationStatus`. `REJECTED` = this one operation was refused, the others were applied. */
@@ -24,12 +45,25 @@ export type RecordRejectionCode =
   | 'SESSION_RECORD_INVALID'
   | 'SESSION_RECORD_TOO_LARGE'
   | 'SESSION_RECORD_PLAYER_NOT_JOINED'
-  | 'SESSION_RECORD_LIMIT_REACHED';
+  | 'SESSION_RECORD_LIMIT_REACHED'
+  | 'SESSION_RECORD_NORMAL_NOT_ALLOWED'
+  | 'SESSION_RECORD_RANKED_PLAYERS_ONLY'
+  | 'SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED'
+  | 'SESSION_RECORD_RANKING_NOT_AVAILABLE'
+  | 'SESSION_RECORD_RANKING_NOT_RANKABLE';
 
 export interface RecordAddOperation {
   /** Client-generated UUID: a retried request never stores the record twice. */
   clientRef: string;
   /** Every user named in `data`; the server checks they are JOINED and does not store the list. */
+  playerIds: string[];
+  data: RecordData;
+  /** SESSION-88: log it as a ranked game (PREPARED, the other players are asked to confirm). Omitted = a normal game. */
+  isRanked?: boolean;
+}
+
+/** SESSION-88: the body of `POST /sessions/{id}/records/{recordId}/ranking-request`. */
+export interface RankingRequestBody {
   playerIds: string[];
   data: RecordData;
 }

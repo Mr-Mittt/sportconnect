@@ -11,6 +11,8 @@ import { useLeaveGroup } from '@/features/feed/hooks/useLeaveGroup';
 import { usePost } from '@/features/feed/hooks/usePost';
 import { usePostErrorGuard } from '@/features/feed/postErrors';
 import { useUpdateGroup } from '@/features/feed/hooks/useUpdateGroup';
+import { useMyProfile } from '@/features/profile/useMyProfile';
+import { usePlaceName } from '@/shared/hooks/usePlaceName';
 import { sportIdForKey, sportKeyForId } from '@/features/feed/sportIdMap';
 import { usePostMentionSource } from '@/features/feed/hooks/usePostMentionSource';
 import { useCommentsData } from '@/features/feed/useCommentsData';
@@ -27,16 +29,16 @@ import { AddSportModal } from '@/shared/components/AddSportModal';
 import { CommentSection } from '@/shared/components/CommentSection';
 import { CreatePostForm } from '@/shared/components/CreatePostForm';
 import { Feed } from '@/shared/components/Feed';
-import { GroupBroadcasts } from '@/shared/components/GroupBroadcasts';
 import { HashtagPostsModal } from '@/shared/components/HashtagPostsModal';
 import { SportSwitcher } from '@/shared/components/SportSwitcher';
-import { TrendingHashtags } from '@/shared/components/TrendingHashtags';
+import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
 import { UpdateBroadcastConfirmDialog } from '@/shared/components/UpdateBroadcastConfirmDialog';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
 import { NoSportsToAddDialog } from '@/shared/components/NoSportsToAddDialog';
 import { useAddSportLauncher } from '@/shared/hooks/useAddSportLauncher';
 import { useResumableSports } from '@/shared/hooks/useResumableSports';
+import { useResolvedActiveSport } from '@/shared/hooks/useResolvedActiveSport';
 import { useInactiveSportPillSelect } from '@/shared/hooks/useInactiveSportPillSelect';
 import { useInactiveSportNudgeStore } from '@/app/inactiveSportNudgeStore';
 import { ReactivateSportNudgeDialog } from '@/shared/components/ReactivateSportNudgeDialog';
@@ -60,6 +62,7 @@ import { GroupSettingsTab } from './components/GroupSettingsTab';
 import { GroupSpaceSwitcher } from './components/GroupSpaceSwitcher';
 import { GroupSessionShortcut } from './components/GroupSessionShortcut';
 import { GroupSessionsTab } from './components/GroupSessionsTab';
+import { GroupStatisticsTab } from './statistics/components/GroupStatisticsTab';
 import { GroupTabs, type GroupTabKey } from './components/GroupTabs';
 import { InviteFriendModal } from './components/InviteFriendModal';
 import { JoinGroupModal } from './components/JoinGroupModal';
@@ -71,7 +74,9 @@ import { useGroupsPageData } from './useGroupsPageData';
 import { useInviteFriendModalData } from './useInviteFriendModalData';
 import { useJoinGroupModalData } from './useJoinGroupModalData';
 import { useSettingsUnsavedGuard } from './useSettingsUnsavedGuard';
+import { selectAnyPartDirty, useSettingsDirtyStore, type CheckTarget } from '@/app/settingsDirtyStore';
 import { useGroupSessionsConfigData } from './sessionConfig/useGroupSessionsConfigData';
+import { useGroupStatisticsSetting } from './sessionConfig/useGroupStatisticsSetting';
 
 // Callback-only entry points with no destination yet — same "affordance
 // exists, destination doesn't yet" pattern as HF-3/HF-4/HF-7's other no-ops.
@@ -93,7 +98,7 @@ const noop = () => {};
  * only renders when a specific group is selected — "All" has no single
  * group to post into.
  *
- * The right rail (UpcomingMatches → TrendingHashtags → GroupBroadcasts, FEED-5
+ * The right rail (UpcomingMatches → the leaderboard card, CLIENT-SESSION-71; was TrendingHashtags → GroupBroadcasts, FEED-5
  * user decision) is identical to Home Feed's — same shared components and
  * hooks, not a group-scoped variant. Hashtags (FEED-6) and broadcasts
  * (FEED-7) are real now; upcomingMatches stays mock (no matches backend).
@@ -114,8 +119,11 @@ const noop = () => {};
 export function GroupsPage() {
   const { t } = useTranslation('groups');
   const navigate = useNavigate();
-  const activeSport = useGroupsPageStore((state) => state.activeSport);
+  const storedSport = useGroupsPageStore((state) => state.activeSport);
   const setActiveSport = useGroupsPageStore((state) => state.setActiveSport);
+  // CLIENT-SESSION-42: no "All" pill; the first held sport until the user picks one. `'all'` below only means "this caller has no sport profile".
+  const resolvedSport = useResolvedActiveSport(storedSport, setActiveSport);
+  const activeSport: SportKey | 'all' = resolvedSport ?? 'all';
   // FEED-12: page-local only, unlike HomeFeedPage's URL-driven version —
   // navigating away to `/posts/:id` would unmount this page (and its
   // selected-group state) since that route renders HomeFeedPage, not this
@@ -215,12 +223,6 @@ export function GroupsPage() {
     fetchMorePosts,
     isLoadMorePostsError,
     retryPosts,
-    isHashtagsLoading,
-    isHashtagsError,
-    retryHashtags,
-    isBroadcastsLoading,
-    isBroadcastsError,
-    retryBroadcasts,
     isGroupsLoading,
     isGroupsError,
     retryGroups,
@@ -258,9 +260,12 @@ export function GroupsPage() {
   // (tab/group switch here; in-app nav + browser close/refresh inside the
   // hook itself). `guard()` below wraps every action that would navigate
   // away from the currently viewed Settings tab.
+  // CLIENT-SESSION-62: the Statistics and Ranking parts report their unsaved changes to one registry; they count as leaving with unsaved changes.
+  const anyPartDirty = useSettingsDirtyStore(selectAnyPartDirty);
   const settingsGuard = useSettingsUnsavedGuard(
     selectedGroupId ?? undefined,
     activeGroupTab === 'settings',
+    anyPartDirty,
   );
   // CLIENT-GROUP-SESSION-4: the Sessions section of the settings tab (regular sessions ON/OFF, the mode, the configurations); each action saves at once.
   const sessionsConfig = useGroupSessionsConfigData(
@@ -268,8 +273,64 @@ export function GroupsPage() {
     activeGroupTab === 'settings',
     data.groups.find((group) => group.id === selectedGroupId)?.sportId,
   );
+  // CLIENT-SESSION-60: the "Statistics and leaderboard" section of the settings tab (one switch, saved at once; hidden while the group's sport has statistics off).
+  const statisticsSetting = useGroupStatisticsSetting(
+    selectedGroupId ?? undefined,
+    activeGroupTab === 'settings',
+  );
+  // CLIENT-SESSION-62: the Leaderboard's "Change" opens the Settings tab on the ranking part of the board's kind.
+  const statsFocusPart = useGroupsPageStore((state) => state.statsFocusPart);
+  const requestStatsFocus = useGroupsPageStore((state) => state.requestStatsFocus);
+  const clearStatsFocus = useGroupsPageStore((state) => state.clearStatsFocus);
+  // "Check unsaved changes" in the leave dialog: stay, open the first part with unsaved changes and make its box blink.
+  // The dialog speaks of the season when the season form is the only thing with unsaved changes.
+  const dirtyParts = useSettingsDirtyStore((state) => state.dirty);
+  const seasonOnlyUnsaved =
+    dirtyParts.seasonForm &&
+    !dirtyParts.groupGeo &&
+    !dirtyParts.statistics &&
+    !dirtyParts.rankingSingle &&
+    !dirtyParts.rankingPair &&
+    !settingsGuard.hasSettingsChanges &&
+    !settingsGuard.hasInfoChanges;
+  const checkUnsavedChanges = () => {
+    settingsGuard.cancelLeave();
+    const dirty = useSettingsDirtyStore.getState().dirty;
+    const target: CheckTarget | null = dirty.seasonForm
+      ? 'seasonForm'
+      : dirty.groupGeo
+      ? 'groupGeo'
+      : settingsGuard.hasSettingsChanges
+      ? 'permission'
+      : dirty.statistics
+        ? 'statistics'
+        : dirty.rankingSingle
+          ? 'rankingSingle'
+          : dirty.rankingPair
+            ? 'rankingPair'
+            : settingsGuard.hasInfoChanges
+              ? 'general'
+              : null;
+    if (target === null) return;
+    // the season form is on screen already (the Statistics tab): staying is enough, and its card blinks
+    if (target === 'seasonForm') {
+      useSettingsDirtyStore.getState().blink(target);
+      return;
+    }
+    if (target === 'groupGeo') useSettingsDirtyStore.getState().requestOpen('general');
+    else if (target === 'permission' || target === 'general') useSettingsDirtyStore.getState().requestOpen(target);
+    else requestStatsFocus(target);
+    useSettingsDirtyStore.getState().blink(target);
+  };
   const guardedSetActiveGroupTab = (tab: GroupTabKey) =>
     settingsGuard.guard(() => setActiveGroupTab(tab));
+  // CLIENT-SESSION-71: the right rail's leaderboard card "See all" opens the group's Statistics tab on its Leaderboard pill. The tab starts on it through
+  // `initialSegment`; a new `nonce` remounts the tab, so it also works when the tab is already open. Choosing a tab by hand forgets it.
+  const [statsStart, setStatsStart] = useState<{ nonce: number } | null>(null);
+  const openGroupLeaderboard = () => {
+    setStatsStart((current) => ({ nonce: (current?.nonce ?? 0) + 1 }));
+    guardedSetActiveGroupTab('statistics');
+  };
   const guardedSelectGroupAndShowPosts = (groupId: number | null, groupSportId?: number | null) =>
     settingsGuard.guard(() => selectGroupAndShowPosts(groupId, groupSportId));
   const commentsData = useCommentsData(activeCommentsPostId ?? -1, activeCommentsPostId !== null);
@@ -372,7 +433,7 @@ export function GroupsPage() {
   // picked. Routed through the existing unsaved-Settings-changes guard, same
   // as every other action that can navigate away from a group's Settings
   // tab, so a pending draft isn't discarded silently.
-  const guardedSetActiveSport = (sport: SportKey | 'all') =>
+  const guardedSetActiveSport = (sport: SportKey) =>
     settingsGuard.guard(() => {
       setActiveSport(sport);
       const stillCompatible = selectedGroup !== null && sport === selectedGroupSportKey;
@@ -464,12 +525,22 @@ export function GroupsPage() {
   };
 
   const updateGroupMutation = useUpdateGroup(currentUserId);
+  // CLIENT-GROUP-GEO-1: the country and region have their own update instance, so a geo failure never shows under the Privacy switch (and the reverse).
+  const updateGroupGeoMutation = useUpdateGroup(currentUserId);
+  // ...and the owner's own country and region pre-fill the Create group form.
+  const myProfile = useMyProfile();
+  // ...and the selected group's place is the header's line under its name.
+  const selectedGroupPlace = usePlaceName(selectedGroup?.countryId ?? null, selectedGroup?.regionId ?? null);
   const leaveGroupMutation = useLeaveGroup(currentUserId);
   const deleteGroupMutation = useDeleteGroup(currentUserId);
 
   const handleUpdatePrivacy = (isPrivate: boolean) => {
     if (selectedGroupId === null) return;
     updateGroupMutation.mutate({ groupId: selectedGroupId, payload: { isPrivate } });
+  };
+  const handleSaveGeo = (geo: { countryId: number; regionId: number }) => {
+    if (selectedGroupId === null) return;
+    updateGroupGeoMutation.mutate({ groupId: selectedGroupId, payload: geo });
   };
   const handleLeaveGroup = () => {
     if (selectedGroupId === null) return;
@@ -503,7 +574,10 @@ export function GroupsPage() {
   const activeCommentsPost = activeCommentsPostQuery.data ?? null;
   // CLIENT-GL-50 part 2: who an `@` can tag. The post box makes a post in the selected group (its members), the comments follow the open post.
   const composerMentionSource = usePostMentionSource(selectedGroupId, selectedGroupId !== null);
-  const commentMentionSource = usePostMentionSource(activeCommentsPost?.groupId ?? null, activeCommentsPostId !== null);
+  const commentMentionSource = usePostMentionSource(
+    activeCommentsPost?.groupId ?? null,
+    activeCommentsPostId !== null,
+  );
   const activeCommentsPostSportKey =
     activeCommentsPost !== null ? sportKeyForId(activeCommentsPost.sportId) : undefined;
   const activeCommentsPostSport =
@@ -638,7 +712,7 @@ export function GroupsPage() {
         <div className="mb-3">
           <SportSwitcher
             sports={data.sportProfiles}
-            active={activeSport}
+            active={resolvedSport}
             onChange={guardedSetActiveSport}
             maxSports={sportCatalog.data.length || undefined}
             isCheckingCatalog={addSportLauncher.isCheckingCatalog}
@@ -691,6 +765,7 @@ export function GroupsPage() {
             <GroupCoverBanner
               group={selectedGroup}
               sport={selectedGroupSport}
+              placeLabel={selectedGroupPlace}
               onBack={() => guardedSelectGroupAndShowPosts(null)}
             />
           )}
@@ -732,10 +807,16 @@ export function GroupsPage() {
               />
             ) : (
               <div
-                className="border-hairline flex gap-3.5 rounded-xl border-border bg-surface-2 p-3.5"
+                className="border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5"
                 style={activeGroupTab === 'chat' ? { height: groupChatBoxHeight } : undefined}
               >
-                <GroupTabs activeTab={activeGroupTab} onChange={guardedSetActiveGroupTab} />
+                <GroupTabs
+                  activeTab={activeGroupTab}
+                  onChange={(tab) => {
+                    setStatsStart(null);
+                    guardedSetActiveGroupTab(tab);
+                  }}
+                />
                 <div className="min-w-0 flex-1">
                   {activeGroupTab === 'posts' && (
                     <div className="flex flex-col gap-3.5">
@@ -799,13 +880,32 @@ export function GroupsPage() {
                       isParticipationActionPending={discoverModalData.isParticipationActionPending}
                     />
                   )}
+                  {activeGroupTab === 'statistics' && (
+                    <GroupStatisticsTab
+                      key={`${selectedGroup.id}-${statsStart?.nonce ?? 0}`}
+                      initialSegment={statsStart === null ? undefined : 'leaderboard'}
+                      groupId={selectedGroup.id}
+                      currentUserRole={selectedGroup.currentUserRole}
+                      sportId={selectedGroup.sportId}
+                      onOpenSettings={() => guardedSetActiveGroupTab('settings')}
+                      onChangeRanking={(kind) => {
+                        requestStatsFocus(kind === 'PARTNER' ? 'rankingPair' : 'rankingSingle');
+                        guardedSetActiveGroupTab('settings');
+                      }}
+                    />
+                  )}
                   {activeGroupTab === 'chat' && (
                     // CLIENT-GROUP-UI-1: the session shortcut sits right above the chat window, inside the box's computed height: only
                     // the message list gives up room for it (the window keeps its own scroll and the composer stays in view).
                     <div className="flex h-full flex-col gap-3.5">
                       {renderSessionShortcut(selectedGroup)}
                       <div className="min-h-0 flex-1">
-                        <GroupChatTab key={selectedGroup.id} groupId={selectedGroup.id} currentUserId={user.id} className="min-h-40" />
+                        <GroupChatTab
+                          key={selectedGroup.id}
+                          groupId={selectedGroup.id}
+                          currentUserId={user.id}
+                          className="min-h-40"
+                        />
                       </div>
                     </div>
                   )}
@@ -843,6 +943,10 @@ export function GroupsPage() {
                       isUpdatingPrivacy={updateGroupMutation.isPending}
                       isUpdatePrivacyError={updateGroupMutation.isError}
                       privacyErrorText={getCodedErrorMessage(updateGroupMutation.error)}
+                      onSaveGeo={handleSaveGeo}
+                      isSavingGeo={updateGroupGeoMutation.isPending}
+                      isSaveGeoError={updateGroupGeoMutation.isError}
+                      saveGeoErrorText={getCodedErrorMessage(updateGroupGeoMutation.error)}
                       onLeave={handleLeaveGroup}
                       isLeaving={leaveGroupMutation.isPending}
                       isLeaveError={leaveGroupMutation.isError}
@@ -860,10 +964,17 @@ export function GroupsPage() {
                       groupInfoFieldError={settingsGuard.infoFieldError}
                       hasUnsavedPermissionChanges={settingsGuard.hasSettingsChanges}
                       onSavePermission={settingsGuard.saveSettings}
+                      onUndoPermission={settingsGuard.undoSettings}
+                      changedPermissionFields={settingsGuard.changedSettings}
                       isSavingPermission={settingsGuard.isSavingSettings}
                       isSavePermissionError={settingsGuard.isSettingsSaveError}
-                      savePermissionErrorText={getCodedErrorMessage(settingsGuard.settingsSaveError)}
+                      savePermissionErrorText={getCodedErrorMessage(
+                        settingsGuard.settingsSaveError,
+                      )}
                       sessionsConfig={sessionsConfig}
+                      statisticsSetting={statisticsSetting}
+                      statsFocusPart={statsFocusPart}
+                      onStatsFocusHandled={clearStatsFocus}
                     />
                   )}
                 </div>
@@ -884,22 +995,12 @@ export function GroupsPage() {
               onParticipationAction={railParticipationAction.onParticipationAction}
               isParticipationActionPending={railParticipationAction.isParticipationActionPending}
             />
-            <TrendingHashtags
-              hashtags={data.hashtags}
-              onHashtagClick={(tag) => {
-                setActiveHashtag(tag);
-                setIsHashtagModalOpen(true);
-              }}
-              isLoading={isHashtagsLoading}
-              isError={isHashtagsError}
-              onRetry={retryHashtags}
-            />
-            <GroupBroadcasts
-              broadcasts={data.broadcasts}
-              onBroadcastClick={noop}
-              isLoading={isBroadcastsLoading}
-              isError={isBroadcastsError}
-              onRetry={retryBroadcasts}
+            <RailLeaderboard
+              groupId={selectedGroup?.id}
+              groupName={selectedGroup?.groupName}
+              // inside a group the board kind is the group's own sport's (`record.leaderboard`), else the page's sport
+              sportId={selectedGroup?.sportId ?? (activeSport === 'all' ? undefined : sportIdForKey(activeSport))}
+              onOpenGroupBoard={openGroupLeaderboard}
             />
           </div>
         </div>
@@ -949,7 +1050,8 @@ export function GroupsPage() {
             setIsCreateGroupOpen(false);
           }}
           sportsByKey={sportsByKey}
-          lockedSport={lockedSport}
+          initialSport={lockedSport}
+          initialGeo={{ countryId: myProfile.data?.countryId ?? null, regionId: myProfile.data?.regionId ?? null }}
           initialGroupName={pendingCreateGroupName}
           isSubmitting={createGroupMutation.isPending}
           isError={createGroupMutation.isError}
@@ -1129,9 +1231,8 @@ export function GroupsPage() {
           isOpen={settingsGuard.isLeaveDialogOpen}
           onCancel={settingsGuard.cancelLeave}
           onDiscard={settingsGuard.discard}
-          onSave={settingsGuard.save}
-          isSaving={settingsGuard.isSaving}
-          isSaveError={settingsGuard.isSaveError}
+          onCheck={checkUnsavedChanges}
+          subject={seasonOnlyUnsaved ? 'season' : 'settings'}
         />
         <CreateSessionModal
           key={createSessionModalData.isCreateModalOpen ? 'open' : 'closed'}
@@ -1233,6 +1334,7 @@ export function GroupsPage() {
           isParticipantsError={discoverModalData.isParticipantsError}
           result={discoverModalData.result}
           recordCommands={discoverModalData.recordCommands}
+          seasonArea={discoverModalData.seasonArea}
           share={discoverModalData.share}
           mentionSource={discoverModalData.mentionSource}
           currentUserId={discoverModalData.currentUserId}

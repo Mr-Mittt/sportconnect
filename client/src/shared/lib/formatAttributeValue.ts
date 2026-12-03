@@ -47,9 +47,15 @@ function formatString(value: unknown, pattern: string): string {
     case 'lowercase':
       return text.toLowerCase();
     case 'titlecase':
-      return text.replace(/\b\p{L}[\p{L}']*/gu, (word) => word[0].toUpperCase() + word.slice(1).toLowerCase());
+      return text.replace(
+        /\b\p{L}[\p{L}']*/gu,
+        (word) => word[0].toUpperCase() + word.slice(1).toLowerCase(),
+      );
     default:
-      devWarn(`string-format:${pattern}`, `unknown STRING format "${pattern}" — showing the raw value`);
+      devWarn(
+        `string-format:${pattern}`,
+        `unknown STRING format "${pattern}" — showing the raw value`,
+      );
       return text;
   }
 }
@@ -58,13 +64,19 @@ const NUMBER_TOKEN = /[0#][0#,]*(?:\.[0#]+)?%?/;
 
 function formatNumber(value: unknown, pattern: string, locale: string): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    devWarn(`number-format:non-number`, `NUMBER format got a ${typeof value} — showing the raw value`);
+    devWarn(
+      `number-format:non-number`,
+      `NUMBER format got a ${typeof value} — showing the raw value`,
+    );
     return String(value);
   }
 
   const match = NUMBER_TOKEN.exec(pattern);
   if (!match) {
-    devWarn(`number-format:${pattern}`, `unparseable NUMBER format "${pattern}" — showing the raw value`);
+    devWarn(
+      `number-format:${pattern}`,
+      `unparseable NUMBER format "${pattern}" — showing the raw value`,
+    );
     return String(value);
   }
 

@@ -22,6 +22,11 @@ public interface MemberStatsRow {
 
     void setHistory(List<Object> history);
 
+    /** SESSION-87: the member's head-to-head ({@link MemberH2hDoc}), the {@code h2h} column. */
+    Map<String, Object> getH2h();
+
+    void setH2h(Map<String, Object> h2h);
+
     Instant getUpdatedAt();
 
     void setUpdatedAt(Instant updatedAt);

@@ -30,7 +30,9 @@ export function resolvePaste(text: string, people: PastePerson[]): ResolvedPaste
   const candidates = [...people].sort((a, b) => b.name.length - a.name.length);
   const lastAt = text.lastIndexOf('@');
   const trailingStart =
-    lastAt >= 0 && (lastAt === 0 || /\s/.test(text[lastAt - 1])) && !text.slice(lastAt).includes('\n')
+    lastAt >= 0 &&
+    (lastAt === 0 || /\s/.test(text[lastAt - 1])) &&
+    !text.slice(lastAt).includes('\n')
       ? lastAt
       : -1;
 
@@ -50,7 +52,9 @@ export function resolvePaste(text: string, people: PastePerson[]): ResolvedPaste
       const typed = lower(text.slice(index + 1));
       const hit = candidates.find((person) => {
         const name = lower(person.name);
-        return typed.startsWith(name) && (typed.length === name.length || /\s/.test(typed[name.length]));
+        return (
+          typed.startsWith(name) && (typed.length === name.length || /\s/.test(typed[name.length]))
+        );
       });
       if (hit !== undefined) {
         flush();

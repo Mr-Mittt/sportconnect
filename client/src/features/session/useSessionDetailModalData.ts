@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSessionSeasonAreaData } from '@/features/groups/seasons/useSessionSeasonAreaData';
 import { useAuthStore } from '@/app/authStore';
 import { useUserGroups } from '@/features/feed/hooks/useUserGroups';
 import { useFavoriteLocation } from '@/features/location/hooks/useFavoriteLocation';
@@ -83,6 +84,9 @@ export function useSessionDetailModalData(sessionId: number | null, closeDetail?
     const group = groups.find((candidate) => candidate.id === session.groupId);
     return isGroupManager(group?.currentUserRole);
   }, [sessionData, currentUserId, groups]);
+
+  // CLIENT-SESSION-67: the season area of a group session's bottom bar (read-only for a member, add and remove for an owner or admin).
+  const seasonArea = useSessionSeasonAreaData(sessionData, groups, isDetailOpen);
 
   // CLIENT-SESSION-30: a join from inside the detail doesn't offer "Open session" on its pop-up.
   const { joinMutation, leaveMutation } = useSessionParticipationAction({ offerOpenSession: false });
@@ -300,6 +304,8 @@ export function useSessionDetailModalData(sessionId: number | null, closeDetail?
     isParticipantsError: participantsQuery.isError,
     currentUserId: currentUserId ?? '',
     canManage,
+    /** CLIENT-SESSION-67: the season area of the bottom bar; `null` for a standalone session. */
+    seasonArea,
     // CLIENT-SESSION-21 (SESSION-24) / CLIENT-SESSION-34: the Where editor's picked location — the
     // sections get Edit buttons only for `canManage && selectedSession.status === 'PREPARING'`.
     selectedCompletionLocation,

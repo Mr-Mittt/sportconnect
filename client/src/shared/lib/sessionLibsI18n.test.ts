@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
-import { formatDiscoverDateLabel, formatDiscoverDateOptionLabel } from '@/features/session/discoverDateLabel';
+import {
+  formatDiscoverDateLabel,
+  formatDiscoverDateOptionLabel,
+} from '@/features/session/discoverDateLabel';
 import { formatSessionDayLabel } from '@/features/session/groupSessionsByDate';
 import { formatFeeDisplay, getFeeTypeLabel } from './feeType';
 import { formatParticipantCount } from './sessionCapacity';
@@ -15,7 +18,8 @@ describe('session libs — Vietnamese', () => {
   });
 
   const now = new Date(2026, 6, 6, 12, 0); // Mon Jul 6 2026, noon
-  const at = (day: number, hour: number, minute: number) => new Date(2026, 6, day, hour, minute).toISOString();
+  const at = (day: number, hour: number, minute: number) =>
+    new Date(2026, 6, day, hour, minute).toISOString();
 
   it('translates fee labels, including the pending state', async () => {
     await i18n.changeLanguage('vi');
@@ -32,8 +36,8 @@ describe('session libs — Vietnamese', () => {
 
   it('translates participant counts (capped and uncapped)', async () => {
     await i18n.changeLanguage('vi');
-    expect(formatParticipantCount(3, 9999)).toBe('3 người tham gia');
-    expect(formatParticipantCount(1, 10)).toBe('1/10 người tham gia');
+    expect(formatParticipantCount(3, 9999)).toBe('3 tham gia');
+    expect(formatParticipantCount(1, 10)).toBe('1/10 tham gia');
   });
 
   it('pluralizes participant counts in English', () => {
@@ -55,8 +59,12 @@ describe('session libs — Vietnamese', () => {
     expect(formatStartTime(at(7, 19, 0), now)).toBe('Ngày mai, 19:00');
     expect(formatStartTime(at(9, 18, 30), now)).toBe('Thứ 5, 18:30');
     expect(formatStartTime(at(20, 10, 0), now)).toBe('20 thg 7, 10:00');
-    expect(formatSessionTimeRange(at(6, 22, 0), at(7, 1, 0), now)).toBe('Hôm nay, 22:00 – 7 thg 7, 01:00');
-    expect(formatSessionHeaderDateTime(at(16, 18, 0), at(16, 20, 0))).toBe('Thứ 5, 16 thg 7 · 18:00 – 20:00');
+    expect(formatSessionTimeRange(at(6, 22, 0), at(7, 1, 0), now)).toBe(
+      'Hôm nay, 22:00 – 7 thg 7, 01:00',
+    );
+    expect(formatSessionHeaderDateTime(at(16, 18, 0), at(16, 20, 0))).toBe(
+      'Thứ 5, 16 thg 7 · 18:00 – 20:00',
+    );
   });
 
   it('labels Discover dates in Vietnamese', async () => {

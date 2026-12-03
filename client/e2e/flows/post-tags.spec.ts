@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -81,6 +81,7 @@ test('Groups — a group post tags the group members, not friends; its comments 
   test.setTimeout(90000);
   await seedAuthenticatedSession(page, '/groups');
   const groupSwitcher = page.getByRole('group', { name: 'Group filter' });
+  await pickSportPill(page, 'Pickleball');
   await groupSwitcher.getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
   const composer = page.getByRole('textbox', { name: 'Create a post' });
   const people = page.getByRole('listbox', { name: 'People you can tag' });

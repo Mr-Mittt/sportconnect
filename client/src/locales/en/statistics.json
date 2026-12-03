@@ -1,0 +1,436 @@
+{
+  "title": "My statistics",
+  "updated": "Updated {{time}}",
+  "lag": "Numbers trail the end of a session by up to 24 hours, so a game played today may not be counted yet.",
+  "noGame": {
+    "title": "No counted game yet.",
+    "hint": "Your numbers appear after your first game is counted."
+  },
+  "off": {
+    "title": "Statistics are not shown for this sport.",
+    "hint": "Your games are still listed below."
+  },
+  "noSport": "Add a sport above to see its statistics.",
+  "loading": "Loading statistics…",
+  "error": "Could not load your statistics.",
+  "retry": "Try again",
+  "noValue": "No value",
+  "totals": {
+    "ariaLabel": "Totals",
+    "stat": "Stat",
+    "all": "All",
+    "ranked": "Ranking",
+    "normal": "Normal"
+  },
+  "groups": {
+    "pairs": "Pairs",
+    "partners": "Partners",
+    "pair": "Pair",
+    "partner": "Partner",
+    "count": "{{shown}} of {{total}}",
+    "formerPlayer": "Former player",
+    "ranked": "Ranking games",
+    "all": "All games",
+    "normal": "Normal games"
+  },
+  "places": {
+    "title": "Ranking games by place",
+    "segments": {
+      "ariaLabel": "Head-to-head views"
+    },
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "board": "View board"
+  },
+  "history": {
+    "title": "My games",
+    "newest": "Newest first",
+    "empty": "No game yet.",
+    "untitled": "Untitled session",
+    "vs": "vs",
+    "error": "Could not load your games."
+  },
+  "outcome": {
+    "WIN": "Won",
+    "LOSS": "Lost",
+    "DRAW": "Draw"
+  },
+  "ranking": "Ranking",
+  "loadMore": "Load more",
+  "loadingMore": "Loading…",
+  "loadMoreError": "Could not load more. Try again.",
+  "h2h": {
+    "title": "Head-to-head",
+    "scopeAll": "All time",
+    "scopeSeason": "Season: {{name}}",
+    "loading": "Loading the head-to-head...",
+    "error": "Could not load this member's head-to-head.",
+    "empty": {
+      "title": "No head-to-head games yet.",
+      "hint": "It fills in when a game of one or two players a side is counted."
+    },
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "won": "W",
+    "drawn": "D",
+    "lost": "L",
+    "recordAria": "{{wins}} won, {{losses}} lost, {{games}} games",
+    "recordAriaDraws": "{{wins}} won, {{draws}} drawn, {{losses}} lost, {{games}} games",
+    "legend": {
+      "ariaLabel": "Colour key",
+      "won": "Won",
+      "drawn": "Drawn",
+      "lost": "Lost"
+    },
+    "tiles": {
+      "won": "Most won against",
+      "lost": "Most lost to",
+      "loading": "Loading...",
+      "of_one": "of {{count}} game",
+      "of_other": "of {{count}} games",
+      "noWins": "{{name}} has not won against anyone yet.",
+      "noLosses": "{{name}} has not lost to anyone yet."
+    },
+    "opponents": {
+      "title": "Against opponents",
+      "count_one": "{{count}} opponent",
+      "count_other": "{{count}} opponents",
+      "showAll": "Show all ({{count}})",
+      "showFewer": "Show fewer",
+      "completing": "Loading the rest of the opponents...",
+      "restError": "Could not load the rest of the opponents."
+    },
+    "partner": {
+      "title": "With a partner",
+      "select": "Partner",
+      "option_one": "{{name}} ({{count}} game)",
+      "option_other": "{{name}} ({{count}} games)",
+      "intro": "{{player}} and {{partner}} against every pair they have played, most games first.",
+      "summary": "Against all pairs",
+      "summaryLoading": "Loading the rest...",
+      "empty": "No game with this partner against a pair yet.",
+      "capped": "Older games may not be listed: only the 1,000 most recent pairs of a player are kept.",
+      "restError": "Could not load the rest of the pairs.",
+      "error": "Could not load the pairs of this partner."
+    }
+  },
+  "group": {
+    "segments": {
+      "ariaLabel": "Statistics",
+      "members": "Members",
+      "leaderboard": "Leaderboard",
+      "seasons": "Seasons"
+    },
+    "membersTitle": "Members",
+    "openMember": "Open the statistics of {{name}}",
+    "back": "Members",
+    "backAria": "Back to the members' statistics",
+    "totals": "Totals",
+    "noSport": {
+      "title": "This group has no sport",
+      "hint": "A group needs a sport before it has statistics."
+    },
+    "off": {
+      "groupTitle": "Statistics are off for this group",
+      "groupMemberHint": "An owner or admin can turn them on in the group settings.",
+      "groupAdminHint": "Turn them on to count the group's games, rank the members and run seasons.",
+      "goToSettings": "Go to group settings",
+      "sportTitle": "Statistics are off for this sport",
+      "sportHint": "Nothing is counted for this group while its sport has statistics switched off."
+    },
+    "noGame": {
+      "title": "No counted game yet",
+      "hint": "Members appear here after the group's first counted game."
+    },
+    "memberNoGame": "This member has no counted game yet.",
+    "error": "Could not load the group's statistics.",
+    "memberError": "Could not load this member's statistics.",
+    "searchPlaceholder": "Member name",
+    "searchAria": "Search members by name",
+    "noMatches": "No member matches this name.",
+    "seasons": {
+      "title": "Seasons",
+      "create": "Create season",
+      "limitHint": "A group can have at most 2 open seasons. Cancel or finish one to create another.",
+      "filter": {
+        "ariaLabel": "Filter the seasons",
+        "all": "All",
+        "open": "Open",
+        "finished": "Finished"
+      },
+      "empty": {
+        "title": "No season yet",
+        "hint": "A season counts the group's games between two dates, with its own statistics and a final board.",
+        "openTitle": "No open season",
+        "finishedTitle": "No finished season"
+      },
+      "status": {
+        "SCHEDULED": "Scheduled",
+        "ONGOING": "Ongoing",
+        "COMPLETED": "Completed",
+        "FINALISED": "Finalised",
+        "CANCELLED": "Cancelled"
+      },
+      "mode": {
+        "AUTO": "Automatic",
+        "MANUAL": "Manual"
+      },
+      "fromRanks": "From the group's ranks",
+      "openSeason": "Open {{name}}",
+      "loading": "Loading the seasons…",
+      "error": "Couldn't load the seasons.",
+      "form": {
+        "createTitle": "Create a season",
+        "editTitle": "Edit season",
+        "editHint": "A season can be edited until it starts.",
+        "name": "Name",
+        "namePlaceholder": "For example November 2026",
+        "nameHelp": "Shown to the group in the feed when the season is announced.",
+        "startDate": "Start date",
+        "endDate": "Last day (included)",
+        "datesHelp": "Dates are read in the group's timezone ({{timezone}}). A season lasts at most {{max}} days: the last day cannot be later than that, and the start cannot be in the past.",
+        "datesHelpNoZone": "Dates are read in the group's timezone. A season lasts at most {{max}} days: the last day cannot be later than that, and the start cannot be in the past.",
+        "which": "Which sessions count",
+        "autoTitle": "Automatic",
+        "autoDescription": "Every session of the group inside the dates counts.",
+        "manualTitle": "Manual",
+        "manualDescription": "You pick the sessions that count, once the season has started.",
+        "inheritTitle": "Start from the group's ranks",
+        "inheritDescription": "The season board remembers the rank each player and pair had on the group's board when the season started.",
+        "statsTitle": "Statistics shown in this season",
+        "ruleTitle": "Ranking rule",
+        "fromGroup": "These come from the group's settings when the season is created.",
+        "noStats": "No statistic is counted yet.",
+        "noRule": "No rule: no board is built for this kind.",
+        "save": "Save changes",
+        "create": "Create season",
+        "saving": "Saving…",
+        "discard": "Discard",
+        "cancelSeason": "Cancel season",
+        "loadingDefaults": "Loading…",
+        "defaultsError": "Couldn't load what a season starts from.",
+        "problems": {
+          "START_IN_PAST": "The start date cannot be in the past.",
+          "END_BEFORE_START": "The last day cannot be before the start date.",
+          "TOO_LONG": "A season lasts at most {{max}} days."
+        },
+        "saveError": "Couldn't save the season. Try again.",
+        "overlapHint": "A season cannot overlap another season of the group. A cancelled season does not count."
+      },
+      "rule": {
+        "single": "Single",
+        "pair": "Pairs",
+        "high": "high first",
+        "low": "low first",
+        "then": "then",
+        "weighted": "Weighted score",
+        "listedFrom": "listed from {{count}} games",
+        "otherConditions": "and {{count}} other conditions"
+      },
+      "detail": {
+        "back": "Seasons",
+        "backAria": "Back to the seasons",
+        "edit": "Edit",
+        "cancel": "Cancel season",
+        "finalised": "Finalised on {{date}}. The numbers are frozen.",
+        "cancelled": "This season was cancelled. The numbers are frozen at what was counted.",
+        "completed": "The season has ended. Its numbers are final once it is finalised.",
+        "notFound": "This season is not available any more.",
+        "linked": "{{count}} sessions linked"
+      },
+      "cancelDialog": {
+        "title": "Cancel {{name}}?",
+        "body": "The season stops counting and stays readable. This cannot be undone.",
+        "back": "Keep the season",
+        "confirm": "Cancel season",
+        "error": "Couldn't cancel the season. Try again."
+      },
+      "errors": {
+        "overlap": "These dates overlap with season \"{{name}}\" ({{range}}). Pick dates that do not.",
+        "overlapUnnamed": "These dates overlap with another season ({{range}}). Pick dates that do not.",
+        "sessionInvalid": {
+          "NOT_FOUND": "That session does not exist any more.",
+          "NOT_IN_GROUP": "That session is not one of this group's.",
+          "OUT_OF_RANGE": "That session ends outside the season.",
+          "CANCELLED": "A cancelled session cannot be added to a season.",
+          "NOT_SCHEDULED": "A draft session cannot be added to a season.",
+          "TOO_MANY": "At most 20 sessions at a time."
+        }
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "body": "This season has not been saved. If you leave now, what you entered will be lost.",
+        "stay": "Keep editing",
+        "leave": "Leave"
+      },
+      "sessions": {
+        "title": "Sessions",
+        "hintAuto": "Every session of the group that ends inside the dates counts. Add a removed session back from the session itself.",
+        "hintManual": "Only the sessions you add count. Add a session from the session itself.",
+        "hintRemove": "Removing a session takes its games out of the season's numbers at once.",
+        "frozen": "The numbers are frozen. These are the sessions of the season.",
+        "emptyAuto": {
+          "title": "No session in this season yet",
+          "hint": "Sessions of the group that end inside the dates show here."
+        },
+        "emptyManual": {
+          "title": "No session added yet",
+          "hint": "Open a session of the group and use “Add to season”."
+        },
+        "status": {
+          "SCHEDULED": "Scheduled",
+          "ONGOING": "Ongoing"
+        },
+        "cancelledNotCounted": "Cancelled, not counted",
+        "untitled": "Untitled session",
+        "remove": "Remove",
+        "removeAria": "Remove {{title}} from the season",
+        "loadMore": "Load more",
+        "loadError": "Couldn't load the sessions of this season.",
+        "removeDialog": {
+          "title": "Remove from {{name}}?",
+          "body": "“{{title}}” will not count for this season. The games it counted come out of the season's numbers at once. You can add it back from the session.",
+          "back": "Keep it",
+          "confirm": "Remove",
+          "error": "Couldn't remove the session. Try again."
+        }
+      },
+      "finalise": {
+        "button": "Finalise now",
+        "dialog": {
+          "title": "Finalise {{name}} now?",
+          "body": "This counts the sessions that have not been counted yet and freezes the season. Otherwise it is finalised by itself 24 hours after it ends.",
+          "back": "Not yet",
+          "confirm": "Finalise now",
+          "error": "Couldn't finalise the season. Try again."
+        },
+        "warning": {
+          "title_one": "{{count}} session of this season is not finished yet",
+          "title_other": "{{count}} sessions of this season are not finished yet",
+          "body": "{{names}}. If you finalise now they are left out for good. Waiting gives them time to finish; the season finalises by itself later.",
+          "more": "and {{count}} more",
+          "anyway": "Finalise now anyway",
+          "wait": "Wait for the automatic finalise"
+        }
+      },
+      "area": {
+        "add": "Add to season",
+        "readd": "Re-add to season",
+        "remove": "Remove from season",
+        "hintNone": "No season",
+        "hintError": "Season unavailable",
+        "tipNone": "No season run on during this session time",
+        "tipDraft": "A draft session cannot be added to a season",
+        "tipCancelled": "A cancelled session cannot be added to a season",
+        "error": "Couldn't change the season. Try again.",
+        "removeDialog": {
+          "title": "Remove from {{name}}?",
+          "body": "This session will not count for {{name}}. The games it counted come out of the season's numbers at once. You can add it back from here.",
+          "back": "Keep it",
+          "confirm": "Remove"
+        }
+      },
+      "segments": {
+        "ariaLabel": "Season",
+        "statistics": "Statistics",
+        "leaderboard": "Leaderboard",
+        "sessions": "Sessions"
+      },
+      "statistics": {
+        "lag": "Numbers trail the end of a session by up to 24 hours, until the season is finalised.",
+        "notStartedTitle": "The season has not started",
+        "notStartedHint": "Numbers appear once it starts.",
+        "emptyTitle": "Nothing counted yet",
+        "emptyHint": "Members appear after a session of the season is counted.",
+        "error": "Couldn't load the season's statistics."
+      },
+      "board": {
+        "notStartedHint": "The board appears after the season starts.",
+        "emptyHint": "It appears after the first ranking game of the season is counted and the nightly build has run.",
+        "finalRanked": "Final board, ranked {{date}}",
+        "sinceStartNote": "The arrow is the move since the season started. A player or pair that was not on the group board then has no arrow.",
+        "noInheritNote": "This season did not start from the group's ranks, so there is no move to show."
+      }
+    }
+  },
+  "board": {
+    "kindAria": "Board kind",
+    "single": "Single",
+    "pairs": "Pairs",
+    "rank": "Rank",
+    "player": "Player",
+    "pair": "Pair",
+    "you": "(You)",
+    "score": "Score",
+    "up_one": "{{count}} place up since the last build",
+    "up_other": "{{count}} places up since the last build",
+    "down_one": "{{count}} place down since the last build",
+    "down_other": "{{count}} places down since the last build",
+    "same": "Unchanged since the last build",
+    "ranked": "Ranked {{date}}",
+    "builtNightly": "built every night",
+    "notRanked": "Not ranked yet",
+    "buildNow": "Build now",
+    "building": "Building the board",
+    "availableIn": "Available again in {{time}}",
+    "minutes": "{{count}} min",
+    "seconds": "{{count}} s",
+    "emptyTitle": "No board yet.",
+    "emptyHint": "It appears after the first ranking game is counted and the nightly build has run.",
+    "note": "Equal entries share a rank. Ranks are rebuilt every night, and when an owner or admin builds the board now.",
+    "groupOff": "Statistics are off for this group. The board below is the last one built and is not updated.",
+    "wider": "Wider boards: my region and my country",
+    "error": "Could not load the leaderboard.",
+    "buildError": "Could not build the board.",
+    "pinned": "Your place",
+    "medal": {
+      "gold": "Gold medal",
+      "silver": "Silver medal",
+      "bronze": "Bronze medal"
+    },
+    "rule": {
+      "button": "Ranking rule",
+      "title": "Ranked by ({{kind}})",
+      "none": "No ranking rule is in force yet: the board has not been built.",
+      "high": "high first",
+      "low": "low first",
+      "listedFrom_one": "Listed from {{count}} game",
+      "listedFrom_other": "Listed from {{count}} games",
+      "sportRule": "the sport's rule",
+      "groupRule": "set by this group",
+      "change": "Change",
+      "changeHint": "Opens Settings, Statistics and leaderboard, Ranking."
+    },
+    "started": "Started",
+    "upSinceStart_one": "{{count}} place up since the season started",
+    "upSinceStart_other": "{{count}} places up since the season started",
+    "downSinceStart_one": "{{count}} place down since the season started",
+    "downSinceStart_other": "{{count}} places down since the season started",
+    "sameSinceStart": "Unchanged since the season started"
+  },
+  "wide": {
+    "title": "Leaderboards",
+    "scopeAria": "Board scope",
+    "myRegion": "My region",
+    "myCountry": "My country",
+    "thisPlace": "This place",
+    "emptyTitle": "No board for this place yet.",
+    "noRegion": "Add your region in your profile to see your region's board. Here is your country's.",
+    "noPlace": "Add your country in your profile to see the boards of your place.",
+    "note": "These boards are built every night.",
+    "openAria": "View the board of {{place}}",
+    "close": "Close"
+  },
+  "rail": {
+    "ariaLabel": "Leaderboard",
+    "title": "Leaderboard",
+    "listAria": "Top players",
+    "groupBoard": "{{name}} · Group board",
+    "regionBoard": "Region board",
+    "countryBoard": "Country board",
+    "seeAll": "See all",
+    "noSport": "Add a sport to see its leaderboard.",
+    "error": "Could not load the leaderboard.",
+    "empty": "No ranking yet. Set up a ranked game and write your name on the board."
+  }
+}

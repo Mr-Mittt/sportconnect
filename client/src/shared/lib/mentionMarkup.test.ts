@@ -41,7 +41,9 @@ describe('parseMarkup', () => {
   });
 
   it('keeps the name that was stored', () => {
-    expect(parseMarkup(`@[Old Name](${ID})`)).toEqual([{ kind: 'mention', userId: ID, name: 'Old Name' }]);
+    expect(parseMarkup(`@[Old Name](${ID})`)).toEqual([
+      { kind: 'mention', userId: ID, name: 'Old Name' },
+    ]);
   });
 });
 
@@ -93,7 +95,9 @@ describe('isEmptyDraft, trimSegments, clipSegments', () => {
   it('cuts the end to the limit: text by characters, a tag whole or not at all', () => {
     const tag: Segment = { kind: 'mention', userId: ID, name: 'A' };
     const tagLength = storedLength([tag]);
-    expect(clipSegments([{ kind: 'text', text: 'abcdef' }], 4)).toEqual([{ kind: 'text', text: 'abcd' }]);
+    expect(clipSegments([{ kind: 'text', text: 'abcdef' }], 4)).toEqual([
+      { kind: 'text', text: 'abcd' },
+    ]);
     expect(clipSegments([{ kind: 'text', text: 'ab' }, tag], 2 + tagLength - 1)).toEqual([
       { kind: 'text', text: 'ab' },
     ]);

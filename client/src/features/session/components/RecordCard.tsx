@@ -13,8 +13,14 @@ import type { RecordData } from '../resultTypes';
 
 const ROW_GRID = 'grid items-center gap-1.5 px-1.5';
 const COLUMNS = 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]';
-/** The same columns plus a narrow trailing one for a row's action button. */
-const COLUMNS_WITH_ACTION = 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_1.5rem]';
+/** The same columns plus a trailing one for a row's action buttons: one button wide, or (CLIENT-SESSION-54) three when a row can carry the ranking buttons. */
+const COLUMNS_WITH_ACTION = {
+  1: 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_1.5rem]',
+  3: 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_4.5rem]',
+} as const;
+
+/** How many buttons wide the trailing action column is. */
+export type ActionSlots = keyof typeof COLUMNS_WITH_ACTION;
 
 /**
  * The Winner / Loser labels above the list, in the schema's tones, aligned like the teams below them: the left label
@@ -24,11 +30,13 @@ export function RecordListHeader({
   schema,
   text,
   withAction = false,
+  actionSlots = 1,
 }: {
   schema: RecordSchema;
   text: { teamWinner: string; teamLoser: string };
   /** The rows below carry a trailing action button: keep the columns lined up. */
   withAction?: boolean;
+  actionSlots?: ActionSlots;
 }) {
   const order = teamDisplayOrder(schema);
   const label = (index: TeamIndex, align: 'text-right' | 'text-left') => (
@@ -47,7 +55,7 @@ export function RecordListHeader({
     <div
       className={cn(
         ROW_GRID,
-        withAction ? COLUMNS_WITH_ACTION : COLUMNS,
+        withAction ? COLUMNS_WITH_ACTION[actionSlots] : COLUMNS,
         'border-hairline border-transparent',
       )}
       data-testid="record-list-header"
@@ -70,6 +78,13 @@ interface RecordCardProps {
   text: { formerPlayer: string };
   /** A trailing button for this row (CLIENT-GL-39: copy the record id); the list header gets `withAction` too. */
   action?: ReactNode;
+  actionSlots?: ActionSlots;
+  /** CLIENT-SESSION-54: both sides in grey (a ranked game with no score yet: nobody has won). */
+  neutral?: boolean;
+  /** CLIENT-SESSION-54: drawn like a deleted row (grey, struck through): a ranked game that will never be counted. */
+  deleted?: boolean;
+  /** Hover text, for the deleted look (why it is struck through). */
+  title?: string;
 }
 
 /**
@@ -83,7 +98,18 @@ interface RecordCardProps {
  * together, nothing is shortened in advance. A score is the first slot's value, "-" when missing, and "(...)" after it
  * when the sport has several score slots; hovering shows every slot as a bullet ("- label: score").
  */
-export function RecordCard({ schema, data, names, locale, text, action }: RecordCardProps) {
+export function RecordCard({
+  schema,
+  data,
+  names,
+  locale,
+  text,
+  action,
+  actionSlots = 1,
+  neutral = false,
+  deleted = false,
+  title: rowTitle,
+}: RecordCardProps) {
   const read = readTeams(data, schema);
   if (read === null) return null;
   const order = teamDisplayOrder(schema);
@@ -101,8 +127,11 @@ export function RecordCard({ schema, data, names, locale, text, action }: Record
     return (
       <span
         title={title}
-        data-team={index === 0 ? 'winner' : 'loser'}
-        className={cn('flex min-w-0 items-baseline font-medium', tone.label)}
+        data-team={neutral ? 'neutral' : index === 0 ? 'winner' : 'loser'}
+        className={cn(
+          'flex min-w-0 items-baseline font-medium',
+          deleted ? 'text-text-muted' : neutral ? 'text-text-secondary' : tone.label,
+        )}
       >
         {shown.map((name, position) => (
           <span key={position} className="flex min-w-0 items-baseline">
@@ -120,7 +149,10 @@ export function RecordCard({ schema, data, names, locale, text, action }: Record
     return (
       <span
         title={cell.title ?? undefined}
-        className="shrink-0 font-semibold whitespace-pre text-text-primary"
+        className={cn(
+          'shrink-0 font-semibold whitespace-pre',
+          deleted ? 'text-text-muted' : 'text-text-primary',
+        )}
       >
         {cell.text}
       </span>
@@ -130,10 +162,13 @@ export function RecordCard({ schema, data, names, locale, text, action }: Record
   return (
     <li
       className={cn(
+        deleted && 'bg-surface-1 text-text-muted line-through',
         'grid items-center gap-1.5 rounded-lg border-hairline border-border bg-surface-2 px-1.5 py-1.5 text-2xs',
-        action === undefined ? COLUMNS : COLUMNS_WITH_ACTION,
+        action === undefined ? COLUMNS : COLUMNS_WITH_ACTION[actionSlots],
       )}
       data-testid="record-card"
+      data-deleted={deleted || undefined}
+      title={deleted ? rowTitle : undefined}
     >
       <span className="flex min-w-0 items-baseline justify-end gap-1.5" data-side="left">
         {team(order[0])}

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import badminton from './recordSchema/badminton-record-schema-v1.json';
 import { parseRecordSchema, type RecordSchema } from './recordSchema';
-import { commandNameOf, commandText, mentionPlayers, parseCommand, type CommandContext } from './recordCommand';
+import {
+  commandNameOf,
+  commandText,
+  mentionPlayers,
+  parseCommand,
+  type CommandContext,
+} from './recordCommand';
 
 const schema = parseRecordSchema(badminton) as RecordSchema;
 
@@ -168,8 +174,24 @@ describe('parseCommand :add', () => {
     });
   });
 
+  it('refuses equal scores in a sport that allows no draws, accepts them when it allows draws (CLIENT-SESSION-54)', () => {
+    expect(parse(':add @Bao 21 vs 21 @An', context())).toMatchObject({
+      ok: false,
+      issues: [
+        { code: 'SCORES_EQUAL', team: 1, slot: 0 },
+        { code: 'SCORES_EQUAL', team: 2, slot: 0 },
+      ],
+    });
+    expect(
+      parse(':add @Bao 21 vs 21 @An', context({ schema: { ...schema, allowDraws: true } })).ok,
+    ).toBe(true);
+  });
+
   it('reports parse errors: missing or repeated vs, unknown and repeated players, misplaced text', () => {
-    expect(parse(':add @Bao 21', context())).toMatchObject({ ok: false, issues: [{ code: 'VS_MISSING' }] });
+    expect(parse(':add @Bao 21', context())).toMatchObject({
+      ok: false,
+      issues: [{ code: 'VS_MISSING' }],
+    });
     expect(parse(':add', context())).toMatchObject({ ok: false, issues: [{ code: 'VS_MISSING' }] });
     expect(parse(':add @Bao vs @An vs @Chi', context())).toMatchObject({
       ok: false,
@@ -225,7 +247,15 @@ describe('parseCommand :add', () => {
     ]);
     expect(parseCommand(score, context({ players: shared }))).toMatchObject({
       ok: true,
-      operation: { playerIds: ['e', 'c'], data: { teams: [{ players: ['e'], scores: [15] }, { players: ['c'], scores: [6] }] } },
+      operation: {
+        playerIds: ['e', 'c'],
+        data: {
+          teams: [
+            { players: ['e'], scores: [15] },
+            { players: ['c'], scores: [6] },
+          ],
+        },
+      },
     });
   });
 
@@ -265,9 +295,18 @@ describe('parseCommand :upd and :del', () => {
   it('refuses a missing, malformed or unknown id', () => {
     expect(parse(':del', context())).toMatchObject({ ok: false, issues: [{ code: 'ID_MISSING' }] });
     expect(parse(':upd', context())).toMatchObject({ ok: false, issues: [{ code: 'ID_MISSING' }] });
-    expect(parse(':del #7', context())).toMatchObject({ ok: false, issues: [{ code: 'ID_INVALID', text: '#7' }] });
-    expect(parse(':del x', context())).toMatchObject({ ok: false, issues: [{ code: 'ID_INVALID' }] });
-    expect(parse(':del 99', context())).toMatchObject({ ok: false, issues: [{ code: 'ID_NOT_FOUND', text: '99' }] });
+    expect(parse(':del #7', context())).toMatchObject({
+      ok: false,
+      issues: [{ code: 'ID_INVALID', text: '#7' }],
+    });
+    expect(parse(':del x', context())).toMatchObject({
+      ok: false,
+      issues: [{ code: 'ID_INVALID' }],
+    });
+    expect(parse(':del 99', context())).toMatchObject({
+      ok: false,
+      issues: [{ code: 'ID_NOT_FOUND', text: '99' }],
+    });
     expect(parse(':upd 99 @Bao 21 vs 15 @An', context())).toMatchObject({
       ok: false,
       issues: [{ code: 'ID_NOT_FOUND' }],
@@ -275,7 +314,10 @@ describe('parseCommand :upd and :del', () => {
   });
 
   it('refuses extra text after :del and a bad record after :upd', () => {
-    expect(parse(':del 7 now', context())).toMatchObject({ ok: false, issues: [{ code: 'EXTRA_TEXT', text: 'now' }] });
+    expect(parse(':del 7 now', context())).toMatchObject({
+      ok: false,
+      issues: [{ code: 'EXTRA_TEXT', text: 'now' }],
+    });
     expect(parse(':upd 7 @Bao 21 vs @An', context())).toMatchObject({ ok: false });
   });
 });

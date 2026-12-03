@@ -39,6 +39,28 @@ class GroupMemberNumberServiceImplSpec extends Specification {
         result == [(a): 1, (b): 2]
     }
 
+    def "SESSION-76: findMemberNumbers reads the numbers users have and never allocates one for the others"() {
+        when:
+        def result = service.findMemberNumbers(GROUP, [a, b, c, a])
+
+        then:
+        1 * numberRepository.findByGroupIdAndUserIdIn(GROUP, { it as Set == [a, b, c] as Set }) >> [new GroupMemberNumber(GROUP, a, 4)]
+        0 * writer._
+        result == [(a): 4]          // b and c have no number: absent, not numbered
+    }
+
+    def "SESSION-76: findMemberNumbers of nobody asks nothing"() {
+        when:
+        def empty = service.findMemberNumbers(GROUP, [])
+        def none = service.findMemberNumbers(GROUP, null)
+
+        then:
+        empty == [:]
+        none == [:]
+        0 * numberRepository._
+        0 * writer._
+    }
+
     def "only the missing users are allocated, after the counter row is ensured, and the answer holds everyone asked for"() {
         when:
         def result = service.getMemberNumbers(GROUP, [a, b, c, a])

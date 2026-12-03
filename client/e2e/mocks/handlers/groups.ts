@@ -34,7 +34,16 @@ import {
   mockSentInvitation,
   mockUser,
 } from '../fixtures.ts';
-import type { GroupSessionRecurrence, GroupSessionSettings, RecurrenceMode } from '../../../src/features/groups/sessionConfig/types.ts';
+import { mockRegionsByCountryId } from './reference.ts';
+import type { CreateSeasonPayload, FittingSeason, Season, SeasonLinksPayload, SeasonSession, SeasonStatus, UpdateSeasonPayload } from '../../../src/features/groups/seasons/types.ts';
+import type {
+  EffectiveStatsConfig,
+  GroupSessionRecurrence,
+  GroupSessionSettings,
+  GroupStatsConfig,
+  RecurrenceMode,
+} from '../../../src/features/groups/sessionConfig/types.ts';
+import type { RankingRule, RankingRulePayload } from '../../../src/shared/types/leaderboard.ts';
 import { matchesName } from '../../../src/shared/lib/nameMatch.ts';
 import { getOverrides } from '../overrides.ts';
 import { createSessionStore, sessionIdFromRequest } from '../sessionStore.ts';
@@ -48,8 +57,90 @@ function apiError(message: string): ApiResponse<null> {
 }
 
 /** A coded failure in the C12 shape: `errorCode` is what the client turns into its own en/vi copy. */
-function codedError(status: number, errorCode: string, message: string): Response {
-  return HttpResponse.json({ ...apiError(message), errorCode }, { status });
+function codedError(status: number, errorCode: string, message: string, errorParams?: Record<string, unknown>): Response {
+  return HttpResponse.json({ ...apiError(message), errorCode, ...(errorParams ? { errorParams } : {}) }, { status });
+}
+
+/**
+ * CLIENT-SESSION-43 (SESSION-55): the season rules as the server checks them, in its order: a name (400 `SESSION_SEASON_NAME_REQUIRED`), a start that is not in the past
+ * (`SESSION_SEASON_START_IN_PAST`), an end that is not before the start (`SESSION_SEASON_DATES_INVALID`), at most 31 days (`SESSION_SEASON_TOO_LONG`), at most 2 open seasons
+ * (409 `SESSION_SEASON_LIMIT`, a new season only) and no overlap with a season that is not cancelled (409 `SESSION_SEASON_OVERLAP`, naming the clashing season's dates).
+ * `editing` is the id of the season being edited: it never clashes with itself and does not count against the limit.
+ */
+function seasonProblem(body: { name: string; startDate: string; endDate: string }, seasons: Season[], editing: number | null): Response | null {
+  if (!body.name || body.name.trim() === '') return codedError(400, 'SESSION_SEASON_NAME_REQUIRED', 'Season name is required');
+  if (body.startDate < isoDay(0)) return codedError(400, 'SESSION_SEASON_START_IN_PAST', 'The season cannot start in the past');
+  if (body.endDate < body.startDate) return codedError(400, 'SESSION_SEASON_DATES_INVALID', 'The end is before the start');
+  const days = Math.round((new Date(`${body.endDate}T00:00:00Z`).getTime() - new Date(`${body.startDate}T00:00:00Z`).getTime()) / 86_400_000) + 1;
+  if (days > 31) return codedError(400, 'SESSION_SEASON_TOO_LONG', 'A season lasts at most 31 days');
+  const others = seasons.filter((season) => season.id !== editing);
+  if (editing === null && others.filter((season) => season.status === 'SCHEDULED' || season.status === 'ONGOING').length >= 2) {
+    return codedError(409, 'SESSION_SEASON_LIMIT', 'A group can have at most 2 open seasons');
+  }
+  const clash = others.find((season) => season.status !== 'CANCELLED' && season.startDate !== null && season.endDate !== null && body.startDate <= season.endDate && body.endDate >= season.startDate);
+  if (clash) return codedError(409, 'SESSION_SEASON_OVERLAP', 'The dates overlap another season', { seasonId: clash.id, startDate: clash.startDate, endDate: clash.endDate });
+  return null;
+}
+
+/**
+ * CLIENT-GROUP-GEO-1 (B25): the group's country and region as the server checks them: both or neither (`GROUP_GEO_INCOMPLETE`), a known country
+ * (`COUNTRY_UNKNOWN`) and a region of that country (`REGION_UNKNOWN`). `null` when the pair is fine or absent.
+ */
+function geoProblem(countryId: number | undefined, regionId: number | undefined): Response | null {
+  if (countryId === undefined && regionId === undefined) return null;
+  if (countryId === undefined || regionId === undefined) return codedError(400, 'GROUP_GEO_INCOMPLETE', 'Send both the country and the region of the group');
+  const regions = mockRegionsByCountryId[countryId];
+  if (regions === undefined) return codedError(400, 'COUNTRY_UNKNOWN', 'Unknown country');
+  if (!regions.some((region) => region.id === regionId)) return codedError(400, 'REGION_UNKNOWN', 'Unknown region');
+  return null;
+}
+
+const sportRule = (sportId: number, kind: 'SINGLE' | 'PARTNER', sort: RankingRule['sort'], require: RankingRule['require']): RankingRule => ({
+  sportId,
+  scopeType: 'SPORT',
+  scopeId: 0,
+  kind,
+  sort,
+  require,
+  version: 1,
+  updatedAt: null,
+});
+
+/** CLIENT-SESSION-73: the sport's default ranking rules by sport id (what `GET /api/sessions/ranking/rules/{sportId}` answers). */
+const SPORT_DEFAULT_RANKING_RULES: Record<number, RankingRule[]> = {
+  1: [
+    sportRule(1, 'SINGLE', [{ key: 'wins', dir: 'DESC' }, { key: 'games', dir: 'ASC' }], []),
+    sportRule(1, 'PARTNER', [{ key: 'wins', dir: 'DESC' }], []),
+  ],
+  3: [sportRule(3, 'SINGLE', [{ key: 'wins', dir: 'DESC' }, { key: 'winRate', dir: 'DESC' }], [{ key: 'games', op: '>=', value: 3 }])],
+};
+
+/*
+ * CLIENT-SESSION-62 (SESSION-84, SESSION-54): the group's own list of stats and ranking rules. The sport lists games, wins, losses, win rate, points for and
+ * sessions; it turns Points against off (so Pts +/- is off through its operand) and does not list Wins +/-. A group's own list (`statsConfig`) replaces the
+ * sport's; `{}` clears it. Removing a stat a group's own ranking rule names is a 409 `SESSION_GROUP_STAT_IN_USE`.
+ */
+const STAT_CATALOG = ['games', 'wins', 'losses', 'winRate', 'winDiff', 'scoreFor', 'scoreAgainst', 'scoreDiff', 'sessions'];
+const SPORT_STAT_COLUMNS = ['games', 'wins', 'losses', 'winRate', 'scoreFor', 'sessions'];
+const SPORT_STAT_OFF: Record<string, 'SPORT_DISABLED' | 'OPERAND_DISABLED'> = { scoreAgainst: 'SPORT_DISABLED', scoreDiff: 'OPERAND_DISABLED' };
+
+function effectiveStats(settings: GroupSessionSettings): EffectiveStatsConfig | null {
+  if (settings.statisticsEnabled === null) return null;
+  const columns = STAT_CATALOG.filter((key) => (settings.statsConfig?.columns ?? SPORT_STAT_COLUMNS).includes(key));
+  const off: EffectiveStatsConfig['off'] = {};
+  for (const key of STAT_CATALOG) {
+    if (SPORT_STAT_OFF[key]) off[key] = SPORT_STAT_OFF[key];
+    else if (!columns.includes(key)) off[key] = 'NOT_IN_LIST';
+  }
+  return {
+    columns,
+    config: columns.includes('sessions') ? { sessions: settings.statsConfig?.config?.sessions ?? { when: ['joined'], combine: 'OR' } } : {},
+    off,
+  };
+}
+
+function withEffective(settings: GroupSessionSettings): GroupSessionSettings {
+  return { ...settings, statsConfig: settings.statsConfig ?? null, effectiveStatsConfig: effectiveStats(settings) };
 }
 
 function requireAuth(request: Request): Response | null {
@@ -64,6 +155,116 @@ function callerRole(state: { userGroupsState: Group[] }, groupId: number): strin
   const group = state.userGroupsState.find((candidate) => candidate.id === groupId);
   return group === undefined ? undefined : group.currentUserRole;
 }
+
+/*
+ * CLIENT-SESSION-43 (SESSION-55): the group seasons mock. Dates are plain local dates in Asia/Ho_Chi_Minh (the mock group timezone), built relative to today so the
+ * statuses stay right whenever the suite runs; `startAt` and `endAt` (exclusive) are the instants of the start of the first day and of the day after the last.
+ */
+const SEASON_ZONE = 'Asia/Ho_Chi_Minh';
+const isoDay = (offsetDays: number): string => {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+const nextDay = (iso: string): string => {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+};
+const SEASON_STATS = { columns: ['games', 'wins', 'losses', 'winRate'], config: {} };
+const SEASON_RULE = {
+  SINGLE: { sort: [{ key: 'wins', dir: 'DESC' as const }, { key: 'games', dir: 'ASC' as const }], require: [] },
+  PARTNER: { sort: [{ key: 'winRate', dir: 'DESC' as const }], require: [{ key: 'games', op: '>=' as const, value: 5 }] },
+};
+
+function seedSeason(
+  id: number,
+  groupId: number,
+  sportId: number,
+  name: string,
+  status: SeasonStatus,
+  startOffset: number,
+  endOffset: number,
+  collectionMode: Season['collectionMode'],
+  inheritRanks: boolean,
+): Season {
+  const startDate = isoDay(startOffset);
+  const endDate = isoDay(endOffset);
+  return {
+    id,
+    groupId,
+    sportId,
+    name,
+    startAt: new Date(`${startDate}T00:00:00+07:00`).toISOString(),
+    endAt: new Date(`${nextDay(endDate)}T00:00:00+07:00`).toISOString(),
+    startDate,
+    endDate,
+    timezone: SEASON_ZONE,
+    status,
+    collectionMode,
+    inheritRanks,
+    statsConfig: SEASON_STATS,
+    rankingRule: SEASON_RULE,
+    postId: id + 5000,
+    createdBy: mockUser.id,
+    createdAt: new Date().toISOString(),
+    cancelledAt: status === 'CANCELLED' ? new Date().toISOString() : null,
+    finalisedAt: status === 'FINALISED' ? new Date().toISOString() : null,
+    linkedSessionCount: 0,
+    unlinkedSessionCount: 0,
+    likeCount: null,
+    isLikedByCurrentUser: null,
+  };
+}
+
+function seedSeasons(groupId: number, sportId: number): Season[] {
+  return [
+    // CLIENT-SESSION-67: a completed season an owner can finalise (it overlaps neither the ongoing one nor the finalised one)
+    seedSeason(104, groupId, sportId, 'Winter league', 'COMPLETED', -40, -12, 'MANUAL', false),
+    seedSeason(101, groupId, sportId, 'Autumn ladder', 'ONGOING', -10, 20, 'AUTO', true),
+    seedSeason(102, groupId, sportId, 'Summer cup', 'FINALISED', -100, -70, 'MANUAL', true),
+    seedSeason(103, groupId, sportId, 'Spring test', 'CANCELLED', -140, -120, 'AUTO', false),
+  ];
+}
+
+/*
+ * CLIENT-SESSION-67 (SESSION-91, SESSION-92): the sessions in each season. `listed` are the sessions the season has (newest start first when listed), `outside` the ones
+ * that fit its dates but are not in it (taken out of an AUTO season, not yet linked to a MANUAL one). Taking a session out moves it from one to the other, so the season's
+ * Sessions section and a session's footer (the fitting read) always agree. `SESSION_SEASON` says which season the two fixture sessions of the Sessions mock fit.
+ */
+function seasonSession(sessionId: number, title: string, daysAgo: number, status: SeasonSession['status']): SeasonSession {
+  const start = new Date();
+  start.setDate(start.getDate() - daysAgo);
+  start.setHours(19, 0, 0, 0);
+  return {
+    sessionId,
+    title,
+    scheduledStart: start.toISOString(),
+    scheduledEndAt: new Date(start.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+    status,
+    counted: status === 'COMPLETED',
+  };
+}
+interface SeasonSessions {
+  listed: SeasonSession[];
+  outside: SeasonSession[];
+}
+const SESSION_SEASON: Record<number, number> = { 3: 101, 2: 900 };
+function seedSeasonSessions(): Record<number, SeasonSessions> {
+  return {
+    101: {
+      listed: [seasonSession(3, 'Ladder night', -3, 'SCHEDULED'), seasonSession(301, 'Monday night', 3, 'COMPLETED'), seasonSession(302, 'Saturday doubles', 5, 'COMPLETED'), seasonSession(303, 'Club night', 8, 'COMPLETED')],
+      outside: [seasonSession(304, 'Friday friendly', 6, 'COMPLETED')],
+    },
+    102: { listed: [seasonSession(501, 'Cup final', 75, 'COMPLETED')], outside: [] },
+    104: {
+      listed: [seasonSession(401, 'Winter opener', 30, 'COMPLETED'), seasonSession(402, 'Winter derby', 20, 'COMPLETED'), seasonSession(403, 'Late rally', 13, 'ONGOING')],
+      outside: [],
+    },
+    900: { listed: [seasonSession(2, 'Friday 5-a-side', -1, 'SCHEDULED')], outside: [] },
+  };
+}
+const SEASON_WRITABLE: readonly SeasonStatus[] = ['SCHEDULED', 'ONGOING', 'COMPLETED'];
 
 interface GroupsSession {
   userGroupsState: Group[];
@@ -89,6 +290,13 @@ interface GroupsSession {
   groupInvitationsState: Record<number, GroupInvitation[]>;
   // CLIENT-GROUP-SESSION-4: a group's regular-session settings and configurations (both modes), keyed by groupId; a group with no entry is OFF, weekly, with none.
   groupSessionSettingsState: Record<number, GroupSessionSettings>;
+  // CLIENT-SESSION-62: a group's own ranking rules (groupId -> rules); none means the sport's rule follows.
+  groupRankingRulesState: Record<number, RankingRule[]>;
+  // CLIENT-SESSION-43: a group's seasons (groupId -> seasons), newest start first when listed; mockOwnedGroup has one open season and two finished ones, mockGroup one open one.
+  groupSeasonsState: Record<number, Season[]>;
+  nextSeasonId: number;
+  // CLIENT-SESSION-67: the sessions in each season (seasonId -> listed and outside), see seedSeasonSessions.
+  seasonSessionsState: Record<number, SeasonSessions>;
   groupSessionRecurrencesState: Record<number, GroupSessionRecurrence[]>;
   // CLIENT-GROUP-SESSION-6: scheduled regular sessions per group and configuration (groupId -> recurrenceId -> how many), what the count endpoint reports and
   // `cancelScheduled` empties. Only these two configurations of mockOwnedGroup have any.
@@ -143,8 +351,12 @@ function defaultGroupsSession(): GroupsSession {
     // mockGroup is the one the test user only belongs to: generation is ON there too, with one Tuesday slot, so a member's read-only view has something to show.
     groupSessionSettingsState: {
       [mockOwnedGroup.id]: { ...mockGroupSessionSettings },
-      [mockGroup.id]: { ...mockGroupSessionSettings, groupId: mockGroup.id },
+      [mockGroup.id]: { ...mockGroupSessionSettings, groupId: mockGroup.id, statisticsEnabled: true },
     },
+    groupRankingRulesState: {},
+    groupSeasonsState: { [mockOwnedGroup.id]: seedSeasons(mockOwnedGroup.id, mockOwnedGroup.sportId), [mockGroup.id]: [seedSeason(900, mockGroup.id, mockGroup.sportId, 'Friday ladder', 'ONGOING', -5, 20, 'AUTO', false)] },
+    nextSeasonId: 100,
+    seasonSessionsState: seedSeasonSessions(),
     groupSessionRecurrencesState: {
       [mockOwnedGroup.id]: mockGroupSessionRecurrences.map((recurrence) => ({ ...recurrence })),
       [mockGroup.id]: [{ ...mockGroupSessionRecurrences[0], groupId: mockGroup.id }],
@@ -186,6 +398,9 @@ export const groupHandlers: HttpHandler[] = [
     if (!body.groupName || body.sportId === undefined) {
       return HttpResponse.json(apiError('Validation failed'), { status: 400 });
     }
+    const geoRefusal = geoProblem(body.countryId, body.regionId);
+    if (geoRefusal) return geoRefusal;
+    if (body.countryId === undefined) return codedError(400, 'GROUP_GEO_REQUIRED', 'The owner\'s profile has no country and region');
     const session = groupsSessions.get(sessionIdFromRequest(request));
     const created: Group = {
       id: session.nextGroupId++,
@@ -203,6 +418,9 @@ export const groupHandlers: HttpHandler[] = [
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       pinnedPosts: null,
+      countryId: body.countryId,
+      regionId: body.regionId!,
+      timezone: null,
     };
     session.userGroupsState = [created, ...session.userGroupsState];
     session.publicGroupsState = [
@@ -307,8 +525,11 @@ export const groupHandlers: HttpHandler[] = [
       return HttpResponse.json(apiError('Group not found'), { status: 404 });
     }
     const body = (await request.json()) as UpdateGroupPayload;
+    const geoRefusal = geoProblem(body.countryId, body.regionId);
+    if (geoRefusal) return geoRefusal;
     const updatedGroup: Group = {
       ...existingGroup,
+      ...(body.countryId !== undefined && body.regionId !== undefined ? { countryId: body.countryId, regionId: body.regionId } : {}),
       ...(body.groupName !== undefined ? { groupName: body.groupName } : {}),
       ...(body.description !== undefined ? { description: body.description } : {}),
       ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
@@ -494,8 +715,8 @@ export const groupHandlers: HttpHandler[] = [
     const groupId = Number(params.groupId);
     const state = groupsSessions.get(sessionIdFromRequest(request));
     if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
-    const settings = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0 };
-    return HttpResponse.json(apiResponse(settings));
+    const settings = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0, statisticsEnabled: null };
+    return HttpResponse.json(apiResponse(withEffective(settings)));
   }),
 
   http.put('/api/sessions/group/:groupId/settings', async ({ request, params }) => {
@@ -506,10 +727,34 @@ export const groupHandlers: HttpHandler[] = [
     const role = callerRole(state, groupId);
     if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
     if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
-    const body = (await request.json()) as { enabled?: boolean; mode?: RecurrenceMode; cancelScheduled?: boolean };
-    const current = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0 };
+    const body = (await request.json()) as { enabled?: boolean; mode?: RecurrenceMode; cancelScheduled?: boolean; statisticsEnabled?: boolean; statsConfig?: GroupStatsConfig };
+    const current = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0, statisticsEnabled: null };
+    // CLIENT-SESSION-60 (SESSION-78): a change of the switch is refused while the group's sport has statistics off (the stored value is null).
+    if (body.statisticsEnabled !== undefined && current.statisticsEnabled === null) {
+      return codedError(409, 'SESSION_GROUP_STATISTICS_NOT_AVAILABLE', 'Statistics are not available for this group');
+    }
+    // CLIENT-SESSION-62: a change of the group's own list of stats. `{}` clears it; a stat the sport turned off is refused; a stat the group's own ranking rule names cannot leave.
+    let statsConfig = current.statsConfig ?? null;
+    if (body.statsConfig !== undefined) {
+      const requested = body.statsConfig;
+      if (requested.columns === undefined) {
+        statsConfig = null;
+      } else {
+        const disabled = requested.columns.find((key) => SPORT_STAT_OFF[key] !== undefined);
+        if (disabled !== undefined) return codedError(400, 'SESSION_GROUP_STATS_CONFIG_INVALID', 'Stat turned off by the sport', { reason: 'STAT_DISABLED_BY_SPORT', detail: disabled });
+        const unknown = requested.columns.find((key) => !STAT_CATALOG.includes(key));
+        if (unknown !== undefined) return codedError(400, 'SESSION_GROUP_STATS_CONFIG_INVALID', 'Unknown stat', { reason: 'STAT_UNKNOWN', detail: unknown });
+        for (const rule of state.groupRankingRulesState[groupId] ?? []) {
+          const used = rule.sort.flatMap((item) => ('key' in item ? [item.key] : [])).find((key) => !requested.columns!.includes(key));
+          if (used !== undefined) return codedError(409, 'SESSION_GROUP_STAT_IN_USE', 'The stat is used by the ranking rule', { detail: used, kind: rule.kind });
+        }
+        statsConfig = requested;
+      }
+    }
     const updated: GroupSessionSettings = {
       ...current,
+      statsConfig,
+      statisticsEnabled: body.statisticsEnabled ?? current.statisticsEnabled,
       enabled: body.enabled ?? current.enabled,
       mode: body.mode ?? current.mode,
       cancelledSessions: 0,
@@ -522,7 +767,282 @@ export const groupHandlers: HttpHandler[] = [
       state.groupScheduledRegularSessions[groupId] = {};
     }
     state.groupSessionSettingsState[groupId] = updated;
-    return HttpResponse.json(apiResponse(updated, 'Settings updated'));
+    return HttpResponse.json(apiResponse(withEffective(updated), 'Settings updated'));
+  }),
+
+  // CLIENT-SESSION-62 (SESSION-54 slice B): the group's own ranking rules. Read is any member's; write is the owner's or an admin's. A key the group's list does not
+  // hold is 400 `SESSION_RANKING_SORT_INVALID` (`STAT_NOT_COLLECTED`); a single-player-only stat on the PARTNER kind is `STAT_NOT_FOR_KIND`.
+  // CLIENT-SESSION-73 (SESSION-90): a sport's default ranking rules, any signed-in user, by sport. Pickleball (3): wins then win rate, listed from 3 games.
+  // Badminton (1): wins then games (low first) for Single, wins for Pair. Any other sport answers 404 like a sport with statistics off.
+  http.get('/api/sessions/ranking/rules/:sportId', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const rules = SPORT_DEFAULT_RANKING_RULES[Number(params.sportId)];
+    if (rules === undefined) return codedError(404, 'SPORT_NOT_FOUND', 'Sport not found');
+    return HttpResponse.json(apiResponse(rules));
+  }),
+
+  http.get('/api/sessions/group/:groupId/leaderboard/rules', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    return HttpResponse.json(apiResponse(state.groupRankingRulesState[groupId] ?? []));
+  }),
+
+  http.put('/api/sessions/group/:groupId/leaderboard/rules', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const body = (await request.json()) as RankingRulePayload;
+    const settings = state.groupSessionSettingsState[groupId];
+    const collected = (settings ? effectiveStats(settings)?.columns : undefined) ?? [];
+    for (const item of body.sort) {
+      if (!('key' in item)) continue;
+      if (!collected.includes(item.key)) return codedError(400, 'SESSION_RANKING_SORT_INVALID', 'Stat not collected', { reason: 'STAT_NOT_COLLECTED', detail: item.key });
+      if (body.kind === 'PARTNER' && item.key === 'sessions') return codedError(400, 'SESSION_RANKING_SORT_INVALID', 'Stat not for this kind', { reason: 'STAT_NOT_FOR_KIND', detail: item.key });
+    }
+    const rules = state.groupRankingRulesState[groupId] ?? [];
+    const previous = rules.find((rule) => rule.kind === body.kind);
+    const saved: RankingRule = { sportId: 1, scopeType: 'GROUP', scopeId: groupId, kind: body.kind, sort: body.sort, require: body.require ?? [], version: (previous?.version ?? 0) + 1, updatedAt: new Date().toISOString() };
+    state.groupRankingRulesState[groupId] = [...rules.filter((rule) => rule.kind !== body.kind), saved];
+    return HttpResponse.json(apiResponse(saved, 'Ranking rule saved'));
+  }),
+
+  http.delete('/api/sessions/group/:groupId/leaderboard/rules', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const kind = new URL(request.url).searchParams.get('kind');
+    state.groupRankingRulesState[groupId] = (state.groupRankingRulesState[groupId] ?? []).filter((rule) => rule.kind !== kind);
+    return HttpResponse.json(apiResponse(null, 'Ranking rule removed'));
+  }),
+
+  // ---- CLIENT-SESSION-43 (SESSION-55): the group's seasons. Any member reads; the owner or an admin writes (403 `SESSION_GROUP_ADMIN_REQUIRED`).
+  http.get('/api/sessions/group/:groupId/seasons/defaults', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    return HttpResponse.json(apiResponse({ statsConfig: SEASON_STATS, rankingRule: SEASON_RULE, timezone: SEASON_ZONE, today: isoDay(0), maxDays: 31 }));
+  }),
+
+  http.get('/api/sessions/group/:groupId/seasons', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    const url = new URL(request.url);
+    const statuses = url.searchParams.getAll('status');
+    const page = Number(url.searchParams.get('page') ?? '0');
+    const size = Number(url.searchParams.get('size') ?? '20');
+    const all = (state.groupSeasonsState[groupId] ?? [])
+      .filter((season) => statuses.length === 0 || statuses.includes(season.status))
+      .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
+    const content = all.slice(page * size, page * size + size);
+    return HttpResponse.json(
+      apiResponse({
+        content,
+        totalPages: Math.max(1, Math.ceil(all.length / size)),
+        totalElements: all.length,
+        number: page,
+        size,
+        first: page === 0,
+        last: (page + 1) * size >= all.length,
+        numberOfElements: content.length,
+        empty: content.length === 0,
+      }),
+    );
+  }),
+
+  http.post('/api/sessions/group/:groupId/seasons', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const body = (await request.json()) as CreateSeasonPayload;
+    const seasons = state.groupSeasonsState[groupId] ?? [];
+    const refusal = seasonProblem(body, seasons, null);
+    if (refusal) return refusal;
+    const group = state.userGroupsState.find((candidate) => candidate.id === groupId)!;
+    const startOffset = Math.round((new Date(`${body.startDate}T00:00:00Z`).getTime() - new Date(`${isoDay(0)}T00:00:00Z`).getTime()) / 86_400_000);
+    const endOffset = Math.round((new Date(`${body.endDate}T00:00:00Z`).getTime() - new Date(`${isoDay(0)}T00:00:00Z`).getTime()) / 86_400_000);
+    const created = seedSeason(state.nextSeasonId++, groupId, group.sportId, body.name.trim(), startOffset > 0 ? 'SCHEDULED' : 'ONGOING', startOffset, endOffset, body.collectionMode ?? 'AUTO', body.inheritRanks ?? false);
+    state.groupSeasonsState[groupId] = [...seasons, created];
+    return HttpResponse.json(apiResponse(created, 'Season created'), { status: 201 });
+  }),
+
+  http.get('/api/sessions/group/:groupId/seasons/:seasonId', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    const season = (state.groupSeasonsState[groupId] ?? []).find((candidate) => candidate.id === Number(params.seasonId));
+    if (!season) return codedError(404, 'SESSION_SEASON_NOT_FOUND', 'Season not found');
+    return HttpResponse.json(apiResponse({ ...season, likeCount: 0, isLikedByCurrentUser: false }));
+  }),
+
+  http.put('/api/sessions/group/:groupId/seasons/:seasonId', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const seasons = state.groupSeasonsState[groupId] ?? [];
+    const season = seasons.find((candidate) => candidate.id === Number(params.seasonId));
+    if (!season) return codedError(404, 'SESSION_SEASON_NOT_FOUND', 'Season not found');
+    if (season.status !== 'SCHEDULED' || new Date(season.startAt).getTime() <= Date.now()) return codedError(409, 'SESSION_SEASON_NOT_EDITABLE', 'The season can no longer be edited');
+    const body = (await request.json()) as UpdateSeasonPayload;
+    const merged = { name: body.name ?? season.name, startDate: body.startDate ?? season.startDate ?? '', endDate: body.endDate ?? season.endDate ?? '', collectionMode: body.collectionMode, inheritRanks: body.inheritRanks };
+    const refusal = seasonProblem(merged, seasons, season.id);
+    if (refusal) return refusal;
+    const startOffset = Math.round((new Date(`${merged.startDate}T00:00:00Z`).getTime() - new Date(`${isoDay(0)}T00:00:00Z`).getTime()) / 86_400_000);
+    const endOffset = Math.round((new Date(`${merged.endDate}T00:00:00Z`).getTime() - new Date(`${isoDay(0)}T00:00:00Z`).getTime()) / 86_400_000);
+    const updated = {
+      ...seedSeason(season.id, groupId, season.sportId, merged.name.trim(), startOffset > 0 ? 'SCHEDULED' : 'ONGOING', startOffset, endOffset, body.collectionMode ?? season.collectionMode, body.inheritRanks ?? season.inheritRanks),
+      statsConfig: season.statsConfig,
+      rankingRule: season.rankingRule,
+    };
+    state.groupSeasonsState[groupId] = seasons.map((candidate) => (candidate.id === season.id ? updated : candidate));
+    return HttpResponse.json(apiResponse(updated, 'Season updated'));
+  }),
+
+  http.post('/api/sessions/group/:groupId/seasons/:seasonId/cancel', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const seasons = state.groupSeasonsState[groupId] ?? [];
+    const season = seasons.find((candidate) => candidate.id === Number(params.seasonId));
+    if (!season) return codedError(404, 'SESSION_SEASON_NOT_FOUND', 'Season not found');
+    if (season.status !== 'SCHEDULED' && season.status !== 'ONGOING') return codedError(409, 'SESSION_SEASON_NOT_CANCELLABLE', 'The season cannot be cancelled');
+    const cancelled: Season = { ...season, status: 'CANCELLED', cancelledAt: new Date().toISOString() };
+    state.groupSeasonsState[groupId] = seasons.map((candidate) => (candidate.id === season.id ? cancelled : candidate));
+    return HttpResponse.json(apiResponse(cancelled, 'Season cancelled'));
+  }),
+
+  // ---- CLIENT-SESSION-67 (SESSION-91, SESSION-92): the sessions in a season, the link call, finalise and the fitting read.
+  http.get('/api/sessions/group/:groupId/seasons/:seasonId/sessions', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    const season = (state.groupSeasonsState[groupId] ?? []).find((candidate) => candidate.id === Number(params.seasonId));
+    if (!season) return codedError(404, 'SESSION_SEASON_NOT_FOUND', 'Season not found');
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get('page') ?? '0');
+    const size = Number(url.searchParams.get('size') ?? '20');
+    const all = [...(state.seasonSessionsState[season.id]?.listed ?? [])].sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart));
+    const content = all.slice(page * size, page * size + size);
+    return HttpResponse.json(
+      apiResponse({
+        content,
+        totalPages: Math.max(1, Math.ceil(all.length / size)),
+        totalElements: all.length,
+        number: page,
+        size,
+        first: page === 0,
+        last: (page + 1) * size >= all.length,
+        numberOfElements: content.length,
+        empty: content.length === 0,
+      }),
+    );
+  }),
+
+  http.put('/api/sessions/group/:groupId/seasons/:seasonId/sessions', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the owner or an admin can do that');
+    const season = (state.groupSeasonsState[groupId] ?? []).find((candidate) => candidate.id === Number(params.seasonId));
+    if (!season) return codedError(404, 'SESSION_SEASON_NOT_FOUND', 'Season not found');
+    if (!SEASON_WRITABLE.includes(season.status)) return codedError(409, 'SESSION_SEASON_LINKS_NOT_ALLOWED', 'The sessions of this season cannot be changed now', { status: season.status, collectionMode: season.collectionMode });
+    const body = (await request.json()) as SeasonLinksPayload;
+    const sessions = state.seasonSessionsState[season.id] ?? { listed: [], outside: [] };
+    for (const id of body.add ?? []) {
+      const known = sessions.listed.some((item) => item.sessionId === id) || sessions.outside.some((item) => item.sessionId === id);
+      if (!known) return codedError(400, 'SESSION_SEASON_SESSION_INVALID', 'That session cannot be part of this season', { reason: 'NOT_FOUND', sessionId: id });
+    }
+    for (const id of body.remove ?? []) {
+      const found = sessions.listed.find((item) => item.sessionId === id);
+      if (found) sessions.outside = [...sessions.outside, found];
+      sessions.listed = sessions.listed.filter((item) => item.sessionId !== id);
+    }
+    for (const id of body.add ?? []) {
+      const found = sessions.outside.find((item) => item.sessionId === id);
+      if (found) sessions.listed = [...sessions.listed, found];
+      sessions.outside = sessions.outside.filter((item) => item.sessionId !== id);
+    }
+    state.seasonSessionsState[season.id] = sessions;
+    const first = [...sessions.listed].sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart)).slice(0, 20);
+    return HttpResponse.json(
+      apiResponse({ content: first, totalPages: 1, totalElements: sessions.listed.length, number: 0, size: 20, first: true, last: true, numberOfElements: first.length, empty: first.length === 0 }, 'Season sessions updated'),
+    );
+  }),
+
+  http.post('/api/sessions/group/:groupId/seasons/:seasonId/finalise', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the owner or an admin can do that');
+    const seasons = state.groupSeasonsState[groupId] ?? [];
+    const season = seasons.find((candidate) => candidate.id === Number(params.seasonId));
+    if (!season) return codedError(404, 'SESSION_SEASON_NOT_FOUND', 'Season not found');
+    if (season.status !== 'COMPLETED') return codedError(409, 'SESSION_SEASON_NOT_FINALISABLE', 'Only a completed season can be finalised', { status: season.status });
+    const finalised: Season = { ...season, status: 'FINALISED', finalisedAt: new Date().toISOString() };
+    state.groupSeasonsState[groupId] = seasons.map((candidate) => (candidate.id === season.id ? finalised : candidate));
+    return HttpResponse.json(apiResponse(finalised, 'Season finalised'));
+  }),
+
+  // a session fits the season the fixture says (SESSION_SEASON), whatever its fixed date: any member of the session's group reads it
+  http.get('/api/sessions/:sessionId/seasons/fitting', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const sessionId = Number(params.sessionId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const seasonId = SESSION_SEASON[sessionId];
+    const found = seasonId === undefined ? undefined : Object.values(state.groupSeasonsState).flat().find((candidate) => candidate.id === seasonId);
+    if (!found || !SEASON_WRITABLE.includes(found.status)) return HttpResponse.json(apiResponse([] as FittingSeason[]));
+    if (callerRole(state, found.groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    const sessions = state.seasonSessionsState[found.id];
+    const fitting: FittingSeason = {
+      seasonId: found.id,
+      name: found.name,
+      status: found.status,
+      collectionMode: found.collectionMode,
+      startDate: found.startDate,
+      endDate: found.endDate,
+      timezone: found.timezone,
+      inSeason: sessions?.listed.some((item) => item.sessionId === sessionId) ?? false,
+    };
+    return HttpResponse.json(apiResponse([fitting]));
   }),
 
   http.get('/api/sessions/group/:groupId/recurrences', ({ request, params }) => {
@@ -818,6 +1338,9 @@ export const groupHandlers: HttpHandler[] = [
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         pinnedPosts: null,
+        countryId: 1,
+        regionId: 101,
+        timezone: null,
       };
       session.userGroupsState = [joinedGroup, ...session.userGroupsState];
     }

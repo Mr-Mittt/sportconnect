@@ -16,6 +16,8 @@ export interface UpdateSportPayload {
   minPlayers?: number;
   maxPlayers?: number;
   isActive?: boolean;
+  /** SPORT-19: the statistics and ranking switch; leaving it out keeps the stored value. */
+  statisticsEnabled?: boolean;
 }
 
 /**

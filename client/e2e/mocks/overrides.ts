@@ -18,7 +18,6 @@ import { createSessionStore } from './sessionStore.ts';
 export interface SessionOverrides {
   feedError: boolean;
   feedEmpty: boolean;
-  trendingError: boolean;
   broadcastsError: boolean;
   groupsError: boolean;
   refreshExpired: boolean;
@@ -50,13 +49,14 @@ export interface SessionOverrides {
   resultsOngoing: boolean;
   /** CLIENT-GL-38: with `resultsOngoing`, the fixture session already holds two logged records (the visual specs need a filled Result section and dialog). */
   resultsRecords: boolean;
+  /** CLIENT-SESSION-54: with `resultsRecords`, the sports have statistics on (`GET /sports`) and the session also holds a PREPARED ranked game the friend prepared with the caller in it (the caller can confirm it). */
+  resultsRanked: boolean;
 }
 
 function defaultOverrides(): SessionOverrides {
   return {
     feedError: false,
     feedEmpty: false,
-    trendingError: false,
     broadcastsError: false,
     groupsError: false,
     refreshExpired: false,
@@ -71,6 +71,7 @@ function defaultOverrides(): SessionOverrides {
     emailUnverified: false,
     resultsOngoing: false,
     resultsRecords: false,
+    resultsRanked: false,
   };
 }
 

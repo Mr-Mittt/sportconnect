@@ -65,6 +65,8 @@
     "GROUP_SESSION_RECURRENCE_ADDED": "{{name}} đã thêm một buổi chơi {{mode}} vào {{day}} lúc {{time}}",
     "GROUP_SESSION_RECURRENCE_UPDATED": "{{name}} đã thay đổi buổi chơi {{mode}} vào {{day}} lúc {{time}}",
     "GROUP_SESSION_RECURRENCE_DELETED": "{{name}} đã xóa buổi chơi {{mode}} vào {{day}} lúc {{time}}",
+    "GROUP_STATISTICS_ON": "{{name}} đã bật thống kê và bảng xếp hạng",
+    "GROUP_STATISTICS_OFF": "{{name}} đã tắt thống kê và bảng xếp hạng",
     "GROUP_SESSION_GENERATION_ON": "{{name}} đã bật tự động tạo buổi chơi định kỳ ({{mode}})",
     "GROUP_SESSION_GENERATION_OFF": "{{name}} đã tắt tự động tạo buổi chơi định kỳ",
     "GROUP_SESSION_MODE_CHANGED": "{{name}} đã đổi chu kỳ lặp sang {{mode}}",
@@ -75,7 +77,12 @@
     "dayPhrase": {
       "WEEKLY": "{{day}}",
       "MONTHLY": "ngày {{day}}"
-    }
+    },
+    "GROUP_STATS_CONFIG_CHANGED": "{{name}} đã đổi danh sách thống kê của nhóm",
+    "GROUP_SEASON_CREATED": "{{by}} đã tạo mùa giải {{name}} ({{startDate}} đến {{endDate}})",
+    "GROUP_SEASON_STARTED": "Mùa giải {{name}} đã bắt đầu ({{startDate}} đến {{endDate}})",
+    "GROUP_SEASON_FINALISED": "Mùa giải {{name}} đã được chốt ({{startDate}} đến {{endDate}})",
+    "GROUP_SEASON_CANCELLED": "{{by}} đã hủy mùa giải {{name}} ({{startDate}} đến {{endDate}})"
   },
   "notifications": {
     "someone": "Ai đó",
@@ -99,6 +106,7 @@
     "sessionGroupCancelled": " đã hủy buổi chơi ",
     "sessionDetailsUpdated": " đã cập nhật ",
     "sessionRecordChanged": " đã cập nhật kết quả của ",
+    "sessionRecordVerificationRequested": " đã đề xuất bạn một trận xếp hạng trong ",
     "friendRequestCreated": " muốn kết bạn với bạn",
     "friendRequestAccepted": " đã trở thành bạn bè của bạn"
   }

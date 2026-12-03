@@ -1,5 +1,6 @@
 package com.sportconnect.integration;
 
+import com.sportconnect.group.api.service.GroupMemberNumberService;
 import com.sportconnect.group.entity.Group;
 import com.sportconnect.group.entity.GroupMember;
 import com.sportconnect.group.repository.GroupMemberNumberCounterRepository;
@@ -28,17 +29,15 @@ import com.sportconnect.session.season.GroupSeason;
 import com.sportconnect.session.season.GroupSeasonRepository;
 import com.sportconnect.session.season.GroupSeasonSession;
 import com.sportconnect.session.season.GroupSeasonSessionRepository;
+import com.sportconnect.session.season.SeasonLinkState;
 import com.sportconnect.session.season.SeasonTransitions;
-import com.sportconnect.session.stats.GroupH2hDoc;
 import com.sportconnect.session.stats.GroupMemberStats;
 import com.sportconnect.session.stats.GroupMemberStatsRepository;
 import com.sportconnect.session.stats.GroupStatsDoc;
-import com.sportconnect.session.stats.GroupStatsRepository;
 import com.sportconnect.session.stats.SeasonMemberStats;
 import com.sportconnect.session.stats.SeasonMemberStatsRepository;
-import com.sportconnect.session.stats.SeasonStats;
+import com.sportconnect.session.stats.MemberH2hDoc;
 import com.sportconnect.session.stats.SeasonStatsCounter;
-import com.sportconnect.session.stats.SeasonStatsRepository;
 import com.sportconnect.session.stats.SessionStatsJobRepository;
 import com.sportconnect.session.stats.SessionStatsRunner;
 import com.sportconnect.session.stats.StatBoardChangeRepository;
@@ -104,11 +103,10 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
     @Autowired private GroupSeasonRepository seasonRepository;
     @Autowired private GroupSeasonSessionRepository linkRepository;
     @Autowired private SeasonMemberStatsRepository seasonMemberRepository;
-    @Autowired private SeasonStatsRepository seasonH2hRepository;
+    @Autowired private GroupMemberNumberService memberNumbers;
     @Autowired private SessionStatsJobRepository jobRepository;
     @Autowired private UserSportStatsRepository userStatsRepository;
     @Autowired private GroupMemberStatsRepository groupMemberStatsRepository;
-    @Autowired private GroupStatsRepository groupH2hRepository;
     @Autowired private GroupMemberNumberRepository memberNumberRepository;
     @Autowired private GroupMemberNumberCounterRepository memberNumberCounterRepository;
     @Autowired private StatBoardChangeRepository boardChangeRepository;
@@ -172,12 +170,10 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
 
     private void clearAll() {
         seasonMemberRepository.deleteAll();
-        seasonH2hRepository.deleteAll();
         linkRepository.deleteAll();
         seasonRepository.deleteAll();
         boardRunRepository.deleteAll();
         boardChangeRepository.deleteAll();
-        groupH2hRepository.deleteAll();
         memberNumberRepository.deleteAll();
         memberNumberCounterRepository.deleteAll();
         groupMemberStatsRepository.deleteAll();
@@ -223,12 +219,16 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         assertThat(alice.hasPointer(won)).isTrue();
         assertThat(alice.hasPointer(lost)).isTrue();
         // the group's own member row counts the same, through the group's list: the season is the same numbers for the same games
-        GroupStatsDoc groupAlice = GroupStatsDoc.read(groupMemberStatsRepository.findByGroupIdAndSportId(groupId, sportId).stream()
-                .filter(row -> row.getUserId().equals(aliceId)).findFirst().orElseThrow());
+        GroupStatsDoc groupAlice = groupDoc(aliceId);
         assertThat(groupAlice.counters().encode()).isEqualTo(alice.counters().encode());
         // the head-to-head of the two pairs
-        GroupH2hDoc h2h = GroupH2hDoc.read(seasonH2hRepository.findById(season.getId()).orElseThrow());
-        assertThat(h2h.size()).isEqualTo(1);
+        // SESSION-87: each member's own view, in the season's member row; alice won one and lost one against both, with bob as her partner
+        MemberH2hDoc aliceH2h = MemberH2hDoc.read(seasonMemberRepository.findById(new SeasonMemberStats.Key(season.getId(), aliceId))
+                .orElseThrow().getH2h());
+        assertThat(aliceH2h.seq()).isEqualTo(2);
+        assertThat(aliceH2h.opponents().values()).hasSize(2).allSatisfy(entry -> assertThat(entry).startsWith(1L, 1L));
+        assertThat(aliceH2h.pairCount()).isEqualTo(1);
+        assertThat(aliceH2h.pairs().values().iterator().next().values().iterator().next()).startsWith(1L, 1L);
         // the ledger holds the session with its records and the players given a sessions count
         Map<String, Object> entry = ledgerEntry(season.getId(), sessionId);
         assertThat((List<?>) entry.get("g")).hasSize(2);
@@ -251,10 +251,10 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         runner.processDue();
 
         for (GroupSeason none : List.of(scheduled, cancelled, finalised, elsewhere, manualNoLink)) {
-            assertThat(seasonMemberRepository.findBySeasonId(none.getId())).as("season %s", none.getStatus()).isEmpty();
+            assertThat(seasonRows(none.getId())).as("season %s", none.getStatus()).isEmpty();
             assertThat(reload(none.getId()).getCountedSessions()).isEmpty();
         }
-        assertThat(seasonMemberRepository.findBySeasonId(counting.getId())).isNotEmpty();
+        assertThat(seasonRows(counting.getId())).isNotEmpty();
     }
 
     @Test
@@ -283,7 +283,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
 
         runner.processDue();
 
-        assertThat(groupMemberStatsRepository.findByGroupIdAndSportId(groupId, sportId)).isEmpty();
+        assertThat(groupMemberStatsRepository.findAll()).isEmpty();
         assertThat(seasonDoc(season.getId(), aliceId).counters().value("games")).isEqualTo(1.0);
     }
 
@@ -311,7 +311,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
 
         runner.processDue();
 
-        assertThat(seasonMemberRepository.findBySeasonId(manual.getId())).isEmpty();
+        assertThat(seasonRows(manual.getId())).isEmpty();
         assertThat(reload(manual.getId()).getCountedSessions()).isEmpty();
     }
 
@@ -328,7 +328,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         CyclicBarrier locked = new CyclicBarrier(2);
         Future<?> owner = pool.submit(() -> template.executeWithoutResult(tx -> {
             rowLock.lock(manual.getId());                       // the owner holds the season's row and unlinks, not yet committed
-            linkRepository.deleteBySeasonIdAndSessionIdIn(manual.getId(), List.of(sessionId));
+            linkRepository.deleteBySeasonIdAndSessionIdInAndState(manual.getId(), List.of(sessionId), SeasonLinkState.LINKED);
             try {
                 locked.await(10, TimeUnit.SECONDS);
                 Thread.sleep(700);                               // long enough for the engine to select the season and wait on its lock
@@ -343,7 +343,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         // the engine had selected the season while the link still showed; under the lock it sees the link gone and counts nothing
         assertThat(engine.get(30, TimeUnit.SECONDS)).isZero();
         pool.shutdown();
-        assertThat(seasonMemberRepository.findBySeasonId(manual.getId())).isEmpty();
+        assertThat(seasonRows(manual.getId())).isEmpty();
     }
 
     // ---- linking and unlinking: add counts, remove subtracts exactly ------------------------------------------------------------------
@@ -357,7 +357,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         game(drop, List.of(aliceId, carolId), List.of(bobId, danId), 21, 10);
         game(drop, List.of(aliceId, bobId), List.of(carolId, danId), 15, 21);
         runner.processDue();    // the engine counts both sessions; the season is MANUAL with no link, so it counts none
-        assertThat(seasonMemberRepository.findBySeasonId(manual.getId())).isEmpty();
+        assertThat(seasonRows(manual.getId())).isEmpty();
 
         seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(keep)).build());
         String afterKeep = rowsOf(manual.getId());
@@ -374,7 +374,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         // back to exactly the state with only the kept session: counters, partners, pointers, head-to-head
         assertThat(rowsOf(manual.getId())).isEqualTo(afterKeep);
         assertThat(reload(manual.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(keep));
-        assertThat(linkRepository.countBySeasonId(manual.getId())).isEqualTo(1);
+        assertThat(linkRepository.countBySeasonIdAndState(manual.getId(), SeasonLinkState.LINKED)).isEqualTo(1);
     }
 
     @Test
@@ -398,7 +398,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
 
         assertThat(rowsOf(manual.getId())).isEqualTo(onlyKeep);
         assertThat(reload(manual.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(keep));
-        assertThat(linkRepository.countBySeasonId(manual.getId())).isEqualTo(1);
+        assertThat(linkRepository.countBySeasonIdAndState(manual.getId(), SeasonLinkState.LINKED)).isEqualTo(1);
     }
 
     @Test
@@ -416,7 +416,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         assertThat(alice.counters().isZero()).isTrue();
         assertThat(alice.groupings()).isEmpty();                      // the partner entry the subtraction emptied is gone
         assertThat(alice.hasPointer(recordIdsOf(sessionId).get(0))).isFalse();
-        assertThat(GroupH2hDoc.read(seasonH2hRepository.findById(manual.getId()).orElseThrow()).size()).isZero();
+        assertThat(seasonRows(manual.getId())).allSatisfy(row -> assertThat(MemberH2hDoc.read(row.getH2h()).isEmpty()).isTrue());   // the head-to-head went with the games
         assertThat(reload(manual.getId()).getCountedSessions()).isEmpty();
     }
 
@@ -426,12 +426,12 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         Long sessionId = completedSession(0);          // not counted by the engine yet (inside its guard)
         game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
         seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(sessionId)).build());
-        assertThat(seasonMemberRepository.findBySeasonId(manual.getId())).isEmpty();      // linked, waiting for the engine or the sweep
+        assertThat(seasonRows(manual.getId())).isEmpty();      // linked, waiting for the engine or the sweep
 
         seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(sessionId)).build());
 
-        assertThat(linkRepository.countBySeasonId(manual.getId())).isZero();
-        assertThat(seasonMemberRepository.findBySeasonId(manual.getId())).isEmpty();
+        assertThat(linkRepository.countBySeasonIdAndState(manual.getId(), SeasonLinkState.LINKED)).isZero();
+        assertThat(seasonRows(manual.getId())).isEmpty();
     }
 
     // ---- finalising ----------------------------------------------------------------------------------------------------------------
@@ -477,7 +477,7 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         game(notLinked, List.of(aliceId, bobId), List.of(carolId, danId), 21, 9);
         linkRepository.save(new GroupSeasonSession(manual.getId(), linkedFresh, hostId, Instant.now()));
         assertThat(runner.processDue()).isZero();
-        assertThat(seasonMemberRepository.findBySeasonId(manual.getId())).isEmpty();
+        assertThat(seasonRows(manual.getId())).isEmpty();
 
         mockMvc.perform(post("/api/sessions/group/" + groupId + "/seasons/" + manual.getId() + "/finalise")
                         .header("Authorization", bearer(hostId)))
@@ -555,6 +555,203 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_NOT_FOUND"));
     }
 
+    // ---- SESSION-76: the head-to-head reads ---------------------------------------------------------------------------------------
+
+    /**
+     * Three games of one session: alice and bob beat carol and dan, alice and carol beat bob and dan, carol and dan beat alice and bob. From
+     * alice's side: against dan 3 games (2 wins, 1 loss), carol 2 (1, 1), bob 1 (1, 0); with bob against carol and dan 2 games (1, 1), with carol
+     * against bob and dan 1 game (1, 0).
+     */
+    private GroupSeason countedThreeGames() {
+        GroupSeason season = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        game(sessionId, List.of(aliceId, carolId), List.of(bobId, danId), 21, 18);
+        game(sessionId, List.of(carolId, danId), List.of(aliceId, bobId), 21, 10);
+        assertThat(runner.processDue()).isEqualTo(1);
+        return season;
+    }
+
+    private String groupH2h() {
+        return "/api/sessions/group/" + groupId + "/h2h/members/";
+    }
+
+    private String seasonH2h(GroupSeason season) {
+        return "/api/sessions/group/" + groupId + "/seasons/" + season.getId() + "/h2h/members/";
+    }
+
+    @Test
+    void theGroupsAndTheSeasonsHeadToHeadAnswerFromEachMembersOwnRow_inAllFourShapes() throws Exception {
+        GroupSeason season = countedThreeGames();
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            // a player against every opponent: most games first
+            mockMvc.perform(get(base + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.player.id").value(aliceId.toString()))
+                    .andExpect(jsonPath("$.data.total").value(3))
+                    .andExpect(jsonPath("$.data.items[0].opponent.id").value(danId.toString()))
+                    .andExpect(jsonPath("$.data.items[0].record.wins").value(2))
+                    .andExpect(jsonPath("$.data.items[0].record.losses").value(1))
+                    .andExpect(jsonPath("$.data.items[0].record.games").value(3))
+                    .andExpect(jsonPath("$.data.items[0].record.draws").doesNotExist())
+                    .andExpect(jsonPath("$.data.items[1].opponent.id").value(carolId.toString()))
+                    .andExpect(jsonPath("$.data.items[2].opponent.id").value(bobId.toString()));
+            // a player against a player
+            mockMvc.perform(get(base + aliceId + "/opponents/" + danId).header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.opponent.id").value(danId.toString()))
+                    .andExpect(jsonPath("$.data.record.wins").value(2))
+                    .andExpect(jsonPath("$.data.record.losses").value(1));
+            // dan's own row says the same from dan's side
+            mockMvc.perform(get(base + danId + "/opponents/" + aliceId).header("Authorization", bearer(plainMemberId)))
+                    .andExpect(jsonPath("$.data.record.wins").value(1))
+                    .andExpect(jsonPath("$.data.record.losses").value(2));
+            // a pair against every opposing pair, with one partner
+            mockMvc.perform(get(base + aliceId + "/partners/" + bobId + "/pairs").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.capped").value(false))
+                    .andExpect(jsonPath("$.data.items[0].opposing.length()").value(2))
+                    .andExpect(jsonPath("$.data.items[0].record.wins").value(1))
+                    .andExpect(jsonPath("$.data.items[0].record.losses").value(1));
+            // a pair against a pair, the opposing players in either order
+            for (String order : List.of(carolId + "/" + danId, danId + "/" + carolId)) {
+                mockMvc.perform(get(base + aliceId + "/partners/" + bobId + "/pairs/" + order).header("Authorization", bearer(plainMemberId)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.record.games").value(2))
+                        .andExpect(jsonPath("$.data.capped").value(false));
+            }
+            mockMvc.perform(get(base + aliceId + "/partners/" + carolId + "/pairs/" + bobId + "/" + danId)
+                            .header("Authorization", bearer(plainMemberId)))
+                    .andExpect(jsonPath("$.data.record.wins").value(1))
+                    .andExpect(jsonPath("$.data.record.losses").value(0));
+        }
+    }
+
+    @Test
+    void theSeasonReadsItsOwnRows_aGameOutsideTheSeasonIsInTheGroupsHeadToHeadOnly() throws Exception {
+        GroupSeason season = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        game(completedSession(2), List.of(aliceId), List.of(danId), 21, 10);       // inside the season
+        game(completedSession(20), List.of(aliceId), List.of(danId), 21, 10);      // 20 days ago: before the season began
+        runner.processDue();
+
+        mockMvc.perform(get(groupH2h() + aliceId + "/opponents/" + danId).header("Authorization", bearer(plainMemberId)))
+                .andExpect(jsonPath("$.data.record.wins").value(2));
+        mockMvc.perform(get(seasonH2h(season) + aliceId + "/opponents/" + danId).header("Authorization", bearer(plainMemberId)))
+                .andExpect(jsonPath("$.data.record.wins").value(1));
+    }
+
+    @Test
+    void aReadNeverAllocatesAMemberNumber() throws Exception {
+        GroupSeason season = countedThreeGames();
+        long numbered = memberNumberRepository.count();
+        UUID nobody = UUID.randomUUID();
+        UUID nobodyElse = UUID.randomUUID();
+
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            mockMvc.perform(get(base + nobody + "/opponents").header("Authorization", bearer(plainMemberId))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.items.length()").value(0)).andExpect(jsonPath("$.data.total").value(0));
+            mockMvc.perform(get(base + aliceId + "/opponents/" + nobody).header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.record").doesNotExist());
+            mockMvc.perform(get(base + aliceId + "/partners/" + nobody + "/pairs").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(0));
+            mockMvc.perform(get(base + aliceId + "/partners/" + bobId + "/pairs/" + nobody + "/" + nobodyElse)
+                            .header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.record").doesNotExist());
+        }
+
+        assertThat(memberNumberRepository.count()).as("a GET must not number anyone").isEqualTo(numbered);
+    }
+
+    @Test
+    void aMemberWhoLeftOrWasDeactivatedIsStillShown_andAMemberWithNoGamesGetsAnEmptyAnswer() throws Exception {
+        GroupSeason season = countedThreeGames();
+        com.sportconnect.user.entity.User dan = userRepository.findById(danId).orElseThrow();
+        dan.setIsActive(false);
+        userRepository.save(dan);
+        groupMemberRepository.findAll().stream().filter(m -> m.getUserId().equals(carolId)).forEach(groupMemberRepository::delete);
+
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            // dan is deactivated and carol left: both are shown as opponents, with their names
+            mockMvc.perform(get(base + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.items[0].opponent.id").value(danId.toString()))
+                    .andExpect(jsonPath("$.data.items[0].opponent.fullName").isNotEmpty())
+                    .andExpect(jsonPath("$.data.items[1].opponent.id").value(carolId.toString()))
+                    .andExpect(jsonPath("$.data.items[1].opponent.fullName").isNotEmpty());
+            // the member who left is readable too
+            mockMvc.perform(get(base + carolId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
+            // a member who never played has no row: an empty answer, not a 404
+            mockMvc.perform(get(base + plainMemberId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        }
+    }
+
+    @Test
+    void theHeadToHeadReadsAreMembersOnly_andTheErrorsAreCoded() throws Exception {
+        GroupSeason season = countedThreeGames();
+        List<String> paths = List.of("/opponents", "/opponents/" + danId, "/partners/" + bobId + "/pairs",
+                "/partners/" + bobId + "/pairs/" + carolId + "/" + danId);
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            for (String path : paths) {
+                mockMvc.perform(get(base + aliceId + path).header("Authorization", bearer(outsiderId)))
+                        .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("SESSION_GROUP_MEMBER_REQUIRED"));
+                mockMvc.perform(get(base + aliceId + path)).andExpect(status().isUnauthorized());
+            }
+        }
+        // a missing group answers like a non-member; a missing season is its own 404
+        mockMvc.perform(get("/api/sessions/group/987654/h2h/members/" + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("SESSION_GROUP_MEMBER_REQUIRED"));
+        mockMvc.perform(get("/api/sessions/group/" + groupId + "/seasons/987654/h2h/members/" + aliceId + "/opponents")
+                        .header("Authorization", bearer(plainMemberId)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_NOT_FOUND"));
+        // a deactivated caller is refused by the per-request gate (created inactive: the gate caches an account's state for a minute)
+        UUID inactive = createUserWithRoles(false, "USER");
+        groupMemberRepository.save(GroupMember.builder().groupId(groupId).userId(inactive).roleId(ROLE_MEMBER).build());
+        mockMvc.perform(get(groupH2h() + aliceId + "/opponents").header("Authorization", bearer(inactive)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get(seasonH2h(season) + aliceId + "/opponents").header("Authorization", bearer(inactive)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theHeadToHeadListsArePaged_aBadPageIs400OnTheGroupAndTheSeasonClamps() throws Exception {
+        GroupSeason season = countedThreeGames();
+
+        mockMvc.perform(get(groupH2h() + aliceId + "/opponents?page=1&size=2").header("Authorization", bearer(plainMemberId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].opponent.id").value(bobId.toString())).andExpect(jsonPath("$.data.total").value(3));
+        for (String query : List.of("?page=-1", "?size=0", "?size=51")) {
+            mockMvc.perform(get(groupH2h() + aliceId + "/opponents" + query).header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isBadRequest());
+        }
+        // the season endpoints clamp the way its statistics endpoints do
+        mockMvc.perform(get(seasonH2h(season) + aliceId + "/opponents?size=500").header("Authorization", bearer(plainMemberId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(3));
+    }
+
+    @Test
+    void whileTheSportsStatisticsAreSwitchedOffTheHeadToHeadAnswersEmptyAndTheRowsStay() throws Exception {
+        GroupSeason season = countedThreeGames();
+        Sport sport = sportRepository.findById(sportId).orElseThrow();
+        sport.setStatisticsEnabled(false);
+        sportRepository.save(sport);
+        evictSportCache();
+
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            mockMvc.perform(get(base + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        }
+        assertThat(seasonRows(season.getId())).isNotEmpty();
+
+        sport.setStatisticsEnabled(true);
+        sportRepository.save(sport);
+        evictSportCache();
+        mockMvc.perform(get(groupH2h() + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                .andExpect(jsonPath("$.data.total").value(3));
+    }
+
     // ---- two at once -------------------------------------------------------------------------------------------------------------------
 
     @Test
@@ -619,6 +816,249 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         assertThat(seasonDoc(manual.getId(), aliceId).counters().value("games")).isEqualTo(1.0);
     }
 
+    // ---- SESSION-91: an AUTO season unlinks and links sessions, the gates read the END time ----------------------------------------
+
+    /** Each member's counters and groupings, without the history order (a recount puts a session's pointers first), for "the same numbers". */
+    private Map<UUID, List<Object>> numbersOf(Long seasonId) {
+        Map<UUID, List<Object>> numbers = new LinkedHashMap<>();
+        seasonRows(seasonId).forEach(row -> {
+            GroupStatsDoc doc = GroupStatsDoc.read(row);
+            Map<String, Map<String, String>> groupings = new java.util.TreeMap<>();
+            doc.groupings().forEach((by, entries) -> entries.forEach((key, value) ->
+                    groupings.computeIfAbsent(by, k -> new java.util.TreeMap<>()).put(key, value.encode())));
+            numbers.put(row.getUserId(), List.of(doc.counters().encode(), groupings));
+        });
+        return numbers;
+    }
+
+    @Test
+    void singlesAndOneAgainstTwoGamesCountInTheSeasonsHeadToHead_andAnUnlinkSubtractsThemExactly() {
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long keep = completedSession(2);
+        game(keep, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);            // doubles: one pair matchup
+        Long drop = completedSession(3);
+        game(drop, List.of(aliceId), List.of(carolId), 21, 10);                           // a single
+        game(drop, List.of(bobId), List.of(aliceId, carolId), 15, 21);                    // one against two, bob loses
+        runner.processDue();
+
+        // SESSION-87: each member's own view. The doubles game makes 8 player entries (each of the four against the two opposite) and 4 pair
+        // entries (each with their partner against the pair); the one-against-two game adds two (alice and bob, partners before, now face each other)
+        String both = h2hCounts(auto.getId());
+        Map<String, List<Long>> bothEntries = h2hEntries(auto.getId());
+        assertThat(bothEntries).hasSize(14);
+        assertThat(bothEntries.keySet().stream().filter(key -> key.contains("/pair")).count()).isEqualTo(4);
+        assertThat(bothEntries.get(aliceId + "/opp" + no(carolId))).isEqualTo(List.of(2L, 0L));      // alice beat carol in the doubles and in the single
+        assertThat(bothEntries.get(bobId + "/opp" + no(aliceId))).isEqualTo(List.of(0L, 1L));        // bob lost to alice and carol in the one-against-two game
+
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(drop)).build());
+
+        Map<String, List<Long>> onlyKeepEntries = h2hEntries(auto.getId());
+        assertThat(onlyKeepEntries).hasSize(12);                                          // the same entries, the doubles game alone in each
+        assertThat(onlyKeepEntries.values()).allSatisfy(counts -> assertThat((Long) counts.get(0) + (Long) counts.get(1)).isEqualTo(1L));
+        assertThat(onlyKeepEntries.get(aliceId + "/opp" + no(carolId))).isEqualTo(List.of(1L, 0L));  // exactly as it was before the other session
+
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().add(List.of(drop)).build());
+
+        assertThat(h2hCounts(auto.getId())).isEqualTo(both);                              // linking it again counts it again
+    }
+
+    @Test
+    void aSportWithNoGroupByCountsItsGamesInTheSeasonsHeadToHeadToo_andAnUnlinkTakesThemOut() {
+        com.sportconnect.sport.entity.Sport sport = sportRepository.findById(sportId).orElseThrow();
+        sport.setResultSchema(noGroupBySchema());
+        sportRepository.save(sport);
+        evictSportCache();
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId), List.of(carolId), 21, 10);
+        runner.processDue();
+
+        // SESSION-87: no PARTNER needed, the numbers are loaded for it: alice's view against carol and carol's against alice, no pair entry
+        Map<String, List<Long>> counted = h2hEntries(auto.getId());
+        assertThat(counted).containsOnlyKeys(aliceId + "/opp" + no(carolId), carolId + "/opp" + no(aliceId));
+        assertThat(counted.get(aliceId + "/opp" + no(carolId))).isEqualTo(List.of(1L, 0L));
+        assertThat(counted.get(carolId + "/opp" + no(aliceId))).isEqualTo(List.of(0L, 1L));
+
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(sessionId)).build());
+
+        assertThat(h2hEntries(auto.getId())).isEmpty();
+    }
+
+    @Test
+    void unlinkingASessionOfAnAutoSeason_subtractsExactlyWhatItAdded_andLinkingItAgainCountsItAgain_withTheSameNumbers() {
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long keep = completedSession(2);
+        game(keep, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        Long drop = completedSession(3);
+        game(drop, List.of(aliceId, carolId), List.of(bobId, danId), 21, 10);
+        game(drop, List.of(aliceId, bobId), List.of(carolId, danId), 15, 21);
+        runner.processDue();                                          // the engine counts both into the AUTO season by range
+        Map<UUID, List<Object>> both = numbersOf(auto.getId());
+        String h2hBoth = h2hCounts(auto.getId());
+        assertThat(reload(auto.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(keep), String.valueOf(drop));
+
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(drop)).build());
+
+        assertThat(reload(auto.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(keep));
+        assertThat(seasonDoc(auto.getId(), aliceId).counters().value("games")).isEqualTo(1.0);
+        assertThat(linkRepository.findBySeasonIdAndState(auto.getId(), SeasonLinkState.UNLINKED)).extracting("sessionId").containsExactly(drop);
+        // unlinking it again changes nothing
+        String onlyKeep = rowsOf(auto.getId());
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(drop)).build());
+        assertThat(rowsOf(auto.getId())).isEqualTo(onlyKeep);
+        assertThat(linkRepository.findBySeasonId(auto.getId())).hasSize(1);
+
+        // the engine finished it long ago and will not run again: the link call counts it at once, exactly as before
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().add(List.of(drop)).build());
+
+        assertThat(linkRepository.findBySeasonId(auto.getId())).isEmpty();
+        assertThat(reload(auto.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(keep), String.valueOf(drop));
+        assertThat(numbersOf(auto.getId())).isEqualTo(both);
+        assertThat(h2hCounts(auto.getId())).isEqualTo(h2hBoth);
+    }
+
+    @Test
+    void aSessionUnlinkedBeforeTheEngineRan_isSkippedByTheEngine_andCountedWhenItIsLinkedAfterwards() {
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+
+        // unlinked before the engine counted it: nothing to subtract
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(sessionId)).build());
+        assertThat(seasonRows(auto.getId())).isEmpty();
+        assertThat(runner.processDue()).isEqualTo(1);
+        assertThat(jobRepository.findById(sessionId).orElseThrow().getCounted()).isEqualTo(1);       // the players' and the group's own rows count it
+        assertThat(seasonRows(auto.getId())).as("the AUTO season skipped an unlinked session").isEmpty();
+        assertThat(reload(auto.getId()).getCountedSessions()).isEmpty();
+
+        // linked again after the engine finished it: counted at once (the engine will not run for it again)
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().add(List.of(sessionId)).build());
+
+        assertThat(seasonDoc(auto.getId(), aliceId).counters().value("games")).isEqualTo(1.0);
+        assertThat(reload(auto.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(sessionId));
+        assertThat(linkRepository.findBySeasonId(auto.getId())).isEmpty();
+    }
+
+    @Test
+    void aSessionLinkedAgainBeforeTheEngineRan_isLeftToTheEngine() {
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(sessionId)).build());
+
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().add(List.of(sessionId)).build());
+
+        assertThat(seasonRows(auto.getId())).as("the engine has not run: nothing is counted by the call").isEmpty();
+        assertThat(runner.processDue()).isEqualTo(1);
+        assertThat(seasonDoc(auto.getId(), aliceId).counters().value("games")).isEqualTo(1.0);
+    }
+
+    @Test
+    void theFinaliseSweepOfAnAutoSeason_skipsTheUnlinkedSessions_andCountsTheOthers() throws Exception {
+        GroupSeason auto = season(SeasonStatus.COMPLETED, SeasonCollectionMode.AUTO, -10, 10);
+        Long wanted = completedSession(0);                // inside the guard: the engine has not counted it
+        game(wanted, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        Long left = completedSession(0);
+        game(left, List.of(aliceId, bobId), List.of(carolId, danId), 21, 9);
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(left)).build());
+        assertThat(seasonRows(auto.getId())).isEmpty();
+
+        mockMvc.perform(post("/api/sessions/group/" + groupId + "/seasons/" + auto.getId() + "/finalise").header("Authorization", bearer(hostId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("FINALISED"));
+
+        assertThat(reload(auto.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(wanted));
+        assertThat(seasonDoc(auto.getId(), aliceId).counters().value("games")).isEqualTo(1.0);
+        // frozen: the unlinked session cannot be linked again, and stays out for good
+        org.junit.jupiter.api.Assertions.assertThrows(com.sportconnect.common.exception.ConflictException.class, () ->
+                seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().add(List.of(left)).build()));
+        assertThat(reload(auto.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(wanted));
+    }
+
+    @Test
+    void aLinkedSessionCancelledAfterwards_keepsItsLink_andIsNotCounted() throws Exception {
+        GroupSeason manual = season(SeasonStatus.COMPLETED, SeasonCollectionMode.MANUAL, -10, 10);
+        Long sessionId = completedSession(0);
+        game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(sessionId)).build());
+        Session session = sessionRepository.findById(sessionId).orElseThrow();
+        session.setStatus(SessionStatus.CANCELLED);
+        sessionRepository.save(session);
+
+        mockMvc.perform(post("/api/sessions/group/" + groupId + "/seasons/" + manual.getId() + "/finalise").header("Authorization", bearer(hostId)))
+                .andExpect(status().isOk());
+
+        assertThat(seasonRows(manual.getId())).isEmpty();
+        assertThat(reload(manual.getId()).getCountedSessions()).isEmpty();
+        assertThat(linkRepository.countBySeasonIdAndState(manual.getId(), SeasonLinkState.LINKED)).as("the link stays").isEqualTo(1);
+    }
+
+    @Test
+    void anAutoSeasonReadsTheEndTime_aSessionStartingBeforeTheWindowButEndingInsideCounts_oneEndingAfterItDoesNot() {
+        // window: from ten days ago to three days ago
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, -3);
+        Instant windowStart = auto.getStartAt();
+        Instant windowEnd = auto.getEndAt();
+        Long crossingIn = sessionAt(windowStart.minus(Duration.ofHours(1)));       // starts an hour before, ends an hour after the start: inside
+        game(crossingIn, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        Long crossingOut = sessionAt(windowEnd.minus(Duration.ofHours(1)));        // starts an hour before the end, ends an hour after it: outside
+        game(crossingOut, List.of(aliceId, carolId), List.of(bobId, danId), 21, 12);
+
+        assertThat(runner.processDue()).isEqualTo(2);
+
+        assertThat(reload(auto.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(crossingIn));
+        assertThat(seasonDoc(auto.getId(), aliceId).counters().value("games")).isEqualTo(1.0);
+    }
+
+    @Test
+    void theEngineCountingASession_andAnOwnerUnlinkingTheSameSessionFromAnAutoSeason_leaveItUncounted() throws Exception {
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        Session session = sessionRepository.findById(sessionId).orElseThrow();
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        Future<Integer> engine = pool.submit(() -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return counter.countSession(session);
+        });
+        Future<?> owner = pool.submit(() -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(sessionId)).build());
+        });
+        engine.get(60, TimeUnit.SECONDS);
+        owner.get(60, TimeUnit.SECONDS);
+        pool.shutdown();
+
+        // whichever ran first the season ends without the session: the engine skipped it once unlinked, or the unlink took away what the engine added
+        assertThat(reload(auto.getId()).getCountedSessions()).isEmpty();
+        assertThat(seasonRows(auto.getId())).allSatisfy(row -> assertThat(GroupStatsDoc.read(row).counters().isZero()).isTrue());
+        assertThat(linkRepository.findBySeasonIdAndState(auto.getId(), SeasonLinkState.UNLINKED)).hasSize(1);
+    }
+
+    @Test
+    void aLinkInAScheduledSeason_countsNothing_becauseASeasonThatHasNotStartedDoesNotCount() {
+        GroupSeason manual = season(SeasonStatus.SCHEDULED, SeasonCollectionMode.MANUAL, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        runner.processDue();                                               // the engine finished the session; the season does not count it
+        assertThat(seasonRows(manual.getId())).isEmpty();
+
+        // SESSION-92: a scheduled season takes the link, and the engine-finished recount waits for a season that counts
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(sessionId)).build());
+
+        assertThat(linkRepository.countBySeasonIdAndState(manual.getId(), SeasonLinkState.LINKED)).isEqualTo(1);
+        assertThat(seasonRows(manual.getId())).isEmpty();
+        assertThat(reload(manual.getId()).getCountedSessions()).isEmpty();
+        // the same call once the season is ongoing counts it at once
+        GroupSeason started = reload(manual.getId());
+        started.setStatus(SeasonStatus.ONGOING);
+        seasonRepository.save(started);
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(sessionId)).build());
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(sessionId)).build());
+        assertThat(reload(manual.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(sessionId));
+    }
+
     // ---- fixtures ------------------------------------------------------------------------------------------------------------------------
 
     private GroupSeason season(SeasonStatus status, SeasonCollectionMode mode, int fromDays, int toDays) {
@@ -649,24 +1089,61 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
     /** The season's whole counted state as text (every member row's counters, groupings and history, and the head-to-head), for "exactly as before". */
     private String rowsOf(Long seasonId) {
         StringBuilder text = new StringBuilder();
-        seasonMemberRepository.findBySeasonId(seasonId).stream().sorted((a, b) -> a.getUserId().compareTo(b.getUserId()))
-                .forEach(row -> text.append(row.getUserId()).append(':').append(row.getStats()).append(row.getHistory()).append('\n'));
-        text.append(h2hCounts(seasonId));
+        seasonRows(seasonId).stream().sorted((a, b) -> a.getUserId().compareTo(b.getUserId()))
+                .forEach(row -> text.append(row.getUserId()).append(':').append(row.getStats()).append(row.getHistory())
+                        .append(h2hCountsOf(row.getH2h())).append('\n'));
         return text.toString();
     }
 
-    /** The head-to-head matchups with their wins, without the sequence number (a subtraction takes the wins back, it does not roll the sequence back). */
+    /** One member's head-to-head with its wins and losses, without the game numbers (a subtraction takes the counts back, it does not roll the sequence back). */
     private String h2hCounts(Long seasonId) {
         StringBuilder text = new StringBuilder();
-        seasonH2hRepository.findById(seasonId).map(SeasonStats::getH2h).ifPresent(h2h -> {
-            if (h2h.get("h2h") instanceof Map<?, ?> matchups) {
-                new java.util.TreeMap<>(matchups).forEach((key, value) -> {
-                    List<?> entry = (List<?>) value;
-                    text.append(key).append('=').append(entry.subList(0, entry.size() - 1)).append(';');
-                });
+        seasonRows(seasonId).stream().sorted((a, b) -> a.getUserId().compareTo(b.getUserId()))
+                .forEach(row -> text.append(row.getUserId()).append('{').append(h2hCountsOf(row.getH2h())).append('}'));
+        return text.toString();
+    }
+
+    /** Every head-to-head entry of the season by "user/oppNUMBER" or "user/pairPARTNER/KEY", its wins, losses (and draws) without the game number. */
+    private Map<String, List<Long>> h2hEntries(Long seasonId) {
+        Map<String, List<Long>> entries = new java.util.TreeMap<>();
+        seasonRows(seasonId).forEach(row -> {
+            Map<String, Object> h2h = row.getH2h();
+            if (h2h.get("opp") instanceof Map<?, ?> opp) {
+                opp.forEach((key, value) -> entries.put(row.getUserId() + "/opp" + key, counts(value)));
+            }
+            if (h2h.get("pairs") instanceof Map<?, ?> byPartner) {
+                byPartner.forEach((partner, perPair) -> ((Map<?, ?>) perPair).forEach((pair, value) ->
+                        entries.put(row.getUserId() + "/pair" + partner + "/" + pair, counts(value))));
             }
         });
+        return entries;
+    }
+
+    private String h2hCountsOf(Map<String, Object> h2h) {
+        StringBuilder text = new StringBuilder();
+        if (h2h.get("opp") instanceof Map<?, ?> opp) {
+            new java.util.TreeMap<>(opp).forEach((key, value) -> text.append("opp").append(key).append('=').append(counts(value)).append(';'));
+        }
+        if (h2h.get("pairs") instanceof Map<?, ?> byPartner) {
+            new java.util.TreeMap<>(byPartner).forEach((partner, perPair) -> new java.util.TreeMap<>((Map<?, ?>) perPair).forEach((pair, value) ->
+                    text.append("pair").append(partner).append('/').append(pair).append('=').append(counts(value)).append(';')));
+        }
         return text.toString();
+    }
+
+    private static List<Long> counts(Object entry) {
+        List<?> list = (List<?>) entry;
+        return list.subList(0, list.size() - 1).stream().map(value -> ((Number) value).longValue()).toList();
+    }
+
+    /** The group's permanent member number of a user (allocated the first time, as the engine does). */
+    private int no(UUID user) {
+        return memberNumbers.getMemberNumbers(groupId, List.of(user)).get(user);
+    }
+
+    /** The season's member rows as entities (the repository's own reads are projections now, SESSION-87). */
+    private List<SeasonMemberStats> seasonRows(Long seasonId) {
+        return seasonMemberRepository.findAll().stream().filter(row -> row.getSeasonId().equals(seasonId)).toList();
     }
 
     @SuppressWarnings("unchecked")
@@ -714,6 +1191,14 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         Instant now = Instant.now();
         return recordRepository.save(SessionRecord.builder().sessionId(sessionId).data(data).clientRequestId(UUID.randomUUID())
                 .createdBy(hostId).createdAt(now).updatedBy(hostId).updatedAt(now).build()).getId();
+    }
+
+    /** The same sport with no grouping at all (SESSION-87: its games still count in the head-to-head). */
+    private static Map<String, Object> noGroupBySchema() {
+        return Map.of("version", 1, "maxRecords", 100, "record", Map.of(
+                "data", Map.of("type", "COMPETITIVE", "playersPerSide", Map.of("min", 1, "max", 2),
+                        "score", Map.of("slot", List.of(Map.of("required", true, "rule", ">=0&<=30")))),
+                "scoreboard", Map.of("columns", List.of("games", "wins", "scoreFor", "scoreAgainst", "sessions"))));
     }
 
     /** Badminton doubles: games, wins, the score sums and sessions, grouped by partner. */

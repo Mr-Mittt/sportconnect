@@ -4,8 +4,7 @@ import {
   mockFriend,
   mockGroupMembers,
   seedAuthenticatedSession,
-  seedGroupMembersVolumeOnNextLoad,
-} from '../mocks/fixtures.ts';
+  seedGroupMembersVolumeOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -165,6 +164,7 @@ test('a private standalone session has no Share button', async ({ page }) => {
  * user is its owner and host), opened from the Posts-tab shortcut; the member list is the MSW roster (the test user, Sam Ito, Alex Chen).
  */
 async function openGroupSessionShare(page: Page) {
+  await pickSportPill(page, 'Pickleball');
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
   await page
     .getByRole('region', { name: "Today's group sessions" })

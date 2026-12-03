@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Comment } from '@/features/feed/types';
 import type { LocationPickerProps } from '@/features/location/components/LocationPicker';
 import type { ParticipantStatus, SessionParticipant, SessionStatus } from '@/shared/types/session';
+import type { SessionSeasonAreaData } from '@/features/groups/seasons/seasonAreaState';
 import type { SessionShareData } from '../types';
 import { makeSession, sportsByKey } from './sessionListFixtures';
 import { SessionDetailModal } from './SessionDetailModal';
@@ -314,5 +315,50 @@ describe('the Share dialog in the session modal', () => {
       />,
     );
     expect(screen.queryByRole('dialog', { name: 'Share with friends' })).toBeNull();
+  });
+
+  // CLIENT-SESSION-67: the season area is the left-aligned row of the bottom bar of a group session, and only of a group session
+  describe('the season area', () => {
+    const area: SessionSeasonAreaData = {
+      state: {
+        kind: 'member',
+        season: {
+          seasonId: 1,
+          name: 'November 2026',
+          status: 'ONGOING',
+          collectionMode: 'AUTO',
+          startDate: '2026-11-01',
+          endDate: '2026-11-30',
+          timezone: 'Asia/Ho_Chi_Minh',
+          inSeason: true,
+        },
+      },
+      isPending: false,
+      removing: null,
+      onAction: vi.fn(),
+      onConfirmRemove: vi.fn(),
+      onCancelRemove: vi.fn(),
+    };
+
+    it('shows for a group session', () => {
+      render(
+        <SessionDetailModal
+          {...propsFor({ session: makeSession({ id: 1, groupId: 5, sessionType: 'GROUP_RECURRING' }), seasonArea: area })}
+        />,
+      );
+      expect(screen.getByText('November 2026')).toBeInTheDocument();
+    });
+
+    it('is not shown for a standalone session, or when there is none', () => {
+      const { unmount } = render(<SessionDetailModal {...propsFor({ session: makeSession({ id: 1, groupId: null }), seasonArea: area })} />);
+      expect(screen.queryByText('November 2026')).toBeNull();
+      unmount();
+      render(
+        <SessionDetailModal
+          {...propsFor({ session: makeSession({ id: 1, groupId: 5, sessionType: 'GROUP_RECURRING' }), seasonArea: null })}
+        />,
+      );
+      expect(screen.queryByTestId('season-area')).toBeNull();
+    });
   });
 });

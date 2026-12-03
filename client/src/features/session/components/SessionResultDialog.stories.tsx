@@ -15,10 +15,20 @@ const names: PlayerNames = new Map([
   ['d', { name: 'Dan Pham', avatarUrl: null }],
 ]);
 
-function record(id: number, first: string[], second: string[], scores: [number | null, number | null]): SessionRecord {
+function record(
+  id: number,
+  first: string[],
+  second: string[],
+  scores: [number | null, number | null],
+): SessionRecord {
   return {
     id,
-    data: { teams: [{ players: first, scores: [scores[0]] }, { players: second, scores: [scores[1]] }] },
+    data: {
+      teams: [
+        { players: first, scores: [scores[0]] },
+        { players: second, scores: [scores[1]] },
+      ],
+    },
     createdBy: 'a',
     createdAt: '2026-08-01T10:00:00Z',
     updatedBy: null,
@@ -84,6 +94,43 @@ export const TwoScoreSlots: Story = {
 /** The vertical style, winner at the bottom, other tones. */
 export const VerticalStyle: Story = {
   args: {
-    schema: { ...schema, ui: { id: 'vertical', winnerAlign: 'BOTTOM', winnerTone: 'accent', loserTone: 'danger' } },
+    schema: {
+      ...schema,
+      ui: { id: 'vertical', winnerAlign: 'BOTTOM', winnerTone: 'accent', loserTone: 'danger' },
+    },
   },
+};
+
+function rankedGame(
+  base: SessionRecord,
+  status: 'PREPARED' | 'PROPOSED' | 'VERIFIED',
+  confirmedBy: string[],
+): SessionRecord {
+  return {
+    ...base,
+    isRanked: status !== 'PROPOSED',
+    status,
+    ranking: { requestedBy: 'a', confirmedBy },
+  };
+}
+
+const mixed = [
+  record(1, ['a'], ['b'], [21, 18]),
+  rankedGame(record(2, ['a', 'c'], ['b', 'd'], [21, 19]), 'VERIFIED', ['a', 'b', 'c', 'd']),
+  rankedGame(record(3, ['a'], ['b'], [null, null]), 'PREPARED', ['a']),
+];
+
+/** CLIENT-SESSION-54: ranked games on top, normal games below, then the new rows with their Ranked game checkbox. */
+export const RankedAndNormal: Story = {
+  args: { records: mixed, currentUserId: 'a', rankingEnabled: true },
+};
+
+/** Someone who is not a player named in a ranked game cannot change or delete it. */
+export const RankedReadOnlyForNonPlayer: Story = {
+  args: { records: mixed, currentUserId: 'z', rankingEnabled: true },
+};
+
+/** The session has not started: new rows are ranked, the checkbox is fixed on, and the footer says why. */
+export const BeforeTheStart: Story = {
+  args: { records: [], currentUserId: 'a', rankedOnly: true, rankingEnabled: true },
 };

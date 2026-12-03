@@ -52,6 +52,7 @@ export function useSportCatalog(): {
         key: sport.name.toLowerCase(),
         name: sport.name,
         iconUrl: sport.iconUrl,
+        statisticsEnabled: sport.statisticsEnabled === true,
       })),
     [query.data],
   );
@@ -72,6 +73,7 @@ export function useSportCatalog(): {
         key: sport.name.toLowerCase(),
         name: sport.name,
         iconUrl: sport.iconUrl,
+        statisticsEnabled: sport.statisticsEnabled === true,
       }));
     },
   };

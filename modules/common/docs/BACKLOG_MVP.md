@@ -21,6 +21,8 @@
 |---|---|---|---|
 | 1 | [C13](MVP/C13_TIMESTAMPS_AS_INSTANT_WITH_TIMEZONE_ACROSS_THE_API.md) | Store and send every timestamp as an instant (`timestamptz` + `Instant`) instead of a zone-less `LocalDateTime`: posts, comments, notifications and other times show 7 hours old for a viewer in UTC+7 because the API sends no offset (found 2026-11-13, session 13299) | `TODO` |
 | 2 | [C14](MVP/C14_OUTBOX_RELAY_RETRY_POLICY_AND_POISON_ROW_HANDLING.md) | Outbox relay retry policy: today a row that keeps failing is retried every 10 s for ever, with no backoff, no cap and no signal, and the 50 oldest pending rows can block newer events (found while writing `BACKGROUND_JOBS.md`; left open by C3) | `TODO` |
+| 3 | [C15](MVP/C15_APP_LIMITS_INVENTORY_AND_ONE_PLACE_FOR_EVERY_CAP.md) | Collect every limit of the app (caps, sizes, page sizes, counts, rates, time windows) in one inventory `documentation/md/APP_LIMITS.md` with value, place, what happens at the limit and why, plus one rule and place for adding a new one (filed at the head-to-head cap of 1,000 pairs per member, SESSION-87) | `TODO` |
+| 4 | [C16](MVP/C16_READERS_QUERY_ONLY_THE_COLUMNS_THEY_NEED_SWEEP.md) | Readers query only the columns they need (projections, not whole entities): sweep the app for read-only code that loads a wide column it does not use; the rule is stated in `CLAUDE.md` by SESSION-87 | `TODO` |
 
 ---
 

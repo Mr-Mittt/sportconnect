@@ -14,15 +14,18 @@ import { Dialog, DialogContent, DialogHeader } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Select } from '@/shared/ui/select';
+import { GroupGeoFields, type GroupGeo } from './GroupGeoFields';
 
 interface CreateGroupModalProps {
   isOpen: boolean;
   onClose: () => void;
   sportsByKey: Record<SportKey, SportProfile>;
-  /** null renders a sport picker; a specific sport locks the form to it
-   * (FEED-5 user decision — opening "Create Group" from a sport-filtered
-   * Groups page context creates a group for that sport directly). */
-  lockedSport: SportKey | null;
+  /** CLIENT-GROUP-GEO-1 (owner, 2026-12-02): the sport the select starts on, the page's active sport (`null` while there is none yet: the select is
+   * empty and Create stays disabled until one is chosen). It replaces FEED-5's lock: the user may pick another of their sports. */
+  initialSport: SportKey | null;
+  /** CLIENT-GROUP-GEO-1: the country and region the form starts on, the signed-in owner's profile (`null` for one the profile has none of). A profile that
+   * arrives after the form opened fills them in, unless the user already picked one. */
+  initialGeo: GroupGeo;
   onSubmit: (payload: CreateGroupPayload) => void;
   isSubmitting: boolean;
   isError: boolean;
@@ -37,8 +40,8 @@ interface CreateGroupModalProps {
 }
 
 /**
- * FEED-5's real group-creation form — name, sport (locked or picked),
- * optional description, private toggle. Presentational and controlled per
+ * FEED-5's real group-creation form — name, sport (CLIENT-GROUP-GEO-1: pre-filled with the active sport and changeable), country and region
+ * (pre-filled from the owner's profile, both required), optional description, private toggle. Presentational and controlled per
  * client/CLAUDE.md: the parent (GroupsPage) owns `useCreateGroup()` and
  * passes `onSubmit`/`isSubmitting`/`isError` down, so this stays
  * Storybook-testable without a TanStack Query provider — same shape as
@@ -57,7 +60,8 @@ export function CreateGroupModal({
   isOpen,
   onClose,
   sportsByKey,
-  lockedSport,
+  initialSport,
+  initialGeo,
   onSubmit,
   isSubmitting,
   isError,
@@ -67,15 +71,34 @@ export function CreateGroupModal({
 }: CreateGroupModalProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
   const [groupName, setGroupName] = useState(initialGroupName);
-  const [selectedSport, setSelectedSport] = useState<SportKey | ''>(lockedSport ?? '');
+  const [selectedSport, setSelectedSport] = useState<SportKey | ''>(initialSport ?? '');
+  const [geo, setGeo] = useState<GroupGeo>(initialGeo);
+  // A value that arrives after the form opened (the sport profiles or the owner's profile loading) fills the field while the user has not picked one:
+  // noticed while rendering (no effect), once per change of the initial value.
+  const [pickedSport, setPickedSport] = useState(false);
+  const [pickedGeo, setPickedGeo] = useState(false);
+  const [seenSport, setSeenSport] = useState(initialSport);
+  const [seenGeo, setSeenGeo] = useState(initialGeo);
+  if (initialSport !== seenSport) {
+    setSeenSport(initialSport);
+    if (!pickedSport && initialSport !== null) setSelectedSport(initialSport);
+  }
+  if (initialGeo.countryId !== seenGeo.countryId || initialGeo.regionId !== seenGeo.regionId) {
+    setSeenGeo(initialGeo);
+    if (!pickedGeo && initialGeo.countryId !== null) setGeo(initialGeo);
+  }
   const [description, setDescription] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
 
-  const effectiveSport = lockedSport ?? selectedSport;
-  const isValid = groupName.trim().length >= MIN_GROUP_NAME_LENGTH && effectiveSport !== '';
+  const effectiveSport = selectedSport;
+  const isValid =
+    groupName.trim().length >= MIN_GROUP_NAME_LENGTH &&
+    effectiveSport !== '' &&
+    geo.countryId !== null &&
+    geo.regionId !== null;
 
   const submit = () => {
-    if (!isValid) return;
+    if (!isValid || geo.countryId === null || geo.regionId === null) return;
     onSubmit({
       // effectiveSport only ever holds a key from the live catalog (lockedSport or a selected
       // option), so this always resolves — the ?? 0 fallback is defensive, not reachable in
@@ -84,6 +107,8 @@ export function CreateGroupModal({
       groupName: groupName.trim(),
       description: description.trim() || undefined,
       isPrivate,
+      countryId: geo.countryId,
+      regionId: geo.regionId,
     });
   };
 
@@ -102,25 +127,37 @@ export function CreateGroupModal({
               placeholder={t('createGroup.namePlaceholder')}
             />
           </div>
-          {lockedSport === null && (
-            <div>
-              <Label htmlFor="create-group-sport">{t('createGroup.sport')}</Label>
-              <Select
-                id="create-group-sport"
-                value={selectedSport}
-                onChange={(event) => setSelectedSport(event.target.value as SportKey)}
-              >
-                <option value="" disabled>
-                  {t('createGroup.sportPlaceholder')}
+          <div>
+            <Label htmlFor="create-group-sport">{t('createGroup.sport')}</Label>
+            <Select
+              id="create-group-sport"
+              value={selectedSport}
+              onChange={(event) => {
+                setPickedSport(true);
+                setSelectedSport(event.target.value as SportKey);
+              }}
+            >
+              <option value="" disabled>
+                {t('createGroup.sportPlaceholder')}
+              </option>
+              {Object.values(sportsByKey).map((sport) => (
+                <option key={sport.key} value={sport.key}>
+                  {sport.label}
                 </option>
-                {Object.values(sportsByKey).map((sport) => (
-                  <option key={sport.key} value={sport.key}>
-                    {sport.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
+              ))}
+            </Select>
+          </div>
+          <div>
+            <GroupGeoFields
+              idPrefix="create-group"
+              value={geo}
+              onChange={(next) => {
+                setPickedGeo(true);
+                setGeo(next);
+              }}
+            />
+            {initialGeo.countryId !== null && <p className="mt-1 text-2xs text-text-muted">{t('createGroup.geoHint')}</p>}
+          </div>
           <div>
             <Label htmlFor="create-group-description">{t('createGroup.description')}</Label>
             <textarea

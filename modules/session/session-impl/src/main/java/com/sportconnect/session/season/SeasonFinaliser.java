@@ -18,6 +18,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * SESSION-55 slice 2: finalises a {@code COMPLETED} season, by the status job after the guard or by an owner or admin at once. Finalising first
@@ -77,16 +79,24 @@ class SeasonFinaliser {
         return true;
     }
 
-    /** The completed sessions the season wants, oldest first; the counter skips those its ledger already holds. */
+    /**
+     * The completed sessions the season wants, oldest first; the counter skips those its ledger already holds. SESSION-91: both modes read the
+     * session's <b>end</b> against the window (the counting gate); AUTO takes every completed session of the group in the window except those the
+     * owner unlinked ({@code UNLINKED} rows), MANUAL takes the {@code LINKED} ones.
+     */
     private List<Session> sessionsToSweep(GroupSeason season) {
-        List<Session> sessions = season.getCollectionMode() == SeasonCollectionMode.AUTO
-                ? sessionRepository.findByGroupIdAndStatusAndScheduledStartGreaterThanEqualAndScheduledStartLessThan(
-                        season.getGroupId(), SessionStatus.COMPLETED, season.getStartAt(), season.getEndAt())
-                : sessionRepository.findAllById(linkRepository.findBySeasonId(season.getId()).stream()
-                        .map(GroupSeasonSession::getSessionId).toList()).stream()
-                        .filter(session -> session.getStatus() == SessionStatus.COMPLETED
-                                && SeasonDates.contains(season.getStartAt(), season.getEndAt(), session.getScheduledStart()))
-                        .toList();
+        List<Session> sessions;
+        if (season.getCollectionMode() == SeasonCollectionMode.AUTO) {
+            Set<Long> unlinked = linkRepository.findBySeasonIdAndState(season.getId(), SeasonLinkState.UNLINKED).stream()
+                    .map(GroupSeasonSession::getSessionId).collect(Collectors.toSet());
+            sessions = sessionRepository.findByGroupAndStatusEndingIn(season.getGroupId(), SessionStatus.COMPLETED,
+                    season.getStartAt(), season.getEndAt()).stream().filter(session -> !unlinked.contains(session.getId())).toList();
+        } else {
+            sessions = sessionRepository.findAllById(linkRepository.findBySeasonIdAndState(season.getId(), SeasonLinkState.LINKED).stream()
+                    .map(GroupSeasonSession::getSessionId).toList()).stream()
+                    .filter(session -> SeasonLinkRules.counts(season.getStartAt(), season.getEndAt(), session.getStatus(), session.effectiveEnd()))
+                    .toList();
+        }
         return sessions.stream().sorted(Comparator.comparing(Session::getScheduledStart).thenComparing(Session::getId)).toList();
     }
 }

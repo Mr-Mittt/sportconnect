@@ -1,10 +1,10 @@
 import { IconPencil } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import type { RecordSchema } from '../recordSchema';
-import type { PlayerNames } from '../resultDisplay';
+import { withYouMark, type PlayerNames } from '../resultDisplay';
 import type { SessionRecord } from '../resultTypes';
 import { readTeams } from '../recordData';
 import { buildScoreboard } from '../scoreboard';
@@ -12,11 +12,13 @@ import { showableRecords } from '../showableRecords';
 import { CopyRecordIdButton } from './CopyRecordIdButton';
 import { ResultScoreboard } from './ResultScoreboard';
 import { RecordCard, RecordListHeader } from './RecordCard';
+import { RecordGroups } from './RecordGroups';
+import { RankedRowActions } from './RankedRowActions';
+import { ProposeRankedAction } from './ProposeRankedAction';
+import { isRankedGame } from '../resultTypes';
+import { countsForScoreboard, isNeverCounted, isUnscoredRankedGame } from '../rankedGame';
 import { SessionFormSection } from './SessionFormSection';
 import { EmptyHint } from '@/shared/components/EmptyHint';
-
-/** How many of the latest records the section lists. */
-const LATEST_RECORDS = 3;
 
 interface SessionResultSectionProps {
   /** i18next `"namespace:key.path"` prefix that overrides this component's copy (see `useOverridableText`). */
@@ -36,6 +38,10 @@ interface SessionResultSectionProps {
   currentUserId?: string;
   /** The JOINED participants: every one of them gets a scoreboard row. */
   playerIds: string[];
+  /** The session, for the confirm call of a ranked game's row. */
+  sessionId: number;
+  /** The sport's statistics switch is on: ranked games carry their confirm and details buttons. */
+  rankingEnabled?: boolean;
   onUpdate: () => void;
 }
 
@@ -59,9 +65,17 @@ export function SessionResultSection({
   windowClosed,
   currentUserId,
   playerIds,
+  sessionId,
+  rankingEnabled = false,
   onUpdate,
 }: SessionResultSectionProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
+  // The caller's name is marked "(you)" in the lists and the ranked-game dialogs; the scoreboard keeps the plain names (it highlights the caller itself).
+  const youMark = t('detail.qualifier.you');
+  const youNames = useMemo(
+    () => withYouMark(names, currentUserId, youMark),
+    [names, currentUserId, youMark],
+  );
   const [open, setOpen] = useState(false);
   const [mineOnly, setMineOnly] = useState(false);
   /** The scoreboard is open until the user folds it; the state lives here so it survives opening and closing the section. */
@@ -77,11 +91,11 @@ export function SessionResultSection({
           ),
         )
       : saved;
-  // Collapsed: the 3 latest records and a line saying it is a short list. Open: every record.
-  const latest = shown.slice(-LATEST_RECORDS);
   const emptyText = mineOnly && saved.length > 0 ? t('result.myRecordsEmpty') : t('result.empty');
+  // The scoreboard counts every game except a PREPARED one (still waiting for confirmations).
+  const counted = saved.filter(countsForScoreboard);
   const scoreboard =
-    schema.scoreboard.enabled && saved.length > 0 ? (
+    schema.scoreboard.enabled && counted.length > 0 ? (
       <ResultScoreboard
         i18nOverridePrefix={i18nOverridePrefix}
         schema={schema}
@@ -91,37 +105,83 @@ export function SessionResultSection({
         onOpenChange={setScoreboardOpen}
         rows={buildScoreboard({
           schema,
-          records: saved,
+          records: counted,
           joinedIds: playerIds,
           names,
           formerPlayerLabel: t('result.formerPlayer'),
         })}
       />
     ) : null;
-  const renderCards = (list: typeof shown) => (
+  const copyButton = (record: SessionRecord) =>
+    canEdit ? <CopyRecordIdButton recordId={record.id} label={t('result.copyId')} /> : undefined;
+  // A ranked game's row gets the confirm and details buttons (ranking on); every other row only the copy button.
+  const rowAction = (record: SessionRecord) =>
+    rankingEnabled && !isRankedGame(record) ? (
+      <ProposeRankedAction
+        i18nOverridePrefix={i18nOverridePrefix}
+        sessionId={sessionId}
+        record={record}
+        schema={schema}
+        names={youNames}
+        locale={locale}
+        currentUserId={currentUserId}
+        canEdit={canEdit}
+        copy={copyButton(record)}
+      />
+    ) : rankingEnabled && isRankedGame(record) ? (
+      <RankedRowActions
+        i18nOverridePrefix={i18nOverridePrefix}
+        sessionId={sessionId}
+        record={record}
+        schema={schema}
+        names={youNames}
+        currentUserId={currentUserId}
+        canEdit={canEdit}
+        copy={copyButton(record)}
+      />
+    ) : (
+      copyButton(record)
+    );
+  const renderRows = (list: typeof shown) => (
+    <ol className="flex flex-col gap-1.5">
+      {list.map((record) => (
+        <RecordCard
+          key={record.id}
+          schema={schema}
+          data={record.data}
+          names={youNames}
+          locale={locale}
+          text={{ formerPlayer: t('result.formerPlayer') }}
+          actionSlots={rankingEnabled ? 3 : 1}
+          neutral={isUnscoredRankedGame(record, schema)}
+          deleted={isNeverCounted(record, schema, windowClosed)}
+          title={t('result.ranking.notCounted')}
+          action={rowAction(record)}
+        />
+      ))}
+    </ol>
+  );
+  // CLIENT-SESSION-54: two groups, Ranked games on top. Collapsed: plain titles with counts and the 3 latest of each;
+  // open: every game, each group foldable.
+  const renderGroups = (collapsed: boolean) => (
     <div className="flex flex-col gap-1">
       <RecordListHeader
         schema={schema}
         withAction={canEdit}
+        actionSlots={rankingEnabled ? 3 : 1}
         text={{ teamWinner: t('result.teamWinner'), teamLoser: t('result.teamLoser') }}
       />
-      <ol className="flex flex-col gap-1.5">
-        {list.map((record) => (
-          <RecordCard
-            key={record.id}
-            schema={schema}
-            data={record.data}
-            names={names}
-            locale={locale}
-            text={{ formerPlayer: t('result.formerPlayer') }}
-            action={
-              canEdit ? (
-                <CopyRecordIdButton recordId={record.id} label={t('result.copyId')} />
-              ) : undefined
-            }
-          />
-        ))}
-      </ol>
+      <RecordGroups
+        records={shown}
+        collapsed={collapsed}
+        text={{
+          ranked: (count) => t('result.groups.ranked', { count }),
+          normal: (count) => t('result.groups.normal', { count }),
+          collapseGroup: (title) => t('result.groups.collapse', { title }),
+          expandGroup: (title) => t('result.groups.expand', { title }),
+        }}
+        renderList={renderRows}
+      />
     </div>
   );
 
@@ -147,14 +207,7 @@ export function SessionResultSection({
               {shown.length === 0 ? (
                 <EmptyHint size="2xs">{emptyText}</EmptyHint>
               ) : (
-                <div className="flex flex-col gap-1">
-                  {renderCards(latest)}
-                  {shown.length > latest.length && (
-                    <EmptyHint size="2xs" className="italic">
-                      {t('result.latestHint', { count: latest.length, total: shown.length })}
-                    </EmptyHint>
-                  )}
-                </div>
+                renderGroups(true)
               )}
               {scoreboard}
             </div>
@@ -192,7 +245,7 @@ export function SessionResultSection({
         {!isLoading && !isError && shown.length === 0 && (
           <EmptyHint size="2xs">{emptyText}</EmptyHint>
         )}
-        {shown.length > 0 && renderCards(shown)}
+        {shown.length > 0 && renderGroups(false)}
         {!isLoading && !isError && scoreboard}
       </SessionFormSection>
     </section>

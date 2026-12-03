@@ -20,5 +20,7 @@ export function getDateFnsLocale(): Locale {
  * ("15 thg 10") — which a locale object alone can't express.
  */
 export function formatLocalized(date: Date, patternKey: string): string {
-  return format(date, i18next.t(`session:dateFormat.${patternKey}`), { locale: getDateFnsLocale() });
+  return format(date, i18next.t(`session:dateFormat.${patternKey}`), {
+    locale: getDateFnsLocale(),
+  });
 }

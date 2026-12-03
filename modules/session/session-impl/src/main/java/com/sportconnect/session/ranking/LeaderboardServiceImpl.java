@@ -3,8 +3,6 @@ package com.sportconnect.session.ranking;
 import com.sportconnect.common.exception.BadRequestException;
 import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.ForbiddenException;
-import com.sportconnect.common.exception.NotFoundException;
-import com.sportconnect.common.exception.ResourceNotFoundException;
 import com.sportconnect.common.exception.TooManyRequestsException;
 import com.sportconnect.group.api.service.GroupMemberNumberService;
 import com.sportconnect.group.api.service.GroupService;
@@ -362,15 +360,7 @@ public class LeaderboardServiceImpl implements LeaderboardService {
 
     /** A sport whose statistics switch is off answers as an unknown sport (the check itself answers a missing one). */
     private void requireSportOn(Long sportId) {
-        boolean on;
-        try {
-            on = sportService.isStatisticsEnabled(sportId);
-        } catch (ResourceNotFoundException e) {
-            on = false;
-        }
-        if (!on) {
-            throw new NotFoundException("SPORT_NOT_FOUND", "Sport not found", Map.of());
-        }
+        StatisticsSportCheck.requireOn(sportService, sportId);
     }
 
     private static String kindOf(String kind) {

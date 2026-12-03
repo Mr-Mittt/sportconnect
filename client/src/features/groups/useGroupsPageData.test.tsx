@@ -36,6 +36,9 @@ function group(overrides: Partial<Group>): Group {
     createdAt: '2026-07-01T00:00:00',
     updatedAt: '2026-07-01T00:00:00',
     pinnedPosts: null,
+    countryId: 1,
+    regionId: 101,
+    timezone: null,
     ...overrides,
   };
 }
@@ -372,32 +375,6 @@ describe('useGroupsPageData', () => {
     await act(() => result.current.retryGroups());
     await waitFor(() => expect(result.current.isGroupsError).toBe(false));
     expect(result.current.data.groups).toHaveLength(1);
-  });
-
-  it('isHashtagsError is true when the trending endpoint fails, and retryHashtags refetches it', async () => {
-    let trendingCallCount = 0;
-    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
-      if (url === '/hashtags/trending') {
-        trendingCallCount += 1;
-        if (trendingCallCount === 1) throw new Error('simulated trending failure');
-        return apiResponse(trendingHashtagsPage);
-      }
-      if (url === '/groups/user/user-1') return apiResponse(page([]));
-      if (url === '/posts/feed') return apiResponse(page([]));
-      if (url === '/sports/profiles') return apiResponse(sportProfiles);
-      if (url === '/posts/broadcast') return apiResponse(emptyBroadcastsPage);
-      if (url === '/sessions/upcoming') {
-        return apiResponse(emptySessionsPage);
-      }
-      throw new Error(`unexpected GET ${url}`);
-    });
-
-    const { result } = renderHook(() => useGroupsPageData(), { wrapper });
-    await waitFor(() => expect(result.current.isHashtagsError).toBe(true));
-
-    await act(() => result.current.retryHashtags());
-    await waitFor(() => expect(result.current.isHashtagsError).toBe(false));
-    expect(result.current.data.hashtags.length).toBeGreaterThan(0);
   });
 
   it('isLoadMorePostsError is true when fetchMorePosts fails on a selected group\'s feed, leaving already-loaded posts intact', async () => {

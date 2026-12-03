@@ -58,13 +58,13 @@ type Guard = ReturnType<typeof useSettingsUnsavedGuard>;
  * navigate to) and exposes the hook's latest return value via a mutable box
  * updated on every render.
  */
-function renderGuard(groupId: number | undefined, isActive: boolean) {
+function renderGuard(groupId: number | undefined, isActive: boolean, hasPartChanges = false) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const box: { current: Guard | null } = { current: null };
   function Harness() {
-    box.current = useSettingsUnsavedGuard(groupId, isActive);
+    box.current = useSettingsUnsavedGuard(groupId, isActive, hasPartChanges);
     return null;
   }
   const router = createMemoryRouter(
@@ -97,6 +97,25 @@ describe('useSettingsUnsavedGuard', () => {
 
     act(() => box.current?.updateSettingField('allowMemberInvites', false));
     expect(box.current?.hasUnsavedChanges).toBe(false);
+  });
+
+  it('a part with unsaved changes (Statistics, a Ranking) counts, and undoSettings drops the Permission draft', async () => {
+    mockGetEndpoints(settings(), info());
+    const { box } = renderGuard(1, true, true);
+    await waitFor(() => expect(box.current?.settings).toBeDefined());
+    expect(box.current?.hasUnsavedChanges).toBe(true);
+    expect(box.current?.hasSettingsChanges).toBe(false);
+  });
+
+  it('undoSettings drops the toggles\x27 draft so the saved values show again', async () => {
+    mockGetEndpoints(settings(), info());
+    const { box } = renderGuard(1, true);
+    await waitFor(() => expect(box.current?.settings).toBeDefined());
+    act(() => box.current?.updateSettingField('allowMemberInvites', true));
+    expect(box.current?.hasSettingsChanges).toBe(true);
+    act(() => box.current?.undoSettings());
+    expect(box.current?.hasSettingsChanges).toBe(false);
+    expect(box.current?.settings?.allowMemberInvites).toBe(false);
   });
 
   it('has no unsaved changes until rules/schedule are edited away from their saved value', async () => {

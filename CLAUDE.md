@@ -162,6 +162,7 @@ The current MVP is a monolith. All decisions prioritize simplicity for this mono
 
 - **No wildcard imports** — every import must name the exact class (e.g. `import java.util.List;` not `import java.util.*;`). This applies to all Java files in every module.
 - **Domain-scoped tables** — each domain owns its tables so they can be extracted to a separate schema/service later
+- **Readers query only the columns they need (owner, 2026-12-03, SESSION-87).** An entity is the unit of a **write**; a read-only screen, list or job selects a projection (a record with a constructor expression in JPQL, e.g. `MemberStatsView`) with the columns it uses, and never loads a wide column (jsonb documents, history lists, long text) it does not use. Do not share one entity between a writer and a reader for convenience. The sweep of the existing readers is C16.
 - **No N+1 queries** — never call a repository/service method inside `.map()` over a `Page`/`List`, or inside a `for` loop, to resolve a per-item field. Collect all ids first and batch the lookup (e.g. a `getXByIds(List<UUID>)` returning a `Map<UUID, X>`), then resolve each item from the map. This applies across domain boundaries too — a batch method on a cross-domain `-api` interface is preferred over N calls to its single-item method.
 
 This is a multi-module Gradle monorepo with a Spring Boot backend and React frontend.

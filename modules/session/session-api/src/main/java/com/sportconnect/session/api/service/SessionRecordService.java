@@ -2,6 +2,7 @@ package com.sportconnect.session.api.service;
 
 import com.sportconnect.session.api.dto.RecordChangeSetRequest;
 import com.sportconnect.session.api.dto.RecordChangeSetResponse;
+import com.sportconnect.session.api.dto.RecordRankingRequest;
 import com.sportconnect.session.api.dto.SessionRecordDto;
 
 import java.util.List;
@@ -13,24 +14,37 @@ import java.util.UUID;
  * size and count limits; the sport's result schema drives everything else on the client.
  *
  * <p>Access: in a group session any active group member, in a standalone session any {@code JOINED}
- * participant, may read, add, change and delete any record.
+ * participant, may read, add, change and delete a <b>normal</b> record. SESSION-88: a <b>ranked</b> game
+ * (status {@code PREPARED}, {@code PROPOSED} or {@code VERIFIED}) can be changed or deleted only by a player named in it, only a
+ * {@code JOINED} participant can prepare one, and only a named player can propose a normal game; see
+ * {@link com.sportconnect.session.api.dto.RankingStatus}.
  */
 public interface SessionRecordService {
 
     /**
-     * All records of a session, oldest first.
+     * SESSION-88: the session's ranked games (any status but {@code NORMAL}: {@code PREPARED}, {@code PROPOSED},
+     * {@code VERIFIED}), oldest first. Replaces the single list of all records; the full list is still in
+     * {@link RecordChangeSetResponse#getRecords()}.
      *
      * @throws com.sportconnect.common.exception.NotFoundException  {@code SESSION_NOT_FOUND}
      * @throws com.sportconnect.common.exception.ForbiddenException {@code SESSION_RECORD_NOT_ALLOWED}
      */
-    List<SessionRecordDto> getRecords(Long sessionId, UUID callerId);
+    List<SessionRecordDto> getRankedRecords(Long sessionId, UUID callerId);
+
+    /**
+     * SESSION-88: the session's normal games (status {@code NORMAL} only), oldest first.
+     *
+     * @throws com.sportconnect.common.exception.NotFoundException  {@code SESSION_NOT_FOUND}
+     * @throws com.sportconnect.common.exception.ForbiddenException {@code SESSION_RECORD_NOT_ALLOWED}
+     */
+    List<SessionRecordDto> getNormalRecords(Long sessionId, UUID callerId);
 
     /**
      * Applies a change set in one transaction: adds, updates and deletes. Concurrency never errors:
      * first come first served, the later request wins, an update of a deleted record restores it as a
-     * new record, a delete of a gone record does nothing. A bad record (invalid, too large,
-     * a player who has not joined, or past {@code maxRecords}) is refused alone with status {@code REJECTED}
-     * and its error code, and the valid operations are still applied; a malformed request (a missing or
+     * new (normal) record, a delete of a gone record does nothing. A bad record (invalid, too large,
+     * a player who has not joined, past {@code maxRecords}, or one of the SESSION-88 rules below) is refused alone with
+     * status {@code REJECTED} and its error code, and the valid operations are still applied; a malformed request (a missing or
      * repeated ref or id, over 50 operations) is refused whole.
      *
      * <p>Flow: load the session and gate the caller; require status {@code SCHEDULED}, {@code ONGOING} or
@@ -39,6 +53,14 @@ public interface SessionRecordService {
      * check every {@code playerIds} entry is {@code JOINED} with one query (the ids are not stored and
      * the server never reads {@code data} for players); apply; return per-operation outcomes and the
      * records as they now are.
+     *
+     * <p>SESSION-88, per operation: an add with {@code isRanked = true} stores a {@code PREPARED} game (the caller must be a
+     * {@code JOINED} participant and the sport's statistics must be on; the preparer is confirmed if they are named, the other
+     * named players are asked to confirm); an add without it is a normal game and is refused in a {@code SCHEDULED} session
+     * ({@code SESSION_RECORD_NORMAL_NOT_ALLOWED}); an update or delete of a ranked game by someone not named in it is refused
+     * ({@code SESSION_RECORD_RANKED_PLAYERS_ONLY}); an update that changes a ranked game's content raises its revision, makes
+     * every confirmation stale and returns it to where it started ({@code PREPARED} for a game logged ranked, {@code PROPOSED}
+     * for a proposed normal game) and asks its other players again.
      *
      * <p>SESSION-GL-63: when at least one operation was saved (a record added, updated, restored or deleted), the
      * same transaction also writes one {@code SESSION_RECORDS_UPDATED} system comment in the session's thread (naming
@@ -56,40 +78,43 @@ public interface SessionRecordService {
     RecordChangeSetResponse applyChanges(Long sessionId, UUID callerId, RecordChangeSetRequest request);
 
     /**
-     * SESSION-72: proposes a record as a ranking game. Only a {@code JOINED} participant of the session; the session must
-     * be {@code SCHEDULED}, {@code ONGOING} or {@code COMPLETED} and no later than 24 hours after it ended; the sport's
-     * schema must let its records be ranked and the record must be valid and either rankable or a planned game with no
-     * score yet. Sets the proposal on the record (a second proposal changes nothing and notifies nobody), confirms it for
-     * the proposer when they are a named player and the game is already rankable, and tells every other active player
-     * named in it with one {@code session.record.verification_requested} event each, in the same transaction.
+     * SESSION-72, SESSION-88: a player named in a <b>normal</b> game proposes it to become a ranked game, with the game as
+     * they see it. In one transaction under the record's row lock: the caller must be named in the stored game, the record must
+     * be {@code NORMAL}, the submitted detail must name the same players on the same sides as the stored game and each must be
+     * {@code JOINED}, and its score must make the game rankable. The submitted detail is then saved (the revision is raised only
+     * if the content changed), the game becomes {@code PROPOSED}, the proposer is confirmed, and every other active player
+     * named in it is told with one {@code session.record.verification_requested} event each. A proposal never merges with a
+     * concurrent edit: the submitted score wins (owner decision, SESSION-88: no version check).
      *
-     * <p>Flow: gate, status and window, the proposer's participation, the sport's schema and reader, then the record's
-     * row lock and the rules above.
+     * <p>Flow: gate, status and window, the sport's schema and reader (the sport's statistics must be on), the record's row
+     * lock and the rules above.
      *
-     * @return the record as it now stands, with its {@code ranking} state
+     * @return the record as it now stands
      * @throws com.sportconnect.common.exception.NotFoundException   {@code SESSION_NOT_FOUND}, {@code SESSION_RECORD_NOT_FOUND}
      * @throws com.sportconnect.common.exception.ForbiddenException  {@code SESSION_RECORD_NOT_ALLOWED},
-     *         {@code SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED}
+     *         {@code SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER}
      * @throws com.sportconnect.common.exception.ConflictException   {@code SESSION_RECORD_NOT_LOGGABLE},
      *         {@code SESSION_RECORD_WINDOW_CLOSED}, {@code SESSION_RECORD_RANKING_NOT_AVAILABLE},
-     *         {@code SESSION_RECORD_RANKING_NOT_RANKABLE} (with {@code errorParams.reason})
+     *         {@code SESSION_RECORD_RANKING_ALREADY_REQUESTED}, {@code SESSION_RECORD_RANKING_PLAYERS_CHANGED},
+     *         {@code SESSION_RECORD_PLAYER_NOT_JOINED}, {@code SESSION_RECORD_RANKING_NOT_RANKABLE} (with {@code errorParams.reason})
+     * @throws com.sportconnect.common.exception.BadRequestException {@code SESSION_RECORD_INVALID}
      */
-    SessionRecordDto requestRanking(Long sessionId, Long recordId, UUID callerId);
+    SessionRecordDto requestRanking(Long sessionId, Long recordId, UUID callerId, RecordRankingRequest request);
 
     /**
-     * SESSION-72: a player named in a proposed record confirms its current content. Same gate, status and window as the
-     * proposal; the caller must be named in the record, the record must be proposed and rankable (a complete score with
-     * the first team ahead: a planned game cannot be confirmed). Takes the record's row lock, so it cannot interleave
-     * with an edit; the confirmation is stored against the record's current revision, and confirming again does
-     * nothing. A confirmation of an older revision never counts, even without the lock.
+     * SESSION-72, SESSION-88: a player named in a {@code PREPARED} or {@code PROPOSED} game confirms its current content,
+     * <b>even when it has no valid score yet</b> (a {@code VERIFIED} game without one is ignored by the statistics job). Same
+     * gate, status and window as the proposal; the caller must be named in the record. Takes the record's row lock, so it cannot
+     * interleave with an edit; the confirmation is stored against the record's current revision, and confirming again does
+     * nothing. When every named player has confirmed the current revision the game becomes {@code VERIFIED}.
      *
-     * @return the record as it now stands, with its {@code ranking} state
+     * @return the record as it now stands
      * @throws com.sportconnect.common.exception.NotFoundException   {@code SESSION_NOT_FOUND}, {@code SESSION_RECORD_NOT_FOUND}
      * @throws com.sportconnect.common.exception.ForbiddenException  {@code SESSION_RECORD_NOT_ALLOWED},
      *         {@code SESSION_RECORD_VERIFY_NOT_A_PLAYER}
      * @throws com.sportconnect.common.exception.ConflictException   {@code SESSION_RECORD_NOT_LOGGABLE},
      *         {@code SESSION_RECORD_WINDOW_CLOSED}, {@code SESSION_RECORD_RANKING_NOT_AVAILABLE},
-     *         {@code SESSION_RECORD_NOT_PROPOSED}, {@code SESSION_RECORD_RANKING_NOT_RANKABLE}
+     *         {@code SESSION_RECORD_NOT_PROPOSED}
      */
     SessionRecordDto verify(Long sessionId, Long recordId, UUID callerId);
 }

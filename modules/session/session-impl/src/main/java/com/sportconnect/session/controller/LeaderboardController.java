@@ -113,6 +113,17 @@ public class LeaderboardController {
                 ruleService.listGroupRules(SecurityUtils.extractUserId(authentication), groupId)));
     }
 
+    @Operation(summary = "A sport's default ranking rules",
+            description = "SESSION-90: the rules the sport sets for its leaderboards (the SPORT scope only, one per board kind that has one), "
+                    + "for any signed-in user, so a client can show what a group follows when it has no rule of its own. A country's or a group's own "
+                    + "rule is not returned, and the rule is not narrowed by any group's stat list. 404 SPORT_NOT_FOUND for a missing sport or one "
+                    + "whose statistics switch is off.")
+    @GetMapping("/sessions/ranking/rules/{sportId}")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<List<RankingRuleResponse>>> getSportDefaultRules(@PathVariable Long sportId) {
+        return ResponseEntity.ok(ApiResponse.success("Ranking rules retrieved", ruleService.listSportDefaultRules(sportId)));
+    }
+
     @Operation(summary = "Set the group's own sort list",
             description = "Group owner or admin. Body: kind SINGLE or PARTNER, sort (up to four keys with a direction each) and optional require "
                     + "(preconditions to be listed); scopeType and scopeId are ignored, the rule is for this group and its sport. The board rebuilds soon.")

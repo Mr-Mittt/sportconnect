@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { seedAuthenticatedSession, seedJoinRequestOnNextLoad } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedJoinRequestOnNextLoad, pickSportPill, fillCreateGroupGeo } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -19,6 +19,7 @@ function coded(status: number, errorCode: string, message: string, errorParams?:
 
 async function openMembersTab(page: Page, tab = 'Members') {
   await seedAuthenticatedSession(page, '/groups');
+  await pickSportPill(page, 'Pickleball');
   await page
     .getByRole('group', { name: 'Group filter' })
     .getByRole('button', { name: /Weekend Tennis Ladder/ })
@@ -84,6 +85,8 @@ test('the same failure in vi', async ({ page }) => {
     localStorage.setItem('locale-storage', JSON.stringify({ state: { locale: 'vi' }, version: 0 }));
   });
   await page.reload();
+  // the page is in Vietnamese: the sport filter group has its own name (CLIENT-SESSION-42: no "All" pill, so pick the sport first)
+  await page.getByRole('group', { name: 'Bộ lọc môn thể thao' }).getByRole('button', { name: 'Pickleball', exact: true }).click();
   await page
     .getByRole('group', { name: 'Bộ lọc nhóm' })
     .getByRole('button', { name: /Weekend Tennis Ladder/ })
@@ -157,7 +160,8 @@ test('Create group with a taken name shows the specific error and keeps the form
   await page.getByRole('button', { name: 'Create Group' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create a group' });
   await dialog.locator('#create-group-name').fill('Sunday Runners');
-  await dialog.locator('#create-group-sport').selectOption({ index: 1 });
+  // CLIENT-GROUP-GEO-1: the sport is pre-filled with the page's active sport; the country and region are picked (the default profile has none).
+  await fillCreateGroupGeo(dialog);
   await dialog.getByRole('button', { name: 'Create group' }).click();
 
   await expect(dialog.getByRole('alert')).toHaveText('A group with this name already exists. Pick another name.');
@@ -181,12 +185,12 @@ test('Settings save shows the specific error and keeps the draft', async ({ page
   await openMembersTab(page, 'Settings');
   await page.getByRole('button', { name: 'Permission', exact: true }).click(); // CLIENT-GROUP-SESSION-4: sections start collapsed
 
-  const inviteToggle = page.getByRole('button', { name: /Allow member invites/ });
+  const inviteToggle = page.getByRole('switch', { name: /Allow member invites/ });
   await inviteToggle.click();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page.getByRole('alert')).toHaveText('Only the group owner can do this.');
-  await expect(inviteToggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(inviteToggle).toBeChecked();
 });
 
 test('Privacy toggle failure shows the specific error', async ({ page }) => {
@@ -194,7 +198,7 @@ test('Privacy toggle failure shows the specific error', async ({ page }) => {
   await openMembersTab(page, 'Settings');
   await page.getByRole('button', { name: 'General', exact: true }).click(); // CLIENT-GROUP-SESSION-4: sections start collapsed
 
-  await page.getByRole('button', { name: 'Private', exact: true }).click();
+  await page.getByRole('switch', { name: 'Private group' }).click();
 
   await expect(page.getByRole('alert')).toHaveText('Only the group owner or an admin can do this.');
 });

@@ -1,6 +1,6 @@
 # CLIENT-SESSION-65 · The group's Statistics tab: the members' statistics list and the member detail
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-01)
 **Type:** Feature · **Depends on:** CLIENT-SESSION-41 (the statistics table component), CLIENT-SESSION-60 (the group's switch), CLIENT-SESSION-64 (the design); server: SESSION-73 (done)
 **Filed:** 2026-11-28, UI chain CLIENT-SESSION-63. Extracted from CLIENT-SESSION-42 ("Group member statistics", added 2026-11-24), which kept the boards.
 
@@ -11,3 +11,41 @@ The group page gets **one new "Statistics" tab**, with segments **Members | Lead
 **Out of scope:** the boards, the seasons, the group's own stat list editor (CLIENT-SESSION-62), head-to-head.
 
 **Tests (client/CLAUDE.md convention):** types and the `useGroupStatisticsData` hook, the segment container, the member list and detail components with stories for every state, MSW handlers for both endpoints, Vitest, a scoped e2e (open the tab, open a member), the I18N-4 row for the two errors, en and vi for every string. Baselines: derive and record in `BASELINE-UPDATE-1`.
+
+## Delta 2026-11-29 (from CLIENT-SESSION-60, owner decision at its pickup)
+The empty state "Statistics are off for this group" (with the owner's turn-on action) belongs to this ticket's screens, not to CLIENT-SESSION-60, which builds only the switch in the group Settings tab (a collapsible "Statistics and leaderboard" section, hidden while the sport's switch is off). Read the switch from the settings answer (`GET /api/sessions/group/{groupId}/settings`, `statisticsEnabled`: `true`, `false`, or `null` when the sport has statistics off); the empty state is drawn in `design-reference-group-statistics-tab.html`. What was already counted stays shown while the switch is off.
+
+## Delta 2026-11-29 (from CLIENT-SESSION-61, done)
+Build the columns with `columnsFor(columns, 'player' | 'combo')` and label them with `statColumnLabel(key)` from `shared/lib/statsCatalog.ts`: a pair, partner or team row (the `pairs` and `partners` lists, the PARTNER board) never shows the single-only `sessions` stat, and the label is "Sessions" / "Số buổi". 
+
+## Delta 2026-11-30 (from CLIENT-SESSION-41, done)
+The shared statistics table exists: `StatsTable`, `StatsPlayers` and `StatValue` in `src/shared/components/stats/` (rows of `{ key, who, values }`, the sport's `columns`, `subject` `'player'` or `'combo'` for the single-only `sessions` stat, a card per row below 640px of its own width and a table from 640px, a dash for a null), with the formats in `src/shared/lib/statsFormat.ts` (`formatStatValue`: a `winRate` ratio as a percentage, the differences signed). Build the group's Members list and member detail on them; do not rebuild a table. Its tests (columns in order, a combo hiding `sessions`, the dash, the card and table forms) are in `StatsTable.test.tsx`. The profile's i18n namespace is `statistics` (`src/locales/{en,vi}/statistics.json`): add the screen's own strings there or in the screen's namespace, and reuse the shared keys (`noValue`, `groups.formerPlayer`).
+
+## Decisions at the pickup (owner, 2026-11-30)
+- **Tab visibility:** the group's **Statistics tab is always shown**; when the group's sport has statistics off (`statisticsEnabled` is `null`) it shows an empty state ("Statistics are off for this sport"), with nothing for an owner to turn on.
+- **Segment control:** **hidden while only Members exists**; the control appears when CLIENT-SESSION-42 (Leaderboard) or 43 (Seasons) adds a second segment.
+- **Turning the group's switch on:** when the group's switch is off and the viewer is an owner or admin, the empty state **links to the Settings tab** (where the switch and its confirmation live); no switch is built in this tab.
+- Branch (owner, 2026-11-30): built on `feature/sport-19-admin-statistics-switch`, which carries CLIENT-SESSION-41, 54, 61 and SERVER SESSION-88.
+
+## Scope change (owner, 2026-11-30): the responsive tab bar, for the group and for the Profile
+- **The group's tab list becomes a wrapping row above the content below 640px** and stays the 150px vertical rail from 640px, as the approved `design-reference-group-statistics-tab.html` draws it (the rail leaves about 160px of content on a 375px phone, too narrow for the stat cards). It applies to **all** the group's tabs, so it changes the existing group baselines.
+- **The same change for the Profile page's tab list** (`ProfileTabs`, which got its fourth tab, Statistics, in CLIENT-SESSION-41): a wrapping row above the content below 640px, the rail from 640px.
+- The group's new tab order is Posts, Sessions, **Statistics**, Chat, Members, Settings.
+
+## Summary (closed 2026-12-01)
+
+**What was built, as the approved plan said.** A **Statistics** tab in the group (order: Posts, Sessions, **Statistics**, Chat, Members, Settings), always shown. Its Members segment lists the group's members with the group's own columns (`GET /api/sessions/group/{groupId}/stats?page=&size=`, 20 per page, Load more), a row opens the member's detail (`.../stats/members/{userId}`): totals in the group's columns, and the pairs or partners with their own Load more, a Back button, members who left still listed. The 24-hour note and "Updated" time as on the Profile. States: loading, load error with retry (`SESSION_GROUP_MEMBER_REQUIRED` 403 coded text), a group with no sport (400 `SESSION_SPORT_REQUIRED`, its own line, the shared copy is wrong for groups), the sport has statistics off (`statisticsEnabled` null), the group's switch off (an owner or admin gets a link to the Settings tab, a member is told an owner or admin can turn it on, numbers already counted stay listed), nothing counted yet.
+
+**Scope change delivered:** the **responsive tab bar** for the group and for the Profile (`GroupTabs`, `ProfileTabs`): a wrapping row above the content below 640px, the 150px rail from 640px (`useMinWidth(640)` drives `aria-orientation` and which arrow keys move).
+
+**Shared pieces made here** (for CLIENT-SESSION-42 and 43): `SegmentTabs` (centred, hidden while fewer than two segments), `StatsEmptyState`, clickable `StatsTable` rows (`onOpen`/`openLabel`: a stretched button on cards, row click on the table), `StatsGroupList` and `LoadMoreButton` moved from the Profile feature to `shared/components/stats` (rows are now `StatsEntry {players, values}`), `useMinWidth`.
+
+**Divergences from the plan.** (1) A real bug was found by the e2e flow: after removing the `li` click handler for the jsx-a11y rule, the card's stretched button had no handler, so tapping a member card did nothing; fixed (`onClick` on the stretched button) and pinned by a test and a mutation. (2) At 1280px the group page's content column is narrower than 640px, so the list there shows the card form; the e2e flow asserts on cards.
+
+**Consumer census.** `StatsGroupList`, `LoadMoreButton` (Profile `StatisticsTab`, `GamesHistory`, the story): updated in this change. `StatsTable` rows: the new fields are optional, compatible as-is. `GroupTabKey` (+ `'statistics'`), persisted `activeGroupTab` in `groupsPageStore`: compatible (an old stored value still valid). Tab-bar layout changes: group and Profile pages updated here; no other page uses these tab bars.
+
+**i18n.** en and vi added for `statistics:group.*` and `groups:tabs.statistics` (Vietnamese is mine, the owner reviews). Census row added to `I18N_READINESS.md`.
+
+**Tests.** Vitest: 210 files / 2001 tests in the scoped sweep (groups, profile, shared, app), all green; new: `useGroupStatistics`, `useGroupMemberStatistics`, `SegmentTabs`, `MembersList`, `MemberDetail`, `GroupStatisticsTab`, clickable `StatsTable` rows, responsive `GroupTabs`/`ProfileTabs`. **Mutation checks:** 6/6 killed (card button handler, segment hidden with one segment, segment centring, rail width, tab orientation, last-page paging). Stories for every new component and state.
+
+**E2E line:** `e2e` project, `group-statistics.spec.ts` 2 passed; with `group-members`, `group-statistics-setting`, `profile-statistics`, `profile-journey`, `feed-groups-journey`: 16 passed, 2 failed in the first run with `page.unroute: Target page, context or browser has been closed` at teardown (not an assertion); `feed-groups-journey` rerun alone passed 8 of 9 then the one failing test passed on its own: a flaky teardown, not caused by this change. **Visual-regression expectation:** baselines `groups-owner-posts-*`, `groups-member-posts-*`, `groups-members-tab-*`, `groups-settings-tab-*`, `groups-settings-tab-open-*`, `groups-chat-tab-*` at 375, 768, 1280 change (a new Statistics tab; at 375 the tab bar is a row); `profile-posts-*`, `profile-memories-*`, `profile-settings-*`, `profile-statistics-*` at 375 only change (row instead of rail); three new `group-statistics-*` files are added; `groups-discovery-*` and every other baseline stay identical. Recorded in `BASELINE-UPDATE-1`. Visual regression was not run here.

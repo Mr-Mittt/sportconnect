@@ -216,8 +216,10 @@ describe('ProfilePage', () => {
 
     await waitFor(() => expect(screen.getByText('Football post')).toBeInTheDocument());
     expect(screen.getByRole('region', { name: 'Upcoming sessions' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Trending hashtags' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Group broadcasts' })).toBeInTheDocument();
+    // CLIENT-SESSION-71: the rail's last card is the leaderboard
+    expect(screen.getByRole('region', { name: 'Leaderboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Trending hashtags' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Group broadcasts' })).toBeNull();
 
     await user.click(screen.getByRole('tab', { name: 'Memories' }));
     expect(screen.getByRole('heading', { name: 'Memories' })).toBeInTheDocument();

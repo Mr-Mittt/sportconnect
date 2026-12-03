@@ -56,29 +56,13 @@
     "error": "Couldn't create post. Try again.",
     "mentionLabel": "People you can tag"
   },
-  "groupBroadcasts": {
-    "ariaLabel": "Group broadcasts",
-    "heading": "Group broadcasts",
-    "loadError": "Couldn't load group broadcasts.",
-    "retry": "Retry",
-    "empty": "No broadcasts from your groups."
-  },
   "hashtagPostsModal": {
     "fallbackTitle": "Hashtag",
     "emptyMessage": "No posts found for {{tag}}.",
     "emptyMessageFallbackTag": "this hashtag"
   },
-  "trendingHashtags": {
-    "ariaLabel": "Trending hashtags",
-    "heading": "Trending",
-    "loadError": "Couldn't load trending hashtags.",
-    "retry": "Retry",
-    "empty": "Nothing trending right now.",
-    "postCount": "{{count}} posts"
-  },
   "sportSwitcher": {
     "groupAriaLabel": "Sport filter",
-    "all": "All",
     "reactivate": "Reactivate {{sport}}",
     "atCap": "You have added every sport available",
     "checking": "Checking…",

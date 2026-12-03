@@ -1,10 +1,28 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroupTabs } from './GroupTabs';
 import i18n from '@/app/i18n';
 
+/** Makes `window.matchMedia` answer for the 640px breakpoint: `true` = a desktop-width viewport (the rail), `false` = a phone (the row). */
+function stubViewport(wide: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: wide && query.includes('640px'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  });
+}
+
 describe('GroupTabs', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'matchMedia');
+  });
+
   it('marks the active tab as selected', () => {
     render(<GroupTabs activeTab="chat" onChange={() => {}} />);
     expect(screen.getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true');
@@ -34,13 +52,13 @@ describe('GroupTabs', () => {
   });
 
   // GRP-3, CLIENT-GROUP-SESSION-2
-  it('renders a Members tab between Chat and Settings and calls onChange when clicked', async () => {
+  it('renders a Members tab after Chat, before Settings, and calls onChange when clicked', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<GroupTabs activeTab="posts" onChange={onChange} />);
 
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Posts', 'Sessions', 'Chat', 'Members', 'Settings']);
+    expect(tabs).toEqual(['Posts', 'Sessions', 'Statistics', 'Chat', 'Members', 'Settings']);
 
     await user.click(screen.getByRole('tab', { name: 'Members' }));
     expect(onChange).toHaveBeenCalledWith('members');
@@ -56,7 +74,7 @@ describe('GroupTabs', () => {
     expect(onChange).toHaveBeenCalledWith('sessions');
   });
 
-  it('wraps the arrow keys over the five tabs, Sessions included', async () => {
+  it('wraps the arrow keys over the six tabs, Sessions and Statistics included', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<GroupTabs activeTab="settings" onChange={onChange} />);
@@ -82,10 +100,64 @@ describe('GroupTabs', () => {
 
   it('prefers an override-prefix key over the default copy', async () => {
     await i18n.changeLanguage('en');
-    i18n.addResourceBundle('en', 'groupsOverrideTest', { custom: { tabs: { posts: 'My writing' } } }, true, true);
-    render(<GroupTabs activeTab="posts" onChange={() => {}} i18nOverridePrefix="groupsOverrideTest:custom" />);
+    i18n.addResourceBundle(
+      'en',
+      'groupsOverrideTest',
+      { custom: { tabs: { posts: 'My writing' } } },
+      true,
+      true,
+    );
+    render(
+      <GroupTabs
+        activeTab="posts"
+        onChange={() => {}}
+        i18nOverridePrefix="groupsOverrideTest:custom"
+      />,
+    );
     expect(screen.getByRole('tab', { name: 'My writing' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Chat' })).toBeInTheDocument(); // un-overridden key falls back
   });
 
+  // CLIENT-SESSION-65
+  it('has a Statistics tab right after Sessions that calls onChange when clicked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<GroupTabs activeTab="posts" onChange={onChange} />);
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
+    expect(tabs.indexOf('Statistics')).toBe(tabs.indexOf('Sessions') + 1);
+    await user.click(screen.getByRole('tab', { name: 'Statistics' }));
+    expect(onChange).toHaveBeenCalledWith('statistics');
+  });
+
+  it('is a 150px vertical rail from 640px and a wrapping row below it (the classes switch at the sm breakpoint)', () => {
+    render(<GroupTabs activeTab="posts" onChange={() => {}} />);
+    const list = screen.getByRole('tablist');
+    expect(list).toHaveClass('flex-row', 'flex-wrap', 'sm:w-[clamp(7.5rem,24%,9.375rem)]', 'sm:flex-col');
+    expect(list).not.toHaveClass('flex-col');
+  });
+
+  it('says vertical on a wide viewport and horizontal on a phone', () => {
+    stubViewport(true);
+    render(<GroupTabs activeTab="posts" onChange={() => {}} />);
+    expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
+    cleanup();
+    stubViewport(false);
+    render(<GroupTabs activeTab="posts" onChange={() => {}} />);
+    expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'horizontal');
+  });
+
+  it('moves with Left and Right in the phone row, and no longer with Up and Down', async () => {
+    stubViewport(false);
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<GroupTabs activeTab="posts" onChange={onChange} />);
+    screen.getByRole('tab', { name: 'Posts' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenLastCalledWith('sessions');
+    await user.keyboard('{ArrowLeft}');
+    expect(onChange).toHaveBeenLastCalledWith('posts');
+    onChange.mockClear();
+    await user.keyboard('{ArrowDown}');
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

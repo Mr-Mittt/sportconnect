@@ -16,5 +16,8 @@ export function formatParticipantCount(participantCount: number, capacity: numbe
   if (capacity === UNCAPPED_CAPACITY) {
     return i18next.t('session:capacity.participants', { count: participantCount });
   }
-  return i18next.t('session:capacity.participantsOfCapacity', { count: participantCount, capacity });
+  return i18next.t('session:capacity.participantsOfCapacity', {
+    count: participantCount,
+    capacity,
+  });
 }

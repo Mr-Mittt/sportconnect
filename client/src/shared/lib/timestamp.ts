@@ -11,11 +11,18 @@ export const RELATIVE_TIMESTAMP_DAYS = 7;
  */
 export function formatTimestamp(iso: string, now: Date = new Date()): string {
   const date = new Date(iso);
-  if (now.getTime() - date.getTime() <= RELATIVE_TIMESTAMP_DAYS * 86_400_000) return formatRelativeTime(iso, now);
-  return formatLocalized(date, date.getFullYear() === now.getFullYear() ? 'monthDay' : 'dayMonthYear');
+  if (now.getTime() - date.getTime() <= RELATIVE_TIMESTAMP_DAYS * 86_400_000)
+    return formatRelativeTime(iso, now);
+  return formatLocalized(
+    date,
+    date.getFullYear() === now.getFullYear() ? 'monthDay' : 'dayMonthYear',
+  );
 }
 
 /** The full date and time, for a timestamp's hover, in the active language. */
 export function formatFullDateTime(iso: string): string {
-  return new Intl.DateTimeFormat(i18next.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  return new Intl.DateTimeFormat(i18next.language, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(iso));
 }

@@ -80,6 +80,11 @@
   --color-amber-50: #fbf1de;
   --color-amber-800: #7a4f06;
 
+  /* CLIENT-SESSION-42: the medals of the first three places on a leaderboard (an icon beside the rank number, which is always shown). */
+  --color-medal-gold: #e8b100;
+  --color-medal-silver: #7b8794;
+  --color-medal-bronze: #a8622a;
+
   /* CLIENT-GL-38: tinted backgrounds for the result record tones (the record schema's winnerTone / loserTone:
      success, warning, danger, accent). Text on them stays text-primary; the border and the Won/Lost label carry the tone. */
   --color-bg-success: #e3f4e8;
@@ -116,6 +121,25 @@
  * 2px active border is the one approved exception). Tailwind has no 0.5px step,
  * so this is the canonical utility — don't write border-[0.5px] inline.
  */
+/* CLIENT-SESSION-62: the box that "Check unsaved changes" points at blinks a few times (a static ring where the user asks for less motion). */
+@keyframes settings-blink {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--color-border-accent);
+  }
+}
+@utility settings-blink {
+  border-radius: 0.5rem;
+  animation: settings-blink 0.6s ease-in-out 3;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--color-border-accent);
+  }
+}
+
 @utility border-hairline {
   border-width: 0.5px;
 }

@@ -60,5 +60,8 @@ export function getSportLabel(key: SportKey, fallbackName?: string): string {
  * can return, not just the ones with a bespoke entry above. Use this instead
  * of indexing `SPORT_PROFILE_CONFIG` directly. */
 export function getSportProfileConfig(key: SportKey): { label: string; colorRamp: string } {
-  return { label: getSportLabel(key), ...(SPORT_PROFILE_CONFIG[key] ?? fallbackSportProfileConfig()) };
+  return {
+    label: getSportLabel(key),
+    ...(SPORT_PROFILE_CONFIG[key] ?? fallbackSportProfileConfig()),
+  };
 }

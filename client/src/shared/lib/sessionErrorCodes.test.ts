@@ -7,7 +7,11 @@ import { getErrorMessage } from './apiError';
 import { getCodedErrorMessage } from './codedErrorMessage';
 
 /** CLIENT-ERR-7: the session module's codes (SESSION-45, `ERROR_CODES.md` § session) resolve to localized copy. */
-function coded(status: number, errorCode?: string, errorParams?: Record<string, unknown>): AxiosError {
+function coded(
+  status: number,
+  errorCode?: string,
+  errorParams?: Record<string, unknown>,
+): AxiosError {
   const error = new AxiosError('failed', 'ERR_BAD_REQUEST');
   error.response = {
     status,
@@ -55,16 +59,19 @@ describe('session error codes (SESSION-45)', () => {
     expect(SESSION_CODES).toHaveLength(15);
   });
 
-  it.each(SESSION_CODES)('%s has en and vi copy and never falls back to the server prose', async (code, status) => {
-    const en = getErrorMessage(coded(status, code));
-    expect(en).not.toBe('English server prose');
-    expect(en).not.toMatch(/^errors:|^codes\./);
-    expect(getCodedErrorMessage(coded(status, code))).toBe(en);
-    await i18next.changeLanguage('vi');
-    const vi = getErrorMessage(coded(status, code));
-    expect(vi).not.toBe(en);
-    expect(vi).not.toBe('English server prose');
-  });
+  it.each(SESSION_CODES)(
+    '%s has en and vi copy and never falls back to the server prose',
+    async (code, status) => {
+      const en = getErrorMessage(coded(status, code));
+      expect(en).not.toBe('English server prose');
+      expect(en).not.toMatch(/^errors:|^codes\./);
+      expect(getCodedErrorMessage(coded(status, code))).toBe(en);
+      await i18next.changeLanguage('vi');
+      const vi = getErrorMessage(coded(status, code));
+      expect(vi).not.toBe(en);
+      expect(vi).not.toBe('English server prose');
+    },
+  );
 
   it('SESSION_NOT_CANCELLABLE ignores its raw status param (same copy for COMPLETED and CANCELLED)', () => {
     expect(getErrorMessage(coded(409, 'SESSION_NOT_CANCELLABLE', { status: 'COMPLETED' }))).toBe(

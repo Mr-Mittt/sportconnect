@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import badminton from '../recordSchema/badminton-record-schema-v1.json';
 import { parseRecordSchema, type RecordSchema } from '../recordSchema';
@@ -14,10 +15,20 @@ const names: PlayerNames = new Map([
   ['d', { name: 'Dan Pham', avatarUrl: null }],
 ]);
 
-function record(id: number, first: string[], second: string[], scores: [number | null, number | null]): SessionRecord {
+function record(
+  id: number,
+  first: string[],
+  second: string[],
+  scores: [number | null, number | null],
+): SessionRecord {
   return {
     id,
-    data: { teams: [{ players: first, scores: [scores[0]] }, { players: second, scores: [scores[1]] }] },
+    data: {
+      teams: [
+        { players: first, scores: [scores[0]] },
+        { players: second, scores: [scores[1]] },
+      ],
+    },
     createdBy: 'a',
     createdAt: '2026-08-01T10:00:00Z',
     updatedBy: null,
@@ -25,7 +36,11 @@ function record(id: number, first: string[], second: string[], scores: [number |
   };
 }
 
-const records = [record(1, ['a'], ['b'], [21, 18]), record(2, ['a', 'c'], ['b', 'd'], [21, 19]), record(3, ['c'], ['d'], [null, null])];
+const records = [
+  record(1, ['a'], ['b'], [21, 18]),
+  record(2, ['a', 'c'], ['b', 'd'], [21, 19]),
+  record(3, ['c'], ['d'], [null, null]),
+];
 
 const meta = {
   title: 'Session/SessionResultSection',
@@ -36,6 +51,7 @@ const meta = {
     isLoading: false,
     isError: false,
     names,
+    sessionId: 1,
     playerIds: ['a', 'b', 'c', 'd'],
     locale: 'en',
     canEdit: true,
@@ -43,7 +59,15 @@ const meta = {
     onUpdate: () => {},
   },
   // The section is collapsed by default; the stories that show its body open it with a click in `play`.
-  decorators: [(Story) => <div className="max-w-[35rem] p-4"><Story /></div>],
+  decorators: [
+    (Story) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <div className="max-w-[35rem] p-4">
+          <Story />
+        </div>
+      </QueryClientProvider>
+    ),
+  ],
 } satisfies Meta<typeof SessionResultSection>;
 
 export default meta;
@@ -89,7 +113,10 @@ export const LoadError: Story = {
 /** The schema's `vertical` style with the winner at the bottom, in other tones. */
 export const VerticalStyle: Story = {
   args: {
-    schema: { ...schema, ui: { id: 'vertical', winnerAlign: 'BOTTOM', winnerTone: 'accent', loserTone: 'danger' } },
+    schema: {
+      ...schema,
+      ui: { id: 'vertical', winnerAlign: 'BOTTOM', winnerTone: 'accent', loserTone: 'danger' },
+    },
   },
   play: WithRecords.play,
 };
@@ -105,7 +132,15 @@ export const TwoScoreSlots: Story = {
       ],
     },
     records: [
-      { ...record(1, ['a'], ['b'], [2, 1]), data: { teams: [{ players: ['a'], scores: [2, 4] }, { players: ['b'], scores: [2, 3] }] } },
+      {
+        ...record(1, ['a'], ['b'], [2, 1]),
+        data: {
+          teams: [
+            { players: ['a'], scores: [2, 4] },
+            { players: ['b'], scores: [2, 3] },
+          ],
+        },
+      },
     ],
   },
   play: WithRecords.play,
@@ -141,5 +176,58 @@ export const ScoreboardPlayerWithoutGames: Story = {
 /** CLIENT-GL-49: a sport that switches its scoreboard off. */
 export const ScoreboardOff: Story = {
   args: { schema: { ...schema, scoreboard: { ...schema.scoreboard, enabled: false } } },
+  play: WithRecords.play,
+};
+
+/** CLIENT-SESSION-54: a game's ranked kind and status, for the stories below. */
+function ranked(
+  base: SessionRecord,
+  status: 'PREPARED' | 'PROPOSED' | 'VERIFIED',
+  confirmedBy: string[],
+): SessionRecord {
+  return {
+    ...base,
+    isRanked: status !== 'PROPOSED',
+    status,
+    ranking: { requestedBy: 'a', confirmedBy },
+  };
+}
+
+const groupedRecords = [
+  record(1, ['a'], ['b'], [21, 18]),
+  ranked(record(2, ['a', 'c'], ['b', 'd'], [21, 19]), 'VERIFIED', ['a', 'b', 'c', 'd']),
+  ranked(record(3, ['a'], ['b'], [null, null]), 'PREPARED', ['a']),
+  record(4, ['c'], ['d'], [21, 10]),
+  ranked(record(5, ['a'], ['c'], [21, 17]), 'PROPOSED', ['a']),
+  record(6, ['b'], ['d'], [21, 12]),
+];
+
+/** CLIENT-SESSION-54: two groups, Ranked games on top; collapsed, each title is text with its count over the 3 latest games. */
+export const RankedAndNormalCollapsed: Story = {
+  args: { records: groupedRecords, rankingEnabled: true, currentUserId: 'b' },
+};
+
+/** Open: every game, each group has a chevron header and folds on its own. A prepared game with no score is grey on both sides. */
+export const RankedAndNormalOpen: Story = {
+  args: { records: groupedRecords, rankingEnabled: true, currentUserId: 'b' },
+  play: WithRecords.play,
+};
+
+/** The caller is named in a game that waits for them: the green check, the info button and (on normal games) the propose trophy. */
+export const RankingButtons: Story = {
+  args: {
+    records: [
+      ranked(record(1, ['a'], ['b'], [21, 18]), 'PREPARED', ['a']),
+      record(2, ['b'], ['c'], [21, 9]),
+    ],
+    rankingEnabled: true,
+    currentUserId: 'b',
+  },
+  play: WithRecords.play,
+};
+
+/** A sport with ranking off: no ranking buttons at all, only the copy button. */
+export const RankingOff: Story = {
+  args: { records: groupedRecords, rankingEnabled: false, currentUserId: 'b' },
   play: WithRecords.play,
 };

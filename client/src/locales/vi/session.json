@@ -30,12 +30,12 @@
     "pending": "Chưa có mức phí"
   },
   "capacity": {
-    "participants_one": "{{count}} người tham gia",
-    "participants_other": "{{count}} người tham gia",
-    "participantsOfCapacity_one": "{{count}}/{{capacity}} người tham gia",
-    "participantsOfCapacity_other": "{{count}}/{{capacity}} người tham gia",
-    "joined_one": "{{count}} người đã tham gia",
-    "joined_other": "{{count}} người đã tham gia"
+    "participants_one": "{{count}} tham gia",
+    "participants_other": "{{count}} tham gia",
+    "participantsOfCapacity_one": "{{count}}/{{capacity}} tham gia",
+    "participantsOfCapacity_other": "{{count}}/{{capacity}} tham gia",
+    "joined_one": "{{count}} đã tham gia",
+    "joined_other": "{{count}} đã tham gia"
   },
   "countdown": {
     "span": "{{time}}",
@@ -67,7 +67,7 @@
     "choose": "Chọn địa điểm",
     "change": "Đổi địa điểm",
     "empty": "Chưa có địa điểm yêu thích.",
-    "pickOther": "Chọn một địa điểm…"
+    "pickOther": "Chọn địa điểm…"
   },
   "requested": {
     "title": "Buổi chơi đã yêu cầu",
@@ -92,8 +92,8 @@
         "score": "điểm",
         "id": "id"
       },
-      "invalid": "Lệnh cập nhật không hợp lệ. Hãy làm theo gợi ý, phần trong [...] là tùy chọn.",
-      "invalidRepeated": "Lệnh cập nhật không hợp lệ. Hãy làm theo gợi ý, phần trong [...] là tùy chọn. ({{count}})"
+      "invalid": "Lệnh cập nhật không hợp lệ. Soạn theo gợi ý, phần trong [...] là tùy chọn.",
+      "invalidRepeated": "Lệnh cập nhật không hợp lệ. Soạn theo gợi ý, phần trong [...] là tùy chọn. ({{count}})"
     },
     "tagLabel": "Người có thể gắn thẻ"
   },
@@ -161,16 +161,16 @@
       "trigger": "Giờ",
       "clear": "Xóa bộ lọc thời gian"
     },
-    "panelLabel": "Khám phá buổi chơi",
-    "heading": "Khám phá",
+    "panelLabel": "Tìm buổi chơi",
+    "heading": "Tìm buổi chơi",
     "countsLoading": "Đang tải số lượng buổi chơi…",
     "countsError": "Không thể tải số lượng buổi chơi cho các ngày này.",
-    "modalTitle": "Khám phá buổi chơi hôm nay",
-    "noSportsPrompt": "Này nhà vô địch, hãy thêm một môn thể thao trước đã — không thể tham gia trận đấu của môn bạn còn không chơi! 🎯",
-    "emptyToday": "Hôm nay không có buổi chơi nào để khám phá.",
+    "modalTitle": "Tìm buổi chơi hôm nay",
+    "noSportsPrompt": "Này nhà vô địch, hãy thêm môn thể thao cuả bạn để chúng tôi tìm kiếm giúp bạn! 🎯",
+    "emptyToday": "Hôm nay chưa có buổi chơi nào, tạo buổi chơi của bạn hoặc quay lại sau.",
     "errorToday": "Không thể tải các buổi chơi hôm nay.",
     "anotherDate": "Tìm buổi chơi vào ngày khác?",
-    "discoverMore": "Khám phá thêm"
+    "discoverMore": "Tìm thêm"
   },
   "time": {
     "hour": "Giờ",
@@ -217,8 +217,8 @@
     "error": "Không thể tải buổi chơi này.",
     "getDirections": "Chỉ đường",
     "unknownUser": "không rõ",
-    "cancelledBy": "Đã bị hủy bởi {{name}}",
-    "cancelledByOn": "Đã bị hủy bởi {{name}} vào {{time}}",
+    "cancelledBy": "Bị hủy bởi {{name}}",
+    "cancelledByOn": "Bị hủy bởi {{name}} vào {{time}}",
     "autoCancelledOn": "Tự động hủy vào {{time}}",
     "autoCancelledReason": "buổi chơi chưa được thiết lập xong đúng hạn.",
     "reason": "Lý do: {{reason}}",
@@ -228,7 +228,7 @@
     "players": {
       "label": "Người chơi",
       "heading": "Người chơi ({{value}})",
-      "error": "Không thể tải danh sách người tham gia."
+      "error": "Không thể tải danh sách người chơi."
     },
     "share": {
       "open": "Chia sẻ buổi chơi này",
@@ -274,7 +274,7 @@
     "like": "Thích",
     "unlike": "Bỏ thích",
     "actionError": "Không thể hoàn tất thao tác đó. Vui lòng thử lại.",
-    "waitingForHost": "Đang chờ chủ trì duyệt.",
+    "waitingForHost": "Đang chờ duyệt.",
     "leaveHint": "Bạn chỉ có thể rời buổi chơi trước giờ bắt đầu {{minutes}} phút.",
     "startsIn": "Bắt đầu sau {{span}}",
     "starting": "Sắp bắt đầu…",
@@ -351,7 +351,7 @@
   },
   "create": {
     "title": "Tạo buổi chơi của bạn",
-    "noSportsPrompt": "Này nhà vô địch, hãy thêm một môn thể thao trước đã — không thể tổ chức trận đấu từ hư không! 🏆",
+    "noSportsPrompt": "Này nhà vô địch, hãy thêm một môn thể thao của bạn để bắt đầu! 🏆",
     "sport": {
       "label": "Môn thể thao",
       "placeholder": "Chọn một môn thể thao"
@@ -447,21 +447,21 @@
     },
     "autoApproveConfirm": {
       "title": "Bật tự động duyệt?",
-      "body": "Mọi người có thể tham gia mà không cần bạn duyệt.",
+      "body": "Mọi người có thể tham gia mà không chờ bạn duyệt.",
       "cancel": "Hủy",
       "confirm": "Bật"
     },
     "leave": {
-      "title": "Rời đi mà không lưu?",
+      "title": "Bạn ơi chưa tạo?",
       "body": "Buổi chơi này chưa được tạo. Nếu rời đi bây giờ, những gì bạn đã nhập sẽ bị mất.",
-      "stay": "Tiếp tục chỉnh sửa",
+      "stay": "Tiếp tục",
       "leave": "Rời đi"
     },
     "audience": {
       "label": "Buổi chơi này dành cho ai?",
       "allMembers": "Tất cả thành viên",
       "specific": "Một số thành viên",
-      "hint": "Mọi thành viên vẫn xem và tham gia được; chỉ những người bạn chọn được báo."
+      "hint": "Mọi thành viên vẫn xem và tham gia được; chỉ thành viên đã chọn được báo."
     },
     "groupTitle": "Tạo buổi chơi",
     "groupIntro": "Buổi chơi này dành cho thành viên nhóm của bạn. Bạn có thể mở cho người ngoài nhóm sau nếu cần thêm người chơi."
@@ -481,7 +481,7 @@
     "missing": "Còn thiếu: {{list}}",
     "missingItem": {
       "location": "địa điểm",
-      "fee": "phí",
+      "fee": "chi phí",
       "duration": "thời lượng",
       "openSlot": "chỗ trống"
     },
@@ -523,7 +523,7 @@
     "empty": "Chưa có kết quả nào.",
     "loadError": "Không tải được kết quả.",
     "update": "Cập nhật",
-    "windowClosed": "Không thể thay đổi kết quả nữa: đã quá 24 giờ kể từ khi buổi chơi kết thúc.",
+    "windowClosed": "Không thể thay đổi kết quả: đã quá 24 giờ kể từ khi buổi chơi kết thúc.",
     "teamWinner": "Bên thắng",
     "teamLoser": "Bên thua",
     "formerPlayer": "Người chơi cũ",
@@ -540,7 +540,8 @@
         "winDiff": "Hiệu số thắng",
         "scoreFor": "Điểm ghi",
         "scoreAgainst": "Điểm mất",
-        "scoreDiff": "Hiệu số điểm"
+        "scoreDiff": "Hiệu số điểm",
+        "sessions": "Số buổi"
       }
     },
     "dialog": {
@@ -559,7 +560,17 @@
       "saved": "Đã lưu kết quả",
       "rowNumber": "#{{n}}",
       "newGame": "Mới",
-      "rejectedHeading": "Chưa lưu"
+      "rejectedHeading": "Chưa lưu",
+      "newGames": "Trận mới",
+      "rankedCheckbox": "Đề xuất trận xếp hạng (chờ người chơi xác nhận)",
+      "rankedMissing": {
+        "confirmed": "Tất cả người chơi đã xác nhận ({{done}}/{{total}})",
+        "scored": "Có tỷ số"
+      },
+      "rankedPlayersOnly": "Chỉ những người chơi trong trận xếp hạng mới đổi hoặc xóa được trận đó.",
+      "rankedReset": "Lưu thay đổi sẽ nhờ cả {{total}} người chơi xác nhận lại trận này.",
+      "rankedOnlyHint": "Trước khi buổi chơi bắt đầu, chỉ có thể đề xuất trận xếp hạng.",
+      "sidesDiffer": "Trận xếp hạng cần cùng số người chơi ở mỗi bên."
     },
     "row": {
       "delete": "Xóa kết quả {{n}}",
@@ -579,11 +590,54 @@
       "PLAYER_BOTH_TEAMS": "Một người chơi không thể ở cả hai bên.",
       "SCORE_MISSING": "Hãy nhập điểm.",
       "SCORE_RULE": "Điểm này không hợp lệ.",
+      "SCORES_EQUAL": "Tỷ số không được bằng nhau: môn này không có hòa.",
       "UNREADABLE": "Không đọc được kết quả này.",
       "PLAYERS_MIN_one": "Hãy chọn người chơi.",
       "PLAYERS_MIN_other": "Hãy chọn ít nhất {{count}} người chơi."
     },
-    "latestHint": "Hiển thị {{count}} trong {{total}} kết quả gần nhất.",
+    "ranking": {
+      "confirmButton": "Xác nhận trận xếp hạng",
+      "declineButton": "Từ chối trận xếp hạng",
+      "detailsButton": "Chi tiết trận đấu",
+      "notCounted": "Không được tính: đã quá 24 giờ để xác nhận trận này.",
+      "proposeButton": "Đề xuất thành trận xếp hạng",
+      "sizesDiffer": "Không thể là trận xếp hạng: hai bên không có cùng số người chơi",
+      "propose": {
+        "title": "Đề xuất thành trận xếp hạng",
+        "intro": "Bạn đề xuất và chờ mọi người xác nhận. Cho đến khi tất cả xác nhận, trận được tính là trận thường. Tỷ số bên dưới được lưu cùng đề xuất.",
+        "readOnly": "Không thể đổi người chơi, chỉ đổi được tỷ số.",
+        "cancel": "Hủy",
+        "submit": "Đề xuất",
+        "proposing": "Đang đề xuất…",
+        "noScore": "Hãy nhập tỷ số của cả hai bên.",
+        "scoreInvalid": "Hãy kiểm tra tỷ số. Trận xếp hạng cần một tỷ số hợp lệ.",
+        "error": "Không thể đề xuất trận này. Hãy thử lại."
+      },
+      "confirmedLabel": "Đã xác nhận",
+      "waitingLabel": "Đang chờ",
+      "confirmError": "Không thể xác nhận. Chỉ người chơi trong trận này mới xác nhận được.",
+      "dialog": {
+        "summary": "{{name}} đề xuất một trận xếp hạng",
+        "versus": "đấu với",
+        "confirmed": "Đã xác nhận",
+        "thinking": "Từ chối / còn đang cân nhắc",
+        "wait": "Đợi đã",
+        "letsGo": "Chơi thôi",
+        "saving": "Đang lưu…",
+        "decline": "Lần sau nhé"
+      },
+      "details": {
+        "title": "Trận xếp hạng",
+        "allConfirmed": "Tất cả người chơi đã xác nhận ({{done}}/{{total}})",
+        "hasScore": "Đã có tỷ số"
+      }
+    },
+    "groups": {
+      "ranked": "Trận xếp hạng ({{count}})",
+      "normal": "Trận thường ({{count}})",
+      "collapse": "Thu gọn {{title}}",
+      "expand": "Mở rộng {{title}}"
+    },
     "copyId": "Sao chép id kết quả",
     "myRecords": "Kết quả của tôi",
     "myRecordsEmpty": "Không có kết quả nào có bạn."

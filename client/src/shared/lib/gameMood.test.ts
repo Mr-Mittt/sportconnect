@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatGameMood, GAME_MOOD_BADGE_CLASSES, getGameMoodLabel, getGameMoodLevel } from './gameMood';
+import {
+  formatGameMood,
+  GAME_MOOD_BADGE_CLASSES,
+  getGameMoodLabel,
+  getGameMoodLevel,
+} from './gameMood';
 
 describe('game mood levels', () => {
   it.each([
@@ -25,6 +30,10 @@ describe('game mood levels', () => {
   });
 
   it('tints by level through the mood tokens, never a hard-coded colour', () => {
-    expect(Object.values(GAME_MOOD_BADGE_CLASSES)).toEqual(['bg-mood-low', 'bg-mood-mid', 'bg-mood-high']);
+    expect(Object.values(GAME_MOOD_BADGE_CLASSES)).toEqual([
+      'bg-mood-low',
+      'bg-mood-mid',
+      'bg-mood-high',
+    ]);
   });
 });

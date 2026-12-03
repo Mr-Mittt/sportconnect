@@ -150,7 +150,7 @@ test('Matches page renders Vietnamese copy under a stored vi locale', async ({ p
   await page.getByRole('navigation').getByRole('button', { name: 'Chơi', exact: true }).click();
   await expect(page).toHaveURL('/matches');
   await expect(page.getByRole('heading', { name: 'Chơi', level: 1 })).toBeAttached();
-  await expect(page.getByRole('region', { name: 'Khám phá buổi chơi' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tìm buổi chơi' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Buổi chơi của tôi' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Trạng thái' })).toBeVisible();
 
@@ -197,7 +197,7 @@ test('LocationPicker renders Vietnamese copy under a stored vi locale', async ({
   await createDialog.locator('select').first().selectOption('pickleball');
 
   await createDialog.getByRole('button', { name: 'Chọn địa điểm' }).click();
-  await page.getByRole('menuitem', { name: 'Chọn một địa điểm…' }).click();
+  await page.getByRole('menuitem', { name: 'Chọn địa điểm…' }).click();
 
   const locationDialog = page.getByRole('dialog', { name: 'Chọn địa điểm' });
   await expect(locationDialog.getByLabel('Tìm địa điểm')).toBeVisible();

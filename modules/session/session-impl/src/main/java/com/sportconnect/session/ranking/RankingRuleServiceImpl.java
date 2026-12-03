@@ -163,6 +163,15 @@ public class RankingRuleServiceImpl implements RankingRuleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<RankingRuleResponse> listSportDefaultRules(Long sportId) {
+        StatisticsSportCheck.requireOn(sportService, sportId);
+        return rules.findAllOfSport(sportId).stream()
+                .filter(row -> SportRankingRule.SPORT.equals(row.getScopeType()))
+                .map(this::toResponse).toList();
+    }
+
+    @Override
     @Transactional
     public void delete(Long sportId, String scopeType, Long scopeId, String kind) {
         String type = scopeTypeOf(scopeType);

@@ -10,5 +10,7 @@ import i18next from 'i18next';
 export function formatNameList(names: string[]): string {
   if (names.length === 0) return '';
   if (names.length === 1) return names[0];
-  return new Intl.ListFormat(i18next.language, { style: 'long', type: 'conjunction' }).format(names);
+  return new Intl.ListFormat(i18next.language, { style: 'long', type: 'conjunction' }).format(
+    names,
+  );
 }

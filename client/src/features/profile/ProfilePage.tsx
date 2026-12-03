@@ -12,20 +12,17 @@ import { useCreateSessionModalData } from '@/features/session/useCreateSessionMo
 import { useDiscoverModalData } from '@/features/session/useDiscoverModalData';
 import { AddSportModal } from '@/shared/components/AddSportModal';
 import { EditProfileModal } from '@/shared/components/EditProfileModal';
-import { GroupBroadcasts } from '@/shared/components/GroupBroadcasts';
 import { NoSportsToAddDialog } from '@/shared/components/NoSportsToAddDialog';
 import { ProfileHeader } from '@/shared/components/ProfileHeader';
 import { ProfileHeaderPlaceholder } from '@/shared/components/ProfileHeaderPlaceholder';
 import { SportSwitcher } from '@/shared/components/SportSwitcher';
-import { TrendingHashtags } from '@/shared/components/TrendingHashtags';
+import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
 import { useAddSportLauncher } from '@/shared/hooks/useAddSportLauncher';
 import { useResumableSports } from '@/shared/hooks/useResumableSports';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
-import { useGroupBroadcasts } from '@/shared/hooks/useGroupBroadcasts';
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
-import { useTrendingHashtags } from '@/shared/hooks/useTrendingHashtags';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { useUpcomingMatches } from '@/shared/hooks/useUpcomingMatches';
 import { useAnchorBottom, ModalAnchorProvider } from '@/shared/lib/modalAnchor';
@@ -37,6 +34,7 @@ import { PostsTab } from './components/PostsTab';
 import { ProfileTabs, type ProfileTabKey } from './components/ProfileTabs';
 import { SettingsUnsavedChangesDialog } from './components/SettingsUnsavedChangesDialog';
 import { SportProfileSettingsTab } from './components/SportProfileSettingsTab';
+import { StatisticsTab } from './statistics/components/StatisticsTab';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { SportProfileStatusConfirmDialog } from './components/SportProfileStatusConfirmDialog';
 import { useDeactivateSportProfile } from './useDeactivateSportProfile';
@@ -172,8 +170,6 @@ export function ProfilePage() {
   }, [sportProfilesQuery.isReady, sportProfilesQuery.data.length]);
 
   const upcomingMatchesQuery = useUpcomingMatches();
-  const hashtagsQuery = useTrendingHashtags();
-  const broadcastsQuery = useGroupBroadcasts();
 
   const createSessionModalData = useCreateSessionModalData();
   const activeSportId = activeSport !== undefined ? sportIdForKey(activeSport) : undefined;
@@ -206,19 +202,18 @@ export function ProfilePage() {
         <div className="mb-4" ref={sportSwitcherRef}>
           <SportSwitcher
             sports={sportProfilesQuery.data}
-            active={activeSport ?? 'all'}
+            active={activeSport}
             onChange={(key) =>
               settingsGuard.guard(() => {
                 // SPORT-10: back to following the active sport for the Settings tab.
                 setSettingsSportOverride(undefined);
-                if (key !== 'all') setStoredActiveSport(key);
+                setStoredActiveSport(key);
               })
             }
             maxSports={sportCatalog.data.length || undefined}
             isCheckingCatalog={addSportLauncher.isCheckingCatalog}
             onAddSport={addSportLauncher.launch}
             isDisabled={!sportProfilesQuery.isReady}
-            showAllPill={false}
             inactiveSports={inactiveSports}
             onInactiveSelect={(key) =>
               // SPORT-10: a deactivated pill opens the Settings tab for that sport (toggle set to
@@ -244,7 +239,7 @@ export function ProfilePage() {
         )}
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[2.1fr_0.9fr]">
           <div className="min-w-0">
-            <div className="border-hairline flex gap-3.5 rounded-xl border-border bg-surface-2 p-3.5">
+            <div className="border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5">
               <ProfileTabs
                 activeTab={activeTab}
                 onChange={(tab) => settingsGuard.guard(() => setActiveTab(tab))}
@@ -252,6 +247,7 @@ export function ProfilePage() {
               <div className="min-w-0 flex-1">
                 {activeTab === 'posts' && <PostsTab />}
                 {activeTab === 'memories' && <MemoriesTab />}
+                {activeTab === 'statistics' && <StatisticsTab />}
                 {activeTab === 'settings' && (
                   <SportProfileSettingsTab
                     activeProfile={settingsTabData.activeProfile}
@@ -304,20 +300,7 @@ export function ProfilePage() {
               onParticipationAction={railParticipationAction.onParticipationAction}
               isParticipationActionPending={railParticipationAction.isParticipationActionPending}
             />
-            <TrendingHashtags
-              hashtags={hashtagsQuery.data}
-              onHashtagClick={() => {}}
-              isLoading={hashtagsQuery.isLoading}
-              isError={hashtagsQuery.isError}
-              onRetry={hashtagsQuery.refetch}
-            />
-            <GroupBroadcasts
-              broadcasts={broadcastsQuery.data}
-              onBroadcastClick={() => {}}
-              isLoading={broadcastsQuery.isLoading}
-              isError={broadcastsQuery.isError}
-              onRetry={broadcastsQuery.refetch}
-            />
+            <RailLeaderboard sportId={activeSportId ?? firstOwnedSportId} />
           </div>
         </div>
         {profileQuery.data !== undefined && (
@@ -510,6 +493,7 @@ export function ProfilePage() {
           isParticipantsError={discoverModalData.isParticipantsError}
           result={discoverModalData.result}
           recordCommands={discoverModalData.recordCommands}
+          seasonArea={discoverModalData.seasonArea}
           share={discoverModalData.share}
           mentionSource={discoverModalData.mentionSource}
           currentUserId={discoverModalData.currentUserId}

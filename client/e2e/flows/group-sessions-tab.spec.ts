@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -16,6 +16,7 @@ import { expect, test } from '../mocks/test.ts';
 
 async function openTab(page: Page) {
   await seedAuthenticatedSession(page, '/groups');
+  await pickSportPill(page, 'Pickleball');
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
 }
 

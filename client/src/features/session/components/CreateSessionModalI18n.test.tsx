@@ -67,7 +67,7 @@ describe('CreateSessionModal i18n', () => {
     }
     expect(screen.getByText('Còn thiếu: thời lượng')).toBeInTheDocument();
     expect(screen.getByText('Còn thiếu: địa điểm')).toBeInTheDocument();
-    expect(screen.getByText('Còn thiếu: phí')).toBeInTheDocument();
+    expect(screen.getByText('Còn thiếu: chi phí')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Bất kỳ ai' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Theo giới tính' })).toBeInTheDocument();
     expect(screen.getByText('5 · Bình thường')).toBeInTheDocument();
@@ -94,8 +94,8 @@ describe('CreateSessionModal i18n', () => {
     renderModal();
     await user.type(screen.getByLabelText(/^Chỗ trống/), '5');
     await user.keyboard('{Escape}');
-    expect(screen.getByText('Rời đi mà không lưu?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Tiếp tục chỉnh sửa' })).toBeInTheDocument();
+    expect(screen.getByText('Bạn ơi chưa tạo?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rời đi' })).toBeInTheDocument();
   });
 

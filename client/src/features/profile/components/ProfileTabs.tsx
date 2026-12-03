@@ -1,9 +1,10 @@
-import { IconMessage2, IconPhotoHeart, IconSettings } from '@tabler/icons-react';
+import { IconChartBar, IconMessage2, IconPhotoHeart, IconSettings } from '@tabler/icons-react';
 import { useRef } from 'react';
+import { useMinWidth } from '@/shared/hooks/useMinWidth';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 
-export type ProfileTabKey = 'posts' | 'memories' | 'settings';
+export type ProfileTabKey = 'posts' | 'memories' | 'statistics' | 'settings';
 
 interface ProfileTabsProps {
   activeTab: ProfileTabKey;
@@ -15,6 +16,7 @@ interface ProfileTabsProps {
 const TABS: { key: ProfileTabKey; Icon: typeof IconMessage2 }[] = [
   { key: 'posts', Icon: IconMessage2 },
   { key: 'memories', Icon: IconPhotoHeart },
+  { key: 'statistics', Icon: IconChartBar },
   { key: 'settings', Icon: IconSettings },
 ];
 
@@ -26,11 +28,16 @@ const TABS: { key: ProfileTabKey; Icon: typeof IconMessage2 }[] = [
 export function ProfileTabs({ activeTab, onChange, i18nOverridePrefix }: ProfileTabsProps) {
   const t = useOverridableText('profilePage', i18nOverridePrefix);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // CLIENT-SESSION-65: the 150px rail from 640px of viewport, a wrapping row above the content below it (the rail left about 160px for the content on a phone).
+  const isRail = useMinWidth(640);
 
   const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
     let nextIndex: number | null = null;
-    if (event.key === 'ArrowDown') nextIndex = (index + 1) % TABS.length;
-    if (event.key === 'ArrowUp') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    // A rail (from 640px) moves with Up and Down, a row (below 640px) with Left and Right (WAI-ARIA tabs).
+    const next = isRail ? 'ArrowDown' : 'ArrowRight';
+    const previous = isRail ? 'ArrowUp' : 'ArrowLeft';
+    if (event.key === next) nextIndex = (index + 1) % TABS.length;
+    if (event.key === previous) nextIndex = (index - 1 + TABS.length) % TABS.length;
     if (event.key === 'Home') nextIndex = 0;
     if (event.key === 'End') nextIndex = TABS.length - 1;
     if (nextIndex !== null) {
@@ -43,9 +50,9 @@ export function ProfileTabs({ activeTab, onChange, i18nOverridePrefix }: Profile
   return (
     <div
       role="tablist"
-      aria-orientation="vertical"
+      aria-orientation={isRail ? 'vertical' : 'horizontal'}
       aria-label={t('tabs.ariaLabel')}
-      className="flex w-37.5 shrink-0 flex-col gap-0.5"
+      className="flex flex-row flex-wrap gap-1 sm:w-[clamp(7.5rem,24%,9.375rem)] sm:shrink-0 sm:flex-col sm:gap-0.5"
     >
       {TABS.map((tab, index) => {
         const isActive = tab.key === activeTab;

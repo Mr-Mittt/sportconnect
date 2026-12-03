@@ -42,6 +42,8 @@ export type NotificationType =
   | 'session.details.updated'
   // SESSION-GL-63 / CLIENT-GL-51: a result was changed in a session the user takes part in.
   | 'session.record.changed'
+  // SESSION-72 / SESSION-88 / CLIENT-SESSION-54: a player asked you to confirm a ranked game (prepared, proposed, or again after an edit).
+  | 'session.record.verification_requested'
   | 'user.friend_request.created'
   | 'user.friend_request.accepted';
 

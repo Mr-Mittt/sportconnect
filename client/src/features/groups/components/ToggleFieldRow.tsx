@@ -1,3 +1,4 @@
+import { Switch } from '@/shared/ui/switch';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 
 export interface ToggleFieldRowProps {
@@ -6,33 +7,39 @@ export interface ToggleFieldRowProps {
   value: boolean;
   canEdit: boolean;
   onChange: (value: boolean) => void;
+  /** CLIENT-SESSION-62: "Check unsaved changes" points at this row (it holds the unsaved change). */
+  blink?: boolean;
   t: ReturnType<typeof useOverridableText>;
 }
 
-/** One `GroupSettings` boolean row — same visual shape as the Privacy row below. */
-export function ToggleFieldRow({ label, description, value, canEdit, onChange, t }: ToggleFieldRowProps) {
+/**
+ * One `GroupSettings` boolean row. CLIENT-SESSION-62 (owner, 2026-12-01): every on/off of the Settings tab is a **switch** (`role="switch"`, the
+ * row's label is its name and `aria-checked` says the state), no longer an "On / Off" pill. A reader who cannot edit sees the state as text.
+ */
+export function ToggleFieldRow({
+  label,
+  description,
+  value,
+  canEdit,
+  onChange,
+  blink = false,
+  t,
+}: ToggleFieldRowProps) {
   return (
-    <div className="border-hairline-t flex items-center justify-between border-border pt-3.5">
+    <div
+      className={`border-hairline-t flex items-center justify-between border-border pt-3.5 ${blink ? 'settings-blink' : ''}`}
+      data-blink={blink ? 'true' : undefined}
+    >
       <div>
         <div className="text-2sm font-medium text-text-primary">{label}</div>
         <div className="text-2xs text-text-muted">{description}</div>
       </div>
       {canEdit ? (
-        <button
-          type="button"
-          onClick={() => onChange(!value)}
-          aria-pressed={value}
-          aria-label={`${label}: ${value ? t('settings.on') : t('settings.off')}`}
-          className={`cursor-pointer rounded-full px-3 py-1.5 text-2sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent ${
-            value
-              ? 'border-2 border-border-accent font-medium text-text-primary'
-              : 'border-hairline border-border bg-surface-1 text-text-secondary'
-          }`}
-        >
-          {value ? t('settings.on') : t('settings.off')}
-        </button>
+        <Switch checked={value} onCheckedChange={onChange} aria-label={label} />
       ) : (
-        <span className="text-2sm text-text-secondary">{value ? t('settings.on') : t('settings.off')}</span>
+        <span className="text-2sm text-text-secondary">
+          {value ? t('settings.on') : t('settings.off')}
+        </span>
       )}
     </div>
   );

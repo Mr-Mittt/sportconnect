@@ -336,12 +336,18 @@ class SessionRecordsIntegrationTest extends RedisBaseIT {
                 .andReturn();
         long id = json(added).at("/data/results/0/id").asLong();
 
-        mockMvc.perform(get("/api/sessions/{id}/records", sessionId))
+        // SESSION-88: the single list is replaced by the normal list (NORMAL) and the ranked list (the other statuses)
+        mockMvc.perform(get("/api/sessions/{id}/records/normal", sessionId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].id").value(id))
                 .andExpect(jsonPath("$.data[0].data.winner").value(1))
+                .andExpect(jsonPath("$.data[0].status").value("NORMAL"))
+                .andExpect(jsonPath("$.data[0].isRanked").value(false))
                 .andExpect(jsonPath("$.data[0].players").doesNotExist());
+        mockMvc.perform(get("/api/sessions/{id}/records/ranked", sessionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test
@@ -382,9 +388,11 @@ class SessionRecordsIntegrationTest extends RedisBaseIT {
         Long sessionId = ongoingStandalone();
         authenticateAs(requestedId);
 
-        mockMvc.perform(get("/api/sessions/{id}/records", sessionId))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("SESSION_RECORD_NOT_ALLOWED"));
+        for (String list : List.of("normal", "ranked")) {
+            mockMvc.perform(get("/api/sessions/{id}/records/" + list, sessionId))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.errorCode").value("SESSION_RECORD_NOT_ALLOWED"));
+        }
     }
 
     @Test
@@ -402,9 +410,11 @@ class SessionRecordsIntegrationTest extends RedisBaseIT {
         Long sessionId = ongoingGroup();
         authenticateAs(outsiderId);
 
-        mockMvc.perform(get("/api/sessions/{id}/records", sessionId))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("SESSION_RECORD_NOT_ALLOWED"));
+        for (String list : List.of("normal", "ranked")) {
+            mockMvc.perform(get("/api/sessions/{id}/records/" + list, sessionId))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.errorCode").value("SESSION_RECORD_NOT_ALLOWED"));
+        }
     }
 
     @Test
@@ -470,7 +480,8 @@ class SessionRecordsIntegrationTest extends RedisBaseIT {
         Long sessionId = seedSession(null, SessionStatus.COMPLETED, -Duration.ofHours(48).toSeconds());
         authenticateAs(aliceId);
 
-        mockMvc.perform(get("/api/sessions/{id}/records", sessionId)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/sessions/{id}/records/normal", sessionId)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/sessions/{id}/records/ranked", sessionId)).andExpect(status().isOk());
     }
 
     @Test

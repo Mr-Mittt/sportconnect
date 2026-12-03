@@ -8,14 +8,11 @@ import { SessionDiscoverModal } from '@/features/session/components/SessionDisco
 import { useSessionParticipationAction } from '@/features/session/hooks/useSessionParticipationAction';
 import { useCreateSessionModalData } from '@/features/session/useCreateSessionModalData';
 import { useDiscoverModalData } from '@/features/session/useDiscoverModalData';
-import { GroupBroadcasts } from '@/shared/components/GroupBroadcasts';
-import { TrendingHashtags } from '@/shared/components/TrendingHashtags';
+import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
-import { useGroupBroadcasts } from '@/shared/hooks/useGroupBroadcasts';
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
-import { useTrendingHashtags } from '@/shared/hooks/useTrendingHashtags';
 import { useUpcomingMatches } from '@/shared/hooks/useUpcomingMatches';
 import { useAnchorBottom, ModalAnchorProvider } from '@/shared/lib/modalAnchor';
 import { sportIdForKey } from '@/features/feed/sportIdMap';
@@ -26,7 +23,6 @@ import { FriendRail } from './components/FriendRail';
 import { FriendRequestUnavailableDialog } from './components/FriendRequestUnavailableDialog';
 import { useFriendsPageData } from './useFriendsPageData';
 
-const noop = () => {};
 
 /**
  * FRIEND-1's page assembly: `AppShell` already renders TopBar/NavTabs (this
@@ -95,8 +91,6 @@ export function FriendsPage() {
   const user = useAuthStore((state) => state.user)!;
 
   const upcomingMatchesQuery = useUpcomingMatches();
-  const hashtagsQuery = useTrendingHashtags();
-  const broadcastsQuery = useGroupBroadcasts();
   const sportProfilesQuery = useSportProfiles();
   const sportsByKey = useMemo(
     () =>
@@ -236,20 +230,7 @@ export function FriendsPage() {
               onParticipationAction={railParticipationAction.onParticipationAction}
               isParticipationActionPending={railParticipationAction.isParticipationActionPending}
             />
-            <TrendingHashtags
-              hashtags={hashtagsQuery.data}
-              onHashtagClick={noop}
-              isLoading={hashtagsQuery.isLoading}
-              isError={hashtagsQuery.isError}
-              onRetry={hashtagsQuery.refetch}
-            />
-            <GroupBroadcasts
-              broadcasts={broadcastsQuery.data}
-              onBroadcastClick={noop}
-              isLoading={broadcastsQuery.isLoading}
-              isError={broadcastsQuery.isError}
-              onRetry={broadcastsQuery.refetch}
-            />
+            <RailLeaderboard sportId={firstOwnedSportId} />
           </div>
         </div>
         <CreateSessionModal
@@ -347,6 +328,7 @@ export function FriendsPage() {
           isParticipantsError={discoverModalData.isParticipantsError}
           result={discoverModalData.result}
           recordCommands={discoverModalData.recordCommands}
+          seasonArea={discoverModalData.seasonArea}
           share={discoverModalData.share}
           mentionSource={discoverModalData.mentionSource}
           currentUserId={discoverModalData.currentUserId}

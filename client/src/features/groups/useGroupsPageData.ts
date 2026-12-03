@@ -12,12 +12,11 @@ import { useUpdatePost } from '@/features/feed/hooks/useUpdatePost';
 import { useUserGroups } from '@/features/feed/hooks/useUserGroups';
 import { sportIdForKey } from '@/features/feed/sportIdMap';
 import type { Group, GroupRef, Post } from '@/features/feed/types';
-import { useGroupBroadcasts } from '@/shared/hooks/useGroupBroadcasts';
+import { useResolvedActiveSport } from '@/shared/hooks/useResolvedActiveSport';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
-import { useTrendingHashtags } from '@/shared/hooks/useTrendingHashtags';
+import type { SportKey } from '@/shared/types/sport';
 import { useUpcomingMatches } from '@/shared/hooks/useUpcomingMatches';
 import type { SportProfile } from '@/shared/types/sport';
-import type { GroupBroadcast, TrendingHashtag } from '@/shared/types/rail';
 import type { Session } from '@/shared/types/session';
 import { isGroupManager } from '@/shared/lib/groupRole';
 
@@ -26,8 +25,6 @@ export interface GroupsPageData {
   groups: Group[];
   posts: Post[];
   upcomingMatches: Session[];
-  hashtags: TrendingHashtag[];
-  broadcasts: GroupBroadcast[];
   /** post.groupId -> { groupName, sportId }, for each GROUP_POST/
    * GROUP_BROADCAST's "username > groupname" author line — built from the
    * unfiltered groups list (not `groups` above, which is narrowed by
@@ -75,8 +72,7 @@ export interface GroupsPageData {
  *
  * FEED-8 adds per-section loading/error/retry, same reasoning as
  * `useHomeFeedData`: `isLoadMorePostsError`/`retryPosts` for the feed's
- * pagination edge, `isHashtagsLoading`/`isHashtagsError`/`retryHashtags`,
- * `isBroadcastsLoading`/`isBroadcastsError`/`retryBroadcasts`, and
+ * pagination edge and
  * `isGroupsLoading`/`isGroupsError`/`retryGroups` (new here — `GroupSpaceSwitcher`
  * has no Home Feed equivalent) so `GroupSpaceSwitcher` doesn't render its
  * "0 groups, join/create" fallback while the groups list is still loading or
@@ -110,27 +106,22 @@ export function useGroupsPageData(): {
   fetchMorePosts: () => void;
   isLoadMorePostsError: boolean;
   retryPosts: () => void;
-  isHashtagsLoading: boolean;
-  isHashtagsError: boolean;
-  retryHashtags: () => void;
-  isBroadcastsLoading: boolean;
-  isBroadcastsError: boolean;
-  retryBroadcasts: () => void;
   isGroupsLoading: boolean;
   isGroupsError: boolean;
   retryGroups: () => void;
 } {
   const currentUserId = useAuthStore((state) => state.user?.id);
-  const activeSport = useGroupsPageStore((state) => state.activeSport);
+  const storedSport = useGroupsPageStore((state) => state.activeSport);
+  const setStoredSport = useGroupsPageStore((state) => state.setActiveSport);
+  const resolvedSport = useResolvedActiveSport(storedSport, setStoredSport);
+  // CLIENT-SESSION-42: no "All" pill; `'all'` only means "this caller has no sport profile".
+  const activeSport: SportKey | 'all' = resolvedSport ?? 'all';
   const selectedGroupId = useGroupsPageStore((state) => state.selectedGroupId);
   const selectGroup = useGroupsPageStore((state) => state.selectGroup);
 
   const sportProfilesQuery = useSportProfiles();
   const upcomingMatchesQuery = useUpcomingMatches();
-  const trendingHashtagsQuery = useTrendingHashtags();
-  const groupBroadcastsQuery = useGroupBroadcasts();
-  // Raw Post[] (not the rail-mapped GroupBroadcast[] above) — shares
-  // useGroupBroadcasts' query cache (same key), no extra network call.
+  // The group's active broadcast, for the composer's Broadcast toggle (the rail's Group broadcasts card is gone, CLIENT-SESSION-71).
   const activeBroadcastsQuery = useActiveBroadcasts();
   const groupsQuery = useUserGroups(currentUserId);
   const groups = useMemo(() => {
@@ -273,8 +264,6 @@ export function useGroupsPageData(): {
       groups,
       posts,
       upcomingMatches: upcomingMatchesQuery.data,
-      hashtags: trendingHashtagsQuery.data,
-      broadcasts: groupBroadcastsQuery.data,
       groupsById,
     },
     selectedGroupId,
@@ -301,12 +290,6 @@ export function useGroupsPageData(): {
     fetchMorePosts: () => activeFeedQuery.fetchNextPage(),
     isLoadMorePostsError: activeFeedQuery.isFetchNextPageError,
     retryPosts: () => activeFeedQuery.refetch(),
-    isHashtagsLoading: trendingHashtagsQuery.isLoading,
-    isHashtagsError: trendingHashtagsQuery.isError,
-    retryHashtags: trendingHashtagsQuery.refetch,
-    isBroadcastsLoading: groupBroadcastsQuery.isLoading,
-    isBroadcastsError: groupBroadcastsQuery.isError,
-    retryBroadcasts: groupBroadcastsQuery.refetch,
     isGroupsLoading: groupsQuery.isLoading,
     isGroupsError: groupsQuery.isError,
     retryGroups: () => groupsQuery.refetch(),

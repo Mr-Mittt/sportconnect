@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { mockLocation, mockOwnedGroup, seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { mockLocation, mockOwnedGroup, pickSportPill, seedAuthenticatedSession } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -13,6 +13,8 @@ const SAM = { id: '33333333-3333-4333-8333-333333333333', name: 'Sam Ito' };
 
 async function openSessionsSection(page: Page) {
   await seedAuthenticatedSession(page, '/groups');
+  // CLIENT-SESSION-42: no "All" pill; a Pickleball group is reached through its own sport pill.
+  await pickSportPill(page, 'Pickleball');
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: new RegExp(OWNED) }).click();
   await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Sessions', exact: true }).click();

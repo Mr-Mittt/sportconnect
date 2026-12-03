@@ -9,7 +9,10 @@ export function openSlotsOf(session: Pick<Session, 'capacity' | 'initialSlot'>):
 }
 
 /** True when a session reserves seats by gender (either count above 0; `0` is "not specified"). */
-export function isByGender(maleSlots: number | null | undefined, femaleSlots: number | null | undefined): boolean {
+export function isByGender(
+  maleSlots: number | null | undefined,
+  femaleSlots: number | null | undefined,
+): boolean {
   return (maleSlots ?? 0) > 0 || (femaleSlots ?? 0) > 0;
 }
 

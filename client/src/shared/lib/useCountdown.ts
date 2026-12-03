@@ -17,7 +17,11 @@ export function formatCountdown(totalSeconds: number): string {
  * rather than decrementing, so a throttled background tab catches up the moment it wakes. `start`
  * takes the clock reading in the event handler, so the first render already shows the full length.
  */
-export function useCountdown(): { secondsLeft: number; start: (seconds: number) => void; stop: () => void } {
+export function useCountdown(): {
+  secondsLeft: number;
+  start: (seconds: number) => void;
+  stop: () => void;
+} {
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
 

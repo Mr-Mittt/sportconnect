@@ -9,7 +9,6 @@ export const feedKeys = {
   personalFeed: () => [...feedKeys.all, 'personal'] as const,
   groupFeed: (groupId: number) => [...feedKeys.all, 'group', groupId] as const,
   hashtagPosts: (tag: string) => [...feedKeys.all, 'hashtag', tag] as const,
-  trendingHashtags: () => [...feedKeys.all, 'trending-hashtags'] as const,
   broadcasts: () => [...feedKeys.all, 'broadcasts'] as const,
   userGroups: (userId: string) => [...feedKeys.all, 'user-groups', userId] as const,
   comments: (postId: number) => [...feedKeys.all, 'comments', postId] as const,

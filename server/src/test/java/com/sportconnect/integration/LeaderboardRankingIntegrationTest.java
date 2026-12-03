@@ -37,7 +37,6 @@ import com.sportconnect.session.repository.GroupSessionSettingsRepository;
 import com.sportconnect.session.repository.SessionParticipantRepository;
 import com.sportconnect.session.repository.SessionRepository;
 import com.sportconnect.session.stats.GroupMemberStatsRepository;
-import com.sportconnect.session.stats.GroupStatsRepository;
 import com.sportconnect.session.stats.LeaderboardEntry;
 import com.sportconnect.session.stats.LeaderboardEntryRepository;
 import com.sportconnect.session.stats.SessionStatsJobRepository;
@@ -118,7 +117,6 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
     @Autowired private SportRankingRuleRepository ruleRepository;
     @Autowired private com.sportconnect.group.repository.GroupMemberNumberRepository memberNumberRepository;
     @Autowired private com.sportconnect.group.repository.GroupMemberNumberCounterRepository memberNumberCounterRepository;
-    @Autowired private GroupStatsRepository groupH2hRepository;
     @Autowired private GroupMemberStatsRepository groupMemberStatsRepository;
     @Autowired private UserSportStatsRepository userStatsRepository;
     @Autowired private SessionStatsJobRepository jobRepository;
@@ -177,7 +175,6 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
         runRepository.deleteAll();
         entryRepository.deleteAll();
         ruleRepository.deleteAll();
-        groupH2hRepository.deleteAll();
         memberNumberRepository.deleteAll();
         memberNumberCounterRepository.deleteAll();
         groupMemberStatsRepository.deleteAll();
@@ -1406,6 +1403,16 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
         SessionRecord record = recordRepository.findById(recordId).orElseThrow();
         record.setRankingRequestedBy(proposer);
         record.setRankingRequestedAt(Instant.now());
+        // SESSION-88: the status is stored. Every named player confirmed = VERIFIED (a ranking game), otherwise PROPOSED (a normal game).
+        java.util.Set<String> named = new java.util.HashSet<>();
+        for (Object team : (List<?>) record.getData().get("teams")) {
+            for (Object player : (List<?>) ((Map<?, ?>) team).get("players")) {
+                named.add(String.valueOf(player));
+            }
+        }
+        boolean everyoneConfirmed = confirmers.stream().map(UUID::toString).collect(java.util.stream.Collectors.toSet()).containsAll(named);
+        record.setRankingStatus(everyoneConfirmed ? com.sportconnect.session.api.dto.RankingStatus.VERIFIED
+                : com.sportconnect.session.api.dto.RankingStatus.PROPOSED);
         recordRepository.save(record);
         for (UUID confirmer : confirmers) {
             verificationRepository.save(SessionRecordVerification.builder().recordId(recordId).userId(confirmer)

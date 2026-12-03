@@ -15,7 +15,11 @@ const anchor: CaretAnchor = {
 
 /** jsdom's Range has no `getClientRects`: give it one for the test. */
 function stubRects(rects: unknown[]) {
-  Object.defineProperty(Range.prototype, 'getClientRects', { value: () => rects, configurable: true, writable: true });
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    value: () => rects,
+    configurable: true,
+    writable: true,
+  });
 }
 
 afterEach(() => {
@@ -31,7 +35,11 @@ describe('listStyle', () => {
 
   it('opens just below the caret, at its left, and never wider than what is left of the box', () => {
     vi.stubGlobal('innerHeight', 800);
-    expect(listStyle(anchor, 3)).toEqual({ left: 100, top: 42, maxWidth: 'min(18rem, calc(100% - 100px))' });
+    expect(listStyle(anchor, 3)).toEqual({
+      left: 100,
+      top: 42,
+      maxWidth: 'min(18rem, calc(100% - 100px))',
+    });
   });
 
   it('keeps room for the narrowest list when the caret is near the right edge', () => {
@@ -66,7 +74,12 @@ describe('measureCaret', () => {
     const text = document.createTextNode('hello @ab');
     wrap.appendChild(text);
     document.body.appendChild(wrap);
-    vi.spyOn(wrap, 'getBoundingClientRect').mockReturnValue({ left: 50, top: 200, width: 300, height: 60 } as DOMRect);
+    vi.spyOn(wrap, 'getBoundingClientRect').mockReturnValue({
+      left: 50,
+      top: 200,
+      width: 300,
+      height: 60,
+    } as DOMRect);
     const range = document.createRange();
     range.setStart(text, 9);
     range.collapse(true);

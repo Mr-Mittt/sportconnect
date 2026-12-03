@@ -6,10 +6,16 @@ import { Label } from '@/shared/ui/label';
 import { isGroupManager } from '@/shared/lib/groupRole';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { Textarea } from '@/shared/ui/textarea';
+import { Switch } from '@/shared/ui/switch';
 import { ToggleFieldRow } from './ToggleFieldRow';
 import { ChoiceDialog } from '../sessionConfig/components/ChoiceDialog';
 import { GroupSessionsConfigSection } from '../sessionConfig/components/GroupSessionsConfigSection';
+import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
+import { GroupGeoSection } from './GroupGeoSection';
+import { GroupStatisticsSection } from '../sessionConfig/components/GroupStatisticsSection';
+import { GroupStatsConfigSections, type StatsConfigPart } from '../sessionConfig/components/GroupStatsConfigSections';
 import type { GroupSessionsConfigData } from '../sessionConfig/useGroupSessionsConfigData';
+import type { GroupStatisticsSettingData } from '../sessionConfig/useGroupStatisticsSetting';
 
 interface TextFieldRowProps {
   id: string;
@@ -100,6 +106,11 @@ interface GroupSettingsTabProps {
   isUpdatePrivacyError: boolean;
   /** CLIENT-ERR-5: the specific localized line for a coded failure; each falls back to its static line. */
   privacyErrorText?: string;
+  /** CLIENT-GROUP-GEO-1: saves the group's country and region (one `PUT`); the section shows the failure under its own Save. */
+  onSaveGeo?: (geo: { countryId: number; regionId: number }) => void;
+  isSavingGeo?: boolean;
+  isSaveGeoError?: boolean;
+  saveGeoErrorText?: string;
   onLeave: () => void;
   isLeaving: boolean;
   isLeaveError: boolean;
@@ -124,11 +135,20 @@ interface GroupSettingsTabProps {
   /** True while a Permission toggle is dirty (owner only): the Save button of the Permission section. */
   hasUnsavedPermissionChanges: boolean;
   onSavePermission: () => void;
+  /** CLIENT-SESSION-62: the Permission section's Undo: drops the unsaved toggles (asked first). */
+  onUndoPermission?: () => void;
+  /** CLIENT-SESSION-62: the Permission fields with an unsaved change (their rows blink on "Check unsaved changes"). */
+  changedPermissionFields?: readonly string[];
   isSavingPermission: boolean;
   isSavePermissionError: boolean;
   savePermissionErrorText?: string;
   /** CLIENT-GROUP-SESSION-4: the Sessions section's data and actions. */
   sessionsConfig: GroupSessionsConfigData;
+  /** CLIENT-SESSION-60: the "Statistics and leaderboard" section's data; the section is not rendered while its switch is not a boolean. */
+  statisticsSetting: GroupStatisticsSettingData;
+  /** CLIENT-SESSION-62: a part of the statistics section to open (the Leaderboard's "Change"); `onStatsFocusHandled` is called once it is open. */
+  statsFocusPart?: StatsConfigPart | null;
+  onStatsFocusHandled?: () => void;
   /** CLIENT-I18N-7: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
 }
@@ -173,6 +193,10 @@ export function GroupSettingsTab({
   isUpdatingPrivacy,
   isUpdatePrivacyError,
   privacyErrorText,
+  onSaveGeo,
+  isSavingGeo = false,
+  isSaveGeoError = false,
+  saveGeoErrorText,
   onLeave,
   isLeaving,
   isLeaveError,
@@ -190,10 +214,15 @@ export function GroupSettingsTab({
   groupInfoFieldError,
   hasUnsavedPermissionChanges,
   onSavePermission,
+  onUndoPermission,
+  changedPermissionFields = [],
   isSavingPermission,
   isSavePermissionError,
   savePermissionErrorText,
   sessionsConfig,
+  statisticsSetting,
+  statsFocusPart = null,
+  onStatsFocusHandled,
   i18nOverridePrefix,
 }: GroupSettingsTabProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
@@ -204,13 +233,26 @@ export function GroupSettingsTab({
   const [isGeneralOpen, setIsGeneralOpen] = useState(false);
   const [isPermissionOpen, setIsPermissionOpen] = useState(false);
   const [isSessionsOpen, setIsSessionsOpen] = useState(false);
+  const [isStatisticsOpen, setIsStatisticsOpen] = useState(false);
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
+  // CLIENT-SESSION-62: a request to show a part of the statistics section opens the section too (the part opens itself).
+  if (statsFocusPart !== null && !isStatisticsOpen) setIsStatisticsOpen(true);
+  // "Check unsaved changes" can ask for the Permission or the General section (noticed while rendering, once per request).
+  const openRequest = useSettingsDirtyStore((state) => state.openRequest);
+  const blinking = useSettingsDirtyStore((state) => state.blinking);
+  const [seenOpenNonce, setSeenOpenNonce] = useState(() => useSettingsDirtyStore.getState().openRequest?.nonce ?? 0);
+  if (openRequest !== null && openRequest.nonce !== seenOpenNonce) {
+    setSeenOpenNonce(openRequest.nonce);
+    if (openRequest.id === 'permission') setIsPermissionOpen(true);
+    else setIsGeneralOpen(true);
+  }
+  const [isUndoPermissionOpen, setIsUndoPermissionOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-4">
       <Collapsible open={isGeneralOpen} onOpenChange={setIsGeneralOpen}>
         <SectionTitle id="group-settings-general-hint" title={t('settings.general')} hint={t('settings.generalHint')} />
-        <CollapsibleContent className={SECTION_CONTENT}>
+        <CollapsibleContent className={`${SECTION_CONTENT} ${blinking === 'general' ? 'settings-blink' : ''}`}>
           <div>
             <div className="text-sm font-medium text-text-primary">{group.groupName}</div>
             {group.description !== null && group.description !== '' && (
@@ -220,38 +262,16 @@ export function GroupSettingsTab({
 
           <div className="border-hairline-t flex items-center justify-between border-border pt-3.5">
             <div>
-              <div className="text-2sm font-medium text-text-primary">{t('settings.privacy')}</div>
+              <div className="text-2sm font-medium text-text-primary">{t('settings.privateGroup')}</div>
               <div className="text-2xs text-text-muted">{t('settings.privacyDesc')}</div>
             </div>
             {canEdit ? (
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onUpdatePrivacy(false)}
-                  disabled={isUpdatingPrivacy}
-                  aria-pressed={!group.isPrivate}
-                  className={`cursor-pointer rounded-full px-3 py-1.5 text-2sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent ${
-                    !group.isPrivate
-                      ? 'border-2 border-border-accent font-medium text-text-primary'
-                      : 'border-hairline border-border bg-surface-1 text-text-secondary'
-                  }`}
-                >
-                  {t('settings.public')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onUpdatePrivacy(true)}
-                  disabled={isUpdatingPrivacy}
-                  aria-pressed={group.isPrivate}
-                  className={`cursor-pointer rounded-full px-3 py-1.5 text-2sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent ${
-                    group.isPrivate
-                      ? 'border-2 border-border-accent font-medium text-text-primary'
-                      : 'border-hairline border-border bg-surface-1 text-text-secondary'
-                  }`}
-                >
-                  {t('settings.private')}
-                </button>
-              </div>
+              <Switch
+                checked={group.isPrivate}
+                onCheckedChange={onUpdatePrivacy}
+                disabled={isUpdatingPrivacy}
+                aria-label={t('settings.privateGroup')}
+              />
             ) : (
               <span className="text-2sm text-text-secondary">{group.isPrivate ? t('settings.private') : t('settings.public')}</span>
             )}
@@ -264,6 +284,18 @@ export function GroupSettingsTab({
           {!canEdit && (
             <p className="-mt-2.5 text-2xs text-text-muted">{t('settings.ownerAdminOnly')}</p>
           )}
+
+          <GroupGeoSection
+            key={`${group.id}-${group.countryId}-${group.regionId}`}
+            countryId={group.countryId}
+            regionId={group.regionId}
+            canEdit={canEdit && onSaveGeo !== undefined}
+            onSave={(geo) => onSaveGeo?.(geo)}
+            isSaving={isSavingGeo}
+            isError={isSaveGeoError}
+            errorText={saveGeoErrorText}
+            i18nOverridePrefix={i18nOverridePrefix}
+          />
 
           <TextFieldRow
             t={t}
@@ -327,6 +359,7 @@ export function GroupSettingsTab({
                 value={groupSettings?.allowMemberPosts ?? false}
                 canEdit={isOwner}
                 onChange={(value) => onUpdateSetting('allowMemberPosts', value)}
+                blink={blinking === 'permission' && changedPermissionFields.includes('allowMemberPosts')}
               />
               <ToggleFieldRow
                 t={t}
@@ -335,6 +368,7 @@ export function GroupSettingsTab({
                 value={groupSettings?.requirePostApproval ?? false}
                 canEdit={isOwner}
                 onChange={(value) => onUpdateSetting('requirePostApproval', value)}
+                blink={blinking === 'permission' && changedPermissionFields.includes('requirePostApproval')}
               />
               <ToggleFieldRow
                 t={t}
@@ -343,12 +377,16 @@ export function GroupSettingsTab({
                 value={groupSettings?.allowMemberInvites ?? false}
                 canEdit={isOwner}
                 onChange={(value) => onUpdateSetting('allowMemberInvites', value)}
+                blink={blinking === 'permission' && changedPermissionFields.includes('allowMemberInvites')}
               />
               {!isOwner && (
                 <p className="-mt-2.5 text-2xs text-text-muted">{t('settings.ownerOnly')}</p>
               )}
               {isOwner && (
-                <div className="border-hairline-t flex items-center justify-between border-border pt-3.5">
+                <div
+                  className="border-hairline-t flex items-center justify-between gap-2 border-border pt-3.5"
+                  data-testid="permission-footer"
+                >
                   {isSavePermissionError ? (
                     <p role="alert" className="text-2xs text-text-danger">
                       {savePermissionErrorText ?? t('settings.saveError')}
@@ -356,14 +394,26 @@ export function GroupSettingsTab({
                   ) : (
                     <span />
                   )}
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={onSavePermission}
-                    disabled={!hasUnsavedPermissionChanges || isSavingPermission}
-                  >
-                    {isSavingPermission ? t('settings.saving') : t('settings.save')}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {onUndoPermission !== undefined && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsUndoPermissionOpen(true)}
+                        disabled={!hasUnsavedPermissionChanges || isSavingPermission}
+                      >
+                        {t('settings.undo')}
+                      </Button>
+                    )}
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={onSavePermission}
+                      disabled={!hasUnsavedPermissionChanges || isSavingPermission}
+                    >
+                      {isSavingPermission ? t('settings.saving') : t('settings.save')}
+                    </Button>
+                  </div>
                 </div>
               )}
             </>
@@ -377,6 +427,27 @@ export function GroupSettingsTab({
           <GroupSessionsConfigSection canEdit={canEdit} data={sessionsConfig} groupName={group.groupName} i18nOverridePrefix={i18nOverridePrefix} />
         </CollapsibleContent>
       </Collapsible>
+
+      {/* CLIENT-SESSION-60: hidden while the group's sport has statistics off (the settings answer carries null). */}
+      {typeof statisticsSetting.statisticsEnabled === 'boolean' && (
+        <Collapsible open={isStatisticsOpen} onOpenChange={setIsStatisticsOpen}>
+          <SectionTitle id="group-settings-statistics-hint" title={t('settings.statistics.title')} hint={t('settings.statistics.sectionHint')} />
+          {/* kept mounted while collapsed (hidden): a part with unsaved changes must not lose them, or its flag, by being folded away */}
+          <div hidden={!isStatisticsOpen} className={SECTION_CONTENT}>
+            <GroupStatisticsSection canEdit={canEdit} data={statisticsSetting} i18nOverridePrefix={i18nOverridePrefix} />
+            <GroupStatsConfigSections
+              key={group.id}
+              groupId={group.id}
+              sportId={group.sportId}
+              canEdit={canEdit}
+              switchOn={statisticsSetting.statisticsEnabled}
+              focusPart={statsFocusPart}
+              onFocusHandled={onStatsFocusHandled}
+              i18nOverridePrefix={i18nOverridePrefix}
+            />
+          </div>
+        </Collapsible>
+      )}
 
       <div className="border-hairline-t border-border pt-3.5">
         <Button variant="outline" size="sm" onClick={() => setIsLeaveConfirmOpen(true)} disabled={isOwner || isLeaving}>
@@ -411,6 +482,25 @@ export function GroupSettingsTab({
             },
           },
         ]}
+      />
+
+      <ChoiceDialog
+        isOpen={isUndoPermissionOpen}
+        title={t('settings.undoDialog.title')}
+        body={t('settings.undoDialog.body')}
+        choices={[
+          { key: 'back', label: t('settings.undoDialog.back'), variant: 'outline', onSelect: () => setIsUndoPermissionOpen(false) },
+          {
+            key: 'confirm',
+            label: t('settings.undoDialog.confirm'),
+            variant: 'primary',
+            onSelect: () => {
+              onUndoPermission?.();
+              setIsUndoPermissionOpen(false);
+            },
+          },
+        ]}
+        onClose={() => setIsUndoPermissionOpen(false)}
       />
 
       {isOwner && (

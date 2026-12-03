@@ -7,6 +7,7 @@ import com.sportconnect.session.entity.SessionOutboxEvent;
 import com.sportconnect.session.repository.SessionOutboxEventRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +18,12 @@ import org.springframework.stereotype.Component;
  * {@code modules/common/docs/BACKLOG_MVP.md}). 10s cadence — tighter than
  * {@code SessionGenerationJob}'s hourly/15-min jobs, since notification latency is user-visible in
  * a way session-lifecycle housekeeping isn't.
+ *
+ * <p>Switched off in tests ({@code app.outbox.relay.enabled=false}): a tick that lands between one test's cleanup and the next
+ * step re-inserts a row the cleanup deleted (the relay saves the copy it loaded, which is a merge), so a later test counts a ghost event.
+ * No test needs it: the RabbitMQ ITs publish straight to the exchange. Listed in {@code documentation/md/BACKGROUND_JOBS.md}.
  */
+@ConditionalOnProperty(name = "app.outbox.relay.enabled", havingValue = "true", matchIfMissing = true)
 @Component
 @RequiredArgsConstructor
 public class SessionOutboxRelayJob {

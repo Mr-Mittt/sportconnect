@@ -10,6 +10,7 @@ import {
   orderedRows,
   rowStatus,
   sameData,
+  setRowRanked,
   undoRow,
   type Draft,
   type DraftOptions,
@@ -31,7 +32,15 @@ function record(id: number, text: string): SessionRecord {
 }
 
 function result(partial: Partial<RecordOperationResult>): RecordOperationResult {
-  return { clientRef: null, requestedId: null, id: null, status: 'UNCHANGED', errorCode: null, errorParams: null, ...partial };
+  return {
+    clientRef: null,
+    requestedId: null,
+    id: null,
+    status: 'UNCHANGED',
+    errorCode: null,
+    errorParams: null,
+    ...partial,
+  };
 }
 
 function labels(draft: Draft, o: DraftOptions): string[] {
@@ -123,7 +132,9 @@ describe('row actions', () => {
     let draft = createDraft([record(10, 'a')], o);
     draft = editRow(draft, 'rec-10', { text: 'changed' }, o);
     expect(rowStatus(draft.rows[0])).toBe('edited');
-    expect(diffDraft(draft, o).update).toEqual([{ id: 10, playerIds: ['changed'], data: { text: 'changed' } }]);
+    expect(diffDraft(draft, o).update).toEqual([
+      { id: 10, playerIds: ['changed'], data: { text: 'changed' } },
+    ]);
     draft = undoRow(draft, 'rec-10', o);
     expect(draft.rows[0].current).toEqual({ text: 'a' });
     expect(operationCount(diffDraft(draft, o))).toBe(0);
@@ -204,18 +215,19 @@ describe('applyResponse', () => {
     draft = applyResponse(
       draft,
       {
-        results: [result({ clientRef: ref, status: 'REJECTED', errorCode: 'SESSION_RECORD_INVALID' })],
+        results: [
+          result({ clientRef: ref, status: 'REJECTED', errorCode: 'SESSION_RECORD_INVALID' }),
+        ],
         records: [record(10, 'a')],
       },
       o,
     );
     draft = take(draft, o, 'fresh');
-    expect(orderedRows(draft, o).map((row) => `${row.rejection === null ? 'ok' : 'rejected'}:${String(row.current.text)}`)).toEqual([
-      'ok:a',
-      'ok:fresh',
-      'rejected:bad',
-      'ok:',
-    ]);
+    expect(
+      orderedRows(draft, o).map(
+        (row) => `${row.rejection === null ? 'ok' : 'rejected'}:${String(row.current.text)}`,
+      ),
+    ).toEqual(['ok:a', 'ok:fresh', 'rejected:bad', 'ok:']);
   });
 
   it('a rejected update stays edited against the fresh saved values; undo clears its message', () => {
@@ -223,7 +235,9 @@ describe('applyResponse', () => {
     let draft = createDraft([record(10, 'a')], o);
     draft = editRow(draft, 'rec-10', { text: 'bad-edit' }, o);
     const response: RecordChangeSetResponse = {
-      results: [result({ requestedId: 10, status: 'REJECTED', errorCode: 'SESSION_RECORD_INVALID' })],
+      results: [
+        result({ requestedId: 10, status: 'REJECTED', errorCode: 'SESSION_RECORD_INVALID' }),
+      ],
       records: [record(10, 'a-by-someone')],
     };
     let next = applyResponse(draft, response, o);
@@ -243,7 +257,14 @@ describe('applyResponse', () => {
     let draft = createDraft([record(10, 'a')], o);
     draft = editRow(draft, 'rec-10', { text: 'edit' }, o);
     const response: RecordChangeSetResponse = {
-      results: [result({ requestedId: 10, status: 'REJECTED', errorCode: 'SESSION_RECORD_LIMIT_REACHED', errorParams: { maxRecords: 1 } })],
+      results: [
+        result({
+          requestedId: 10,
+          status: 'REJECTED',
+          errorCode: 'SESSION_RECORD_LIMIT_REACHED',
+          errorParams: { maxRecords: 1 },
+        }),
+      ],
       records: [],
     };
     const next = applyResponse(draft, response, o);
@@ -263,6 +284,77 @@ describe('applyResponse', () => {
       (r) => r.data.text !== 'broken',
     );
     expect(labels(next, o)).toEqual(['#1:a', '#2:']);
+  });
+});
+
+describe('ranked games (CLIENT-SESSION-54)', () => {
+  const rankedRecord = (
+    id: number,
+    status: 'PREPARED' | 'VERIFIED',
+    confirmedBy: string[],
+  ): SessionRecord => ({
+    ...record(id, 'r'),
+    isRanked: true,
+    status,
+    ranking: { requestedBy: 'u', confirmedBy },
+  });
+
+  it('a saved row takes its ranked kind, status and confirmations from the record; a normal record is not ranked', () => {
+    const o = options();
+    const draft = createDraft([record(1, 'n'), rankedRecord(2, 'PREPARED', ['u'])], o);
+    const [normal, ranked] = orderedRows(draft, o);
+    expect(normal).toMatchObject({ isRanked: false, status: null, confirmedBy: [] });
+    expect(ranked).toMatchObject({ isRanked: true, status: 'PREPARED', confirmedBy: ['u'] });
+  });
+
+  it('the checkbox only changes a new row, never a saved one', () => {
+    const o = options();
+    let draft = createDraft([record(1, 'n')], o);
+    const [saved, placeholder] = orderedRows(draft, o);
+    draft = setRowRanked(draft, saved.key, true, o);
+    draft = setRowRanked(draft, placeholder.key, true, o);
+    const rows = orderedRows(draft, o);
+    expect(rows[0].isRanked).toBe(false);
+    expect(rows[1].isRanked).toBe(true);
+  });
+
+  it('a new ranked row is sent as an add with isRanked: true; a new normal row has no isRanked', () => {
+    const o = options();
+    let draft = createDraft([], o);
+    draft = setRowRanked(draft, orderedRows(draft, o)[0].key, true, o);
+    draft = take(draft, o, 'ranked');
+    draft = take(draft, o, 'plain');
+    const { add } = diffDraft(draft, o);
+    expect(add).toHaveLength(2);
+    expect(add[0]).toMatchObject({ playerIds: ['ranked'], isRanked: true });
+    expect(add[1]).not.toHaveProperty('isRanked');
+  });
+
+  it('an edited saved ranked row is an update and sends no isRanked', () => {
+    const o = options();
+    let draft = createDraft([rankedRecord(2, 'VERIFIED', ['u'])], o);
+    draft = editRow(draft, orderedRows(draft, o)[0].key, { text: 'changed' }, o);
+    const changes = diffDraft(draft, o);
+    expect(changes.update).toHaveLength(1);
+    expect(changes.update[0]).not.toHaveProperty('isRanked');
+    expect(changes.add).toHaveLength(0);
+  });
+
+  it('after a save the new ranked row becomes a saved ranked row with the server status', () => {
+    const o = options();
+    let draft = createDraft([], o);
+    draft = setRowRanked(draft, orderedRows(draft, o)[0].key, true, o);
+    draft = take(draft, o, 'x');
+    const ref = diffDraft(draft, o).add[0].clientRef;
+    const next = applyResponse(
+      draft,
+      {
+        results: [result({ clientRef: ref, id: 9, status: 'CREATED' })],
+        records: [rankedRecord(9, 'PREPARED', ['u'])],
+      },
+      o,
+    );
+    expect(orderedRows(next, o)[0]).toMatchObject({ id: 9, isRanked: true, status: 'PREPARED' });
   });
 });
 

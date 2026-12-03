@@ -32,11 +32,9 @@ import com.sportconnect.session.season.GroupSeasonRepository;
 import com.sportconnect.session.season.GroupSeasonSessionRepository;
 import com.sportconnect.session.season.SeasonTransitions;
 import com.sportconnect.session.stats.GroupMemberStatsRepository;
-import com.sportconnect.session.stats.GroupStatsRepository;
 import com.sportconnect.session.stats.LeaderboardEntry;
 import com.sportconnect.session.stats.LeaderboardEntryRepository;
 import com.sportconnect.session.stats.SeasonMemberStatsRepository;
-import com.sportconnect.session.stats.SeasonStatsRepository;
 import com.sportconnect.session.stats.SessionStatsJobRepository;
 import com.sportconnect.session.stats.SessionStatsRunner;
 import com.sportconnect.session.stats.SportRankingRuleRepository;
@@ -96,14 +94,12 @@ class SeasonBoardIntegrationTest extends RedisBaseIT {
     @Autowired private GroupSeasonRepository seasonRepository;
     @Autowired private GroupSeasonSessionRepository linkRepository;
     @Autowired private SeasonMemberStatsRepository seasonMemberRepository;
-    @Autowired private SeasonStatsRepository seasonH2hRepository;
     @Autowired private LeaderboardEntryRepository leaderboardRepository;
     @Autowired private StatBoardRunRepository boardRunRepository;
     @Autowired private StatBoardChangeRepository boardChangeRepository;
     @Autowired private SessionStatsJobRepository jobRepository;
     @Autowired private UserSportStatsRepository userStatsRepository;
     @Autowired private GroupMemberStatsRepository groupMemberStatsRepository;
-    @Autowired private GroupStatsRepository groupH2hRepository;
     @Autowired private GroupMemberNumberRepository memberNumberRepository;
     @Autowired private GroupMemberNumberCounterRepository memberNumberCounterRepository;
     @Autowired private SessionRepository sessionRepository;
@@ -168,14 +164,12 @@ class SeasonBoardIntegrationTest extends RedisBaseIT {
 
     private void clearAll() {
         seasonMemberRepository.deleteAll();
-        seasonH2hRepository.deleteAll();
         linkRepository.deleteAll();
         seasonRepository.deleteAll();
         boardRunRepository.deleteAll();
         boardChangeRepository.deleteAll();
         leaderboardRepository.deleteAll();
         ruleRepository.deleteAll();
-        groupH2hRepository.deleteAll();
         memberNumberRepository.deleteAll();
         memberNumberCounterRepository.deleteAll();
         groupMemberStatsRepository.deleteAll();
@@ -261,7 +255,7 @@ class SeasonBoardIntegrationTest extends RedisBaseIT {
         Long groupSession = completedSession(3);
         game(groupSession, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
         runner.processDue();                                          // counted into the group (the season has not started: not into it)
-        assertThat(seasonMemberRepository.findBySeasonId(season.getId())).isEmpty();
+        assertThat(seasonMemberRepository.findViewsBySeasonId(season.getId())).isEmpty();
         ranker.run(LeaderboardRanker.Mode.NIGHTLY);                  // the group's board: alice and bob rank 1, carol and dan rank 3
         assertThat(leaderboardRepository.findById(new LeaderboardEntry.Key(sportId, "GROUP", groupId, "SINGLE"))).isPresent();
 

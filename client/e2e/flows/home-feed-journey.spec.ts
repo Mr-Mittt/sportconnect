@@ -1,4 +1,9 @@
-import { seedAuthenticatedSession, seedEmptyUpcomingMatchesOnNextLoad } from '../mocks/fixtures.ts';
+import {
+  mockResultSchema,
+  seedAuthenticatedSession,
+  seedEmptyUpcomingMatchesOnNextLoad,
+  seedMyPlace,
+} from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -8,12 +13,11 @@ import { expect, test } from '../mocks/test.ts';
  * test user "Jordan Lee" (Badminton, sportId 1), mockBasketballPost owned by
  * a friend "Priya Shah" (Pickleball, sportId 3)). SportSwitcher is real now
  * too (SPORT-1, via e2e/mocks/handlers/sport.ts's mockSportProfiles fixture).
- * Trending hashtags are real now too (FEED-6, via feed.ts's
- * `GET /api/hashtags/trending` handler — a single `mockHashtag`, `fridayrun`).
- * Group broadcasts are real now too (FEED-7, via groups.ts's single
- * `mockGroup`/feed.ts's single `mockBroadcastPost` — "Friday Night Football",
- * replacing the old mock array's 2 rows). Auto-waiting assertions only; no
- * sleeps.
+ * CLIENT-SESSION-71: the rail's Trending hashtags (FEED-6) and Group broadcasts
+ * (FEED-7) cards are gone; its last card is the Leaderboard (the sport's region
+ * board for the test user's place, via leaderboard.ts's handlers). The hashtag
+ * modal is reached from a post's own tag (`fridayrun`). Auto-waiting
+ * assertions only; no sleeps.
  *
  * Premise corrections vs the epic's literal steps (user-approved; see the
  * backlog entry's deltas): the fixture user holds a profile for every sport
@@ -52,15 +56,10 @@ import { expect, test } from '../mocks/test.ts';
  * FEED-6 update: step 5 (hashtag click) now asserts the real destination — a
  * modal (`HashtagPostsModal`, user decision — no route) listing the real
  * MSW-backed posts tagged `fridayrun` (mockPost + mockGroupPost, both real
- * fixtures), reachable from both a post's inline tag and the trending card's
- * row. Trending now has exactly 1 row (the real `mockHashtag` fixture),
- * replacing the old mock array's 4 — step 1/2's trending-count assertions
- * are updated accordingly.
+ * fixtures), reachable from a post's inline tag (the rail's trending card, a
+ * second way in, was removed by CLIENT-SESSION-71).
  *
- * FEED-7 update: step 1/2's broadcast-count assertions drop from 2 (the old
- * mock array) to 1 (the real `mockBroadcastPost`/`mockGroup` fixture pair) —
- * same reasoning as the FEED-6 trending-count update above. The fixture user
- * is only a `group_member` of `mockGroup`, not owner/admin, so the
+ * FEED-7 update: the fixture user is only a `group_member` of `mockGroup`, not owner/admin, so the
  * composer's "Broadcast" toggle never renders in this journey — creating/
  * updating a broadcast isn't covered here (would need an owner/admin
  * fixture, a future ticket's concern if that flow needs its own e2e spec).
@@ -74,39 +73,43 @@ import { expect, test } from '../mocks/test.ts';
  * Step 2's Pickleball-filtered count is unaffected — both new sessions are Badminton.
  */
 
-test('Home Feed journey', async ({ page }) => {
+test('Home Feed journey', async ({ page, mockSessionId }) => {
+  // CLIENT-SESSION-71: the rail's leaderboard card reads my place (the default profile has none)
+  await seedMyPlace(mockSessionId);
   const upcoming = page.getByRole('region', { name: 'Upcoming sessions' });
-  const trending = page.getByRole('region', { name: 'Trending hashtags' });
-  const broadcasts = page.getByRole('region', { name: 'Group broadcasts' });
+  // CLIENT-SESSION-71: the rail ends with the leaderboard card (the sport's region board for my place), not Trending hashtags and Group broadcasts
+  const leaderboard = page.getByRole('region', { name: 'Leaderboard' });
   const matchCtas = upcoming.getByRole('button', { name: /view details/i });
 
-  await test.step('1. load — shell, switcher, feed, and all three rail blocks render', async () => {
+  await test.step('1. load — shell, switcher, feed, and the upcoming and leaderboard rail cards render', async () => {
     await seedAuthenticatedSession(page);
     await expect(page.getByText('SportHub', { exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Sport filter' })).toBeVisible();
-    await expect(page.getByRole('article')).toHaveCount(3);
+    // CLIENT-SESSION-42: no "All" pill, the page opens on the first sport (Badminton): its 2 of the 3 posts.
+    await expect(page.getByRole('article')).toHaveCount(2);
     // CLIENT-SESSION-12: 5 upcoming sessions now exist, capped to maxVisible=4 — see this file's
     // own top comment.
-    await expect(matchCtas).toHaveCount(4);
-    await expect(trending.getByRole('button')).toHaveCount(1);
-    await expect(broadcasts.getByRole('button')).toHaveCount(1);
+    await expect(matchCtas).toHaveCount(3);
+    await expect(leaderboard.getByTestId('rail-row')).toHaveCount(3);
+    await expect(leaderboard.getByTestId('rail-subtitle')).toContainText('Badminton');
+    await expect(page.getByRole('region', { name: 'Trending hashtags' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Group broadcasts' })).toHaveCount(0);
   });
 
-  await test.step('2. pickleball pill — feed and matches filter; trending/broadcasts unchanged', async () => {
+  await test.step('2. pickleball pill — feed and matches filter; the leaderboard card follows the sport', async () => {
     await page.getByRole('button', { name: 'Pickleball', exact: true }).click();
     await expect(page.getByRole('article')).toHaveCount(1);
     await expect(page.getByRole('article')).toContainText('Priya Shah');
     await expect(matchCtas).toHaveCount(2);
     await expect(upcoming).toContainText('Sunday pickup run');
-    await expect(trending.getByRole('button')).toHaveCount(1);
-    await expect(broadcasts.getByRole('button')).toHaveCount(1);
+    await expect(leaderboard.getByTestId('rail-subtitle')).toContainText('Pickleball');
   });
 
-  await test.step('3. "All" — filters clear', async () => {
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await expect(page.getByRole('article')).toHaveCount(3);
-    await expect(matchCtas).toHaveCount(4); // CLIENT-SESSION-12 — see step 1's comment.
+  await test.step('3. Badminton pill — back to the first sport', async () => {
+    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(2);
+    await expect(matchCtas).toHaveCount(3); // CLIENT-SESSION-12 — see step 1's comment.
   });
 
   await test.step('4. like toggle — fills and increments, reverts on second click', async () => {
@@ -138,14 +141,8 @@ test('Home Feed journey', async ({ page }) => {
 
     // No navigation — the modal doesn't change the URL.
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('article')).toHaveCount(3);
+    await expect(page.getByRole('article')).toHaveCount(2);
 
-    // Same destination, reached from the trending card's row instead.
-    const trendingTag = trending.getByRole('button', { name: /^#fridayrun/ });
-    await expect(trendingTag).toBeEnabled();
-    await trendingTag.click();
-    await expect(dialog.getByRole('heading', { name: '#fridayrun' })).toBeVisible();
-    await expect(dialog.getByRole('article')).toHaveCount(2);
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
   });
@@ -179,15 +176,18 @@ test('Home Feed journey', async ({ page }) => {
   });
 
   await test.step('8. delete — the "..." menu only appears on the caller\'s own posts, and removes them', async () => {
+    // Priya Shah's post (Pickleball, not the caller's own) has no menu (CLIENT-SESSION-42: reached through its sport pill).
+    await page.getByRole('button', { name: 'Pickleball', exact: true }).click();
+    await expect(page.getByRole('article')).toHaveCount(1);
+    await expect(page.getByRole('article').first().getByRole('button', { name: 'Post options' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
     const firstArticle = page.getByRole('article').first();
-    // Jordan Lee's own post (first in feed order) has the menu; Priya Shah's does not.
+    // Jordan Lee's own post (first in feed order) has the menu.
     await expect(firstArticle.getByRole('button', { name: 'Post options' })).toBeVisible();
-    const lastArticle = page.getByRole('article').last();
-    await expect(lastArticle.getByRole('button', { name: 'Post options' })).toHaveCount(0);
 
     await firstArticle.getByRole('button', { name: 'Post options' }).click();
     await page.getByRole('menuitem', { name: 'Delete post' }).click();
-    await expect(page.getByRole('article')).toHaveCount(2);
+    await expect(page.getByRole('article')).toHaveCount(1);
   });
 });
 
@@ -454,3 +454,64 @@ for (const viewportWidth of [375, 320]) {
     }
   });
 }
+
+test('Home Feed — a caller with no place: the leaderboard card says what is missing (CLIENT-SESSION-71)', async ({
+  page,
+}) => {
+  // the default profile has no country (CLIENT-REF-3's legacy-country edge case), so there is no place to read a board for
+  await seedAuthenticatedSession(page);
+  const leaderboard = page.getByRole('region', { name: 'Leaderboard' });
+  await expect(leaderboard).toContainText('Add your country in your profile');
+  await expect(leaderboard.getByTestId('rail-row')).toHaveCount(0);
+  await expect(leaderboard.getByRole('button', { name: 'See all' })).toHaveCount(0);
+});
+
+test("Home Feed — the leaderboard card's See all opens the wider boards in place (CLIENT-SESSION-71)", async ({
+  page,
+  mockSessionId,
+}) => {
+  await seedMyPlace(mockSessionId);
+  await seedAuthenticatedSession(page);
+  const leaderboard = page.getByRole('region', { name: 'Leaderboard' });
+  await leaderboard.getByRole('button', { name: 'See all' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('wider-boards')).toBeVisible();
+  // no navigation: the boards open over the page
+  await expect(page).toHaveURL('/');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+});
+
+test('Home Feed — a sport whose result schema says record.leaderboard PARTNER shows the pair board: in the rail card and in the wider boards (CLIENT-SESSION-71)', async ({
+  page,
+  mockSessionId,
+}) => {
+  await seedMyPlace(mockSessionId);
+  // Badminton's schema with the sport's choice of board; every other spec keeps the schema without it (the fallback, Single)
+  await page.route('**/api/sports/1/result-schema', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        message: 'Result schema retrieved successfully',
+        timestamp: new Date().toISOString(),
+        data: {
+          ...mockResultSchema,
+          record: { ...(mockResultSchema.record as Record<string, unknown>), leaderboard: 'PARTNER' },
+        },
+      },
+    }),
+  );
+  await seedAuthenticatedSession(page);
+  const leaderboard = page.getByRole('region', { name: 'Leaderboard' });
+  // the region board of pairs (the mock serves one pair) instead of the three single players
+  await expect(leaderboard.getByTestId('rail-row')).toHaveCount(1);
+  await expect(leaderboard).toContainText('Pair 1 A');
+  await expect(leaderboard).toContainText('Pair 1 B');
+
+  await leaderboard.getByRole('button', { name: 'See all' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Pairs' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByTestId('leaderboard-board')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Single' }).click();
+  await expect(dialog.getByRole('button', { name: 'Single' })).toHaveAttribute('aria-pressed', 'true');
+});

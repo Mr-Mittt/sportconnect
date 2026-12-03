@@ -1,0 +1,436 @@
+{
+  "title": "Thống kê của tôi",
+  "updated": "Cập nhật {{time}}",
+  "lag": "Số liệu chậm sau khi buổi chơi kết thúc tối đa 24 giờ, nên trận chơi hôm nay có thể chưa được tính.",
+  "noGame": {
+    "title": "Chưa có trận nào được tính.",
+    "hint": "Số liệu của bạn sẽ xuất hiện sau khi trận đầu tiên được tính."
+  },
+  "off": {
+    "title": "Môn này không hiển thị thống kê.",
+    "hint": "Các trận của bạn vẫn được liệt kê bên dưới."
+  },
+  "noSport": "Hãy thêm một môn thể thao ở trên để xem thống kê.",
+  "loading": "Đang tải thống kê…",
+  "error": "Không thể tải thống kê của bạn.",
+  "retry": "Thử lại",
+  "noValue": "Chưa có giá trị",
+  "totals": {
+    "ariaLabel": "Tổng hợp",
+    "stat": "Chỉ số",
+    "all": "Tất cả",
+    "ranked": "Xếp hạng",
+    "normal": "Thường"
+  },
+  "groups": {
+    "pairs": "Cặp đấu",
+    "partners": "Đồng đội",
+    "pair": "Cặp",
+    "partner": "Đồng đội",
+    "count": "{{shown}}/{{total}}",
+    "formerPlayer": "Người chơi cũ",
+    "ranked": "Trận xếp hạng",
+    "all": "Tất cả trận",
+    "normal": "Trận thường"
+  },
+  "places": {
+    "title": "Trận xếp hạng theo khu vực",
+    "segments": {
+      "ariaLabel": "Các cách xem đối đầu"
+    },
+    "games_one": "{{count}} trận",
+    "games_other": "{{count}} trận",
+    "board": "Xem bảng xếp hạng"
+  },
+  "history": {
+    "title": "Các trận của tôi",
+    "newest": "Mới nhất trước",
+    "empty": "Chưa có trận nào.",
+    "untitled": "Buổi chơi chưa đặt tên",
+    "vs": "đấu với",
+    "error": "Không thể tải các trận của bạn."
+  },
+  "outcome": {
+    "WIN": "Thắng",
+    "LOSS": "Thua",
+    "DRAW": "Hòa"
+  },
+  "ranking": "Xếp hạng",
+  "loadMore": "Xem thêm",
+  "loadingMore": "Đang tải…",
+  "loadMoreError": "Không thể tải thêm. Hãy thử lại.",
+  "h2h": {
+    "title": "Đối đầu",
+    "scopeAll": "Mọi thời gian",
+    "scopeSeason": "Mùa giải: {{name}}",
+    "loading": "Đang tải thành tích đối đầu...",
+    "error": "Không tải được thành tích đối đầu của thành viên này.",
+    "empty": {
+      "title": "Chưa có trận đối đầu nào.",
+      "hint": "Số liệu xuất hiện khi một trận có một hoặc hai người mỗi bên được tính."
+    },
+    "games_one": "{{count}} trận",
+    "games_other": "{{count}} trận",
+    "won": "thắng",
+    "drawn": "hòa",
+    "lost": "thua",
+    "recordAria": "{{wins}} thắng, {{losses}} thua, {{games}} trận",
+    "recordAriaDraws": "{{wins}} thắng, {{draws}} hòa, {{losses}} thua, {{games}} trận",
+    "legend": {
+      "ariaLabel": "Chú giải màu",
+      "won": "Thắng",
+      "drawn": "Hòa",
+      "lost": "Thua"
+    },
+    "tiles": {
+      "won": "Thắng nhiều nhất",
+      "lost": "Thua nhiều nhất",
+      "loading": "Đang tải...",
+      "of_one": "trong {{count}} trận",
+      "of_other": "trong {{count}} trận",
+      "noWins": "{{name}} chưa thắng ai.",
+      "noLosses": "{{name}} chưa thua ai."
+    },
+    "opponents": {
+      "title": "Đối thủ",
+      "count_one": "{{count}} đối thủ",
+      "count_other": "{{count}} đối thủ",
+      "showAll": "Xem tất cả ({{count}})",
+      "showFewer": "Thu gọn",
+      "completing": "Đang tải các đối thủ còn lại...",
+      "restError": "Không tải được các đối thủ còn lại."
+    },
+    "partner": {
+      "title": "Cùng đồng đội",
+      "select": "Đồng đội",
+      "option_one": "{{name}} ({{count}} trận)",
+      "option_other": "{{name}} ({{count}} trận)",
+      "intro": "{{player}} và {{partner}} đấu với từng cặp đã gặp, nhiều trận nhất trước.",
+      "summary": "Với mọi cặp",
+      "summaryLoading": "Đang tải phần còn lại...",
+      "empty": "Chưa có trận nào cùng đồng đội này đấu với một cặp.",
+      "capped": "Các trận cũ có thể không được liệt kê: chỉ giữ 1.000 cặp gần đây nhất của mỗi người chơi.",
+      "restError": "Không tải được các cặp còn lại.",
+      "error": "Không tải được các cặp của đồng đội này."
+    }
+  },
+  "group": {
+    "segments": {
+      "ariaLabel": "Thống kê",
+      "members": "Thành viên",
+      "leaderboard": "Bảng xếp hạng",
+      "seasons": "Mùa giải"
+    },
+    "membersTitle": "Thành viên",
+    "openMember": "Mở thống kê của {{name}}",
+    "back": "Thành viên",
+    "backAria": "Quay lại thống kê thành viên",
+    "totals": "Tổng hợp",
+    "noSport": {
+      "title": "Nhóm này chưa có môn thể thao",
+      "hint": "Nhóm cần có môn thể thao thì mới có thống kê."
+    },
+    "off": {
+      "groupTitle": "Thống kê đang tắt cho nhóm này",
+      "groupMemberHint": "Chủ nhóm hoặc quản trị viên có thể bật trong phần cài đặt nhóm.",
+      "groupAdminHint": "Hãy bật để tính các trận của nhóm, xếp hạng thành viên và tổ chức mùa giải.",
+      "goToSettings": "Đến cài đặt nhóm",
+      "sportTitle": "Thống kê đang tắt cho môn này",
+      "sportHint": "Nhóm sẽ không được tính gì khi môn này đang tắt thống kê."
+    },
+    "noGame": {
+      "title": "Chưa có trận nào được tính",
+      "hint": "Thành viên sẽ xuất hiện ở đây sau trận đầu tiên của nhóm được tính."
+    },
+    "memberNoGame": "Thành viên này chưa có trận nào được tính.",
+    "error": "Không thể tải thống kê của nhóm.",
+    "memberError": "Không thể tải thống kê của thành viên này.",
+    "searchPlaceholder": "Tên thành viên",
+    "searchAria": "Tìm thành viên theo tên",
+    "noMatches": "Không có thành viên nào khớp với tên này.",
+    "seasons": {
+      "title": "Mùa giải",
+      "create": "Tạo mùa giải",
+      "limitHint": "Một nhóm có tối đa 2 mùa giải đang mở. Hãy hủy hoặc kết thúc một mùa để tạo mùa khác.",
+      "filter": {
+        "ariaLabel": "Lọc các mùa giải",
+        "all": "Tất cả",
+        "open": "Đang mở",
+        "finished": "Đã xong"
+      },
+      "empty": {
+        "title": "Chưa có mùa giải",
+        "hint": "Một mùa giải tính các trận của nhóm giữa hai ngày, với thống kê riêng và bảng xếp hạng cuối mùa.",
+        "openTitle": "Không có mùa giải đang mở",
+        "finishedTitle": "Không có mùa giải đã xong"
+      },
+      "status": {
+        "SCHEDULED": "Sắp diễn ra",
+        "ONGOING": "Đang diễn ra",
+        "COMPLETED": "Đã kết thúc",
+        "FINALISED": "Đã chốt",
+        "CANCELLED": "Đã hủy"
+      },
+      "mode": {
+        "AUTO": "Tự động",
+        "MANUAL": "Thủ công"
+      },
+      "fromRanks": "Từ thứ hạng của nhóm",
+      "openSeason": "Mở {{name}}",
+      "loading": "Đang tải các mùa giải…",
+      "error": "Không tải được các mùa giải.",
+      "form": {
+        "createTitle": "Tạo mùa giải",
+        "editTitle": "Sửa mùa giải",
+        "editHint": "Có thể sửa mùa giải cho đến khi nó bắt đầu.",
+        "name": "Tên",
+        "namePlaceholder": "Ví dụ: Tháng 11 năm 2026",
+        "nameHelp": "Hiển thị cho nhóm trong bảng tin khi mùa giải được công bố.",
+        "startDate": "Ngày bắt đầu",
+        "endDate": "Ngày cuối (tính cả ngày này)",
+        "datesHelp": "Ngày được tính theo múi giờ của nhóm ({{timezone}}). Một mùa giải kéo dài tối đa {{max}} ngày: ngày cuối không thể muộn hơn mức đó, và ngày bắt đầu không thể ở trong quá khứ.",
+        "datesHelpNoZone": "Ngày được tính theo múi giờ của nhóm. Một mùa giải kéo dài tối đa {{max}} ngày: ngày cuối không thể muộn hơn mức đó, và ngày bắt đầu không thể ở trong quá khứ.",
+        "which": "Những buổi nào được tính",
+        "autoTitle": "Tự động",
+        "autoDescription": "Mọi buổi của nhóm nằm trong các ngày này đều được tính.",
+        "manualTitle": "Thủ công",
+        "manualDescription": "Bạn chọn những buổi được tính, sau khi mùa giải đã bắt đầu.",
+        "inheritTitle": "Bắt đầu từ thứ hạng của nhóm",
+        "inheritDescription": "Bảng xếp hạng mùa giải nhớ thứ hạng của mỗi người chơi và mỗi cặp trên bảng của nhóm lúc mùa giải bắt đầu.",
+        "statsTitle": "Các chỉ số trong mùa giải này",
+        "ruleTitle": "Quy tắc xếp hạng",
+        "fromGroup": "Các mục này lấy từ cài đặt của nhóm khi mùa giải được tạo.",
+        "noStats": "Chưa có chỉ số nào được tính.",
+        "noRule": "Chưa có quy tắc: không có bảng xếp hạng cho loại này.",
+        "save": "Lưu thay đổi",
+        "create": "Tạo mùa giải",
+        "saving": "Đang lưu…",
+        "discard": "Hủy bỏ",
+        "cancelSeason": "Hủy mùa giải",
+        "loadingDefaults": "Đang tải…",
+        "defaultsError": "Không tải được thông tin ban đầu của mùa giải.",
+        "problems": {
+          "START_IN_PAST": "Ngày bắt đầu không thể ở trong quá khứ.",
+          "END_BEFORE_START": "Ngày cuối không thể trước ngày bắt đầu.",
+          "TOO_LONG": "Một mùa giải kéo dài tối đa {{max}} ngày."
+        },
+        "saveError": "Không lưu được mùa giải. Hãy thử lại.",
+        "overlapHint": "Một mùa giải không được trùng với mùa giải khác của nhóm. Mùa giải đã hủy không được tính."
+      },
+      "rule": {
+        "single": "Cá nhân",
+        "pair": "Đôi",
+        "high": "cao trước",
+        "low": "thấp trước",
+        "then": "rồi",
+        "weighted": "Điểm có trọng số",
+        "listedFrom": "xếp hạng từ {{count}} trận",
+        "otherConditions": "và {{count}} điều kiện khác"
+      },
+      "detail": {
+        "back": "Mùa giải",
+        "backAria": "Quay lại các mùa giải",
+        "edit": "Sửa",
+        "cancel": "Hủy mùa giải",
+        "finalised": "Đã chốt ngày {{date}}. Các số liệu được cố định.",
+        "cancelled": "Mùa giải này đã bị hủy. Các số liệu được giữ nguyên như đã tính.",
+        "completed": "Mùa giải đã kết thúc. Số liệu sẽ là cuối cùng khi mùa giải được chốt.",
+        "notFound": "Mùa giải này không còn nữa.",
+        "linked": "{{count}} buổi đã liên kết"
+      },
+      "cancelDialog": {
+        "title": "Hủy {{name}}?",
+        "body": "Mùa giải sẽ ngừng tính và vẫn có thể xem. Không thể hoàn tác.",
+        "back": "Giữ mùa giải",
+        "confirm": "Hủy mùa giải",
+        "error": "Không hủy được mùa giải. Hãy thử lại."
+      },
+      "errors": {
+        "overlap": "Các ngày này trùng với mùa giải \"{{name}}\" ({{range}}). Hãy chọn các ngày không trùng.",
+        "overlapUnnamed": "Các ngày này trùng với một mùa giải khác ({{range}}). Hãy chọn các ngày không trùng.",
+        "sessionInvalid": {
+          "NOT_FOUND": "Buổi này không còn tồn tại.",
+          "NOT_IN_GROUP": "Buổi này không thuộc nhóm này.",
+          "OUT_OF_RANGE": "Buổi này kết thúc ngoài khoảng thời gian của mùa giải.",
+          "CANCELLED": "Buổi đã hủy không thể thêm vào mùa giải.",
+          "NOT_SCHEDULED": "Buổi nháp không thể thêm vào mùa giải.",
+          "TOO_MANY": "Tối đa 20 buổi mỗi lần."
+        }
+      },
+      "leave": {
+        "title": "Rời đi mà chưa lưu?",
+        "body": "Mùa giải này chưa được lưu. Nếu bạn rời đi bây giờ, những gì đã nhập sẽ bị mất.",
+        "stay": "Tiếp tục chỉnh sửa",
+        "leave": "Rời đi"
+      },
+      "sessions": {
+        "title": "Các buổi",
+        "hintAuto": "Mọi buổi của nhóm kết thúc trong khoảng ngày đều được tính. Thêm lại buổi đã gỡ từ chính buổi đó.",
+        "hintManual": "Chỉ những buổi bạn thêm mới được tính. Hãy thêm buổi từ chính buổi đó.",
+        "hintRemove": "Gỡ một buổi sẽ trừ ngay các ván của buổi đó khỏi số liệu của mùa giải.",
+        "frozen": "Số liệu đã được chốt. Đây là các buổi của mùa giải.",
+        "emptyAuto": {
+          "title": "Mùa giải này chưa có buổi nào",
+          "hint": "Các buổi của nhóm kết thúc trong khoảng ngày sẽ hiện ở đây."
+        },
+        "emptyManual": {
+          "title": "Chưa thêm buổi nào",
+          "hint": "Mở một buổi của nhóm và chọn “Thêm vào mùa giải”."
+        },
+        "status": {
+          "SCHEDULED": "Đã lên lịch",
+          "ONGOING": "Đang diễn ra"
+        },
+        "cancelledNotCounted": "Đã hủy, không được tính",
+        "untitled": "Buổi chưa đặt tên",
+        "remove": "Gỡ",
+        "removeAria": "Gỡ {{title}} khỏi mùa giải",
+        "loadMore": "Tải thêm",
+        "loadError": "Không tải được các buổi của mùa giải này.",
+        "removeDialog": {
+          "title": "Gỡ khỏi {{name}}?",
+          "body": "“{{title}}” sẽ không được tính cho mùa giải này. Các ván đã tính của buổi đó sẽ được trừ khỏi số liệu mùa giải ngay. Bạn có thể thêm lại từ chính buổi đó.",
+          "back": "Giữ lại",
+          "confirm": "Gỡ",
+          "error": "Không gỡ được buổi này. Hãy thử lại."
+        }
+      },
+      "finalise": {
+        "button": "Chốt ngay",
+        "dialog": {
+          "title": "Chốt {{name}} ngay bây giờ?",
+          "body": "Thao tác này tính các buổi chưa được tính và chốt mùa giải. Nếu không, mùa giải tự chốt sau khi kết thúc 24 giờ.",
+          "back": "Chưa",
+          "confirm": "Chốt ngay",
+          "error": "Không chốt được mùa giải. Hãy thử lại."
+        },
+        "warning": {
+          "title_one": "{{count}} buổi của mùa giải này chưa kết thúc",
+          "title_other": "{{count}} buổi của mùa giải này chưa kết thúc",
+          "body": "{{names}}. Nếu chốt ngay, các buổi này sẽ bị loại vĩnh viễn. Chờ thêm để chúng kịp kết thúc; mùa giải sẽ tự chốt sau.",
+          "more": "và {{count}} buổi khác",
+          "anyway": "Vẫn chốt ngay",
+          "wait": "Chờ tự động chốt"
+        }
+      },
+      "area": {
+        "add": "Thêm vào mùa giải",
+        "readd": "Thêm lại vào mùa giải",
+        "remove": "Gỡ khỏi mùa giải",
+        "hintNone": "Không có mùa giải",
+        "hintError": "Không có thông tin mùa giải",
+        "tipNone": "Không có mùa giải nào diễn ra vào thời gian của buổi này",
+        "tipDraft": "Buổi nháp không thể thêm vào mùa giải",
+        "tipCancelled": "Buổi đã hủy không thể thêm vào mùa giải",
+        "error": "Không đổi được mùa giải. Hãy thử lại.",
+        "removeDialog": {
+          "title": "Gỡ khỏi {{name}}?",
+          "body": "Buổi này sẽ không được tính cho {{name}}. Các ván đã tính sẽ được trừ khỏi số liệu mùa giải ngay. Bạn có thể thêm lại từ đây.",
+          "back": "Giữ lại",
+          "confirm": "Gỡ"
+        }
+      },
+      "segments": {
+        "ariaLabel": "Mùa giải",
+        "statistics": "Thống kê",
+        "leaderboard": "Bảng xếp hạng",
+        "sessions": "Các buổi"
+      },
+      "statistics": {
+        "lag": "Số liệu chậm hơn lúc kết thúc buổi tối đa 24 giờ, cho đến khi mùa giải được chốt.",
+        "notStartedTitle": "Mùa giải chưa bắt đầu",
+        "notStartedHint": "Số liệu xuất hiện khi mùa giải bắt đầu.",
+        "emptyTitle": "Chưa có gì được tính",
+        "emptyHint": "Thành viên xuất hiện sau khi một buổi của mùa giải được tính.",
+        "error": "Không tải được thống kê của mùa giải."
+      },
+      "board": {
+        "notStartedHint": "Bảng xếp hạng xuất hiện sau khi mùa giải bắt đầu.",
+        "emptyHint": "Bảng xuất hiện sau khi ván xếp hạng đầu tiên của mùa giải được tính và lần xếp hạng ban đêm đã chạy.",
+        "finalRanked": "Bảng cuối cùng, xếp hạng {{date}}",
+        "sinceStartNote": "Mũi tên là thay đổi kể từ khi mùa giải bắt đầu. Người chơi hoặc cặp không có trên bảng của nhóm lúc đó thì không có mũi tên.",
+        "noInheritNote": "Mùa giải này không bắt đầu từ thứ hạng của nhóm nên không có thay đổi để hiển thị."
+      }
+    }
+  },
+  "board": {
+    "kindAria": "Loại bảng",
+    "single": "Đơn",
+    "pairs": "Cặp đôi",
+    "rank": "Hạng",
+    "player": "Người chơi",
+    "pair": "Cặp",
+    "you": "(Bạn)",
+    "score": "Điểm xếp hạng",
+    "up_one": "Tăng {{count}} hạng so với lần xếp hạng trước",
+    "up_other": "Tăng {{count}} hạng so với lần xếp hạng trước",
+    "down_one": "Giảm {{count}} hạng so với lần xếp hạng trước",
+    "down_other": "Giảm {{count}} hạng so với lần xếp hạng trước",
+    "same": "Không đổi so với lần xếp hạng trước",
+    "ranked": "Xếp hạng {{date}}",
+    "builtNightly": "cập nhật mỗi đêm",
+    "notRanked": "Chưa có xếp hạng",
+    "buildNow": "Xếp hạng ngay",
+    "building": "Đang xếp hạng",
+    "availableIn": "Dùng lại được sau {{time}}",
+    "minutes": "{{count}} phút",
+    "seconds": "{{count}} giây",
+    "emptyTitle": "Chưa có bảng xếp hạng.",
+    "emptyHint": "Bảng sẽ xuất hiện sau khi trận xếp hạng đầu tiên được tính và lần xếp hạng ban đêm chạy xong.",
+    "note": "Các mục bằng điểm có chung một hạng. Hạng được tính lại mỗi đêm, và khi chủ nhóm hoặc quản trị viên xếp hạng ngay.",
+    "groupOff": "Thống kê của nhóm này đang tắt. Bảng bên dưới là bảng xếp hạng gần nhất và sẽ không được cập nhật.",
+    "wider": "Bảng rộng hơn: khu vực và quốc gia của tôi",
+    "error": "Không tải được bảng xếp hạng.",
+    "buildError": "Không xếp hạng được.",
+    "pinned": "Vị trí của bạn",
+    "medal": {
+      "gold": "Huy chương vàng",
+      "silver": "Huy chương bạc",
+      "bronze": "Huy chương đồng"
+    },
+    "rule": {
+      "button": "Quy tắc xếp hạng",
+      "title": "Xếp hạng theo ({{kind}})",
+      "none": "Chưa có quy tắc xếp hạng nào: bảng chưa được xếp hạng.",
+      "high": "cao trước",
+      "low": "thấp trước",
+      "listedFrom_one": "Tính từ {{count}} trận",
+      "listedFrom_other": "Tính từ {{count}} trận",
+      "sportRule": "quy tắc của môn",
+      "groupRule": "do nhóm đặt",
+      "change": "Thay đổi",
+      "changeHint": "Mở Cài đặt, Thống kê và bảng xếp hạng, Xếp hạng."
+    },
+    "started": "Lúc bắt đầu",
+    "upSinceStart_one": "Tăng {{count}} hạng kể từ khi mùa giải bắt đầu",
+    "upSinceStart_other": "Tăng {{count}} hạng kể từ khi mùa giải bắt đầu",
+    "downSinceStart_one": "Giảm {{count}} hạng kể từ khi mùa giải bắt đầu",
+    "downSinceStart_other": "Giảm {{count}} hạng kể từ khi mùa giải bắt đầu",
+    "sameSinceStart": "Không đổi kể từ khi mùa giải bắt đầu"
+  },
+  "wide": {
+    "title": "Bảng xếp hạng",
+    "scopeAria": "Phạm vi bảng",
+    "myRegion": "Khu vực của tôi",
+    "myCountry": "Quốc gia của tôi",
+    "thisPlace": "Nơi này",
+    "emptyTitle": "Chưa có bảng xếp hạng cho nơi này.",
+    "noRegion": "Hãy thêm khu vực trong hồ sơ để xem bảng của khu vực. Đây là bảng của quốc gia bạn.",
+    "noPlace": "Hãy thêm quốc gia trong hồ sơ để xem bảng xếp hạng của nơi bạn ở.",
+    "note": "Các bảng này được cập nhật mỗi đêm.",
+    "openAria": "Xem bảng xếp hạng của {{place}}",
+    "close": "Đóng"
+  },
+  "rail": {
+    "ariaLabel": "Bảng xếp hạng",
+    "title": "Bảng xếp hạng",
+    "listAria": "Những người chơi đứng đầu",
+    "groupBoard": "{{name}} · Bảng của nhóm",
+    "regionBoard": "Bảng của khu vực",
+    "countryBoard": "Bảng của quốc gia",
+    "seeAll": "Xem tất cả",
+    "noSport": "Thêm một môn thể thao để xem bảng xếp hạng.",
+    "error": "Không tải được bảng xếp hạng.",
+    "empty": "Chưa có xếp hạng. Hãy lập một ván xếp hạng và ghi tên bạn lên bảng."
+  }
+}

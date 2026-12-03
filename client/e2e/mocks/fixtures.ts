@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { User } from '../../src/features/auth/types.ts';
 import type {
   Comment,
@@ -8,7 +8,6 @@ import type {
   GroupMember,
   GroupSearchResult,
   GroupSettings,
-  Hashtag,
   JoinRequest,
   PageResponse,
   Post,
@@ -191,6 +190,9 @@ export const mockGroup: Group = {
   createdAt: '2026-06-01T10:00:00',
   updatedAt: '2026-06-01T10:00:00',
   pinnedPosts: null,
+  countryId: 1,
+  regionId: 101,
+  timezone: null,
 };
 
 // FEED-10: a second pre-seeded group where the test user is the owner (not
@@ -215,6 +217,9 @@ export const mockOwnedGroup: Group = {
   createdAt: '2026-06-05T10:00:00',
   updatedAt: '2026-06-05T10:00:00',
   pinnedPosts: null,
+  countryId: 1,
+  regionId: 101,
+  timezone: null,
 };
 
 // GRP-2: settings for mockOwnedGroup (the only group the test user owns) —
@@ -441,12 +446,6 @@ export const mockExpiredBroadcastPost: Post = {
   broadcastEndTime: hoursAgo(24),
 };
 
-export const mockHashtag: Hashtag = {
-  id: 1,
-  tag: 'fridayrun', // no leading '#' — see mockPost.hashtags' note above
-  usageCount: 12,
-};
-
 // FEED-5 fixtures: a public group the test user has NOT joined yet
 // (distinct sportId from mockGroup so sport-filtered search has something
 // real to filter), for exercising the "Request to join" flow.
@@ -593,6 +592,8 @@ export const mockGroupSessionSettings: GroupSessionSettings = {
   enabled: true,
   mode: 'WEEKLY',
   cancelledSessions: 0,
+  // CLIENT-SESSION-60: the group's sport has statistics on and the group's switch is off (the default).
+  statisticsEnabled: false,
 };
 
 function mockRecurrence(overrides: Partial<GroupSessionRecurrence>): GroupSessionRecurrence {
@@ -1125,6 +1126,11 @@ export async function seedPaginatedFeedOnNextLoad(sessionId: string): Promise<vo
   await postAdmin(sessionId, 'seed-paginated-feed');
 }
 
+/** CLIENT-SESSION-71: the test user lives in Vietnam, Hanoi (the place the leaderboard mocks serve a region and a country board for). */
+export async function seedMyPlace(sessionId: string): Promise<void> {
+  await postAdmin(sessionId, 'seed-my-place');
+}
+
 /**
  * FEED-10's SPORT-1 delta step — for a user with zero sport profiles
  * (rather than the primary fixture user's 3-sport cap, needed elsewhere in
@@ -1223,6 +1229,16 @@ export async function seedResultsRecordsOnNextLoad(sessionId: string): Promise<v
 }
 
 /**
+ * CLIENT-SESSION-54 — on top of `seedResultsRecordsOnNextLoad`, the sports have statistics on and the session also holds a PREPARED
+ * ranked game (the friend beat the caller 21-12, the friend already confirmed it), so the caller can confirm it and propose the
+ * two normal games.
+ */
+export async function seedResultsRankedOnNextLoad(sessionId: string): Promise<void> {
+  await seedResultsRecordsOnNextLoad(sessionId);
+  await postAdmin(sessionId, 'override/resultsRanked');
+}
+
+/**
  * CLIENT-SESSION-31 — makes `GET /sessions/discover` (and `/discover/counts`) also include 25
  * synthetic discoverable Badminton sessions and page `/discover` for real, so a Discover section
  * shows its "Load more" (client page size 10). Used by the Discover visual-regression spec.
@@ -1280,10 +1296,6 @@ export async function seedRejectedJoinRequestNotifications(sessionId: string): P
  */
 export async function simulateFeedErrorOnNextLoad(sessionId: string): Promise<void> {
   await postAdmin(sessionId, 'override/feedError');
-}
-
-export async function simulateTrendingErrorOnNextLoad(sessionId: string): Promise<void> {
-  await postAdmin(sessionId, 'override/trendingError');
 }
 
 export async function simulateBroadcastsErrorOnNextLoad(sessionId: string): Promise<void> {
@@ -1359,6 +1371,8 @@ export const mockResultSchema: Record<string, unknown> = {
     scoreboard: {
       enabled: true,
       columns: ['games', 'wins', 'losses', 'winDiff'],
+      // CLIENT-SESSION-62: badminton groups by PARTNER, so it has a Pair / Đôi board and a Pair ranking part in the group settings.
+      groupBy: [{ by: 'PARTNER' }],
       sort: [
         { by: 'games', dir: 'DESC' },
         { by: 'wins', dir: 'DESC' },
@@ -1369,8 +1383,52 @@ export const mockResultSchema: Record<string, unknown> = {
   },
 };
 
+/** CLIENT-SESSION-62: the same schema without a `groupBy`: a sport with only the Single board (Pickleball here), so its group settings have no Pair ranking part. */
+export const mockResultSchemaSingleOnly: Record<string, unknown> = {
+  ...mockResultSchema,
+  record: {
+    ...(mockResultSchema.record as Record<string, unknown>),
+    scoreboard: { ...((mockResultSchema.record as { scoreboard: Record<string, unknown> }).scoreboard), groupBy: undefined },
+  },
+};
+
+/**
+ * CLIENT-SESSION-62: Pickleball's schema with the sport's stats list the group-settings mock reports (handlers/groups.ts SPORT_STAT_COLUMNS), so "Reset to default"
+ * lands on what the server would say. Only the stats-config spec serves it (page.route), other specs keep the schema above.
+ */
+export const mockResultSchemaStatsListDefault: Record<string, unknown> = {
+  ...mockResultSchemaSingleOnly,
+  record: {
+    ...(mockResultSchemaSingleOnly.record as Record<string, unknown>),
+    scoreboard: {
+      ...((mockResultSchemaSingleOnly.record as { scoreboard: Record<string, unknown> }).scoreboard),
+      columns: ['games', 'wins', 'losses', 'winRate', 'scoreFor', 'sessions'],
+    },
+  },
+};
+
 /** Badminton (1) and Pickleball (3) log results; every other sport has no result schema (data: null). */
 export const mockResultSchemas: Record<number, Record<string, unknown>> = {
   1: mockResultSchema,
-  3: mockResultSchema,
+  3: mockResultSchemaSingleOnly,
 };
+
+/**
+ * CLIENT-SESSION-42: Home Feed and Groups have no "All" sport pill any more, so a page opens on the caller's first sport (Badminton) and a
+ * group or post of another sport is reached by picking its sport pill first. Clicks that pill in the page's "Sport filter" group.
+ */
+export async function pickSportPill(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('group', { name: 'Sport filter' })
+    .getByRole('button', { name, exact: true })
+    .click();
+}
+
+/**
+ * CLIENT-GROUP-GEO-1: the Create group form needs a country and a region (both required; the default test profile has none to pre-fill from).
+ * Picks Vietnam, then, once its regions have loaded, the given region (default Hanoi) in the form's dialog.
+ */
+export async function fillCreateGroupGeo(dialog: Locator, regionName = 'Hanoi'): Promise<void> {
+  await dialog.getByLabel('Country').selectOption({ label: 'Vietnam' });
+  await dialog.getByLabel('Region').selectOption({ label: regionName });
+}

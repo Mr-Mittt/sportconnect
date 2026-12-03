@@ -1,6 +1,6 @@
 import {
   playersOf,
-  validateRecord,
+  validateForSave,
   winnerFirst,
   type RecordProblem,
   type RecordProblemCode,
@@ -103,8 +103,7 @@ export type CommandOperation =
   | { kind: 'del'; id: number };
 
 export type ParsedCommand =
-  | { ok: true; operation: CommandOperation }
-  | { ok: false; issues: CommandIssue[] };
+  { ok: true; operation: CommandOperation } | { ok: false; issues: CommandIssue[] };
 
 export interface CommandContext {
   schema: RecordSchema;
@@ -119,7 +118,12 @@ interface SideRead {
   issues: CommandIssue[];
 }
 
-function readSide(text: string, side: 'left' | 'right', context: CommandContext, team: 1 | 2): SideRead {
+function readSide(
+  text: string,
+  side: 'left' | 'right',
+  context: CommandContext,
+  team: 1 | 2,
+): SideRead {
   const read: SideRead = { players: [], scores: [], issues: [] };
   let rest = text.trim();
   let sawScore = false;
@@ -132,7 +136,8 @@ function readSide(text: string, side: 'left' | 'right', context: CommandContext,
       // A tag chip names its person by id: no name matching, so "Bao" and "Bao 15" can never be mixed up.
       const chip = CHIP_PATTERN.exec(rest);
       const chipText = chip === null ? rest.slice(1) : chip[0];
-      const hit = chip === null ? undefined : context.players.find((player) => player.id === chip[1]);
+      const hit =
+        chip === null ? undefined : context.players.find((player) => player.id === chip[1]);
       if (hit === undefined) {
         issue('PLAYER_UNKNOWN', chip === null ? '' : decodeName(chip[2]));
         sawPlayer = true;
@@ -176,14 +181,18 @@ function toTeamData(read: SideRead, schema: RecordSchema): TeamData {
   };
 }
 
-function parseId(rest: string, context: CommandContext): { id: number; rest: string } | CommandIssue {
+function parseId(
+  rest: string,
+  context: CommandContext,
+): { id: number; rest: string } | CommandIssue {
   const match = /^(\S+)\s*([\s\S]*)$/.exec(rest);
   if (match === null) return { code: 'ID_MISSING' };
   if (!/^\d+$/.test(match[1]) || !Number.isSafeInteger(Number(match[1]))) {
     return { code: 'ID_INVALID', text: match[1] };
   }
   const id = Number(match[1]);
-  if (!context.records.some((record) => record.id === id)) return { code: 'ID_NOT_FOUND', text: match[1] };
+  if (!context.records.some((record) => record.id === id))
+    return { code: 'ID_NOT_FOUND', text: match[1] };
   return { id, rest: match[2] };
 }
 
@@ -218,7 +227,11 @@ export function parseCommand(text: string, context: CommandContext): ParsedComma
   const issues: CommandIssue[] = sides.flatMap((side) => side.issues);
   sides.forEach((side, index) => {
     if (side.scores.length > context.schema.slots.length) {
-      issues.push({ code: 'SCORE_FORMAT', team: (index + 1) as 1 | 2, text: side.scores.join(',') });
+      issues.push({
+        code: 'SCORE_FORMAT',
+        team: (index + 1) as 1 | 2,
+        text: side.scores.join(','),
+      });
     }
   });
   if (issues.length > 0) return { ok: false, issues };
@@ -226,7 +239,7 @@ export function parseCommand(text: string, context: CommandContext): ParsedComma
   const data: RecordData = {
     teams: [toTeamData(sides[0], context.schema), toTeamData(sides[1], context.schema)],
   };
-  const problems: RecordProblem[] = validateRecord(context.schema, data);
+  const problems: RecordProblem[] = validateForSave(context.schema, data);
   if (problems.length > 0) {
     return {
       ok: false,

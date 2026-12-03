@@ -97,7 +97,11 @@ describe('shouldRetry / isPermanentError', () => {
   });
 
   it('retries a 5xx, a network failure and an unknown error up to three times', () => {
-    for (const error of [httpError(500), new AxiosError('Network Error', 'ERR_NETWORK'), new Error('x')]) {
+    for (const error of [
+      httpError(500),
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+      new Error('x'),
+    ]) {
       expect(shouldRetry(0, error)).toBe(true);
       expect(shouldRetry(2, error)).toBe(true);
       expect(shouldRetry(3, error)).toBe(false);
@@ -107,13 +111,15 @@ describe('shouldRetry / isPermanentError', () => {
 
 describe('getErrorMessage', () => {
   it('shows the server text for a validation failure', () => {
-    expect(getErrorMessage(httpError(400, { message: 'gender must be one of: MALE, FEMALE' }))).toBe(
-      'gender must be one of: MALE, FEMALE',
-    );
+    expect(
+      getErrorMessage(httpError(400, { message: 'gender must be one of: MALE, FEMALE' })),
+    ).toBe('gender must be one of: MALE, FEMALE');
   });
 
   it('shows the server text for a conflict and for a 401 on login', () => {
-    expect(getErrorMessage(httpError(409, { message: 'Already a member' }))).toBe('Already a member');
+    expect(getErrorMessage(httpError(409, { message: 'Already a member' }))).toBe(
+      'Already a member',
+    );
     expect(getErrorMessage(httpError(401, { message: 'Invalid email or password' }))).toBe(
       'Invalid email or password',
     );
@@ -125,22 +131,40 @@ describe('getErrorMessage', () => {
 
   it('always uses the category copy for 403, 404 and 5xx, never the English server text', async () => {
     await i18next.changeLanguage('vi');
-    expect(getErrorMessage(httpError(403, { message: 'Access denied' }))).toBe(errorsVi.category.FORBIDDEN);
-    expect(getErrorMessage(httpError(404, { message: 'Resource not found' }))).toBe(errorsVi.category.NOT_FOUND);
+    expect(getErrorMessage(httpError(403, { message: 'Access denied' }))).toBe(
+      errorsVi.category.FORBIDDEN,
+    );
+    expect(getErrorMessage(httpError(404, { message: 'Resource not found' }))).toBe(
+      errorsVi.category.NOT_FOUND,
+    );
     expect(getErrorMessage(httpError(500, { message: 'An unexpected error occurred' }))).toBe(
       errorsVi.category.INTERNAL,
     );
   });
 
   it('uses the NETWORK copy when there is no response', () => {
-    expect(getErrorMessage(new AxiosError('Network Error', 'ERR_NETWORK'))).toBe(errorsEn.category.NETWORK);
+    expect(getErrorMessage(new AxiosError('Network Error', 'ERR_NETWORK'))).toBe(
+      errorsEn.category.NETWORK,
+    );
   });
 
   it('prefers an errors:codes entry over everything, interpolating params', () => {
-    i18next.addResourceBundle('en', 'errors', { codes: { TEST_RANGE: 'Between {{min}} and {{max}}' } }, true, true);
+    i18next.addResourceBundle(
+      'en',
+      'errors',
+      { codes: { TEST_RANGE: 'Between {{min}} and {{max}}' } },
+      true,
+      true,
+    );
     try {
       expect(
-        getErrorMessage(httpError(403, { message: 'x', errorCode: 'TEST_RANGE', errorParams: { min: 1, max: 9 } })),
+        getErrorMessage(
+          httpError(403, {
+            message: 'x',
+            errorCode: 'TEST_RANGE',
+            errorParams: { min: 1, max: 9 },
+          }),
+        ),
       ).toBe('Between 1 and 9');
     } finally {
       i18next.removeResourceBundle('en', 'errors');
