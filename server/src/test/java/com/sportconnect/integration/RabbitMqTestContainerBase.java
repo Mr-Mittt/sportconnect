@@ -1,8 +1,10 @@
 package com.sportconnect.integration;
 
+import java.time.Duration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
 /**
@@ -20,7 +22,15 @@ public abstract class RabbitMqTestContainerBase extends BaseIT {
 
     private static final GenericContainer<?> RABBITMQ =
             new GenericContainer<>(DockerImageName.parse("rabbitmq:3-management-alpine"))
-                    .withExposedPorts(5672);
+                    .withExposedPorts(5672)
+                    // Wait for the broker itself, not for the port. The default wait only probes the mapped port, and Docker's port
+                    // proxy accepts a connection before RabbitMQ is up: a connection made right after start() can fail in the AMQP
+                    // handshake (IOException / "connection error"). A class that publishes at once then fails every test, all together
+                    // (CI: 13 failures in SessionEventsConsumerIntegrationTest). Reproduced with a throwaway test: the default wait
+                    // failed the first connect in 1 of 3 starts, this wait in none. Same reason, and same wait, as
+                    // RabbitMqStompTestContainerBase.
+                    .waitingFor(Wait.forLogMessage(".*Server startup complete.*", 1))
+                    .withStartupTimeout(Duration.ofSeconds(120));
 
     static {
         RABBITMQ.start();
