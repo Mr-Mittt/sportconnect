@@ -111,8 +111,11 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByRole('article').first()).toContainText(
       'Great match, see everyone next week!',
     );
-    // CLIENT-SESSION-42: the Badminton view: the new post (no sport) and the 19 Badminton posts left on page 0; the rest sit on page 1.
-    await expect(page.getByRole('article')).toHaveCount(20);
+    // CLIENT-SESSION-42: the Badminton view shows the new post (no sport) and every Badminton post. The settled count is 21 (the new post and the
+    // 20 Badminton posts; the Pickleball post stays filtered out). Step 1 loaded page 1, so the invalidation after the create refetches both pages:
+    // page 0 now holds the new post and 19 Badminton posts, page 1 the 20th Badminton post and the Pickleball one. A count of 20 is only the
+    // moment after page 0 has refetched and page 1 has not: asserting it passed on a fast machine and failed in CI, where that moment is missed.
+    await expect(page.getByRole('article')).toHaveCount(21);
   });
 
   await test.step('5. switch to a group\'s feed via the group switcher — content changes to that group\'s posts', async () => {
