@@ -11,4 +11,10 @@ export const groupStatisticsKeys = {
     seasonId === undefined
       ? ([...groupStatisticsKeys.all, groupId, 'member', userId] as const)
       : ([...groupStatisticsKeys.all, groupId, 'season', seasonId, 'member', userId] as const),
+  /** CLIENT-SESSION-56: `GET .../h2h/members/{userId}/opponents`: one member against every opponent (all pages share the key). */
+  h2hOpponents: (groupId: number, userId: string, seasonId?: number) =>
+    [...groupStatisticsKeys.all, groupId, seasonId ?? 'all', 'h2h', userId, 'opponents'] as const,
+  /** CLIENT-SESSION-56: `GET .../h2h/members/{userId}/partners/{partnerId}/pairs`: a member and a partner against every opposing pair. */
+  h2hPairs: (groupId: number, userId: string, partnerId: string, seasonId?: number) =>
+    [...groupStatisticsKeys.all, groupId, seasonId ?? 'all', 'h2h', userId, 'pairs', partnerId] as const,
 };

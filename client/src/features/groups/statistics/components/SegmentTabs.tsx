@@ -5,6 +5,8 @@ interface SegmentTabsProps<K extends string> {
   active: K;
   onChange: (key: K) => void;
   ariaLabel: string;
+  /** Overrides `segment-tabs` where a second control lives on the same screen (the member detail's head-to-head views). */
+  testId?: string;
 }
 
 /**
@@ -16,6 +18,7 @@ export function SegmentTabs<K extends string>({
   active,
   onChange,
   ariaLabel,
+  testId = 'segment-tabs',
 }: SegmentTabsProps<K>) {
   if (segments.length < 2) return null;
   return (
@@ -23,7 +26,7 @@ export function SegmentTabs<K extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className="mb-3 flex flex-wrap justify-center gap-1.5"
-      data-testid="segment-tabs"
+      data-testid={testId}
     >
       {segments.map((segment) => {
         const isActive = segment.key === active;

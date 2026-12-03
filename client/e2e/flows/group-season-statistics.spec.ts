@@ -48,6 +48,11 @@ test('Season statistics and leaderboard — an owner reads the numbers, a member
   await test.step('2. a member opens in place and goes back', async () => {
     await shown(segment, 'Linh Tran').click();
     await expect(segment.getByTestId('member-detail')).toBeVisible();
+    // CLIENT-SESSION-56: the member's head-to-head in this season (4 opponents, no partner part: this member has no partners)
+    const h2h = segment.getByRole('region', { name: 'Head-to-head' });
+    await expect(h2h.getByText('Season: Autumn ladder')).toBeVisible();
+    await expect(h2h.getByTestId('h2h-opponents').getByTestId('h2h-row')).toHaveCount(4);
+    await expect(h2h.getByTestId('h2h-partner')).toHaveCount(0);
     await segment.getByRole('button', { name: "Back to the members' statistics" }).click();
     await expect(shown(segment, 'Linh Tran')).toBeVisible();
   });

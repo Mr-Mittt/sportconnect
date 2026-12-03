@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { GroupMemberStatisticsResponse } from '@/shared/types/groupStatistics';
 import { groupStatisticsKeys } from '../groupStatisticsKeys';
 import { entry, memberStats } from '../groupStatisticsTestData';
+import { opponent, opponentsPage, pair, pairsPage } from '../headToHeadTestData';
 import { MemberDetail } from './MemberDetail';
 
 /** A query client with the member's detail already in the cache (an infinite query's shape: pages and their params). */
@@ -11,6 +12,15 @@ function seeded(page: GroupMemberStatisticsResponse) {
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
   client.setQueryData(groupStatisticsKeys.member(7, 'u1'), { pages: [page], pageParams: [0] });
+  // CLIENT-SESSION-56: the Head-to-head section reads its own queries; seed them so the story needs no network
+  client.setQueryData(groupStatisticsKeys.h2hOpponents(7, 'u1'), {
+    pages: [opponentsPage([opponent('o1', 'Sam Lee', 3, 1), opponent('o2', 'Kim Vo', 1, 2)])],
+    pageParams: [0],
+  });
+  client.setQueryData(groupStatisticsKeys.h2hPairs(7, 'u1', 'p1'), {
+    pages: [pairsPage([pair('a', 'Ann Ray', 'b', 'Bo Kim', 2, 1)])],
+    pageParams: [0],
+  });
   return client;
 }
 

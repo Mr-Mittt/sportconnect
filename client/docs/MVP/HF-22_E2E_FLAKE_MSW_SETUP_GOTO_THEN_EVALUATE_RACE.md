@@ -1,6 +1,6 @@
 # HF-22 · e2e flake: `msw-setup.spec.ts` runs `fetch` inside `page.evaluate` while the page is still navigating
 
-**Status:** `TODO` · **Type:** Bug Fix (e2e test) · **Depends on:** none
+**Status:** `DONE` (2026-12-03, superseded by HF-25) · **Type:** Bug Fix (e2e test) · **Depends on:** none
 
 **Filed:** 2026-11-14, found while verifying CLIENT-GL-38 (full `e2e` run: `msw-setup.spec.ts:23` and `:74` failed once, passed on re-run). Reproduced on `master` (`75c4b51`), so it is not caused by that branch.
 
@@ -35,3 +35,6 @@ Two large parallel `e2e` runs during CLIENT-SESSION-49 and CLIENT-SESSION-52 hit
 **Tests / docs:** e2e spec only; update `client/docs/E2E_OVERVIEW.md` if the test list changes.
 
 **i18n / enums / account lifecycle:** none.
+
+## Closed 2026-12-03: superseded by HF-25
+This is the same defect HF-25 found and fixed in its run of CLIENT-SESSION-71 (filed without noticing this ticket). HF-25 moved the failing callback test to Playwright's request context, with the cause that the app redirects to the Keycloak stand-in after the first load (the page `fetch` then ran on the stand-in's origin, or its context was destroyed). **What is not done:** the other three tests of `msw-setup.spec.ts` (401 for an unknown code, refresh, logout) still do `page.goto('/')` then `page.evaluate(fetch(...))`; they passed 15 of 15 and 20 of 20 repeated runs, so they are left as they are. If one of them flakes, give it the same treatment (`page.request.post` with the session header) under a new ticket.

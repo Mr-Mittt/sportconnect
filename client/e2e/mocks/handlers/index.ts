@@ -5,6 +5,7 @@ import { chatHandlers } from './chat.ts';
 import { feedHandlers } from './feed.ts';
 import { friendHandlers } from './friends.ts';
 import { groupHandlers } from './groups.ts';
+import { headToHeadHandlers } from './headToHead.ts';
 import { locationHandlers } from './locations.ts';
 import { notificationHandlers } from './notifications.ts';
 import { preferenceHandlers } from './preferences.ts';
@@ -31,4 +32,5 @@ export const handlers: HttpHandler[] = [
   ...statsHandlers,
   ...leaderboardHandlers,
   ...seasonStatsHandlers,
+  ...headToHeadHandlers,
 ];

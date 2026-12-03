@@ -35,6 +35,9 @@
   },
   "places": {
     "title": "Ranking games by place",
+    "segments": {
+      "ariaLabel": "Head-to-head views"
+    },
     "games_one": "{{count}} game",
     "games_other": "{{count}} games",
     "board": "View board"
@@ -56,6 +59,61 @@
   "loadMore": "Load more",
   "loadingMore": "Loading…",
   "loadMoreError": "Could not load more. Try again.",
+  "h2h": {
+    "title": "Head-to-head",
+    "scopeAll": "All time",
+    "scopeSeason": "Season: {{name}}",
+    "loading": "Loading the head-to-head...",
+    "error": "Could not load this member's head-to-head.",
+    "empty": {
+      "title": "No head-to-head games yet.",
+      "hint": "It fills in when a game of one or two players a side is counted."
+    },
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "won": "W",
+    "drawn": "D",
+    "lost": "L",
+    "recordAria": "{{wins}} won, {{losses}} lost, {{games}} games",
+    "recordAriaDraws": "{{wins}} won, {{draws}} drawn, {{losses}} lost, {{games}} games",
+    "legend": {
+      "ariaLabel": "Colour key",
+      "won": "Won",
+      "drawn": "Drawn",
+      "lost": "Lost"
+    },
+    "tiles": {
+      "won": "Most won against",
+      "lost": "Most lost to",
+      "loading": "Loading...",
+      "of_one": "of {{count}} game",
+      "of_other": "of {{count}} games",
+      "noWins": "{{name}} has not won against anyone yet.",
+      "noLosses": "{{name}} has not lost to anyone yet."
+    },
+    "opponents": {
+      "title": "Against opponents",
+      "count_one": "{{count}} opponent",
+      "count_other": "{{count}} opponents",
+      "showAll": "Show all ({{count}})",
+      "showFewer": "Show fewer",
+      "completing": "Loading the rest of the opponents...",
+      "restError": "Could not load the rest of the opponents."
+    },
+    "partner": {
+      "title": "With a partner",
+      "select": "Partner",
+      "option_one": "{{name}} ({{count}} game)",
+      "option_other": "{{name}} ({{count}} games)",
+      "intro": "{{player}} and {{partner}} against every pair they have played, most games first.",
+      "summary": "Against all pairs",
+      "summaryLoading": "Loading the rest...",
+      "empty": "No game with this partner against a pair yet.",
+      "capped": "Older games may not be listed: only the 1,000 most recent pairs of a player are kept.",
+      "restError": "Could not load the rest of the pairs.",
+      "error": "Could not load the pairs of this partner."
+    }
+  },
   "group": {
     "segments": {
       "ariaLabel": "Statistics",

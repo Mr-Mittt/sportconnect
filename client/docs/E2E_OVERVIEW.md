@@ -238,13 +238,13 @@ e2e/
     session-results.spec.ts   # CLIENT-GL-38, CLIENT-GL-39
     session-ranked-games.spec.ts   # CLIENT-SESSION-54
     profile-statistics.spec.ts   # CLIENT-SESSION-41
-    group-statistics.spec.ts     # CLIENT-SESSION-65, 42
+    group-statistics.spec.ts     # CLIENT-SESSION-65, 42, 56
     leaderboard.spec.ts          # CLIENT-SESSION-42
     group-stats-config.spec.ts   # CLIENT-SESSION-62
     group-geo.spec.ts            # CLIENT-GROUP-GEO-1
     group-seasons.spec.ts        # CLIENT-SESSION-43, 67
     group-season-sessions.spec.ts # CLIENT-SESSION-67
-    group-season-statistics.spec.ts # CLIENT-SESSION-68
+    group-season-statistics.spec.ts # CLIENT-SESSION-68, 56
     session-season-area.spec.ts  # CLIENT-SESSION-67
     session-thread-tags.spec.ts # CLIENT-GL-50
     session-share.spec.ts     # CLIENT-SESSION-49
@@ -1536,7 +1536,7 @@ The Profile page's **Statistics** tab. `mockUser` holds a Badminton profile (spo
 | 4. games | 20 games; the outcome words (Won, Draw), the Ranking badge, "Untitled session"; Load more twice by cursor → 45, the button is gone | Cursor paging, the outcome and ranking marks, the title fallback. |
 | 5. statistics off | Pickleball pill → "Statistics are not shown for this sport.", no Totals table, "No game yet."; Badminton again → the numbers return | The off state follows the Profile sport pill. |
 
-### `e2e/flows/group-statistics.spec.ts` (CLIENT-SESSION-65, 2 `test()`s)
+### `e2e/flows/group-statistics.spec.ts` (CLIENT-SESSION-65, 56, 3 `test()`s)
 
 The group's **Statistics** tab. `mockGroup` ("Friday Night Football", member only, Badminton) has statistics on and 24 members (2 pages: 20 + 4); `mockOwnedGroup` ("Weekend Tennis Ladder", the test user owns it) has them off. Handlers in `e2e/mocks/handlers/stats.ts` (`/api/sessions/group/:groupId/stats` and `.../stats/members/:userId`).
 
@@ -1544,7 +1544,8 @@ The group's **Statistics** tab. `mockGroup` ("Friday Night Football", member onl
 |---|---|---|
 | members list: 1. tabs and list | the tab order Posts, Sessions, Statistics, Chat, Members, Settings; "20 of 24", the 24-hour note, no segment control | The tab, paging header, hidden segment control. |
 | 2. columns and Load more | the first card carries the group's five columns in order (no points difference); Load more → "24 of 24", the button is gone | The group's own columns, page paging. |
-| 3. member detail | a card opens Member 3: name, totals (games 24, win rate 63%), partners "20 of 22", Load more → "22 of 22" | The tappable card (the bug this flow found), the detail and its paging. |
+| 3. member detail | a card opens Member 3: name, totals in the member's own card in one line (games 24, win rate 63%, the stats on one row), no Totals card and no Partners list | The tappable card (the bug this flow found), the detail and the folded totals (CLIENT-SESSION-56). |
+| 3b. head-to-head (CLIENT-SESSION-56) | in the detail: the "All time" chip; one card, "Most won against" Linh Tran (7 W) and "Most lost to" Tuan Do (5 L); two pills; 10 of 12 opponents, Show all → 12; the "With a partner" pill replaces the opponents list, loads all 22 partners into the select, first partner "Against all pairs 36 games", 10 pairs each with two names, Load more → 12, no cap note; the second partner → 3 pairs and "Older games may not be listed" | The section inside the member detail, its paging and the cap note, from `e2e/mocks/handlers/headToHead.ts`. |
 | 4. back | Back to the members' statistics → "24 of 24" | The list survives the detail. |
 | owner, statistics off | "Statistics are off for this group", the turn-on hint, no list, "Go to group settings" opens the Settings tab | The off state and the link to Settings. |
 
@@ -1619,14 +1620,14 @@ A season's detail: the **Sessions** section and Finalise now (`design-reference-
 | owner, completed season: 3. read-only | the finalised season lists its sessions without Remove | A frozen season. |
 | member | one session in the list, no Remove, no Finalise now | The reader's view. |
 
-### `e2e/flows/group-season-statistics.spec.ts` (CLIENT-SESSION-68, 2 `test()`s)
+### `e2e/flows/group-season-statistics.spec.ts` (CLIENT-SESSION-68, 56, 2 `test()`s)
 
 A season's **Statistics** and **Leaderboard** pills (`design-reference-season.html`). The detail opens on Statistics with the pills Statistics | Leaderboard | Sessions. `mockOwnedGroup` has "Autumn ladder" (ongoing, from the group's ranks: three members, a board with arrows, Build now), "Summer cup" (finalised from the group's ranks: the final board with Started) and "Winter league" (completed, nothing counted); `mockGroup` has "Friday ladder". Handlers: `e2e/mocks/handlers/seasonStats.ts`. The width of the page makes the board cards, so the spec reads the card's "Started: #N" and the hidden table's header by count.
 
 | Test / step | What it does | Why it exists |
 |---|---|---|
 | owner: 1. Statistics | the pills, the 24-hour note and the season's members | The default pill. |
-| owner: 2. a member | opens in place and goes back | The member detail through the season's endpoint. |
+| owner: 2. a member | opens in place; its Head-to-head section names "Season: Autumn ladder", lists 4 opponents and has no partner part (CLIENT-SESSION-56); goes back | The member detail through the season's endpoint and the season's head-to-head. |
 | owner: 3. Leaderboard | when it was built, the arrows since the last build, no Started column | An ongoing season's board. |
 | owner: 4. Pairs | the pairs board of the season | The kind switch. |
 | owner: 5. Build now | builds the season's board, then the countdown disables the button | The season's own refresh and cooldown. |

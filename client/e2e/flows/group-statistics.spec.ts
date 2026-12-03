@@ -70,20 +70,65 @@ test('Group statistics — the members list, Load more, a member detail and back
     await expect(tab.getByRole('button', { name: 'Load more' })).toHaveCount(0);
   });
 
-  await test.step('3. a member row opens the detail: totals and partners (20 of 22, then Load more)', async () => {
+  await test.step('3. a member row opens the detail: the totals in the own card of the member in one line, and no Partners list', async () => {
     await tab
       .getByTestId('stats-cards')
       .getByRole('button', { name: 'Open the statistics of Member 3', exact: true })
       .click();
     const detail = tab.getByTestId('member-detail');
     await expect(detail.getByTestId('stats-players-name').first()).toHaveText('Member 3');
-    const totals = detail.getByRole('region', { name: 'Totals' });
+    const totals = detail.getByTestId('member-totals');
     await expect(totals.locator('[data-stat="games"]')).toContainText('24');
     await expect(totals.locator('[data-stat="winRate"]')).toContainText('63%');
-    const partners = detail.getByRole('region', { name: 'Partners' });
-    await expect(partners).toContainText('20 of 22');
-    await partners.getByRole('button', { name: 'Load more' }).click();
-    await expect(partners).toContainText('22 of 22');
+    // the stats are one wrapping line: the first and last are on the same row at this width or wrap together, never one stat per row
+    const first = await totals.locator('[data-stat="games"]').boundingBox();
+    const second = await totals.locator('[data-stat="wins"]').boundingBox();
+    expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1000))).toBeLessThan(4);
+    await expect(detail.getByRole('region', { name: 'Totals' })).toHaveCount(0);
+    await expect(detail.getByRole('region', { name: 'Partners' })).toHaveCount(0);
+  });
+
+  await test.step('3b. the detail has a Head-to-head section (CLIENT-SESSION-56): the most won against and most lost to in one card, two pills, 10 of 12 opponents, and "With a partner" with its summary and pairs', async () => {
+    const detail = tab.getByTestId('member-detail');
+    const h2h = detail.getByRole('region', { name: 'Head-to-head' });
+    await expect(h2h.getByText('All time')).toBeVisible();
+    // one card with two halves; they wait for every page (here one), then name the opponent beaten most (Linh Tran, 7 W) and lost to most (Tuan Do, 5 L)
+    const tiles = h2h.getByTestId('h2h-tiles');
+    await expect(tiles.getByTestId('h2h-tile-won')).toContainText('7 W');
+    await expect(tiles).toContainText('Most won against');
+    await expect(tiles).toContainText('Linh Tran');
+    await expect(tiles.getByTestId('h2h-tile-lost')).toContainText('5 L');
+    await expect(tiles).toContainText('Tuan Do');
+    // two pills; it opens on Against opponents and shows one list at a time
+    const pills = h2h.getByTestId('h2h-segments');
+    await expect(pills.getByRole('tab')).toHaveText(['Against opponents', 'With a partner']);
+    await expect(h2h.getByTestId('h2h-partner')).toHaveCount(0);
+    const opponents = h2h.getByTestId('h2h-opponents');
+    await expect(opponents.getByTestId('h2h-row')).toHaveCount(10);
+    await expect(opponents).toContainText('12 opponents');
+    await opponents.getByRole('button', { name: 'Show all (12)' }).click();
+    await expect(opponents.getByTestId('h2h-row')).toHaveCount(12);
+    // the partner pill: the opponents list gives way to it, and every partner of the member is loaded for the select (22: the detail pages them 20 + 2)
+    await pills.getByRole('tab', { name: 'With a partner' }).click();
+    await expect(h2h.getByTestId('h2h-opponents')).toHaveCount(0);
+    const partner = h2h.getByTestId('h2h-partner');
+    await expect(partner.getByLabel('Partner').locator('option')).toHaveCount(22);
+    // the first partner's pairs: a summary beside the select, each pair as two players, ten shown and Load more for the other two
+    await expect(partner.getByLabel('Partner')).toHaveValue('partner-of-3-1');
+    await expect(partner.getByTestId('h2h-partner-summary')).toContainText('Against all pairs');
+    await expect(partner.getByTestId('h2h-partner-summary')).toContainText('36 games');
+    await expect(partner.getByTestId('h2h-row')).toHaveCount(10);
+    await expect(partner.getByTestId('h2h-row').first()).toContainText('Pair 1A');
+    await expect(partner.getByTestId('h2h-row').first()).toContainText('Pair 1B');
+    await expect(partner.getByTestId('h2h-capped-note')).toHaveCount(0);
+    await partner.getByRole('button', { name: 'Load more' }).click();
+    await expect(partner.getByTestId('h2h-row')).toHaveCount(12);
+    // the second partner's row is at its cap: the note says older games may be missing
+    await partner.getByLabel('Partner').selectOption('partner-of-3-2');
+    await expect(partner.getByTestId('h2h-row')).toHaveCount(3);
+    await expect(partner.getByTestId('h2h-capped-note')).toContainText(
+      'Older games may not be listed',
+    );
   });
 
   await test.step('4. Back returns to the members list, which still has all 24', async () => {

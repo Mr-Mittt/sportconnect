@@ -44,6 +44,7 @@ export function SeasonStatistics({ groupId, season }: SeasonStatisticsProps) {
         groupId={groupId}
         userId={openMemberId}
         seasonId={season.id}
+        seasonName={season.name}
         onBack={() => setOpenMemberId(null)}
       />
     );

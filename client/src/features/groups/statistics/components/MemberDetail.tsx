@@ -1,5 +1,6 @@
 import { IconArrowLeft, IconChartLine } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useAuthStore } from '@/app/authStore';
 import { useLocaleStore } from '@/app/localeStore';
 import { StatsEmptyState } from '@/shared/components/stats/StatsEmptyState';
 import { StatsGroupList } from '@/shared/components/stats/StatsGroupList';
@@ -9,6 +10,7 @@ import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { columnsFor, statColumnLabel } from '@/shared/lib/statsCatalog';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
 import { useGroupMemberStatistics } from '../useGroupMemberStatistics';
+import { MemberHeadToHead } from './MemberHeadToHead';
 
 interface MemberDetailProps {
   groupId: number;
@@ -16,6 +18,8 @@ interface MemberDetailProps {
   onBack: () => void;
   /** CLIENT-SESSION-68: the member in this season (the season's own numbers) instead of in the group. */
   seasonId?: number;
+  /** CLIENT-SESSION-56: that season's name, for the scope of the head-to-head section. */
+  seasonName?: string;
 }
 
 const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
@@ -26,10 +30,11 @@ const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
  * grouping) with Load more. A member who left the group or was deactivated is still shown (the group's history); a member with no counted game
  * has dashes and a note. Reads its own data and owns no shared state.
  */
-export function MemberDetail({ groupId, userId, onBack, seasonId }: MemberDetailProps) {
+export function MemberDetail({ groupId, userId, onBack, seasonId, seasonName }: MemberDetailProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
   const detail = useGroupMemberStatistics(groupId, userId, seasonId);
+  const meId = useAuthStore((state) => state.user?.id);
   const stats = detail.stats;
 
   const back = (
@@ -85,6 +90,21 @@ export function MemberDetail({ groupId, userId, onBack, seasonId }: MemberDetail
             </span>
           )}
         </div>
+        {/* CLIENT-SESSION-56 (owner, 2026-12-03): the totals are part of the member's card, in one wrapping line ("Games: 24  Won: 15 ...") */}
+        <dl
+          className="border-hairline-t mt-2.5 flex flex-wrap gap-x-4 gap-y-1 border-border pt-2.5 text-2sm"
+          aria-label={t('group.totals')}
+          data-testid="member-totals"
+        >
+          {columns.map((column) => (
+            <div key={column} className="inline-flex items-baseline gap-1" data-stat={column}>
+              <dt className="text-text-secondary">{statColumnLabel(column)}:</dt>
+              <dd className="font-medium">
+                <StatValue statKey={column} value={stats.totals[column]} />
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
       {stats.asOf === null && (
         <section className={CARD}>
@@ -94,24 +114,8 @@ export function MemberDetail({ groupId, userId, onBack, seasonId }: MemberDetail
           />
         </section>
       )}
-      <section className={CARD} aria-label={t('group.totals')}>
-        <h3 className="mb-2 text-sm font-semibold text-text-primary">{t('group.totals')}</h3>
-        <dl>
-          {columns.map((column) => (
-            <div
-              key={column}
-              className="border-hairline-t flex items-center justify-between border-border py-1.5 text-2sm first:border-t-0"
-              data-stat={column}
-            >
-              <dt className="text-text-secondary">{statColumnLabel(column)}</dt>
-              <dd className="font-medium">
-                <StatValue statKey={column} value={stats.totals[column]} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      {detail.kind !== null && (
+      {/* CLIENT-SESSION-56 (owner, 2026-12-03): a partner sport has no Partners list here any more: the Head-to-head section's "With a partner" view shows the same partners with their pairs */}
+      {detail.kind === 'pairs' && (
         <StatsGroupList
           kind={detail.kind}
           columns={stats.columns}
@@ -121,6 +125,23 @@ export function MemberDetail({ groupId, userId, onBack, seasonId }: MemberDetail
           isFetchingNextPage={detail.isFetchingNextPage}
           isPageError={detail.isPageError}
           onLoadMore={() => void detail.fetchNextPage()}
+        />
+      )}
+      {stats.asOf !== null && (
+        <MemberHeadToHead
+          groupId={groupId}
+          userId={userId}
+          memberName={stats.member.fullName}
+          seasonId={seasonId}
+          seasonName={seasonName}
+          partners={detail.kind === 'partners' ? detail.rows : []}
+          morePartners={{
+            hasNextPage: detail.hasNextPage,
+            isFetchingNextPage: detail.isFetchingNextPage,
+            isPageError: detail.isPageError,
+            fetchNextPage: () => void detail.fetchNextPage(),
+          }}
+          meId={meId}
         />
       )}
     </div>

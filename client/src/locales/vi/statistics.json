@@ -35,6 +35,9 @@
   },
   "places": {
     "title": "Trận xếp hạng theo khu vực",
+    "segments": {
+      "ariaLabel": "Các cách xem đối đầu"
+    },
     "games_one": "{{count}} trận",
     "games_other": "{{count}} trận",
     "board": "Xem bảng xếp hạng"
@@ -56,6 +59,61 @@
   "loadMore": "Xem thêm",
   "loadingMore": "Đang tải…",
   "loadMoreError": "Không thể tải thêm. Hãy thử lại.",
+  "h2h": {
+    "title": "Đối đầu",
+    "scopeAll": "Mọi thời gian",
+    "scopeSeason": "Mùa giải: {{name}}",
+    "loading": "Đang tải thành tích đối đầu...",
+    "error": "Không tải được thành tích đối đầu của thành viên này.",
+    "empty": {
+      "title": "Chưa có trận đối đầu nào.",
+      "hint": "Số liệu xuất hiện khi một trận có một hoặc hai người mỗi bên được tính."
+    },
+    "games_one": "{{count}} trận",
+    "games_other": "{{count}} trận",
+    "won": "thắng",
+    "drawn": "hòa",
+    "lost": "thua",
+    "recordAria": "{{wins}} thắng, {{losses}} thua, {{games}} trận",
+    "recordAriaDraws": "{{wins}} thắng, {{draws}} hòa, {{losses}} thua, {{games}} trận",
+    "legend": {
+      "ariaLabel": "Chú giải màu",
+      "won": "Thắng",
+      "drawn": "Hòa",
+      "lost": "Thua"
+    },
+    "tiles": {
+      "won": "Thắng nhiều nhất",
+      "lost": "Thua nhiều nhất",
+      "loading": "Đang tải...",
+      "of_one": "trong {{count}} trận",
+      "of_other": "trong {{count}} trận",
+      "noWins": "{{name}} chưa thắng ai.",
+      "noLosses": "{{name}} chưa thua ai."
+    },
+    "opponents": {
+      "title": "Đối thủ",
+      "count_one": "{{count}} đối thủ",
+      "count_other": "{{count}} đối thủ",
+      "showAll": "Xem tất cả ({{count}})",
+      "showFewer": "Thu gọn",
+      "completing": "Đang tải các đối thủ còn lại...",
+      "restError": "Không tải được các đối thủ còn lại."
+    },
+    "partner": {
+      "title": "Cùng đồng đội",
+      "select": "Đồng đội",
+      "option_one": "{{name}} ({{count}} trận)",
+      "option_other": "{{name}} ({{count}} trận)",
+      "intro": "{{player}} và {{partner}} đấu với từng cặp đã gặp, nhiều trận nhất trước.",
+      "summary": "Với mọi cặp",
+      "summaryLoading": "Đang tải phần còn lại...",
+      "empty": "Chưa có trận nào cùng đồng đội này đấu với một cặp.",
+      "capped": "Các trận cũ có thể không được liệt kê: chỉ giữ 1.000 cặp gần đây nhất của mỗi người chơi.",
+      "restError": "Không tải được các cặp còn lại.",
+      "error": "Không tải được các cặp của đồng đội này."
+    }
+  },
   "group": {
     "segments": {
       "ariaLabel": "Thống kê",
