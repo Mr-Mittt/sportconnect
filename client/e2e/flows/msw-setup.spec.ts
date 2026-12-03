@@ -1,10 +1,10 @@
 import { expect, test } from '../mocks/test.ts';
 import { mockAccessToken, mockUser } from '../mocks/fixtures.ts';
-import { MOCK_SERVER_URL } from '../mocks/mockServerConfig.ts';
+import { MOCK_SERVER_URL, SESSION_HEADER } from '../mocks/mockServerConfig.ts';
 
 // Proves the standalone mock server (MSW-1) actually handles requests,
 // before any consumer (AUTH-1/AUTH-8) exists to exercise it through real UI.
-// Drives a raw fetch from the page context (there's no login form yet) and
+// Drives a raw POST through Playwright's request context (HF-25: a page `fetch` raced the app's own redirect) and
 // checks the mock server's own request log
 // (`/__mock/sessions/:id/requests`) — the server-side replacement for the
 // old `response.fromServiceWorker()` check. That check stopped being
@@ -21,15 +21,16 @@ import { MOCK_SERVER_URL } from '../mocks/mockServerConfig.ts';
 const VERIFIER = 'v'.repeat(64);
 
 test('MSW intercepts POST /api/auth/callback and returns the fixture', async ({ page, mockSessionId }) => {
-  await page.goto('/');
-
-  const resultJson = (await page.evaluate(`
-    fetch('/api/auth/callback', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: 'user-code', codeVerifier: '${VERIFIER}' }),
-    }).then((r) => r.json())
-  `)) as {
+  // HF-25: this used to `page.goto('/')` and `page.evaluate(fetch(...))`. The app signs out of nothing and redirects an unsigned visitor to the
+  // Keycloak stand-in a moment after the first load, so the `evaluate` either died ("Execution context was destroyed") or, once it waited,
+  // ran on the stand-in's origin and never reached the mock under this session. What the test proves is that the Vite proxy sends `/api/**`
+  // to the mock server and its handler answers: Playwright's request context does that through the same `baseURL`, with the session header
+  // set by hand (the context's extra headers are for the browser, not for this request).
+  const response = await page.request.post('/api/auth/callback', {
+    headers: { 'Content-Type': 'application/json', [SESSION_HEADER]: mockSessionId },
+    data: { code: 'user-code', codeVerifier: VERIFIER },
+  });
+  const resultJson = (await response.json()) as {
     success: boolean;
     data: { accessToken: string; tokenType: string; user: { email: string; roles: string[] } };
   };
