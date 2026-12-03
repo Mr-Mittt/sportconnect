@@ -4,6 +4,10 @@ import com.sportconnect.session.api.dto.CreateSeasonRequest;
 import com.sportconnect.session.api.dto.FittingSeasonResponse;
 import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadOpponentsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPairResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPairsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPlayerResponse;
 import com.sportconnect.session.api.dto.LeaderboardRefreshResponse;
 import com.sportconnect.session.api.dto.LeaderboardResponse;
 import com.sportconnect.session.api.dto.SeasonDefaultsResponse;
@@ -98,6 +102,22 @@ public interface GroupSeasonService {
 
     /** One member's detail in the season: the same shape as the group's member detail. Any member. */
     GroupMemberStatisticsResponse getMemberStatistics(Long groupId, Long seasonId, UUID callerId, UUID memberId, int page, int size);
+
+    /**
+     * SESSION-76: the season's head-to-head, the four reads of {@link HeadToHeadService} over the season's own member rows
+     * ({@code season_member_stats.h2h}): any member of the group (404 {@code SESSION_SEASON_NOT_FOUND}, then 403 {@code SESSION_GROUP_MEMBER_REQUIRED}).
+     * A member with no row in the season gets an empty answer.
+     */
+    HeadToHeadOpponentsResponse getHeadToHeadOpponents(Long groupId, Long seasonId, UUID callerId, UUID userId, int page, int size);
+
+    /** SESSION-76: one member against one player in the season; {@code record} is {@code null} when they never met. */
+    HeadToHeadPlayerResponse getHeadToHeadPlayer(Long groupId, Long seasonId, UUID callerId, UUID userId, UUID opponentId);
+
+    /** SESSION-76: a member and their partner against every opposing pair in the season, one page. */
+    HeadToHeadPairsResponse getHeadToHeadPairs(Long groupId, Long seasonId, UUID callerId, UUID userId, UUID partnerId, int page, int size);
+
+    /** SESSION-76: a member and their partner against one opposing pair in the season. */
+    HeadToHeadPairResponse getHeadToHeadPair(Long groupId, Long seasonId, UUID callerId, UUID userId, UUID partnerId, UUID opposingA, UUID opposingB);
 
     /**
      * The season's leaderboard (SESSION-55 slice 3): the same board shape as the group's, ranked by the season's own rule over the season's own rows,

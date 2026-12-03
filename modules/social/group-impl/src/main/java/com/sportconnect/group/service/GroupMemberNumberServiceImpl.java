@@ -55,6 +55,17 @@ public class GroupMemberNumberServiceImpl implements GroupMemberNumberService {
     }
 
     @Override
+    public Map<UUID, Integer> findMemberNumbers(Long groupId, Collection<UUID> userIds) {
+        Map<UUID, Integer> result = new LinkedHashMap<>();
+        if (userIds == null || userIds.isEmpty()) {
+            return result;
+        }
+        numberRepository.findByGroupIdAndUserIdIn(groupId, new LinkedHashSet<>(userIds))
+                .forEach(n -> result.put(n.getUserId(), n.getMemberNo()));
+        return result;
+    }
+
+    @Override
     public Map<Integer, UUID> getUserIdsByMemberNumbers(Long groupId, Collection<Integer> numbers) {
         Map<Integer, UUID> result = new LinkedHashMap<>();
         if (numbers == null || numbers.isEmpty()) {

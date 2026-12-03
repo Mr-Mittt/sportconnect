@@ -27,4 +27,20 @@ class ViewQueriesSpec extends Specification {
         SeasonMemberStatsRepository      | 'findViewsBySeasonId'            | [Long]
         SeasonMemberStatsRepository      | 'findViewByKey'                  | [Long, UUID]
     }
+
+    def "the head-to-head lookup of #repository.simpleName selects the h2h column and nothing else"() {
+        given:
+        def jpql = repository.getMethod('findH2hByKey', *types).getAnnotation(Query).value()
+
+        expect:
+        jpql.contains('new com.sportconnect.session.stats.MemberH2hColumn(s.h2h)')
+        !jpql.toLowerCase().contains('history')
+        !jpql.contains('s.stats')
+        !jpql.startsWith('SELECT s FROM')
+
+        where:
+        repository                  | types
+        GroupMemberStatsRepository  | [Long, UUID, Long]
+        SeasonMemberStatsRepository | [Long, UUID]
+    }
 }

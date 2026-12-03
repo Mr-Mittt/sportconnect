@@ -21,6 +21,11 @@ public interface SeasonMemberStatsRepository extends JpaRepository<SeasonMemberS
     @Query("SELECT new com.sportconnect.session.stats.MemberStatsView(s.userId, s.stats, s.updatedAt) FROM SeasonMemberStats s WHERE s.seasonId = :seasonId")
     List<MemberStatsView> findViewsBySeasonId(@Param("seasonId") Long seasonId);
 
+    /** SESSION-76: only the head-to-head column of one member's row in the season (nothing else is loaded). */
+    @Query("SELECT new com.sportconnect.session.stats.MemberH2hColumn(s.h2h) FROM SeasonMemberStats s "
+            + "WHERE s.seasonId = :seasonId AND s.userId = :userId")
+    Optional<MemberH2hColumn> findH2hByKey(@Param("seasonId") Long seasonId, @Param("userId") UUID userId);
+
     /** One member's row as the same projection, for the member detail. */
     @Query("SELECT new com.sportconnect.session.stats.MemberStatsView(s.userId, s.stats, s.updatedAt) FROM SeasonMemberStats s "
             + "WHERE s.seasonId = :seasonId AND s.userId = :userId")

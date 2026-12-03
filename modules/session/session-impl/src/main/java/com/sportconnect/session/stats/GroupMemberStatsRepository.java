@@ -21,6 +21,11 @@ public interface GroupMemberStatsRepository extends JpaRepository<GroupMemberSta
             + "WHERE s.groupId = :groupId AND s.sportId = :sportId")
     List<MemberStatsView> findViewsByGroupIdAndSportId(@Param("groupId") Long groupId, @Param("sportId") Long sportId);
 
+    /** SESSION-76: only the head-to-head column of one member's row (nothing else is loaded). */
+    @Query("SELECT new com.sportconnect.session.stats.MemberH2hColumn(s.h2h) FROM GroupMemberStats s "
+            + "WHERE s.groupId = :groupId AND s.userId = :userId AND s.sportId = :sportId")
+    Optional<MemberH2hColumn> findH2hByKey(@Param("groupId") Long groupId, @Param("userId") UUID userId, @Param("sportId") Long sportId);
+
     /** One member's row as the same projection, for the member detail. */
     @Query("SELECT new com.sportconnect.session.stats.MemberStatsView(s.userId, s.stats, s.updatedAt) FROM GroupMemberStats s "
             + "WHERE s.groupId = :groupId AND s.userId = :userId AND s.sportId = :sportId")

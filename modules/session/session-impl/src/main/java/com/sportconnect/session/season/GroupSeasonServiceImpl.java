@@ -11,6 +11,10 @@ import com.sportconnect.session.api.dto.CreateSeasonRequest;
 import com.sportconnect.session.api.dto.FittingSeasonResponse;
 import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadOpponentsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPairResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPairsResponse;
+import com.sportconnect.session.api.dto.HeadToHeadPlayerResponse;
 import com.sportconnect.session.api.dto.LeaderboardRefreshResponse;
 import com.sportconnect.session.api.dto.LeaderboardResponse;
 import com.sportconnect.session.api.dto.SeasonCollectionMode;
@@ -28,6 +32,8 @@ import com.sportconnect.session.repository.GroupSessionSettingsRepository;
 import com.sportconnect.session.repository.SessionRepository;
 import com.sportconnect.session.ranking.LeaderboardServiceImpl;
 import com.sportconnect.session.stats.SeasonMemberStats;
+import com.sportconnect.session.stats.HeadToHeadReader;
+import com.sportconnect.session.stats.MemberH2hDoc;
 import com.sportconnect.session.stats.MemberStatsView;
 import com.sportconnect.session.stats.SeasonMemberStatsRepository;
 import com.sportconnect.session.stats.SeasonStatsCounter;
@@ -118,6 +124,8 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
     private final SeasonStatsCounter statsCounter;
     private final SessionStatsJobRepository jobRepository;
     private final SeasonMemberStatsRepository memberStatsRepository;
+    // SESSION-76: the season's head-to-head reads (the same reader the group's use)
+    private final HeadToHeadReader headToHeadReader;
     private final SessionStatisticsServiceImpl statisticsService;
     private final LeaderboardServiceImpl leaderboardService;
 
@@ -570,6 +578,45 @@ public class GroupSeasonServiceImpl implements GroupSeasonService {
         Optional<MemberStatsView> row = memberStatsRepository.findViewByKey(seasonId, memberId);
         return statisticsService.memberDetail(groupId, season.getSportId(), seasonView(season), memberId, page, size,
                 row.orElseGet(() -> MemberStatsView.blank(memberId)), row.map(MemberStatsView::updatedAt).orElse(null));
+    }
+
+    // ---- SESSION-76: the season's head-to-head ----------------------------------------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public HeadToHeadOpponentsResponse getHeadToHeadOpponents(Long groupId, Long seasonId, UUID callerId, UUID userId, int page, int size) {
+        GroupSeason season = visibleSeason(groupId, seasonId, callerId);
+        return headToHeadReader.opponents(groupId, season.getSportId(), userId, h2hOf(season, userId), page, size);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public HeadToHeadPlayerResponse getHeadToHeadPlayer(Long groupId, Long seasonId, UUID callerId, UUID userId, UUID opponentId) {
+        GroupSeason season = visibleSeason(groupId, seasonId, callerId);
+        return headToHeadReader.against(groupId, season.getSportId(), userId, opponentId, h2hOf(season, userId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public HeadToHeadPairsResponse getHeadToHeadPairs(Long groupId, Long seasonId, UUID callerId, UUID userId, UUID partnerId, int page, int size) {
+        GroupSeason season = visibleSeason(groupId, seasonId, callerId);
+        return headToHeadReader.pairs(groupId, season.getSportId(), userId, partnerId, h2hOf(season, userId), page, size);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public HeadToHeadPairResponse getHeadToHeadPair(Long groupId, Long seasonId, UUID callerId, UUID userId, UUID partnerId, UUID opposingA, UUID opposingB) {
+        GroupSeason season = visibleSeason(groupId, seasonId, callerId);
+        return headToHeadReader.pairAgainst(groupId, season.getSportId(), userId, partnerId, opposingA, opposingB, h2hOf(season, userId));
+    }
+
+    /** The member's head-to-head in the season: one lookup selecting only that column; empty while the sport's switch is off or the member has no row. */
+    private MemberH2hDoc h2hOf(GroupSeason season, UUID userId) {
+        if (!sportService.isStatisticsEnabled(season.getSportId())) {
+            return MemberH2hDoc.read(null);
+        }
+        return memberStatsRepository.findH2hByKey(season.getId(), userId)
+                .map(column -> MemberH2hDoc.read(column.h2h())).orElseGet(() -> MemberH2hDoc.read(null));
     }
 
     /** The season's own stat list over the sport's current schema (an empty one, so nothing is shown, while the sport's statistics switch is off). */

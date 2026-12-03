@@ -555,6 +555,203 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_NOT_FOUND"));
     }
 
+    // ---- SESSION-76: the head-to-head reads ---------------------------------------------------------------------------------------
+
+    /**
+     * Three games of one session: alice and bob beat carol and dan, alice and carol beat bob and dan, carol and dan beat alice and bob. From
+     * alice's side: against dan 3 games (2 wins, 1 loss), carol 2 (1, 1), bob 1 (1, 0); with bob against carol and dan 2 games (1, 1), with carol
+     * against bob and dan 1 game (1, 0).
+     */
+    private GroupSeason countedThreeGames() {
+        GroupSeason season = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        game(sessionId, List.of(aliceId, carolId), List.of(bobId, danId), 21, 18);
+        game(sessionId, List.of(carolId, danId), List.of(aliceId, bobId), 21, 10);
+        assertThat(runner.processDue()).isEqualTo(1);
+        return season;
+    }
+
+    private String groupH2h() {
+        return "/api/sessions/group/" + groupId + "/h2h/members/";
+    }
+
+    private String seasonH2h(GroupSeason season) {
+        return "/api/sessions/group/" + groupId + "/seasons/" + season.getId() + "/h2h/members/";
+    }
+
+    @Test
+    void theGroupsAndTheSeasonsHeadToHeadAnswerFromEachMembersOwnRow_inAllFourShapes() throws Exception {
+        GroupSeason season = countedThreeGames();
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            // a player against every opponent: most games first
+            mockMvc.perform(get(base + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.player.id").value(aliceId.toString()))
+                    .andExpect(jsonPath("$.data.total").value(3))
+                    .andExpect(jsonPath("$.data.items[0].opponent.id").value(danId.toString()))
+                    .andExpect(jsonPath("$.data.items[0].record.wins").value(2))
+                    .andExpect(jsonPath("$.data.items[0].record.losses").value(1))
+                    .andExpect(jsonPath("$.data.items[0].record.games").value(3))
+                    .andExpect(jsonPath("$.data.items[0].record.draws").doesNotExist())
+                    .andExpect(jsonPath("$.data.items[1].opponent.id").value(carolId.toString()))
+                    .andExpect(jsonPath("$.data.items[2].opponent.id").value(bobId.toString()));
+            // a player against a player
+            mockMvc.perform(get(base + aliceId + "/opponents/" + danId).header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.opponent.id").value(danId.toString()))
+                    .andExpect(jsonPath("$.data.record.wins").value(2))
+                    .andExpect(jsonPath("$.data.record.losses").value(1));
+            // dan's own row says the same from dan's side
+            mockMvc.perform(get(base + danId + "/opponents/" + aliceId).header("Authorization", bearer(plainMemberId)))
+                    .andExpect(jsonPath("$.data.record.wins").value(1))
+                    .andExpect(jsonPath("$.data.record.losses").value(2));
+            // a pair against every opposing pair, with one partner
+            mockMvc.perform(get(base + aliceId + "/partners/" + bobId + "/pairs").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.capped").value(false))
+                    .andExpect(jsonPath("$.data.items[0].opposing.length()").value(2))
+                    .andExpect(jsonPath("$.data.items[0].record.wins").value(1))
+                    .andExpect(jsonPath("$.data.items[0].record.losses").value(1));
+            // a pair against a pair, the opposing players in either order
+            for (String order : List.of(carolId + "/" + danId, danId + "/" + carolId)) {
+                mockMvc.perform(get(base + aliceId + "/partners/" + bobId + "/pairs/" + order).header("Authorization", bearer(plainMemberId)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.record.games").value(2))
+                        .andExpect(jsonPath("$.data.capped").value(false));
+            }
+            mockMvc.perform(get(base + aliceId + "/partners/" + carolId + "/pairs/" + bobId + "/" + danId)
+                            .header("Authorization", bearer(plainMemberId)))
+                    .andExpect(jsonPath("$.data.record.wins").value(1))
+                    .andExpect(jsonPath("$.data.record.losses").value(0));
+        }
+    }
+
+    @Test
+    void theSeasonReadsItsOwnRows_aGameOutsideTheSeasonIsInTheGroupsHeadToHeadOnly() throws Exception {
+        GroupSeason season = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        game(completedSession(2), List.of(aliceId), List.of(danId), 21, 10);       // inside the season
+        game(completedSession(20), List.of(aliceId), List.of(danId), 21, 10);      // 20 days ago: before the season began
+        runner.processDue();
+
+        mockMvc.perform(get(groupH2h() + aliceId + "/opponents/" + danId).header("Authorization", bearer(plainMemberId)))
+                .andExpect(jsonPath("$.data.record.wins").value(2));
+        mockMvc.perform(get(seasonH2h(season) + aliceId + "/opponents/" + danId).header("Authorization", bearer(plainMemberId)))
+                .andExpect(jsonPath("$.data.record.wins").value(1));
+    }
+
+    @Test
+    void aReadNeverAllocatesAMemberNumber() throws Exception {
+        GroupSeason season = countedThreeGames();
+        long numbered = memberNumberRepository.count();
+        UUID nobody = UUID.randomUUID();
+        UUID nobodyElse = UUID.randomUUID();
+
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            mockMvc.perform(get(base + nobody + "/opponents").header("Authorization", bearer(plainMemberId))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.items.length()").value(0)).andExpect(jsonPath("$.data.total").value(0));
+            mockMvc.perform(get(base + aliceId + "/opponents/" + nobody).header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.record").doesNotExist());
+            mockMvc.perform(get(base + aliceId + "/partners/" + nobody + "/pairs").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(0));
+            mockMvc.perform(get(base + aliceId + "/partners/" + bobId + "/pairs/" + nobody + "/" + nobodyElse)
+                            .header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.record").doesNotExist());
+        }
+
+        assertThat(memberNumberRepository.count()).as("a GET must not number anyone").isEqualTo(numbered);
+    }
+
+    @Test
+    void aMemberWhoLeftOrWasDeactivatedIsStillShown_andAMemberWithNoGamesGetsAnEmptyAnswer() throws Exception {
+        GroupSeason season = countedThreeGames();
+        com.sportconnect.user.entity.User dan = userRepository.findById(danId).orElseThrow();
+        dan.setIsActive(false);
+        userRepository.save(dan);
+        groupMemberRepository.findAll().stream().filter(m -> m.getUserId().equals(carolId)).forEach(groupMemberRepository::delete);
+
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            // dan is deactivated and carol left: both are shown as opponents, with their names
+            mockMvc.perform(get(base + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.items[0].opponent.id").value(danId.toString()))
+                    .andExpect(jsonPath("$.data.items[0].opponent.fullName").isNotEmpty())
+                    .andExpect(jsonPath("$.data.items[1].opponent.id").value(carolId.toString()))
+                    .andExpect(jsonPath("$.data.items[1].opponent.fullName").isNotEmpty());
+            // the member who left is readable too
+            mockMvc.perform(get(base + carolId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
+            // a member who never played has no row: an empty answer, not a 404
+            mockMvc.perform(get(base + plainMemberId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        }
+    }
+
+    @Test
+    void theHeadToHeadReadsAreMembersOnly_andTheErrorsAreCoded() throws Exception {
+        GroupSeason season = countedThreeGames();
+        List<String> paths = List.of("/opponents", "/opponents/" + danId, "/partners/" + bobId + "/pairs",
+                "/partners/" + bobId + "/pairs/" + carolId + "/" + danId);
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            for (String path : paths) {
+                mockMvc.perform(get(base + aliceId + path).header("Authorization", bearer(outsiderId)))
+                        .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("SESSION_GROUP_MEMBER_REQUIRED"));
+                mockMvc.perform(get(base + aliceId + path)).andExpect(status().isUnauthorized());
+            }
+        }
+        // a missing group answers like a non-member; a missing season is its own 404
+        mockMvc.perform(get("/api/sessions/group/987654/h2h/members/" + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("SESSION_GROUP_MEMBER_REQUIRED"));
+        mockMvc.perform(get("/api/sessions/group/" + groupId + "/seasons/987654/h2h/members/" + aliceId + "/opponents")
+                        .header("Authorization", bearer(plainMemberId)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("SESSION_SEASON_NOT_FOUND"));
+        // a deactivated caller is refused by the per-request gate (created inactive: the gate caches an account's state for a minute)
+        UUID inactive = createUserWithRoles(false, "USER");
+        groupMemberRepository.save(GroupMember.builder().groupId(groupId).userId(inactive).roleId(ROLE_MEMBER).build());
+        mockMvc.perform(get(groupH2h() + aliceId + "/opponents").header("Authorization", bearer(inactive)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get(seasonH2h(season) + aliceId + "/opponents").header("Authorization", bearer(inactive)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theHeadToHeadListsArePaged_aBadPageIs400OnTheGroupAndTheSeasonClamps() throws Exception {
+        GroupSeason season = countedThreeGames();
+
+        mockMvc.perform(get(groupH2h() + aliceId + "/opponents?page=1&size=2").header("Authorization", bearer(plainMemberId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].opponent.id").value(bobId.toString())).andExpect(jsonPath("$.data.total").value(3));
+        for (String query : List.of("?page=-1", "?size=0", "?size=51")) {
+            mockMvc.perform(get(groupH2h() + aliceId + "/opponents" + query).header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isBadRequest());
+        }
+        // the season endpoints clamp the way its statistics endpoints do
+        mockMvc.perform(get(seasonH2h(season) + aliceId + "/opponents?size=500").header("Authorization", bearer(plainMemberId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(3));
+    }
+
+    @Test
+    void whileTheSportsStatisticsAreSwitchedOffTheHeadToHeadAnswersEmptyAndTheRowsStay() throws Exception {
+        GroupSeason season = countedThreeGames();
+        Sport sport = sportRepository.findById(sportId).orElseThrow();
+        sport.setStatisticsEnabled(false);
+        sportRepository.save(sport);
+        evictSportCache();
+
+        for (String base : List.of(groupH2h(), seasonH2h(season))) {
+            mockMvc.perform(get(base + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        }
+        assertThat(seasonRows(season.getId())).isNotEmpty();
+
+        sport.setStatisticsEnabled(true);
+        sportRepository.save(sport);
+        evictSportCache();
+        mockMvc.perform(get(groupH2h() + aliceId + "/opponents").header("Authorization", bearer(plainMemberId)))
+                .andExpect(jsonPath("$.data.total").value(3));
+    }
+
     // ---- two at once -------------------------------------------------------------------------------------------------------------------
 
     @Test

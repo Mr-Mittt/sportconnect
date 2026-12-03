@@ -338,6 +338,24 @@ The client never reads the tables above. It reads four endpoints, which show the
 - The boards are read from an in-memory copy of each tree (parsed once, valid while the board's `computed_at` is the stored one; `app.stats.ranking.read-cache-boards`, default 8 boards per instance).
 - **Refresh:** one compare-and-set takes the board only when it was built at least the cooldown ago and nobody is building it, so two refreshes, or a refresh and the nightly run, never build it twice. It runs on the request thread (a group board is built from its members' rows), and **keeps the previous ranks of the last nightly build** (so "previous" keeps meaning "before the last nightly run"). Saving or deleting a group's own rule also asks the worker to rebuild that board now.
 
+### 9.7 The head-to-head reads (SESSION-76)
+
+Four reads per scope, all `GET`, members only (403 `SESSION_GROUP_MEMBER_REQUIRED`, one answer for a non-member and a missing group, checked first), reading **one member's `h2h` column** (section 5) by primary key and nothing else. The group's are under `/api/sessions/group/{groupId}/h2h/members/{userId}`, the season's under `/api/sessions/group/{groupId}/seasons/{seasonId}/h2h/members/{userId}` (the season's rows; 404 `SESSION_SEASON_NOT_FOUND` first). `{userId}` is the member whose row is read; **every answer is from that member's side**.
+
+| Path (after `.../members/{userId}`) | Question | Answer |
+|---|---|---|
+| `/opponents?page&size` | the member against every opponent | `{sportId, player, items: [{opponent, record}], total}`, most games first, then most wins, then the lowest opponent member number; `page` from 0, `size` 1 to 50 (default 20; a bad one is a 400 on the group's reads, the season's clamp like its statistics) |
+| `/opponents/{opponentId}` | the member against one player (all games of one or two players a side) | `{sportId, player, opponent, record}`; `record` is `null` when they never met |
+| `/partners/{partnerId}/pairs?page&size` | the member and a partner against every opposing pair (doubles) | `{sportId, player, partner, items: [{opposing: [player, player], record}], total, capped}`, most games first, then most wins, then the pair's numbers (as numbers, not text) |
+| `/partners/{partnerId}/pairs/{aId}/{bId}` | the member and a partner against one pair (either order of `aId` and `bId`) | `{sportId, player, partner, opposing: [player, player], record, capped}`; `record` is `null` when never met |
+
+`record` is `{wins, losses, draws, games}`: `draws` is `null` unless the stored entry has the draws number (the sport allows draws), `games` is the sum. `capped` is true when the member's row holds its **1,000** partner and pair entries (section 5): the least recently played ones may have been dropped, so a missing pair is "not played, or older than the cap". A player is `{id, fullName, avatarUrl}` from the display lookup: a deactivated or departed player keeps their name.
+
+- **The member asked about is not checked** (a member who left or was deactivated is read, as in 9.5). A member with no row (never played, or a season that did not count them), no number, or the sport's statistics switched off gets an **empty answer, never a 404**; a missing or deactivated sport is 404 `SPORT_NOT_FOUND`, a group with no sport 400 `SESSION_SPORT_REQUIRED`.
+- **A read never allocates a member number** (`GroupMemberNumberService.findMemberNumbers`, a lookup that does not number anyone): the ids in the URL that have no number have met nobody. A player asked against themselves, or a pair that names the member, the partner or the same player twice, has no record.
+- Only the page's numbers are turned back into users (one batch call) and named (one batch lookup); an entry whose number nobody has is left out of the page and still counted in `total`.
+- "Best partners" and "the opponent a player loses to most" are not read endpoints (owner, 2026-12-03): the partners with games and wins are in 9.5 for a `PARTNER` sport, and a most-lost-to is derived by the client from `/opponents`.
+
 ## 10. Changing a shape
 
 1. Change `PlayerStatsDoc` / `GroupStatsDoc` / `MemberH2hDoc` / `StatsGroupings` / `BoardTree` / `SortList` (the only code that touches these maps and trees) and `StatsDocsSpec` / `MemberH2hDocSpec` / `ViewQueriesSpec` (which pin the keys and the columns a reader selects).
