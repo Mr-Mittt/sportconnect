@@ -916,7 +916,7 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void aSportWithColumnsAndNoGroupByCountsTotalsOnlyAndKeepsNoGroupingNoHeadToHead() {
+    void aSportWithColumnsAndNoGroupByCountsTotalsOnlyAndKeepsNoGroupingButItsGamesStillCountInTheHeadToHead() {
         Long plain = newSport(doublesSchema(Map.of("columns", List.of("games", "wins", "scoreFor")), null), true);
         Long sessionId = completedSession(groupId, venueId, 2, plain);
         Long ranked = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
@@ -932,7 +932,12 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(alice.personal().all().value("scoreAgainst")).isNull();    // not a column, so not counted
         assertThat(alice.scope("REGION", COUNTRY, REGION).counters().value("wins")).isEqualTo(1.0);
         assertThat(((Map<?, ?>) row.getScopes().get(0)).containsKey("groupings")).isFalse();     // no grouping: no empty node either
-        assertThat(groupH2hRepository.findAll()).isEmpty();          // no head-to-head without PARTNER
+        // SESSION-87: the head-to-head no longer needs PARTNER: the doubles game of this group session is one matchup (the member numbers are allocated for it)
+        GroupH2hDoc h2h = GroupH2hDoc.read(groupH2hRepository.findById(new GroupStats.Key(groupId, plain)).orElseThrow());
+        assertThat(h2h.size()).isEqualTo(1);
+        long[] matchup = h2h.matchup(nums(aliceId, bobId), nums(carolId, danId));
+        assertThat(matchup[0] + matchup[1]).isEqualTo(1L);           // one win, for one of the two pairs
+        assertThat(matchup[2]).isEqualTo(1L);
     }
 
     @Test
@@ -981,21 +986,28 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void aPartnerSportBuildsNoHeadToHeadFromGamesThatAreNotTwoPairs() {
+    void aGroupSessionKeepsTheHeadToHeadOfEverySmallGameAndIgnoresATeamOfThree() {
         Long football = newSport(footballSchema(List.of(Map.of("by", "PARTNER"))), true);
         Long sessionId = completedSession(groupId, venueId, 2, football);
-        game(sessionId, List.of(aliceId, bobId, carolId), List.of(danId, hostId), 3, 1);    // three against two
-        game(sessionId, List.of(aliceId), List.of(danId), 2, 0);                            // a single
+        game(sessionId, List.of(aliceId, bobId, carolId), List.of(danId, hostId), 3, 1);    // three against two: not in the head-to-head
+        game(sessionId, List.of(aliceId), List.of(danId), 2, 0);                            // a single: one matchup (SESSION-87)
+        game(sessionId, List.of(bobId), List.of(carolId, danId), 1, 0);                     // one against two: one matchup
 
         runner.processDue();
 
-        assertThat(jobRepository.findById(sessionId).orElseThrow().getCounted()).isEqualTo(2);
-        assertThat(groupH2hRepository.findAll()).isEmpty();          // not a single pair against a pair: no row at all
+        assertThat(jobRepository.findById(sessionId).orElseThrow().getCounted()).isEqualTo(3);
+        GroupStats row = groupH2hRepository.findById(new GroupStats.Key(groupId, football)).orElseThrow();
+        GroupH2hDoc h2h = GroupH2hDoc.read(row);
+        assertThat(h2h.size()).isEqualTo(2);
+        assertThat(h2h.seq()).isEqualTo(2);                           // the team of three is not a game of the head-to-head
+        assertThat(keySetOf(row.getH2h().get("h2h"))).containsExactlyInAnyOrder(
+                GroupH2hDoc.matchupKey(new int[]{no(aliceId)}, new int[]{no(danId)}),
+                GroupH2hDoc.matchupKey(new int[]{no(bobId)}, GroupH2hDoc.order(no(carolId), no(danId))));
         assertThat(groupMemberStatsRepository.findAll()).isNotEmpty();
     }
 
     @Test
-    void aTeamGroupedSportCountsTeamCountersAndBuildsNoHeadToHead() {
+    void aTeamGroupedSportCountsTeamCountersAndKeepsTheHeadToHeadToo() {
         Long teamSport = newSport(doublesSchema(Map.of("columns", List.of("games", "wins"),
                 "groupBy", List.of(Map.of("by", "TEAM", "size", 2))), null), true);
         Long sessionId = completedSession(groupId, venueId, 2, teamSport);
@@ -1007,7 +1019,8 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(row.getGroupings().keySet()).containsExactly("TEAM");
         assertThat(keysOf(row, "TEAM")).containsExactly(pair(aliceId, bobId));
         assertThat(PlayerStatsDoc.read(row).group("TEAM", pair(aliceId, bobId)).all().value("wins")).isEqualTo(1.0);
-        assertThat(groupH2hRepository.findAll()).isEmpty();
+        // SESSION-87: any sport's group-session game of one or two a side is in the head-to-head, a TEAM-grouped sport included
+        assertThat(GroupH2hDoc.read(groupH2hRepository.findById(new GroupStats.Key(groupId, teamSport)).orElseThrow()).size()).isEqualTo(1);
         assertThat(leaderboardRepository.findAll()).isEmpty();
     }
 

@@ -636,6 +636,54 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
     }
 
     @Test
+    void singlesAndOneAgainstTwoGamesCountInTheSeasonsHeadToHead_andAnUnlinkSubtractsThemExactly() {
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long keep = completedSession(2);
+        game(keep, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);            // doubles: one pair matchup
+        Long drop = completedSession(3);
+        game(drop, List.of(aliceId), List.of(carolId), 21, 10);                           // a single
+        game(drop, List.of(bobId), List.of(aliceId, carolId), 15, 21);                    // one against two, bob loses
+        runner.processDue();
+
+        String both = h2hCounts(auto.getId());
+        assertThat(both.split(";")).hasSize(3);                                          // the doubles key, one single, one one-against-two
+        assertThat(both).containsPattern("(^|;)\\d+-\\d+=");                              // a singles key "a-b"
+        assertThat(both).containsPattern("(^|;)(\\d+-\\d+\\.\\d+|\\d+\\.\\d+-\\d+)=");  // "a-b.c" or "a.b-c"
+        assertThat(both).containsPattern("(^|;)\\d+\\.\\d+-\\d+\\.\\d+=");              // the pair key of the doubles game
+
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(drop)).build());
+
+        String onlyKeep = h2hCounts(auto.getId());
+        assertThat(onlyKeep.split(";")).hasSize(1);                                      // the two matchups the unlink emptied are gone
+        assertThat(onlyKeep).containsPattern("^\\d+\\.\\d+-\\d+\\.\\d+=");
+        assertThat(both).contains(onlyKeep);                                              // the doubles matchup is exactly as it was
+
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().add(List.of(drop)).build());
+
+        assertThat(h2hCounts(auto.getId())).isEqualTo(both);                              // linking it again counts it again
+    }
+
+    @Test
+    void aSportWithNoGroupByCountsItsGamesInTheSeasonsHeadToHeadToo_andAnUnlinkTakesThemOut() {
+        com.sportconnect.sport.entity.Sport sport = sportRepository.findById(sportId).orElseThrow();
+        sport.setResultSchema(noGroupBySchema());
+        sportRepository.save(sport);
+        evictSportCache();
+        GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
+        Long sessionId = completedSession(2);
+        game(sessionId, List.of(aliceId), List.of(carolId), 21, 10);
+        runner.processDue();
+
+        String counted = h2hCounts(auto.getId());                                        // SESSION-87: no PARTNER needed, the numbers are loaded for it
+        assertThat(counted.split(";")).hasSize(1);
+        assertThat(counted).containsPattern("^\\d+-\\d+=");
+
+        seasonService.updateLinks(groupId, auto.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(sessionId)).build());
+
+        assertThat(h2hCounts(auto.getId())).isEmpty();
+    }
+
+    @Test
     void unlinkingASessionOfAnAutoSeason_subtractsExactlyWhatItAdded_andLinkingItAgainCountsItAgain_withTheSameNumbers() {
         GroupSeason auto = season(SeasonStatus.ONGOING, SeasonCollectionMode.AUTO, -10, 10);
         Long keep = completedSession(2);
@@ -905,6 +953,14 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
         Instant now = Instant.now();
         return recordRepository.save(SessionRecord.builder().sessionId(sessionId).data(data).clientRequestId(UUID.randomUUID())
                 .createdBy(hostId).createdAt(now).updatedBy(hostId).updatedAt(now).build()).getId();
+    }
+
+    /** The same sport with no grouping at all (SESSION-87: its games still count in the head-to-head). */
+    private static Map<String, Object> noGroupBySchema() {
+        return Map.of("version", 1, "maxRecords", 100, "record", Map.of(
+                "data", Map.of("type", "COMPETITIVE", "playersPerSide", Map.of("min", 1, "max", 2),
+                        "score", Map.of("slot", List.of(Map.of("required", true, "rule", ">=0&<=30")))),
+                "scoreboard", Map.of("columns", List.of("games", "wins", "scoreFor", "scoreAgainst", "sessions"))));
     }
 
     /** Badminton doubles: games, wins, the score sums and sessions, grouped by partner. */

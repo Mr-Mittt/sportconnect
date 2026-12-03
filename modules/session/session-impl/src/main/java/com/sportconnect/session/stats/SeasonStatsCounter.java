@@ -177,12 +177,13 @@ public class SeasonStatsCounter {
         Set<UUID> users = playersOf(games, sessionPlayers);
 
         if (!users.isEmpty()) {
-            Map<UUID, Integer> numbers = reading.stats().groupBy().isEmpty() ? Map.of()
+            // SESSION-87: every game of one or two players a side counts in the head-to-head, whatever the sport's grouping, so the numbers are needed then too
+            boolean headToHead = games.stream().anyMatch(g -> GameCounting.isHeadToHeadGame(g.facts()));
+            Map<UUID, Integer> numbers = reading.stats().groupBy().isEmpty() && !headToHead ? Map.of()
                     : memberNumbers.getMemberNumbers(season.getGroupId(), users);
             Map<UUID, SeasonMemberStats> rows = lockMemberRows(season.getId(), users);
             Map<UUID, GroupStatsDoc> members = new LinkedHashMap<>();
             rows.forEach((id, row) -> members.put(id, GroupStatsDoc.read(row)));
-            boolean headToHead = reading.stats().groupsByPartner() && games.stream().anyMatch(g -> GameCounting.isTwoPairs(g.facts()));
             SeasonStats h2hRow = headToHead ? lockStatsRow(season.getId()) : null;
             GroupH2hDoc h2h = h2hRow == null ? null : GroupH2hDoc.read(h2hRow);
 
@@ -255,12 +256,12 @@ public class SeasonStatsCounter {
             }
             StatisticsSchema view = reading.stats().forGroup(season.getStatsConfig());
             Set<UUID> sessionUsers = playersOf(games, sessionPlayers);
-            Map<UUID, Integer> numbers = sessionUsers.isEmpty() || reading.stats().groupBy().isEmpty() ? Map.of()
+            boolean headToHead = games.stream().anyMatch(g -> GameCounting.isHeadToHeadGame(g.facts()));
+            Map<UUID, Integer> numbers = sessionUsers.isEmpty() || (reading.stats().groupBy().isEmpty() && !headToHead) ? Map.of()
                     : memberNumbers.getMemberNumbers(season.getGroupId(), sessionUsers);
             // the same games counted into blank rows, shared by every removed session: exactly what they added together
             sessionUsers.forEach(user -> scratch.computeIfAbsent(user,
                     id -> GroupStatsDoc.read(new SeasonMemberStats(season.getId(), id))));
-            boolean headToHead = reading.stats().groupsByPartner() && games.stream().anyMatch(g -> GameCounting.isTwoPairs(g.facts()));
             if (headToHead && scratchH2h == null) {
                 scratchH2h = GroupH2hDoc.read(new SeasonStats(season.getId()));
             }
@@ -334,7 +335,7 @@ public class SeasonStatsCounter {
                     member.addPointer(recordId, game.ranking());
                 }
             }
-            if (h2h != null && GameCounting.isTwoPairs(game.facts())) {
+            if (h2h != null && GameCounting.isHeadToHeadGame(game.facts())) {
                 h2h.addGame(GameCounting.numbersOf(game.facts().teams().get(0), numbers),
                         GameCounting.numbersOf(game.facts().teams().get(1), numbers),
                         GameCounting.outcomeOfFirstTeam(game.facts()), stats.allowDraws());

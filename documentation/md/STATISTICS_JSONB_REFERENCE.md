@@ -141,23 +141,25 @@ Same pointers as section 3.4, capped at 500, for the group's games only.
 
 ## 5. `group_stats` (one row per group and sport): the head-to-head
 
-Primary key `(group_id, sport_id)`; `version` and `updated_at` plain columns; one jsonb column, `h2h`. Written by the counting transaction for a **group session of a sport grouped by `PARTNER`**, for each counted game of **two teams of exactly two players**; a sport with a `TEAM` grouping, or none, and a game of any other shape adds nothing, and a game outside a group has no head-to-head.
+Primary key `(group_id, sport_id)`; `version` and `updated_at` plain columns; one jsonb column, `h2h`. Written by the counting transaction for a **group session** (any sport, whatever its grouping: SESSION-87, owner 2026-12-03), for each counted game of **two teams of one or two players** (a single, one against two, doubles); a game with a team of three or more adds nothing (it still counts everywhere else), and a game outside a group has no head-to-head.
 
 ```json
 {
   "seq":        4711,
   "h2h": {
     "1.2-3.4": [2, 1, 4711],
+    "1-2": [1, 0, 4700],
+    "1-2.3": [0, 1, 4690],
     "1.5-3.4": [1, 0, 1, 4650]
   }
 }
 ```
 
 - **The numbers are the group's permanent member numbers** (section 4.1), owned by the group module: the document keeps **no member dictionary of its own** (an older document's `members` and `lastMember` are ignored). It needs no pair table.
-- **A pair** is its two member numbers, the smaller first (`"1.2"`). **A matchup key is the smaller pair first** (compared by the first number, then the second): `"1.2-3.4"`. One helper (`GroupH2hDoc.matchupKey`) is the only rule, so a lookup never tries both orders.
+- **A team** is its one or two member numbers, the smaller first (`"1"`, `"1.2"`). **A matchup key is the smaller team first**: teams are compared number by number, and a team that is the start of the other comes first, so the key is `"1-2"` (a single), `"1-2.3"` or `"1.2-3"` (one against two) or `"1.2-3.4"` (doubles). One helper (`GroupH2hDoc.matchupKey`) is the only rule, so a lookup never tries both orders. A document written before SESSION-87 has only the pair keys, which are unchanged; the other kinds appear for games counted after it (and for a rebuild, SESSION-77).
 - **The value** is `[wins of the first pair of the key, wins of the second, seq]`, or `[wins1, wins2, draws, seq]` for a sport whose `record.data.allowDraws` is true (the length says which; an entry gains the draws number when the sport starts allowing draws). The wins follow the **key order**, not the order of the game's teams.
 - **`seq`**: the group's running game number (`seq` at the top is the last one given); each entry's last number is the game number of the last game of that matchup.
-- **Cap**: the latest 5,000 matchups are kept; when a new matchup would pass the cap the one with the smallest last `seq` (the least recently played) is dropped, and playing a matchup again refreshes it. Measured: about 11 to 14 bytes a matchup stored (about 55 KB at 5,000), a game rewriting the whole value (4 ms and about 45 KB of log at 3,750 entries).
+- **Cap**: the latest **20,000** matchups are kept (SESSION-87: it was 5,000; a group of 200 members has about 19,900 pairs of singles alone); when a new matchup would pass the cap the one with the smallest last `seq` (the least recently played) is dropped, and playing a matchup again refreshes it. Measured before SESSION-87: about 11 to 14 bytes a matchup stored (about 55 KB at 5,000, so about 220 KB at 20,000), a game rewriting the whole value (4 ms and about 45 KB of log at 3,750 entries).
 - Only a game with a result is recorded (a `NONE` outcome adds nothing, a draw only when the sport allows draws).
 
 ## 6. `session_stats_jobs.result` (one row per counted session)

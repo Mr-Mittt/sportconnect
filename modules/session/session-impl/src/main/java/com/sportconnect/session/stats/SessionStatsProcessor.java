@@ -66,7 +66,7 @@ import java.util.stream.Collectors;
  * counters; a ranking game also feeds the region and country scopes of the <b>venue</b> for every player, wherever the
  * player lives (owner, 2026-11-23). A venue with no country or no region gets no counter for the missing place, and the
  * job's {@code notes} say so. Only the stats the sport's {@code record.scoreboard.columns} need are counted. <b>The {@code sessions} stat (SESSION-82)</b> is counted once per player after the games, for the players the sport's {@link StatisticsSchema.SessionsRule} selects (joined by default): in the player's totals and the group member row, and in the ranked, region and country counters only for a player with a ranking game; a session with no games is still counted when the rule counts joined players, and a job row that already counted sessions never counts them again. In a group
- * session of a sport grouped by {@code PARTNER}, a game of two pairs also counts in the group's head-to-head
+ * session, a game of one or two players a side (any sport, SESSION-87) also counts in the group's head-to-head
  * ({@link GroupH2hDoc}).
  *
  * <p><b>Two refusals before anything is counted.</b> A sport whose statistics were switched off after the session was picked
@@ -277,7 +277,10 @@ public class SessionStatsProcessor {
         }
         // SESSION-81: a group's rows name its members by the group's permanent member numbers, not by user id. They are read (and
         // allocated, in a short transaction of their own) before anything is locked; a sport with no grouping needs none.
-        Map<UUID, Integer> numbers = groupId != null && !stats.groupBy().isEmpty()
+        // SESSION-87: the head-to-head counts every game of one or two players a side, whatever the sport's grouping, so a group session with such a game
+        // needs the numbers too (a sport with no grouping included)
+        boolean headToHead = groupId != null && games.stream().anyMatch(g -> GameCounting.isHeadToHeadGame(g.facts()));
+        Map<UUID, Integer> numbers = groupId != null && (!stats.groupBy().isEmpty() || headToHead)
                 ? memberNumbers.getMemberNumbers(groupId, groupUsers) : Map.of();
 
         // The one lock order: user rows, then group-member rows, then the group's own row, each table in one ordered pass.
@@ -287,7 +290,6 @@ public class SessionStatsProcessor {
         Map<UUID, GroupMemberStats> groupRows = groupId == null ? Map.of() : lockGroupRows(groupId, sportId, groupUsers);
         Map<UUID, GroupStatsDoc> members = new LinkedHashMap<>();
         groupRows.forEach((id, row) -> members.put(id, GroupStatsDoc.read(row)));
-        boolean headToHead = groupId != null && stats.groupsByPartner() && games.stream().anyMatch(g -> GameCounting.isTwoPairs(g.facts()));
         GroupStats h2hRow = headToHead ? lockGroupStatsRow(groupId, sportId) : null;
         GroupH2hDoc h2h = h2hRow == null ? null : GroupH2hDoc.read(h2hRow);
 
@@ -329,7 +331,7 @@ public class SessionStatsProcessor {
                     }
                 }
             }
-            if (h2h != null && GameCounting.isTwoPairs(game.facts())) {
+            if (h2h != null && GameCounting.isHeadToHeadGame(game.facts())) {
                 h2h.addGame(GameCounting.numbersOf(game.facts().teams().get(0), numbers), GameCounting.numbersOf(game.facts().teams().get(1), numbers),
                         GameCounting.outcomeOfFirstTeam(game.facts()), stats.allowDraws());
             }
