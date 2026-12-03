@@ -128,6 +128,10 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
     systemProperty 'spring.profiles.active', 'test'
+    // CI failures that moved from test to test ("Java heap space" while building a Spring context, then "ApplicationContext failure
+    // threshold (1) exceeded" for every later test of that context): the test JVM got Gradle's default 512 MB for ~50 cached Spring
+    // contexts. See TestJvmHeapTest.
+    maxHeapSize = '2g'
     testLogging {
         events "passed", "skipped", "failed"
         exceptionFormat "full"
