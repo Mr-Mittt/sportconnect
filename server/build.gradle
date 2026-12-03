@@ -132,6 +132,10 @@ tasks.named('test') {
     // threshold (1) exceeded" for every later test of that context): the test JVM got Gradle's default 512 MB for ~50 cached Spring
     // contexts. See TestJvmHeapTest.
     maxHeapSize = '2g'
+    // C13: the server pins the JVM zone to UTC in SportConnectApplication.main(), which a @SpringBootTest never runs, and
+    // Hibernate captures the zone when the first Spring context is built. Without this a test run on a UTC+7 machine stamps
+    // local wall-clock time into every createdAt (CI and production are UTC), and a time test measures the host.
+    systemProperty 'user.timezone', 'UTC'
     testLogging {
         events "passed", "skipped", "failed"
         exceptionFormat "full"
