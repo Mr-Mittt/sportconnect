@@ -66,10 +66,10 @@ function makeSession(
       userAvatarUrl: null,
       status: 'REQUESTED',
       rejectReason: null,
-      createdAt: '2026-07-01T10:00:00',
+      createdAt: '2026-07-01T10:00:00Z',
     },
-    createdAt: '2026-07-01T10:00:00',
-    updatedAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
+    updatedAt: '2026-07-01T10:00:00Z',
     groupName: 'Weekend Warriors',
     ...overrides,
   };

@@ -49,7 +49,7 @@ The stored values are right: the dev Postgres runs in `Etc/UTC`, `comments.creat
 | 1 | Stop-gap: every `LocalDateTime` is written as a UTC instant; browser-zone tests | built (below) |
 | 2 | Posts and comments: `posts`, `comments`, `comment_likes`, `post_likes`, `post_media`, `post_hashtags`, `hashtags`, `post_reports`, `post_shares` | built and verified (below) |
 | 3 | Notifications: `notifications`, `processed_messages` | built and verified (below) |
-| 4 | Sessions: `sessions`, `session_participants`, `group_session_*`, `session_outbox_events` (already has an injected `Clock`) | not started |
+| 4 | Sessions: `sessions`, `session_participants`, `group_session_*`, `session_outbox_events` and, moved here from slice 6, `user_outbox_events` (already has an injected `Clock`) | built and verified (below) |
 | 5 | Groups: `groups`, `group_members`, `group_roles`, `group_settings`, `group_invitations(_inviters)`, `group_join_requests`, `group_pinned_posts` | not started |
 | 6 | Users: `users`, `friend_requests`, `friendships`, `user_blocks`, `user_preferences`, `social_accounts`, `user_sessions`, `user_outbox_events` | not started |
 | 7 | The rest (`sports`, `facility_types`, `user_sport_profiles`, `locations`, `user_favorite_locations`, the common outbox, `ApiResponse`, `HealthController`), then remove the slice 1 serializer, update the deployment guide history, close the ticket | not started |
@@ -113,3 +113,17 @@ Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USIN
 **Not done.** The previous image against the migrated notification tables was not run (the post tables were, in slice 2, and the mapping is the same). The migration on the box. The full `e2e` project was not run for this slice (the fixture change is data only; it is run once at the end of the chain).
 
 **Visual-regression expectation:** no baselined surface touched, no baseline change expected (the notification fixtures only gain a `Z`; the visual suite runs in UTC).
+
+## Slice 4 · built 2026-12-03 (sessions and the outbox tables)
+
+**Deviation from the plan.** `user_outbox_events` moved here from slice 6: `session_outbox_events` and `user_outbox_events` map the one `common` base class `OutboxEvent` (and its `OutboxRelay`), whose three fields became `Instant` in this slice, so the two tables cannot differ.
+
+**What was built.** `V119__sessions_and_outbox_timestamptz.sql` (registered): 16 columns of 7 tables become `timestamptz` (`USING col AT TIME ZONE 'UTC'`, one transaction); H2 `schema.sql` mirrored. Five entities (`Session`, `SessionParticipant`, `GroupSessionRecurrence`, `GroupSessionGenerationItem`, `GroupSessionSettings`), three response DTOs, `OutboxEvent` and `OutboxRelay` from `LocalDateTime` to `Instant`; the generation-queue repository's `:at` parameter and `GroupSessionQueueWriter` (which converted `now` to a local time through the JVM zone) now pass the `Instant` straight through; the cancel paths (`SessionServiceImpl` with its replaceable `Clock`, `RegularSessionCanceller`, `SessionGenerationService`) use instants. `GroupSessionOccurrences` still builds a `LocalDateTime` from a date and a wall-clock time and converts it with the group's zone: that is a wall-clock conversion, not a stored time, and stays. `RecordRequestSizeFilter` builds an `ApiResponse` and waits for slice 7 with it. Census: the whole project compiled unchanged after these edits (no other consumer); the session Spock specs use no `LocalDateTime`.
+
+**Verified.** Real PostgreSQL (the reusable `pgcheck` script on a `pg_dump` copy of the dev database, dropped afterwards): applied in one transaction, 16 of 16 columns identical to the snapshot (count, non-null count, min, max, md5 of the sorted epoch values), all `timestamptz`, no invalid index. New `SessionTimestampsIntegrationTest` (2 tests): a session read and a cancel return `createdAt`, `updatedAt` and `cancelledAt` as instants within 2 minutes of now, and an outbox row gets its creation time and keeps the two relay times across a save and reload. Client: the session, participant and recurrence fixtures made offset-aware (137 lines: `e2e/mocks/handlers/sessions.ts`, 12 constants of `e2e/mocks/fixtures.ts`, `src/features/session/**` and `groups/sessionConfig/fixtures.ts`); Vitest over `features/session` and `groups/sessionConfig` 1 469 passed; `tsc -b` and `eslint` clean; 11 e2e specs that use these mocks: 53 of 54 passed, the one failure (`group-settings`, the Rules textarea) is a flake that fails 2 of 8 alone on the committed state too, filed as **HF-28**.
+
+**Found while testing.** My H2 schema script mis-edited one column (`session_outbox_events.sent_at` doubled `WITH TIME ZONE`, and `user_outbox_events.sent_at` was left alone) because two outbox tables have identical bodies; fixed, the script now replaces by position, and all 30 converted H2 columns of slices 2 to 4 were re-checked correct.
+
+**Not done.** The previous image against the migrated session tables was not run (same mapping as the post tables). The migration on the box. The full `e2e` project was not run for this slice (once at the end of the chain). No mutation check of the new session test.
+
+**Visual-regression expectation:** no baselined surface touched, no baseline change expected (the session fixtures only gain a `Z`; the visual suite runs in UTC).

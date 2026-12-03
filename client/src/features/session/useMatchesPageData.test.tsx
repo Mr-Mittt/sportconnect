@@ -54,8 +54,8 @@ const location: Location = {
   sourceMapsUrl: null,
   claimedByVendorId: null,
   createdBy: 'user-1',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 };
 
 function makeSession(overrides: Partial<Session> & Pick<Session, 'id' | 'status' | 'scheduledStart'>): Session {
@@ -89,8 +89,8 @@ function makeSession(overrides: Partial<Session> & Pick<Session, 'id' | 'status'
     likeCount: 0,
     isLikedByCurrentUser: false,
     callerParticipation: null,
-    createdAt: '2026-07-01T10:00:00',
-    updatedAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
+    updatedAt: '2026-07-01T10:00:00Z',
     ...overrides,
   };
 }
@@ -111,8 +111,8 @@ function basketballProfile() {
     bio: null,
     attributes: null,
     isActive: true,
-    createdAt: '2026-01-01T00:00:00',
-    updatedAt: '2026-01-01T00:00:00',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
   };
 }
 

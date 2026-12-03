@@ -616,8 +616,8 @@ function mockRecurrence(overrides: Partial<GroupSessionRecurrence>): GroupSessio
     attributes: null,
     draft: false,
     missing: [],
-    createdAt: '2026-11-01T10:00:00',
-    updatedAt: '2026-11-01T10:00:00',
+    createdAt: '2026-11-01T10:00:00Z',
+    updatedAt: '2026-11-01T10:00:00Z',
     ...overrides,
   };
 }
@@ -695,8 +695,8 @@ export const mockSession: Session = {
   // Overwritten per-response by sessions.ts's resolveCallerParticipation (SESSION-9) — this
   // static value only matters as this store's initial seed.
   callerParticipation: null,
-  createdAt: '2026-06-20T10:00:00',
-  updatedAt: '2026-06-20T10:00:00',
+  createdAt: '2026-06-20T10:00:00Z',
+  updatedAt: '2026-06-20T10:00:00Z',
 };
 
 // A group-linked session for mockGroup (id 1, Badminton, currentUserRole
@@ -738,8 +738,8 @@ export const mockGroupSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-21T10:00:00',
-  updatedAt: '2026-06-21T10:00:00',
+  createdAt: '2026-06-21T10:00:00Z',
+  updatedAt: '2026-06-21T10:00:00Z',
 };
 
 // A group-linked session for mockOwnedGroup (id 3, Pickleball, currentUserRole
@@ -784,8 +784,8 @@ export const mockOwnedGroupSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-22T10:00:00',
-  updatedAt: '2026-06-22T10:00:00',
+  createdAt: '2026-06-22T10:00:00Z',
+  updatedAt: '2026-06-22T10:00:00Z',
 };
 
 // CLIENT-SESSION-4: a pre-seeded REQUESTED row on mockOwnedGroupSession (mockUser is group_owner
@@ -800,7 +800,7 @@ export const mockSessionJoinRequest: SessionParticipant = {
   userAvatarUrl: null,
   status: 'REQUESTED',
   rejectReason: null,
-  createdAt: '2026-07-17T00:00:00',
+  createdAt: '2026-07-17T00:00:00Z',
 };
 
 /** A second pre-seeded REQUESTED row on the same session, so the e2e journey can exercise both
@@ -813,7 +813,7 @@ export const mockSecondSessionJoinRequest: SessionParticipant = {
   userAvatarUrl: null,
   status: 'REQUESTED',
   rejectReason: null,
-  createdAt: '2026-07-17T00:05:00',
+  createdAt: '2026-07-17T00:05:00Z',
 };
 
 // CLIENT-SESSION-6: a standalone session created by someone other than mockUser, for a sport
@@ -864,8 +864,8 @@ export const mockDiscoverableSession: Session = {
     'match/racketBrand': 'Yonex',
     'match/format': 'Doubles',
   },
-  createdAt: '2026-06-23T10:00:00',
-  updatedAt: '2026-06-23T10:00:00',
+  createdAt: '2026-06-23T10:00:00Z',
+  updatedAt: '2026-06-23T10:00:00Z',
 };
 
 // CLIENT-SESSION-12: group-linked to mockGroup (mockUser is already group_member there, so it
@@ -907,8 +907,8 @@ export const mockInvitedSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-24T10:00:00',
-  updatedAt: '2026-06-24T10:00:00',
+  createdAt: '2026-06-24T10:00:00Z',
+  updatedAt: '2026-06-24T10:00:00Z',
 };
 
 /** mockUser's own pre-seeded INVITED row on mockInvitedSession — same reasoning as
@@ -921,7 +921,7 @@ export const mockUserInvitedRow: SessionParticipant = {
   userAvatarUrl: mockUser.avatarUrl,
   status: 'INVITED',
   rejectReason: null,
-  createdAt: '2026-07-18T00:00:00',
+  createdAt: '2026-07-18T00:00:00Z',
 };
 
 // CLIENT-SESSION-12: same shape as mockInvitedSession, for the REQUESTED (pending organizer
@@ -959,8 +959,8 @@ export const mockRequestedSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-25T10:00:00',
-  updatedAt: '2026-06-25T10:00:00',
+  createdAt: '2026-06-25T10:00:00Z',
+  updatedAt: '2026-06-25T10:00:00Z',
 };
 
 /** mockUser's own pre-seeded REQUESTED row on mockRequestedSession. */
@@ -972,7 +972,7 @@ export const mockUserRequestedRow: SessionParticipant = {
   userAvatarUrl: mockUser.avatarUrl,
   status: 'REQUESTED',
   rejectReason: null,
-  createdAt: '2026-07-19T00:00:00',
+  createdAt: '2026-07-19T00:00:00Z',
 };
 
 // CLIENT-SESSION-12: standalone + createdBy mockUser, so it surfaces via /sessions/mine (which
@@ -998,7 +998,7 @@ export const mockCancelledSession: Session = {
   cancelReason: 'Court unavailable due to maintenance.',
   cancelledBy: mockUser.id,
   cancelledByFullName: `${mockUser.firstName} ${mockUser.lastName}`,
-  cancelledAt: '2026-07-20T09:00:00',
+  cancelledAt: '2026-07-20T09:00:00Z',
   participantCount: 0,
   capacity: 10,
   feeType: 'FREE',
@@ -1013,8 +1013,8 @@ export const mockCancelledSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-26T10:00:00',
-  updatedAt: '2026-06-26T10:00:00',
+  createdAt: '2026-06-26T10:00:00Z',
+  updatedAt: '2026-06-26T10:00:00Z',
 };
 
 /** Builds a Spring Data `Page<T>`-shaped response from a full content array. */

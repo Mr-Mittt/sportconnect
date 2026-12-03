@@ -79,7 +79,6 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -914,7 +913,7 @@ public class SessionServiceImpl implements SessionService {
         session.setStatus(SessionStatus.CANCELLED);
         session.setCancelReason(request != null ? request.getReason() : null);
         session.setCancelledBy(userId);
-        session.setCancelledAt(LocalDateTime.now());
+        session.setCancelledAt(clock.instant());
         session.endAtStartIfMissing();
         Session saved = sessionRepository.save(session);
 

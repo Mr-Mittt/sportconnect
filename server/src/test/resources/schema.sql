@@ -403,12 +403,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     fee_note VARCHAR(300),
     cancel_reason VARCHAR(500),
     cancelled_by UUID,
-    cancelled_at TIMESTAMP,
+    cancelled_at TIMESTAMP WITH TIME ZONE,
     -- SESSION-23 (V064): per-session structured attributes. H2 JSON rather than Postgres JSONB,
     -- the same substitution this file already makes for user_sport_profiles.attributes.
     attributes JSON,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE,
     -- SESSION-GROUP-1 (V094): who a group session was made for; the unique (group_id, scheduled_start) key is gone.
     group_audience VARCHAR(20),
     -- Review (V098): the chosen members of a SPECIFIC audience, comma-separated UUIDs (session_audience_members is gone).
@@ -426,7 +426,7 @@ CREATE TABLE IF NOT EXISTS group_session_settings (
     mode VARCHAR(10) NOT NULL DEFAULT 'WEEKLY',
     statistics_enabled BOOLEAN NOT NULL DEFAULT FALSE,   -- SESSION-78 (V106)
     stats_config JSON,                                   -- SESSION-83 (V109)
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- SESSION-81 (V107): a permanent number for every member of a group, and the last number handed out.
@@ -461,8 +461,8 @@ CREATE TABLE IF NOT EXISTS group_session_recurrences (
     game_mood INTEGER NOT NULL DEFAULT 5,
     attributes JSON,
     is_draft BOOLEAN NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 -- SESSION-GROUP-5 (V096): the slots still to be generated, drained in target_start order.
@@ -478,8 +478,8 @@ CREATE TABLE IF NOT EXISTS group_session_generation_queue (
     -- SESSION-GROUP-5 review (V100): why a slot was skipped (IGNORED), and when it was last tried.
     ignored_reason VARCHAR(30),
     last_attempt_at TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (recurrence_id) REFERENCES group_session_recurrences(id) ON DELETE CASCADE,
     CONSTRAINT unique_group_session_queue_item UNIQUE (recurrence_id, occurrence_date)
 );
@@ -490,8 +490,8 @@ CREATE TABLE IF NOT EXISTS session_participants (
     user_id UUID NOT NULL,
     status VARCHAR(10) NOT NULL DEFAULT 'JOINED',
     reject_reason VARCHAR(500),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (session_id) REFERENCES sessions(id),
     CONSTRAINT unique_session_user UNIQUE (session_id, user_id)
 );
@@ -638,9 +638,9 @@ CREATE TABLE IF NOT EXISTS session_outbox_events (
     payload TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     attempt_count INTEGER NOT NULL DEFAULT 0,
-    last_attempt_at TIMESTAMP,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    sent_at TIMESTAMP
+    last_attempt_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS user_outbox_events (
@@ -649,9 +649,9 @@ CREATE TABLE IF NOT EXISTS user_outbox_events (
     payload TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     attempt_count INTEGER NOT NULL DEFAULT 0,
-    last_attempt_at TIMESTAMP,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    sent_at TIMESTAMP
+    last_attempt_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS processed_messages (

@@ -7,7 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
+
 import java.util.Map;
 import java.util.UUID;
 
@@ -60,7 +60,7 @@ public class SessionResponse {
 
     private String cancelledByFullName;
 
-    private LocalDateTime cancelledAt;
+    private Instant cancelledAt;
 
     /** Real JOINED SessionParticipant rows + initialSlot — not a raw participant-table count. */
     private Long participantCount;
@@ -115,7 +115,7 @@ public class SessionResponse {
      * (CLIENT-SESSION-14). */
     private Map<String, Object> attributes;
 
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 }

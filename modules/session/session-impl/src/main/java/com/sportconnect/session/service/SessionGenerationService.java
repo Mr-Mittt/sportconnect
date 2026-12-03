@@ -19,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -151,7 +150,7 @@ public class SessionGenerationService {
                 break;
             }
             List<Session> sessions = batch.getContent();
-            LocalDateTime cancelledAt = LocalDateTime.now();
+            Instant cancelledAt = Instant.now();
             sessions.forEach(s -> {
                 s.setStatus(SessionStatus.CANCELLED);
                 s.setCancelReason(UNPREPARED_CANCEL_REASON);

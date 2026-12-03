@@ -65,8 +65,8 @@ const location: Location = {
   sourceMapsUrl: null,
   claimedByVendorId: null,
   createdBy: 'user-1',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 };
 
 /** CLIENT-GL-51: a start this far from now, for the countdown and the leave cutoff (the clock is real). */
@@ -111,8 +111,8 @@ function makeSession(overrides: Partial<Session> = {}): Session {
     likeCount: 0,
     isLikedByCurrentUser: false,
     callerParticipation: null,
-    createdAt: '2026-07-01T10:00:00',
-    updatedAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
+    updatedAt: '2026-07-01T10:00:00Z',
     ...overrides,
   };
 }
@@ -126,7 +126,7 @@ function makeCallerParticipation(status: SessionParticipant['status']): SessionP
     userAvatarUrl: null,
     status,
     rejectReason: null,
-    createdAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
   };
 }
 
@@ -139,7 +139,7 @@ const participants: SessionParticipant[] = [
     userAvatarUrl: null,
     status: 'JOINED',
     rejectReason: null,
-    createdAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
   },
 ];
 
@@ -152,7 +152,7 @@ const requestedParticipants: SessionParticipant[] = [
     userAvatarUrl: null,
     status: 'REQUESTED',
     rejectReason: null,
-    createdAt: '2026-07-02T10:00:00',
+    createdAt: '2026-07-02T10:00:00Z',
   },
 ];
 
@@ -508,7 +508,7 @@ describe('SessionDetailModal', () => {
           status: 'CANCELLED',
           cancelledBy: 'user-1',
           cancelledByFullName: 'Jordan Lee',
-          cancelledAt: '2026-07-15T09:00:00',
+          cancelledAt: '2026-07-15T09:00:00Z',
           cancelReason: 'Court unavailable.',
         })}
       />,
@@ -523,7 +523,7 @@ describe('SessionDetailModal', () => {
     render(
       <SessionDetailModal
         {...baseProps}
-        session={makeSession({ status: 'CANCELLED', groupId: null, scheduledStart: start, scheduledEndAt: start, cancelledAt: '2026-07-15T09:00:00' })}
+        session={makeSession({ status: 'CANCELLED', groupId: null, scheduledStart: start, scheduledEndAt: start, cancelledAt: '2026-07-15T09:00:00Z' })}
       />,
     );
     expect(screen.getByText(/Jul 20 · 19:00$/)).toBeInTheDocument();
@@ -537,7 +537,7 @@ describe('SessionDetailModal', () => {
     render(
       <SessionDetailModal
         {...baseProps}
-        session={makeSession({ status: 'CANCELLED', scheduledStart: '2026-07-20T19:00:00', scheduledEndAt: '2026-07-20T21:00:00', cancelledAt: '2026-07-15T09:00:00' })}
+        session={makeSession({ status: 'CANCELLED', scheduledStart: '2026-07-20T19:00:00', scheduledEndAt: '2026-07-20T21:00:00', cancelledAt: '2026-07-15T09:00:00Z' })}
       />,
     );
     expect(screen.getByText(/19:00 – 21:00/)).toBeInTheDocument();
@@ -552,7 +552,7 @@ describe('SessionDetailModal', () => {
           status: 'CANCELLED',
           cancelledBy: null,
           cancelledByFullName: null,
-          cancelledAt: '2026-07-15T09:00:00',
+          cancelledAt: '2026-07-15T09:00:00Z',
           cancelReason: 'Auto-cancelled — session setup was not completed before it started.',
         })}
       />,
@@ -646,8 +646,8 @@ describe('SessionDetailModal', () => {
       replyCount: 0,
       isLikedByCurrentUser: false,
       replies: [],
-      createdAt: '2026-07-03T10:00:00',
-      updatedAt: '2026-07-03T10:00:00',
+      createdAt: '2026-07-03T10:00:00Z',
+      updatedAt: '2026-07-03T10:00:00Z',
     };
     render(<SessionDetailModal {...baseProps} comments={[comment]} onAddComment={onAddComment} />);
     expect(screen.getByRole('region', { name: 'Discussion' })).toBeInTheDocument();
@@ -671,8 +671,8 @@ describe('SessionDetailModal', () => {
       replyCount: 0,
       isLikedByCurrentUser: false,
       replies: [],
-      createdAt: '2026-07-03T10:00:00',
-      updatedAt: '2026-07-03T10:00:00',
+      createdAt: '2026-07-03T10:00:00Z',
+      updatedAt: '2026-07-03T10:00:00Z',
     };
 
     it('closes at once when nothing is typed', async () => {
