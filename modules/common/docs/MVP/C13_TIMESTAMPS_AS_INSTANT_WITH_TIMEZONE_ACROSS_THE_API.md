@@ -47,7 +47,7 @@ The stored values are right: the dev Postgres runs in `Etc/UTC`, `comments.creat
 | Slice | Content | Status |
 |---|---|---|
 | 1 | Stop-gap: every `LocalDateTime` is written as a UTC instant; browser-zone tests | built (below) |
-| 2 | Posts and comments: `posts`, `comments`, `comment_likes`, `post_likes`, `post_media`, `post_hashtags`, `hashtags`, `post_reports`, `post_shares` | built (below), not fully verified |
+| 2 | Posts and comments: `posts`, `comments`, `comment_likes`, `post_likes`, `post_media`, `post_hashtags`, `hashtags`, `post_reports`, `post_shares` | built and verified (below) |
 | 3 | Notifications: `notifications`, `processed_messages` | not started |
 | 4 | Sessions: `sessions`, `session_participants`, `group_session_*`, `session_outbox_events` (already has an injected `Clock`) | not started |
 | 5 | Groups: `groups`, `group_members`, `group_roles`, `group_settings`, `group_invitations(_inviters)`, `group_join_requests`, `group_pinned_posts` | not started |
@@ -97,10 +97,9 @@ Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USIN
 
 **Mutation checks (once, alone, restored).** The cache key reverted to the old one: the cache integration test fails. The pre-slice-1 behaviours are covered by slice 1's checks. The migration SQL itself is only checked by the real-PostgreSQL run above (it cannot run on H2), not by a test in the suite.
 
-**Not run / open (do not read this as green).**
-- The full `:server:test` was **not run** for this slice. Run: `:modules:social:post-impl:test` and the post, comment, broadcast and system-comment integration classes (247 tests, 0 failures).
-- The full `e2e` project was **stopped** at about 196 of 277 specs when the branch was switched (it would have corrupted the run); its result is unknown. Vitest over `features/feed` and `shared/lib`: 73 files, 577 tests passed; `tsc -b` and `eslint` on the changed files clean.
-- `updateLastInteractionAt` was exercised on PostgreSQL without an error, but its effect on the row was not read back.
-- No check of the production data itself.
+**Verification, completed 2026-12-03 on the branch rebased onto sport-19 (which carries the CI fixes: outbox relay off in tests, RabbitMQ container wait, 2 GB test heap).**
+- **Server:** the full `./gradlew build --continue`, the way CI runs it, passed: BUILD SUCCESSFUL in 7 min 13 s; 1 220 server integration tests passed, no failures, no skips; 3 836 tests over the whole build, 0 failures or errors (2 skipped, not examined). The earlier partial runs (247 post-related tests; the local full run whose containers Docker killed mid-run, 1 196 passed and 6 failed after the kill) are superseded.
+- **Client:** the full `e2e` project, two workers, no retries: **276 passed, 1 failed** in 17.5 minutes. The failure is `locale.spec.ts:187` ("LocationPicker renders Vietnamese copy", a menu item detached before the click). Run alone it is intermittent on sport-19 too (2 of 12 failed), so it is a flake that predates C13, filed as **HF-27**; the C13 branch failed it 6 of 15 runs against 2 of 18 on sport-19, a difference too small to prove C13 changes the rate and not small enough to rule it out. Vitest over `features/feed` and `shared/lib`: 73 files, 577 tests passed; `tsc -b` and `eslint` on the changed files clean. (The first full e2e attempt of this branch never ran: the mock server of an earlier stopped run still held port 9876; it was ended and the run repeated.)
+- **Still not done:** `updateLastInteractionAt` was exercised on PostgreSQL without an error but its effect on the row was not read back; the migration has not been run on the box; no check of the production data itself.
 
 **Visual-regression expectation:** no baselined surface touched, no baseline change expected (the fixtures only gain a `Z`; the visual suite runs in UTC, where the rendered text is identical). Visual regression was not run here.
