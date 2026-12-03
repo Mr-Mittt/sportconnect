@@ -18,6 +18,7 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import com.sportconnect.auth.api.service.KeycloakCredentialService
 import spock.lang.Specification
 import spock.lang.Subject
+import java.time.Instant
 
 /** A26: the first-sign-in provisioning from a Keycloak identity, and re-activation by id. */
 class UserProvisioningSpec extends Specification {
@@ -425,7 +426,7 @@ class UserProvisioningSpec extends Specification {
 
     private static final String GOOGLE_PICTURE = "https://lh3.googleusercontent.com/a/photo=s96-c"
 
-    private User userWith(String avatar, java.time.LocalDateTime checked = null) {
+    private User userWith(String avatar, Instant checked = null) {
         User.builder().id(sub).email("a@example.com").firstName("A").lastName("User").username("auser")
                 .avatarUrl(avatar).googleAvatarCheckedAt(checked).build()
     }
@@ -462,7 +463,7 @@ class UserProvisioningSpec extends Specification {
 
     def "a later Google sign-in changes nothing: an avatar removed on purpose stays removed"() {
         given:
-        def user = userWith(null, java.time.LocalDateTime.now().minusDays(3))
+        def user = userWith(null, Instant.now().minus(3, java.time.temporal.ChronoUnit.DAYS))
 
         when:
         def result = userService.applyGoogleAvatarOnce(sub, GOOGLE_PICTURE)

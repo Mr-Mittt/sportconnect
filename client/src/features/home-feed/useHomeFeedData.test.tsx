@@ -39,8 +39,8 @@ function post(overrides: Partial<Post>): Post {
     commentCount: 0,
     shareCount: 0,
     isLikedByCurrentUser: false,
-    createdAt: '2026-07-13T09:00:00',
-    updatedAt: '2026-07-13T09:00:00',
+    createdAt: '2026-07-13T09:00:00Z',
+    updatedAt: '2026-07-13T09:00:00Z',
     broadcastEndTime: null,
     ...overrides,
   };
@@ -82,8 +82,8 @@ const sportProfiles = [
     bio: null,
     attributes: null,
     isActive: true,
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
   },
 ];
 
@@ -116,8 +116,8 @@ const fixtureGroup = {
   createdByFullName: 'Jordan Lee',
   memberCount: 5,
   currentUserRole: 'group_owner',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
   pinnedPosts: null,
 };
 const userGroupsPage = {
@@ -156,8 +156,8 @@ const sessionLocation = {
   sourceMapsUrl: null,
   claimedByVendorId: null,
   createdBy: 'user-1',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 };
 const fixtureSession = {
   id: 1,
@@ -182,8 +182,8 @@ const fixtureSession = {
   capacity: 10,
   feeType: 'FREE',
   feeAmountVnd: null,
-  createdAt: '2026-07-01T10:00:00',
-  updatedAt: '2026-07-01T10:00:00',
+  createdAt: '2026-07-01T10:00:00Z',
+  updatedAt: '2026-07-01T10:00:00Z',
 };
 const mySessionsPage = {
   content: [fixtureSession],

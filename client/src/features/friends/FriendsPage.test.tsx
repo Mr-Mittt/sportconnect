@@ -74,7 +74,7 @@ const receivedRequest: FriendRequest = {
   receiverId: 'me',
   receiverName: 'Ben Nyx',
   status: 'PENDING',
-  createdAt: '2026-07-20T00:00:00',
+  createdAt: '2026-07-20T00:00:00Z',
 };
 
 /** Static (test-invariant) GET responses — right rail's page-independent hooks.

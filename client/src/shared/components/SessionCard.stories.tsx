@@ -21,8 +21,8 @@ const location: Location = {
   sourceMapsUrl: null,
   claimedByVendorId: null,
   createdBy: 'user-1',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 };
 
 function makeSession(overrides: Partial<Session> = {}): Session {
@@ -59,8 +59,8 @@ function makeSession(overrides: Partial<Session> = {}): Session {
     likeCount: 0,
     isLikedByCurrentUser: false,
     callerParticipation: null,
-    createdAt: '2026-07-01T10:00:00',
-    updatedAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
+    updatedAt: '2026-07-01T10:00:00Z',
     ...overrides,
   };
 }
@@ -74,7 +74,7 @@ function makeCallerParticipation(status: ParticipantStatus): SessionParticipant 
     userAvatarUrl: null,
     status,
     rejectReason: null,
-    createdAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
   };
 }
 

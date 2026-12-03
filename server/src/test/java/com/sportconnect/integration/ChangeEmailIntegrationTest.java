@@ -374,7 +374,7 @@ class ChangeEmailIntegrationTest extends RedisBaseIT {
     void change_withTheCodeMailedToTheCurrentAddress_worksForAGoogleOnlyAccount_andUnlinksGoogleAndClearsItsPicture() throws Exception {
         User user = register("u26-l@example.com", null); // no password: a Google-only account
         user.setAvatarUrl(GOOGLE_PICTURE);
-        user.setGoogleAvatarCheckedAt(java.time.LocalDateTime.now());
+        user.setGoogleAvatarCheckedAt(java.time.Instant.now());
         userRepository.save(user);
         TestKeycloak.linkIdentity(user.getId(), "google");
         TestKeycloak.setAttribute(user.getId(), "picture", GOOGLE_PICTURE);

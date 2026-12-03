@@ -28,7 +28,7 @@ const baseUser: UserResponse = {
   isEmailVerified: true,
   isActive: true,
   roles: ['USER'],
-  createdAt: '2026-03-01T00:00:00',
+  createdAt: '2026-03-01T00:00:00Z',
   lastLoginAt: null,
   fullName: 'Bilal Nasser',
 };

@@ -23,7 +23,7 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import spock.lang.Specification
 import spock.lang.Subject
 
-import java.time.LocalDateTime
+import java.time.Instant
 
 /**
  * U26: the two steps of an email change in {@code UserServiceImpl}, with every collaborator mocked so the order of the
@@ -237,7 +237,7 @@ class UserEmailChangeSpec extends Specification {
 
     def "changeEmail clears a Google picture, resets the once-only flag and tells the chat service; an own avatar is kept"() {
         given:
-        def user = account(avatarUrl: avatar, googleAvatarCheckedAt: LocalDateTime.now())
+        def user = account(avatarUrl: avatar, googleAvatarCheckedAt: Instant.now())
         def streamOps = Mock(StreamOperations)
 
         when:

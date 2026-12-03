@@ -129,8 +129,8 @@ const sportProfileFixtures = [5, 6, 2].map((sportId, index) => ({
   bio: null,
   attributes: null,
   isActive: true,
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 }));
 
 /** One trending hashtag (FEED-6's real GET /hashtags/trending), matching the
@@ -166,8 +166,8 @@ const fixtureGroup = {
   createdByFullName: 'Jordan Lee',
   memberCount: 5,
   currentUserRole: 'group_owner',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
   pinnedPosts: null,
 };
 
@@ -200,8 +200,8 @@ function sessionLocation(name: string): Location {
     sourceMapsUrl: null,
     claimedByVendorId: null,
     createdBy: 'user-1',
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
   };
 }
 
@@ -237,8 +237,8 @@ function sessionFixture(overrides: Partial<Session> & Pick<Session, 'id' | 'spor
     likeCount: 0,
     isLikedByCurrentUser: false,
     callerParticipation: null,
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
     ...overrides,
   };
 }

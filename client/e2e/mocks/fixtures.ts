@@ -160,7 +160,7 @@ export const mockMyProfile: UserResponse = {
   isEmailVerified: true,
   isActive: true,
   roles: mockUser.roles,
-  createdAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
   lastLoginAt: null,
   fullName: `${mockUser.firstName} ${mockUser.lastName}`,
 };
@@ -538,7 +538,7 @@ export const mockIncomingFriendRequest: FriendRequest = {
   receiverId: mockUser.id,
   receiverName: `${mockUser.firstName} ${mockUser.lastName}`,
   status: 'PENDING',
-  createdAt: '2026-07-20T00:00:00',
+  createdAt: '2026-07-20T00:00:00Z',
 };
 
 // Outgoing — sent BY mockUser, resolves to the profile panel's disabled
@@ -550,7 +550,7 @@ export const mockSentFriendRequest: FriendRequest = {
   receiverId: 'diego-alvarez',
   receiverName: 'Diego Alvarez',
   status: 'PENDING',
-  createdAt: '2026-07-20T00:00:00',
+  createdAt: '2026-07-20T00:00:00Z',
 };
 
 // A directory-search result with no existing relationship — Add mode's

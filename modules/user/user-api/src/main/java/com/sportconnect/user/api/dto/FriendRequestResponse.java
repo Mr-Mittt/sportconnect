@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Getter
@@ -21,5 +21,5 @@ public class FriendRequestResponse {
     private UUID receiverId;
     private String receiverName;
     private FriendRequestStatus status;
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

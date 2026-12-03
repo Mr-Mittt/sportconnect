@@ -38,8 +38,8 @@ function makeProfile(overrides: Partial<UserSportProfileResponse>): UserSportPro
     bio: null,
     attributes: null,
     isActive: true,
-    createdAt: '2026-01-01T00:00:00',
-    updatedAt: '2026-01-01T00:00:00',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
   };
 }

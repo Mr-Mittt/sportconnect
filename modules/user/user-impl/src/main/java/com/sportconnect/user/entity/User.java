@@ -24,7 +24,7 @@ import org.springframework.data.domain.Persistable;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -130,19 +130,19 @@ public class User implements Persistable<UUID> {
     private Boolean isActive = true;
 
     @Column(name = "last_login_at")
-    private LocalDateTime lastLoginAt;
+    private Instant lastLoginAt;
 
     /** A36: set by the first Google sign-in, whatever it did to {@link #avatarUrl}; null until then. */
     @Column(name = "google_avatar_checked_at")
-    private LocalDateTime googleAvatarCheckedAt;
+    private Instant googleAvatarCheckedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @UpdateTimestamp
     @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     @Override
     public boolean isNew() {

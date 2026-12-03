@@ -38,8 +38,8 @@ function post(overrides: Partial<Post> & Pick<Post, 'id'>): Post {
     commentCount: 0,
     shareCount: 0,
     isLikedByCurrentUser: false,
-    createdAt: '2026-07-13T09:00:00',
-    updatedAt: '2026-07-13T09:00:00',
+    createdAt: '2026-07-13T09:00:00Z',
+    updatedAt: '2026-07-13T09:00:00Z',
     broadcastEndTime: null,
     ...overrides,
   };

@@ -22,13 +22,13 @@ CREATE TABLE IF NOT EXISTS users (
     region_id BIGINT,
     is_email_verified BOOLEAN DEFAULT FALSE,
     is_active BOOLEAN DEFAULT TRUE,
-    last_login_at TIMESTAMP,
-    google_avatar_checked_at TIMESTAMP,
+    last_login_at TIMESTAMP WITH TIME ZONE,
+    google_avatar_checked_at TIMESTAMP WITH TIME ZONE,
     height_cm INTEGER,
     weight_kg NUMERIC(5,2),
     shoe_size_mm INTEGER,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE,
     -- U23/U25: mirrors V079/V080. H2 has no partial unique index, so uq_users_phone_number here is a plain unique on phone_number:
     -- two INVALID rows with the same text are the one case it cannot mirror.
     CONSTRAINT uq_users_phone_number UNIQUE (phone_number),
@@ -48,8 +48,8 @@ CREATE TABLE IF NOT EXISTS user_preferences (
     notification_sms BOOLEAN DEFAULT FALSE,
     privacy_profile VARCHAR(20) DEFAULT 'public',
     privacy_location VARCHAR(20) DEFAULT 'friends',
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 -- Create sports table (needed once PostServiceImpl started querying it directly — A9,
@@ -221,7 +221,7 @@ CREATE TABLE IF NOT EXISTS friendships (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL,
     friend_id UUID NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_friendship_pair UNIQUE(user_id, friend_id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (friend_id) REFERENCES users(id)
@@ -233,8 +233,8 @@ CREATE TABLE IF NOT EXISTS friend_requests (
     sender_id UUID NOT NULL,
     receiver_id UUID NOT NULL,
     status VARCHAR(20) NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 -- Create posts table

@@ -51,7 +51,7 @@ The stored values are right: the dev Postgres runs in `Etc/UTC`, `comments.creat
 | 3 | Notifications: `notifications`, `processed_messages` | built and verified (below) |
 | 4 | Sessions: `sessions`, `session_participants`, `group_session_*`, `session_outbox_events` and, moved here from slice 6, `user_outbox_events` (already has an injected `Clock`) | built and verified (below) |
 | 5 | Groups: `groups`, `group_members`, `group_roles`, `group_settings`, `group_invitations(_inviters)`, `group_join_requests`, `group_pinned_posts` | built and verified (below) |
-| 6 | Users: `users`, `friend_requests`, `friendships`, `user_blocks`, `user_preferences`, `social_accounts`, `user_sessions`, `user_outbox_events` | not started |
+| 6 | Users: `users`, `friend_requests`, `friendships`, `user_blocks`, `user_preferences`, `social_accounts`, `user_sessions`, `user_outbox_events` | built and verified (below) |
 | 7 | The rest (`sports`, `facility_types`, `user_sport_profiles`, `locations`, `user_favorite_locations`, the common outbox, `ApiResponse`, `HealthController`), then remove the slice 1 serializer, update the deployment guide history, close the ticket | not started |
 
 Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USING col AT TIME ZONE 'UTC'`) and the H2 `schema.sql` mirror, entities and DTOs to `Instant`, a consumer census, an integration test that the response carries a `Z`, the migration run on a copy of dev data on real Postgres, a `SERVER.md` release-note block.
@@ -137,3 +137,15 @@ Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USIN
 **Not done.** The previous image against the migrated group tables (same mapping as the post tables). The migration on the box. The full `e2e` project (once at the end of the chain). No mutation check of the new group test.
 
 **Visual-regression expectation:** no baselined surface touched, no baseline change expected (the group fixtures only gain a `Z`; the visual suite runs in UTC).
+
+## Slice 6 · built 2026-12-03 (users)
+
+**What was built.** `V121__users_timestamptz.sql` (registered): 16 columns of 7 tables become `timestamptz` (`USING col AT TIME ZONE 'UTC'`, one transaction); H2 `schema.sql` mirrored for the 3 tables it defines (`users`, `friend_requests`, `friendships`, `user_preferences`: 9 columns; `user_blocks`, `social_accounts` and `user_sessions` are not in H2). Four entities (`User`, `FriendRequest`, `Friendship`, `UserPreference`), three response DTOs (`UserResponse`, `UserPreferenceResponse`, `FriendRequestResponse`) and `UserServiceImpl` (two stamps) from `LocalDateTime` to `Instant`. `social_accounts`, `user_sessions` and `user_blocks` have no entity any more; they are converted so that no zone-less application table is left. Census: the whole project compiled unchanged except `ChangeEmailIntegrationTest` (one call) and the two Groovy specs found by grep (`UserEmailChangeSpec`, `UserProvisioningSpec`); no auth-impl, session, group or chat code reads a user time (the chat bootstrap and the sync events carry none).
+
+**Verified.** Real PostgreSQL (the `pgcheck` script on a `pg_dump` copy of the dev database, dropped afterwards): applied in one transaction, 16 of 16 columns identical to the snapshot (count, non-null count, min, max, md5 of the sorted epoch values; 221 users, 92 friendships, 55 friend requests, 21 preferences), all `timestamptz`, no invalid index. New `UserTimestampsIntegrationTest`: `GET /api/users/me` returns `createdAt` (stamped by Hibernate) as an instant within 2 minutes of now and `lastLoginAt` exactly as stored (`2026-12-03T10:15:30.123456Z`, not shifted), and `googleAvatarCheckedAt` round-trips; the user unit tests and the user, change-email, Keycloak callback and friend-event integration classes: 512 tests pass. Client: the user, friend request and profile fixtures, and every remaining post, comment, group and session fixture in `features/friends`, `profile`, `home-feed`, `feed` and `shared` made offset-aware (100 lines plus 3 in `e2e/mocks/fixtures.ts`); Vitest over those areas 1 644 passed.
+
+**Found while testing.** `UserProvisioningSpec` needed an explicit `import java.time.Instant` (Groovy does not auto-import `java.time`); the shell halved the backslashes of a regular expression in a heredoc again (fixed with the Edit tool).
+
+**Not done.** The previous image against the migrated user tables (same mapping as the post tables). The migration on the box. The full `e2e` project (once at the end of the chain). No mutation check of the new user test. The sport profile, sport and location fixtures (`mockSportProfiles`, `mockLocation`, `handlers/sport.ts`, `features/location`) are slice 7's.
+
+**Visual-regression expectation:** no baselined surface touched, no baseline change expected (the fixtures only gain a `Z`; the visual suite runs in UTC).

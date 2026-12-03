@@ -36,8 +36,8 @@ function profile(overrides: Partial<UserSportProfileResponse>): UserSportProfile
     bio: null,
     attributes: null,
     isActive: true,
-    createdAt: '2026-07-15T00:00:00',
-    updatedAt: '2026-07-15T00:00:00',
+    createdAt: '2026-07-15T00:00:00Z',
+    updatedAt: '2026-07-15T00:00:00Z',
     ...overrides,
   };
 }

@@ -40,8 +40,8 @@ function post(overrides: Partial<Post> & Pick<Post, 'id' | 'sportId'>): Post {
     commentCount: 0,
     shareCount: 0,
     isLikedByCurrentUser: false,
-    createdAt: '2026-08-26T09:00:00',
-    updatedAt: '2026-08-26T09:00:00',
+    createdAt: '2026-08-26T09:00:00Z',
+    updatedAt: '2026-08-26T09:00:00Z',
     broadcastEndTime: null,
     ...overrides,
   };
@@ -72,8 +72,8 @@ const sportProfileFixtures = [
     bio: null,
     attributes: null,
     isActive: true,
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
   },
   {
     id: 2,
@@ -85,8 +85,8 @@ const sportProfileFixtures = [
     bio: null,
     attributes: null,
     isActive: true,
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
   },
 ];
 

@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -61,8 +61,8 @@ public class UserResponse {
      * refresh responses. Empty everywhere else: the service no longer reads roles from the database.
      */
     private Set<String> roles;
-    private LocalDateTime createdAt;
-    private LocalDateTime lastLoginAt;
+    private Instant createdAt;
+    private Instant lastLoginAt;
 
     public String getFullName() {
         if (firstName != null && lastName != null) {

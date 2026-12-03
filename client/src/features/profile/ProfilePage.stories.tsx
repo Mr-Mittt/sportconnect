@@ -42,7 +42,7 @@ const profileFixture: UserResponse = {
   isEmailVerified: true,
   isActive: true,
   roles: ['ROLE_USER'],
-  createdAt: '2026-01-01T00:00:00',
+  createdAt: '2026-01-01T00:00:00Z',
   lastLoginAt: null,
   fullName: 'Jordan Lee',
 };
@@ -57,8 +57,8 @@ const footballProfile = {
   bio: null,
   attributes: {},
   isActive: true,
-  createdAt: '2026-01-01T00:00:00',
-  updatedAt: '2026-01-01T00:00:00',
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
 };
 
 function apiResponse<T>(data: T) {
@@ -98,8 +98,8 @@ const footballPost = {
   commentCount: 0,
   shareCount: 0,
   isLikedByCurrentUser: false,
-  createdAt: '2026-08-01T00:00:00',
-  updatedAt: '2026-08-01T00:00:00',
+  createdAt: '2026-08-01T00:00:00Z',
+  updatedAt: '2026-08-01T00:00:00Z',
   broadcastEndTime: null,
   sportId: 5,
 };
