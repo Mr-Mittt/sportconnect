@@ -1,6 +1,6 @@
 # C13 · Store and send every timestamp as an instant (`timestamptz` + `Instant`), not a zone-less `LocalDateTime`
 
-**Status:** `TODO`
+**Status:** `IN PROGRESS`
 **Module:** `modules/common` (cross-cutting: the change lands in every domain that has the pattern; the migration is in `server`)
 **Type:** Bug Fix / Enhancement (Architecture), application-wide
 **Depends on:** none
@@ -36,3 +36,8 @@ The stored values are right: the dev Postgres runs in `Etc/UTC`, `comments.creat
 **Out of scope:** changing what the UI shows (relative-time wording, formats); any column that is already `timestamptz`; the scheduling time handling (`scheduledStart`, `viewerZoneId`), which is already correct.
 
 **Tests:** Spock and integration tests for the changed mappers and queries; a Liquibase run on a scratch Postgres loaded with old-style rows (assert the converted instants); one Playwright case with the browser time zone set to `Asia/Ho_Chi_Minh` (the e2e suite otherwise runs in UTC and cannot see this class of bug).
+
+## Decisions at the pickup (owner, 2026-12-03)
+- **Delivered in slices, one PR each**, not as one change: slice 1 is the stop-gap that ends the 7-hour error now (the global Jackson setting writing every `LocalDateTime` as a UTC instant, no migration) together with the Playwright case that runs the browser in `Asia/Ho_Chi_Minh`; then one slice per domain doing the real work (`timestamptz` column, `Instant` in the entity, the DTO, the queries): the domains and their order are fixed in Phase 3 from the census. Each slice has its own summary and is mergeable alone; this ticket closes when the last slice is done.
+- **Existing rows are converted assuming Vietnam time** (`Asia/Ho_Chi_Minh`), not UTC. **To confirm at the gate (see below):** rows written after the JDBC time-zone fix are already UTC (the ticket's own check on 2026-11-13), so converting those as Vietnam time would move them 7 hours the other way.
+- **Chat service and domain events:** every producer and consumer of a changed timestamp is checked (does the Go side parse RFC 3339 with `Z`?) and only what would break is changed in this ticket; anything larger is filed as its own ticket straight away.
