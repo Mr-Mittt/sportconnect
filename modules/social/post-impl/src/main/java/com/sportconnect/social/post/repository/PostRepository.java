@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,7 +51,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     @Modifying
     @Query("UPDATE Post p SET p.lastInteractionAt = :now WHERE p.id = :postId")
-    void updateLastInteractionAt(@Param("postId") Long postId, @Param("now") LocalDateTime now);
+    void updateLastInteractionAt(@Param("postId") Long postId, @Param("now") Instant now);
 
     @Query("""
             SELECT COUNT(p) > 0 FROM Post p

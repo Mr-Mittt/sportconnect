@@ -8,7 +8,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Data
@@ -39,5 +39,5 @@ public class CreatePostRequest {
     private List<String> mediaUrls;
 
     @Schema(description = "Optional; GROUP_BROADCAST only, defaults to now()+24h if omitted")
-    private LocalDateTime broadcastEndTime;
+    private Instant broadcastEndTime;
 }

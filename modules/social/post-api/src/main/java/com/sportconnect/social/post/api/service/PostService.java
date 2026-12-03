@@ -7,7 +7,7 @@ import com.sportconnect.social.post.api.dto.SystemCode;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -116,5 +116,5 @@ public interface PostService {
 
     Page<PostResponse> getActiveBroadcasts(UUID callerId, Pageable pageable);
 
-    PostResponse updateBroadcastEndTime(Long postId, UUID callerId, LocalDateTime newEndTime);
+    PostResponse updateBroadcastEndTime(Long postId, UUID callerId, Instant newEndTime);
 }

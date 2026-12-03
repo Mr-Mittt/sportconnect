@@ -29,7 +29,8 @@ import org.springframework.data.redis.core.script.RedisScript
 import spock.lang.Specification
 import spock.lang.Subject
 
-import java.time.LocalDateTime
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class PostServiceImplSpec extends Specification {
 
@@ -80,8 +81,8 @@ class PostServiceImplSpec extends Specification {
                 .visibility("public")
                 .media([])
                 .hashtags([])
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
                 .build()
     }
 
@@ -416,8 +417,8 @@ class PostServiceImplSpec extends Specification {
         1 * groupService.canManagePosts(groupId, userId) >> true
         1 * postRepository.existsActiveGroupBroadcast(groupId) >> false
         1 * postRepository.save({ Post p ->
-            p.broadcastEndTime.isAfter(LocalDateTime.now().plusHours(23)) &&
-            p.broadcastEndTime.isBefore(LocalDateTime.now().plusHours(25))
+            p.broadcastEndTime.isAfter(Instant.now().plus(23, ChronoUnit.HOURS)) &&
+            p.broadcastEndTime.isBefore(Instant.now().plus(25, ChronoUnit.HOURS))
         }) >> savedPost(PostType.GROUP_BROADCAST, groupId)
         stubCounts()
         result.postType == PostType.GROUP_BROADCAST
@@ -429,7 +430,7 @@ class PostServiceImplSpec extends Specification {
                 .content("Broadcast")
                 .postType(PostType.GROUP_BROADCAST)
                 .groupId(groupId)
-                .broadcastEndTime(LocalDateTime.now())
+                .broadcastEndTime(Instant.now())
                 .build()
 
         when:
@@ -445,7 +446,7 @@ class PostServiceImplSpec extends Specification {
 
     def "createPost GROUP_BROADCAST persists an explicit future broadcastEndTime"() {
         given:
-        def futureTime = LocalDateTime.now().plusHours(2)
+        def futureTime = Instant.now().plus(2, ChronoUnit.HOURS)
         def request = CreatePostRequest.builder()
                 .content("Broadcast")
                 .postType(PostType.GROUP_BROADCAST)
@@ -471,7 +472,7 @@ class PostServiceImplSpec extends Specification {
     def "getPostById returns the code and params of a GROUP_SYSTEM post, and none for an ordinary post (SESSION-GL-63)"() {
         given:
         def welcome = Post.builder().id(postId).userId(userId).postType(PostType.GROUP_SYSTEM).content("Alice joined the group 👋")
-                .visibility("public").isActive(true).createdAt(java.time.LocalDateTime.now())
+                .visibility("public").isActive(true).createdAt(java.time.Instant.now())
                 .systemCode(SystemCode.GROUP_MEMBER_JOINED).systemParams([name: "Alice"]).build()
         def plain = savedPost()
 
@@ -610,7 +611,7 @@ class PostServiceImplSpec extends Specification {
         def friendPost = Post.builder()
                 .id(2L).userId(friendId).postType(PostType.USER_FEED)
                 .content("friend post").visibility("public")
-                .media([]).hashtags([]).createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .media([]).hashtags([]).createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def page = new PageImpl<>([friendPost])
 
         when:
@@ -744,7 +745,7 @@ class PostServiceImplSpec extends Specification {
         def post = Post.builder()
                 .id(postId).userId(creatorId).groupId(groupId).postType(PostType.GROUP_BROADCAST)
                 .content("old").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def request = CreatePostRequest.builder().content("Updated broadcast").build()
 
         when:
@@ -764,7 +765,7 @@ class PostServiceImplSpec extends Specification {
         def post = Post.builder()
                 .id(postId).userId(creatorId).groupId(groupId).postType(PostType.GROUP_BROADCAST)
                 .content("old").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def request = CreatePostRequest.builder().content("Updated broadcast").build()
 
         when:
@@ -784,7 +785,7 @@ class PostServiceImplSpec extends Specification {
         def post = Post.builder()
                 .id(postId).userId(creatorId).groupId(groupId).postType(PostType.GROUP_BROADCAST)
                 .content("old").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def request = CreatePostRequest.builder().content("Updated broadcast").build()
 
         when:
@@ -804,7 +805,7 @@ class PostServiceImplSpec extends Specification {
         def post = Post.builder()
                 .id(postId).userId(creatorId).groupId(groupId).postType(PostType.GROUP_POST)
                 .content("old").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def request = CreatePostRequest.builder().content("Updated").build()
 
         when:
@@ -988,7 +989,7 @@ class PostServiceImplSpec extends Specification {
     def "updateBroadcastEndTime succeeds when caller is group owner"() {
         given:
         def post = savedPost(PostType.GROUP_BROADCAST, groupId)
-        def newEndTime = LocalDateTime.now().plusHours(6)
+        def newEndTime = Instant.now().plus(6, ChronoUnit.HOURS)
 
         when:
         def result = postService.updateBroadcastEndTime(postId, userId, newEndTime)
@@ -1004,7 +1005,7 @@ class PostServiceImplSpec extends Specification {
     def "updateBroadcastEndTime succeeds when caller is group admin"() {
         given:
         def post = savedPost(PostType.GROUP_BROADCAST, groupId)
-        def newEndTime = LocalDateTime.now().plusHours(6)
+        def newEndTime = Instant.now().plus(6, ChronoUnit.HOURS)
 
         when:
         def result = postService.updateBroadcastEndTime(postId, userId, newEndTime)
@@ -1020,7 +1021,7 @@ class PostServiceImplSpec extends Specification {
     def "updateBroadcastEndTime throws BadRequestException when caller is neither owner nor admin"() {
         given:
         def post = savedPost(PostType.GROUP_BROADCAST, groupId)
-        def newEndTime = LocalDateTime.now().plusHours(6)
+        def newEndTime = Instant.now().plus(6, ChronoUnit.HOURS)
 
         when:
         postService.updateBroadcastEndTime(postId, userId, newEndTime)
@@ -1038,7 +1039,7 @@ class PostServiceImplSpec extends Specification {
         def post = savedPost(PostType.GROUP_BROADCAST, groupId)
 
         when:
-        postService.updateBroadcastEndTime(postId, userId, LocalDateTime.now().minusMinutes(1))
+        postService.updateBroadcastEndTime(postId, userId, Instant.now().minus(1, ChronoUnit.MINUTES))
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
@@ -1053,7 +1054,7 @@ class PostServiceImplSpec extends Specification {
         def post = savedPost(PostType.USER_FEED)
 
         when:
-        postService.updateBroadcastEndTime(postId, userId, LocalDateTime.now().plusHours(1))
+        postService.updateBroadcastEndTime(postId, userId, Instant.now().plus(1, ChronoUnit.HOURS))
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
@@ -1065,7 +1066,7 @@ class PostServiceImplSpec extends Specification {
 
     def "updateBroadcastEndTime throws NotFoundException when post does not exist"() {
         when:
-        postService.updateBroadcastEndTime(postId, userId, LocalDateTime.now().plusHours(1))
+        postService.updateBroadcastEndTime(postId, userId, Instant.now().plus(1, ChronoUnit.HOURS))
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.empty()
@@ -1274,10 +1275,10 @@ class PostServiceImplSpec extends Specification {
         given:
         def post1 = Post.builder().id(1L).userId(userId).postType(PostType.SESSION_POST)
                 .content("c").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def post2 = Post.builder().id(2L).userId(userId).postType(PostType.SESSION_POST)
                 .content("c").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def result = postService.getSessionPostLikeInfo([1L, 2L], userId)
@@ -1297,7 +1298,7 @@ class PostServiceImplSpec extends Specification {
         given:
         def post = Post.builder().id(1L).userId(userId).postType(PostType.SESSION_POST)
                 .content("c").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def result = postService.getSessionPostLikeInfo([1L], userId)
@@ -1314,10 +1315,10 @@ class PostServiceImplSpec extends Specification {
         given:
         def sessionPost = Post.builder().id(1L).userId(userId).postType(PostType.SESSION_POST)
                 .content("c").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
         def feedPost = Post.builder().id(2L).userId(userId).postType(PostType.USER_FEED)
                 .content("c").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def result = postService.getSessionPostLikeInfo([1L, 2L, 99L], userId)
@@ -1342,7 +1343,7 @@ class PostServiceImplSpec extends Specification {
         given:
         def post = Post.builder().id(1L).userId(userId).postType(PostType.SESSION_POST)
                 .content("c").visibility("public").media([]).hashtags([])
-                .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()
 
         when:
         def result = postService.getSessionPostLikeInfo([1L], null)

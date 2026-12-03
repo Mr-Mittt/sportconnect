@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -39,7 +39,7 @@ public class PostResponse {
     private SystemCode systemCode;
     /** SESSION-GL-63: the params of {@link #systemCode} (for example {@code name}); null when there is no code. */
     private Map<String, String> systemParams;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
-    private LocalDateTime broadcastEndTime;
+    private Instant createdAt;
+    private Instant updatedAt;
+    private Instant broadcastEndTime;
 }

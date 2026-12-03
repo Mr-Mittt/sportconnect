@@ -27,8 +27,8 @@ const fixturePost: Post = {
   commentCount: 3,
   shareCount: 0,
   isLikedByCurrentUser: false,
-  createdAt: '2026-07-13T09:00:00',
-  updatedAt: '2026-07-13T09:00:00',
+  createdAt: '2026-07-13T09:00:00Z',
+  updatedAt: '2026-07-13T09:00:00Z',
   broadcastEndTime: null,
 };
 
@@ -58,12 +58,12 @@ const rootComment: Comment = {
       replyCount: 0,
       isLikedByCurrentUser: false,
       replies: [],
-      createdAt: '2026-07-13T09:05:00',
-      updatedAt: '2026-07-13T09:05:00',
+      createdAt: '2026-07-13T09:05:00Z',
+      updatedAt: '2026-07-13T09:05:00Z',
     },
   ],
-  createdAt: '2026-07-13T09:00:00',
-  updatedAt: '2026-07-13T09:00:00',
+  createdAt: '2026-07-13T09:00:00Z',
+  updatedAt: '2026-07-13T09:00:00Z',
 };
 
 function seedCaches(queryClient: QueryClient) {

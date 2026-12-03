@@ -47,7 +47,7 @@ The stored values are right: the dev Postgres runs in `Etc/UTC`, `comments.creat
 | Slice | Content | Status |
 |---|---|---|
 | 1 | Stop-gap: every `LocalDateTime` is written as a UTC instant; browser-zone tests | built (below) |
-| 2 | Posts and comments: `posts`, `comments`, `comment_likes`, `post_likes`, `post_media`, `post_hashtags`, `hashtags`, `post_reports`, `post_shares` | not started |
+| 2 | Posts and comments: `posts`, `comments`, `comment_likes`, `post_likes`, `post_media`, `post_hashtags`, `hashtags`, `post_reports`, `post_shares` | built (below), not fully verified |
 | 3 | Notifications: `notifications`, `processed_messages` | not started |
 | 4 | Sessions: `sessions`, `session_participants`, `group_session_*`, `session_outbox_events` (already has an injected `Clock`) | not started |
 | 5 | Groups: `groups`, `group_members`, `group_roles`, `group_settings`, `group_invitations(_inviters)`, `group_join_requests`, `group_pinned_posts` | not started |
@@ -80,3 +80,27 @@ Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USIN
 **Not proven.** The migration work of slices 2 to 7 is not started. The old-format cache entry is simulated by rewriting a real entry, not by a real previous release. The stop-gap labels every `LocalDateTime` as UTC, which is true for production (UTC JVM since go-live) and for any environment that runs `main()`.
 
 **Visual-regression expectation:** no baselined surface touched, no baseline change expected (the e2e mock change affects only a created post's time; no visual spec creates a post).
+
+## Slice 2 · built 2026-12-03 (posts and comments)
+
+**Decisions (owner, 2026-12-03, "yes, go ahead with all three").** (1) `broadcastEndTime` on a request is a strict `Instant`: it needs a `Z` or an offset, a zone-less time is `400` (the web client never sends it). (2) The comment preview cache moves to the Redis key `post:{id}:comments:preview:v2`, built in one place (`CommentPreviewCacheKey`); an old-key entry is never read, the preview rebuilds from the database. (3) Rollback: the claim "the previous image still works" was only to be made if a test proved it; it did (below).
+
+**What was built.**
+- `V117__posts_and_comments_timestamptz.sql` (registered in the changelog master): 14 columns of 9 tables (`posts` 4, `comments` 2, `post_reports` 2, one each in `comment_likes`, `post_likes`, `post_media`, `post_hashtags`, `hashtags`, `post_shares`) become `timestamptz` with `USING col AT TIME ZONE 'UTC'`; one `ALTER TABLE` per table, one transaction. H2 `schema.sql` mirrored for the 7 tables it defines.
+- Entities (7), `PostResponse`, `CommentResponse`, both request DTOs, `PostService.updateBroadcastEndTime`, `PostRepository.updateLastInteractionAt`, `PostServiceImpl`, `CommentServiceImpl`: `LocalDateTime` becomes `Instant` (`Instant.now()`; the post module has no `Clock` bean and adding one only to move five calls was not worth changing two constructors).
+- Census: no other module reads a post or comment time (the session module passes `CommentResponse` through, `group-impl` has its own pinned-post entity); the main code of every module compiles unchanged. Chat and events: unaffected (slice 1 census).
+- Tests: both post Spock specs and `PostErrorCodesIntegrationTest` moved to `Instant`; `TimestampsAreInstantsIntegrationTest` (now 6 tests) gained the broadcast request strictness case (zone-less is 400, `Z` and `+07:00` parse) and its cache test now proves a new `:v2` entry is read back and an old-key entry (with changed content) is never read and the preview is rebuilt from the database.
+- Client: post and comment fixtures made offset-aware (6 constants in `e2e/mocks/fixtures.ts`, the `Post`/`Comment` fixtures in 12 feed Vitest files: 43 lines).
+- Docs: `SERVER.md` block (changes, applied automatically, optional cleanup of the old cache keys, rollback), `REDIS_KEYS.md`, deployment guide history row (migration **not run on the box yet**).
+
+**Checked on real PostgreSQL (2026-12-03, my own run on the development computer, a `pg_dump` copy of the dev database, since dropped).** V117 applied in one transaction: all 14 columns are `timestamptz`; per column, count and min, max and sum of epoch seconds identical to a snapshot taken before; row by row, `posts` (451) and `comments` (416) 0 rows differ from the old value read as UTC; defaults (`CURRENT_TIMESTAMP`, `now()`), 8 indexes (none invalid) and the `updated_at` triggers intact. **Both** the new code and the previous code (a worktree of the commit before this slice) were run against the migrated copy through a throwaway integration test: reads, a write, `existsActiveGroupBroadcast`, `findActiveBroadcasts` (and, new code, `updateLastInteractionAt`): all worked. Findings from it: the PostgreSQL driver cannot read a `timestamptz` column with `getObject(col, LocalDateTime.class)`, but Hibernate does not use that call, so the old image works; the stored time of a row the old image writes is the UTC wall time as before.
+
+**Mutation checks (once, alone, restored).** The cache key reverted to the old one: the cache integration test fails. The pre-slice-1 behaviours are covered by slice 1's checks. The migration SQL itself is only checked by the real-PostgreSQL run above (it cannot run on H2), not by a test in the suite.
+
+**Not run / open (do not read this as green).**
+- The full `:server:test` was **not run** for this slice. Run: `:modules:social:post-impl:test` and the post, comment, broadcast and system-comment integration classes (247 tests, 0 failures).
+- The full `e2e` project was **stopped** at about 196 of 277 specs when the branch was switched (it would have corrupted the run); its result is unknown. Vitest over `features/feed` and `shared/lib`: 73 files, 577 tests passed; `tsc -b` and `eslint` on the changed files clean.
+- `updateLastInteractionAt` was exercised on PostgreSQL without an error, but its effect on the row was not read back.
+- No check of the production data itself.
+
+**Visual-regression expectation:** no baselined surface touched, no baseline change expected (the fixtures only gain a `Z`; the visual suite runs in UTC, where the rendered text is identical). Visual regression was not run here.

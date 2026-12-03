@@ -108,33 +108,57 @@ class TimestampsAreInstantsIntegrationTest extends RedisBaseIT {
     }
 
     /**
-     * The comment preview cache stores a {@code CommentResponse} as JSON in Redis and reads it back with the same mapper. A
-     * preview written by the previous version has no {@code Z}; one written now has it. Both must still be read: a failed
-     * parse is only logged and the comment silently vanishes from the post's preview.
+     * The comment preview cache stores a {@code CommentResponse} as JSON in Redis and reads it back with the same mapper. Its
+     * times are instants since C13 slice 2, so an entry written before that (no {@code Z}) cannot be parsed, and a failed parse is only
+     * logged: the comment would vanish from the post's preview and never be rebuilt. The cache therefore lives under a new key
+     * ({@code :v2}); an entry under the old key must never be read, and the preview is rebuilt from the database.
      */
     @Test
-    void theCommentPreviewCacheReadsBackBothANewEntryAndOneWrittenBeforeThisChange() throws Exception {
+    void theCommentPreviewCacheIsReadBackAndAnEntryUnderTheOldKeyIsNeverRead() throws Exception {
         CreatePostRequest request = CreatePostRequest.builder().content("c13 preview cache").visibility("public").build();
         long postId = body(mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON).content(toJson(request)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("data").get("id").asLong();
         mockMvc.perform(post("/api/posts/{id}/comments", postId).contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(CreateCommentRequest.builder().content("cached comment").build())))
                 .andExpect(status().isCreated());
-        String key = "post:" + postId + ":comments:preview";
+        String key = "post:" + postId + ":comments:preview:v2";
+        String oldKey = "post:" + postId + ":comments:preview";
 
         JsonNode fresh = previewOf(postId);
-        assertThat(fresh.size()).as("a new cache entry (with Z) is read back").isEqualTo(1);
+        assertThat(fresh.size()).as("the entry written under the new key is read back").isEqualTo(1);
         assertThat(fresh.get(0).get("createdAt").asText()).matches(INSTANT);
 
         String written = redis.opsForZSet().range(key, 0, -1).iterator().next();
-        String beforeThisChange = written.replaceAll("(\"(?:createdAt|updatedAt)\":\"[^\"]*?)Z\"", "$1\"");
-        assertThat(beforeThisChange).as("the fixture really is the old, zone-less format").isNotEqualTo(written);
+        String beforeThisChange = written.replace("cached comment", "STALE ENTRY MUST NOT BE READ")
+                .replaceAll("(\"(?:createdAt|updatedAt)\":\"[^\"]*?)Z\"", "$1\"");
+        assertThat(beforeThisChange).as("the fixture really is the old, zone-less format").doesNotContain("Z\"");
         redis.delete(key);
-        redis.opsForZSet().add(key, beforeThisChange, 1.0);
+        redis.opsForZSet().add(oldKey, beforeThisChange, 1.0);
 
-        JsonNode old = previewOf(postId);
-        assertThat(old.size()).as("an entry cached before this change is still read back").isEqualTo(1);
-        assertThat(old.get(0).get("createdAt").asText()).matches(INSTANT);
+        JsonNode rebuilt = previewOf(postId);
+        assertThat(rebuilt.size()).isEqualTo(1);
+        assertThat(rebuilt.get(0).get("content").asText()).as("the old entry is ignored; the preview comes from the database")
+                .isEqualTo("cached comment");
+        assertThat(rebuilt.get(0).get("createdAt").asText()).matches(INSTANT);
+        assertThat(redis.opsForZSet().size(key)).as("the miss rebuilt the new key").isEqualTo(1L);
+        redis.delete(oldKey);
+    }
+
+    /**
+     * C13 slice 2: {@code broadcastEndTime} on a request is an {@code Instant}: it needs a {@code Z} or an offset. A time with no zone
+     * used to be read as the server's local time, which is exactly the ambiguity C13 removes; the web client never sends this field.
+     */
+    @Test
+    void aBroadcastEndTimeWithNoZoneIsRejected_andOneWithAZoneIsParsed() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/posts/{id}/broadcast-end-time", 999_999L)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"broadcastEndTime\":\"2030-12-04T10:00:00\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/posts/{id}/broadcast-end-time", 999_999L)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"broadcastEndTime\":\"2030-12-04T10:00:00Z\"}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/posts/{id}/broadcast-end-time", 999_999L)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"broadcastEndTime\":\"2030-12-04T17:00:00+07:00\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

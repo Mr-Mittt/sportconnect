@@ -20,8 +20,8 @@ const fixtureComment: Comment = {
   replyCount: 0,
   isLikedByCurrentUser: false,
   replies: [],
-  createdAt: '2026-07-13T09:00:00',
-  updatedAt: '2026-07-13T09:00:00',
+  createdAt: '2026-07-13T09:00:00Z',
+  updatedAt: '2026-07-13T09:00:00Z',
 };
 
 function seedCommentsCache(queryClient: QueryClient, comment: Comment) {

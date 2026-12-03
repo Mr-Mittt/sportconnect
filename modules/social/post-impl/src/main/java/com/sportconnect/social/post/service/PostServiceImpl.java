@@ -41,8 +41,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -110,15 +110,15 @@ public class PostServiceImpl implements PostService {
             throw new ForbiddenException("POST_BROADCAST_ADMIN_REQUIRED", "Only group owners and admins can create broadcast posts", null);
         }
 
-        LocalDateTime broadcastEndTime = null;
+        Instant broadcastEndTime = null;
         if (postType == PostType.GROUP_BROADCAST) {
             if (postRepository.existsActiveGroupBroadcast(groupId)) {
                 throw new ConflictException("POST_BROADCAST_ALREADY_ACTIVE", "This group already has an active broadcast", null);
             }
-            LocalDateTime now = LocalDateTime.now();
+            Instant now = Instant.now();
             broadcastEndTime = request.getBroadcastEndTime() != null
                     ? request.getBroadcastEndTime()
-                    : now.plusHours(24);
+                    : now.plus(24, ChronoUnit.HOURS);
             if (!broadcastEndTime.isAfter(now)) {
                 throw new BadRequestException("POST_BROADCAST_END_TIME_PAST", "broadcastEndTime must be in the future", null);
             }
@@ -340,7 +340,7 @@ public class PostServiceImpl implements PostService {
         hashtagService.decrementHashtagsForPost(postId);
         post.setIsActive(false);
         postRepository.save(post);
-        stringRedisTemplate.delete("post:" + postId + ":comments:preview");
+        stringRedisTemplate.delete(CommentPreviewCacheKey.of(postId));
         log.info("Deleted post {}", postId);
     }
 
@@ -459,7 +459,7 @@ public class PostServiceImpl implements PostService {
     }
 
     private List<CommentResponse> getPreviewComments(Long postId) {
-        String key = "post:" + postId + ":comments:preview";
+        String key = CommentPreviewCacheKey.of(postId);
         Set<String> cached = stringRedisTemplate.opsForZSet().reverseRange(key, 0, 2);
         if (cached != null && !cached.isEmpty()) {
             List<CommentResponse> result = new ArrayList<>();
@@ -491,7 +491,7 @@ public class PostServiceImpl implements PostService {
                         .createdAt(c.getCreatedAt())
                         .updatedAt(c.getUpdatedAt())
                         .build();
-                double score = c.getCreatedAt().toInstant(ZoneOffset.UTC).toEpochMilli();
+                double score = c.getCreatedAt().toEpochMilli();
                 stringRedisTemplate.opsForZSet().add(key, objectMapper.writeValueAsString(preview), score);
             } catch (JsonProcessingException e) {
                 log.warn("Failed to populate preview cache for post {}: {}", postId, e.getMessage());
@@ -646,7 +646,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional
-    public PostResponse updateBroadcastEndTime(Long postId, UUID callerId, LocalDateTime newEndTime) {
+    public PostResponse updateBroadcastEndTime(Long postId, UUID callerId, Instant newEndTime) {
         Post post = postRepository.findByIdAndIsActiveTrue(postId)
                 .orElseThrow(() -> new NotFoundException("POST_NOT_FOUND", "Post not found", null));
 
@@ -660,7 +660,7 @@ public class PostServiceImpl implements PostService {
             throw new ForbiddenException("POST_BROADCAST_ADMIN_REQUIRED", "Only group owners and admins can extend a broadcast", null);
         }
 
-        if (!newEndTime.isAfter(LocalDateTime.now())) {
+        if (!newEndTime.isAfter(Instant.now())) {
             throw new BadRequestException("POST_BROADCAST_END_TIME_PAST", "broadcastEndTime must be in the future", null);
         }
 

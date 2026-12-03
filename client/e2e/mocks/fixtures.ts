@@ -378,8 +378,8 @@ export const mockPost: Post = {
   commentCount: 1,
   shareCount: 0,
   isLikedByCurrentUser: false,
-  createdAt: '2026-07-13T09:00:00',
-  updatedAt: '2026-07-13T09:00:00',
+  createdAt: '2026-07-13T09:00:00Z',
+  updatedAt: '2026-07-13T09:00:00Z',
   broadcastEndTime: null,
 };
 
@@ -389,8 +389,8 @@ export const mockGroupPost: Post = {
   postType: 'GROUP_POST',
   groupId: mockGroup.id,
   content: 'Who is in for Friday? #fridayrun',
-  createdAt: '2026-07-13T08:00:00',
-  updatedAt: '2026-07-13T08:00:00',
+  createdAt: '2026-07-13T08:00:00Z',
+  updatedAt: '2026-07-13T08:00:00Z',
 };
 
 // A friend's post, not the logged-in test user's — covers the "no delete
@@ -408,8 +408,8 @@ export const mockBasketballPost: Post = {
   sportId: 3,
   likeCount: 9,
   commentCount: 6,
-  createdAt: '2026-07-13T06:00:00',
-  updatedAt: '2026-07-13T06:00:00',
+  createdAt: '2026-07-13T06:00:00Z',
+  updatedAt: '2026-07-13T06:00:00Z',
 };
 
 export const mockBroadcastPost: Post = {
@@ -419,8 +419,8 @@ export const mockBroadcastPost: Post = {
   groupId: mockGroup.id,
   content: 'Pitch is booked for 7pm — see you all there!',
   hashtags: [],
-  createdAt: '2026-07-13T07:00:00',
-  updatedAt: '2026-07-13T07:00:00',
+  createdAt: '2026-07-13T07:00:00Z',
+  updatedAt: '2026-07-13T07:00:00Z',
   // Computed relative to load time, not hardcoded (FEED-10 fix) — the
   // previous hardcoded '2026-07-14T07:00:00' had silently drifted into the
   // past relative to "today" by the time this was found, so a genuine expiry
@@ -441,8 +441,8 @@ export const mockExpiredBroadcastPost: Post = {
   groupId: mockGroup.id,
   content: 'Last week: pitch was booked for 7pm.',
   hashtags: [],
-  createdAt: '2026-07-06T07:00:00',
-  updatedAt: '2026-07-06T07:00:00',
+  createdAt: '2026-07-06T07:00:00Z',
+  updatedAt: '2026-07-06T07:00:00Z',
   broadcastEndTime: hoursAgo(24),
 };
 
@@ -515,8 +515,8 @@ export const mockComment: Comment = {
   replyCount: 0,
   isLikedByCurrentUser: false,
   replies: [],
-  createdAt: '2026-07-13T09:30:00',
-  updatedAt: '2026-07-13T09:30:00',
+  createdAt: '2026-07-13T09:30:00Z',
+  updatedAt: '2026-07-13T09:30:00Z',
 };
 
 // FRIEND-1 fixtures. mockFriend is mockUser's one accepted friend (renders

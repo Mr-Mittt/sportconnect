@@ -251,10 +251,10 @@ CREATE TABLE IF NOT EXISTS posts (
     post_type VARCHAR(20) NOT NULL DEFAULT 'USER_FEED',
     system_code VARCHAR(40),
     system_params JSON,
-    last_interaction_at TIMESTAMP DEFAULT now(),
-    broadcast_end_time TIMESTAMP,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP,
+    last_interaction_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    broadcast_end_time TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
@@ -269,8 +269,8 @@ CREATE TABLE IF NOT EXISTS comments (
     system_code VARCHAR(40),
     system_params JSON,
     is_active BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (post_id) REFERENCES posts(id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (parent_comment_id) REFERENCES comments(id)
@@ -281,7 +281,7 @@ CREATE TABLE IF NOT EXISTS hashtags (
     id BIGSERIAL PRIMARY KEY,
     tag VARCHAR(100) UNIQUE NOT NULL,
     usage_count INTEGER DEFAULT 0,
-    created_at TIMESTAMP NOT NULL
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 -- Create post_hashtags table
@@ -289,7 +289,7 @@ CREATE TABLE IF NOT EXISTS post_hashtags (
     id BIGSERIAL PRIMARY KEY,
     post_id BIGINT NOT NULL,
     hashtag_id BIGINT NOT NULL,
-    created_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     FOREIGN KEY (post_id) REFERENCES posts(id),
     FOREIGN KEY (hashtag_id) REFERENCES hashtags(id)
 );
@@ -302,7 +302,7 @@ CREATE TABLE IF NOT EXISTS post_media (
     media_url VARCHAR(500) NOT NULL,
     thumbnail_url VARCHAR(500),
     display_order INTEGER DEFAULT 0,
-    created_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     FOREIGN KEY (post_id) REFERENCES posts(id)
 );
 
@@ -311,7 +311,7 @@ CREATE TABLE IF NOT EXISTS post_likes (
     id BIGSERIAL PRIMARY KEY,
     post_id BIGINT NOT NULL,
     user_id UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     FOREIGN KEY (post_id) REFERENCES posts(id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     UNIQUE (post_id, user_id)
@@ -323,7 +323,7 @@ CREATE TABLE IF NOT EXISTS comment_likes (
     id BIGSERIAL PRIMARY KEY,
     comment_id BIGINT NOT NULL,
     user_id UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     FOREIGN KEY (comment_id) REFERENCES comments(id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     UNIQUE (comment_id, user_id)

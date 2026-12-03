@@ -33,8 +33,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -100,7 +99,7 @@ public class CommentServiceImpl implements CommentService {
                 .build();
 
         comment = commentRepository.save(comment);
-        postRepository.updateLastInteractionAt(postId, LocalDateTime.now());
+        postRepository.updateLastInteractionAt(postId, Instant.now());
 
         if (request.getParentCommentId() == null) {
             stringRedisTemplate.execute(INCR_IF_EXISTS, List.of("post:" + postId + ":comments"));
@@ -292,7 +291,7 @@ public class CommentServiceImpl implements CommentService {
 
         if (comment.getParentCommentId() == null) {
             stringRedisTemplate.execute(DECR_IF_EXISTS, List.of("post:" + comment.getPostId() + ":comments"));
-            stringRedisTemplate.delete("post:" + comment.getPostId() + ":comments:preview");
+            stringRedisTemplate.delete(CommentPreviewCacheKey.of(comment.getPostId()));
         } else {
             stringRedisTemplate.execute(DECR_IF_EXISTS, List.of("comment:" + comment.getParentCommentId() + ":replies"));
         }
@@ -392,8 +391,8 @@ public class CommentServiceImpl implements CommentService {
         try {
             CommentResponse preview = buildPreviewResponse(comment, authorId);
             String json = objectMapper.writeValueAsString(preview);
-            double score = comment.getCreatedAt().toInstant(ZoneOffset.UTC).toEpochMilli();
-            String key = "post:" + postId + ":comments:preview";
+            double score = comment.getCreatedAt().toEpochMilli();
+            String key = CommentPreviewCacheKey.of(postId);
             stringRedisTemplate.opsForZSet().add(key, json, score);
             // keep only 3 most recent
             stringRedisTemplate.opsForZSet().removeRange(key, 0, -4);
