@@ -73,8 +73,8 @@ CREATE TABLE IF NOT EXISTS sports (
     result_schema JSON,
     -- SESSION-53 rework (sport-impl): statistics and ranking switched on or off for the sport (V105).
     statistics_enabled BOOLEAN DEFAULT FALSE NOT NULL,
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 -- user_sport_profiles (added by A7, for SportActiveGateIntegrationTest). Mirrors V003 minus the
@@ -91,8 +91,8 @@ CREATE TABLE IF NOT EXISTS user_sport_profiles (
     bio TEXT,
     attributes JSON,
     is_active BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, sport_id)
 );
 
@@ -349,8 +349,8 @@ CREATE TABLE IF NOT EXISTS locations (
     country_id BIGINT,
     region_id BIGINT,
     created_by UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- LOC-6: user_favorite_locations (V038), first needed when LocationErrorCodesIntegrationTest drove
@@ -360,7 +360,7 @@ CREATE TABLE IF NOT EXISTS user_favorite_locations (
     id BIGSERIAL PRIMARY KEY,
     user_id UUID NOT NULL,
     location_id BIGINT NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, location_id)
 );
 

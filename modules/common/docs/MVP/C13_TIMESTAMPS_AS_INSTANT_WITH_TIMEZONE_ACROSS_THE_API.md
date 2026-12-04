@@ -1,6 +1,6 @@
 # C13 · Store and send every timestamp as an instant (`timestamptz` + `Instant`), not a zone-less `LocalDateTime`
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-04, all seven slices)
 **Module:** `modules/common` (cross-cutting: the change lands in every domain that has the pattern; the migration is in `server`)
 **Type:** Bug Fix / Enhancement (Architecture), application-wide
 **Depends on:** none
@@ -52,7 +52,7 @@ The stored values are right: the dev Postgres runs in `Etc/UTC`, `comments.creat
 | 4 | Sessions: `sessions`, `session_participants`, `group_session_*`, `session_outbox_events` and, moved here from slice 6, `user_outbox_events` (already has an injected `Clock`) | built and verified (below) |
 | 5 | Groups: `groups`, `group_members`, `group_roles`, `group_settings`, `group_invitations(_inviters)`, `group_join_requests`, `group_pinned_posts` | built and verified (below) |
 | 6 | Users: `users`, `friend_requests`, `friendships`, `user_blocks`, `user_preferences`, `social_accounts`, `user_sessions`, `user_outbox_events` | built and verified (below) |
-| 7 | The rest (`sports`, `facility_types`, `user_sport_profiles`, `locations`, `user_favorite_locations`, the common outbox, `ApiResponse`, `HealthController`), then remove the slice 1 serializer, update the deployment guide history, close the ticket | not started |
+| 7 | The rest (`sports`, `facility_types`, `user_sport_profiles`, `locations`, `user_favorite_locations`, the common outbox, `ApiResponse`, `HealthController`), then remove the slice 1 serializer, update the deployment guide history, close the ticket | built and verified (below) |
 
 Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USING col AT TIME ZONE 'UTC'`) and the H2 `schema.sql` mirror, entities and DTOs to `Instant`, a consumer census, an integration test that the response carries a `Z`, the migration run on a copy of dev data on real Postgres, a `SERVER.md` release-note block.
 
@@ -149,3 +149,21 @@ Each slice: its own Liquibase migration (`ALTER COLUMN ... TYPE timestamptz USIN
 **Not done.** The previous image against the migrated user tables (same mapping as the post tables). The migration on the box. The full `e2e` project (once at the end of the chain). No mutation check of the new user test. The sport profile, sport and location fixtures (`mockSportProfiles`, `mockLocation`, `handlers/sport.ts`, `features/location`) are slice 7's.
 
 **Visual-regression expectation:** no baselined surface touched, no baseline change expected (the fixtures only gain a `Z`; the visual suite runs in UTC).
+
+## Slice 7 · built 2026-12-04 (the rest, and the end of the stop-gap)
+
+**What was built.** `V122__sports_and_locations_timestamptz.sql` (registered): 8 columns of 5 tables (`sports`, `facility_types`, `user_sport_profiles`, `locations`, `user_favorite_locations`) become `timestamptz`; H2 `schema.sql` mirrored for the 4 tables it defines. Five entities and `SportResponse`, `UserSportProfileResponse`, `LocationResponse` to `Instant`; `ApiResponse.timestamp` (the envelope of every response), `HealthController` and `RecordRequestSizeFilter` to `Instant`. **The stop-gap is removed:** `JacksonTimeConfig` (slice 1) is deleted, with its obsolete serializer test. **A defect found on the way:** `JwtAuthenticationEntryPoint` builds its own `ObjectMapper`, so an `Instant` envelope would have been written as epoch seconds; before C13 its `LocalDateTime` was written as a JSON array (`[2026,12,3,...]`). It now disables `WRITE_DATES_AS_TIMESTAMPS`, so the 401 and 503 bodies carry an ISO string like every other response; the client never reads that field (checked), so this is a format fix, not a break. The one `LocalDateTime` left in main code is `GroupSessionOccurrences` (a date and a wall-clock time converted with the location's zone, not a stored or sent time).
+
+**Census.** The whole project compiled unchanged after these edits (no other consumer); nothing else read a sport, sport profile or location time; the client's last 18 offset-less fixture literals were converted (a sweep over `src` and `e2e`; none left), and the client was read for anything that could behave differently with a `Z` (nothing: 68 `new Date(iso)` sites, no workaround code, no time sent back, no reader of the envelope's `timestamp`).
+
+**Verified.**
+- *Real PostgreSQL:* `V122` alone: 8 of 8 columns identical to the snapshot. **All six migrations in order** (`V117` to `V122`, each in one transaction) on one fresh `pg_dump` copy of the dev database (the `pgall` script, dropped afterwards): 71 zone-less application columns before, 71 compared with 0 differing (count, non-null count, min, max, md5 of the sorted epoch values; 9,746 values), 0 zone-less columns left, 102 `timestamptz`, no invalid index.
+- *Server:* the full `./gradlew build --continue` passed: BUILD SUCCESSFUL in 13 min 25 s, 1,227 server integration tests, 0 failures, 0 skipped. New: `SportAndLocationTimestampsIntegrationTest`; `TimestampsAreInstantsIntegrationTest` (7) gained the 401 envelope case; **`NoLocalDateTimeInTheApiTest`** scans every entity and API DTO and fails if a `LocalDateTime` field is back. Mutation checks, each restored: the 401 mapper setting removed, the 401 test fails; a `LocalDateTime` field added to a DTO, the guard fails.
+- *Client:* the whole Vitest suite (two workers): 436 files, 4,348 tests passed; `tsc -b` and `eslint` clean over `src` and `e2e`. The full `e2e` project, two workers, no retries: **273 passed, 4 failed in 28.6 minutes** (a slow run on a starved machine); the same three spec files run alone: **17 of 17 passed**; filed as **HF-29** (not reproduced).
+
+**Not done.** The previous image against the migrated tables for any slice other than the post tables (slice 2). The six migrations on the box and the production data itself. No client release note (the client image has no behaviour change: types stay `string`, only fixtures and tests changed).
+
+**Visual-regression expectation:** no baselined surface touched, no baseline change expected (the fixtures only gain a `Z`; the visual suite runs in UTC). Visual regression was not run here.
+
+## Whole ticket, closing summary (2026-12-04)
+Seven slices, one commit each. Result: the browser shows a post, comment, notification, session or group time as the moment it is, in any viewer zone (proved for UTC+7 by a Playwright spec with `timezoneId: 'Asia/Ho_Chi_Minh'` and a Vitest case); every application time is a `timestamptz` column and an `Instant` (71 columns over six migrations, existing rows read as UTC by the owner's decision, proved identical value by value on a copy of the dev database); the chat service and the event payloads needed nothing; and a test keeps `LocalDateTime` out of entities and DTOs. Follow-ups filed: client HF-27, HF-28 and HF-29 (three e2e flakes found on the way, none caused by C13), CHAT-24 (an unrelated design discussion recorded on the way).

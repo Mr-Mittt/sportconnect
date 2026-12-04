@@ -325,4 +325,7 @@
     <!-- C13 slice 6: the user times are instants (timestamptz), existing rows read as UTC -->
     <include file="db/changelog/changes/V121__users_timestamptz.sql" relativeToChangelogFile="false"/>
 
+    <!-- C13 slice 7: the sport, sport profile and location times are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V122__sports_and_locations_timestamptz.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

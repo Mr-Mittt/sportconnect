@@ -86,13 +86,6 @@ class TimestampsAreInstantsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void aMapperWritesALocalDateTimeAsAUtcInstant() throws Exception {
-        String json = objectMapper.writeValueAsString(LocalDateTime.of(2026, 11, 13, 7, 15, 49, 680_000_000));
-
-        assertThat(json).isEqualTo("\"2026-11-13T07:15:49.680Z\"");
-    }
-
-    @Test
     void aCreatedPostAndItsCommentCarryAnInstantThatIsNowNotSevenHoursOff() throws Exception {
         Instant before = Instant.now();
         CreatePostRequest request = CreatePostRequest.builder().content("c13 instant check").visibility("public").build();
@@ -180,6 +173,23 @@ class TimestampsAreInstantsIntegrationTest extends RedisBaseIT {
             assertThat(first.get(field).asText()).as(field).matches(INSTANT);
             assertThat(Duration.between(before, Instant.parse(first.get(field).asText())).abs()).as(field).isLessThan(Duration.ofMinutes(2));
         }
+    }
+
+    /**
+     * The 401 body is written by {@code JwtAuthenticationEntryPoint}, which has its own {@code ObjectMapper}: not the shared one, so
+     * it needs its own setting to write the envelope's {@code Instant} as an ISO string and not as epoch seconds (before C13 its
+     * {@code LocalDateTime} was written as a JSON array).
+     */
+    @Test
+    void theEnvelopeOfA401IsAnInstantStringToo() throws Exception {
+        // setUp signed this test in; MockMvc reads the test holder as well as the thread's context: clear both, this call is anonymous
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        org.springframework.security.test.context.TestSecurityContextHolder.clearContext();
+        JsonNode envelope = body(mockMvc.perform(get("/api/users/me")).andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(envelope.get("timestamp").isTextual()).as("an ISO string, not epoch seconds or an array").isTrue();
+        assertThat(envelope.get("timestamp").asText()).matches(INSTANT);
     }
 
     @Test

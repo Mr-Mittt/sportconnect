@@ -1,0 +1,277 @@
+{
+  "definitions": [
+    {
+      "name": "Reference",
+      "fields": [
+        {
+          "type": "STRING",
+          "key": "id",
+          "label": {
+            "en": "Item",
+            "vi": "Sản phẩm"
+          },
+          "isRequired": false
+        },
+        {
+          "type": "STRING",
+          "key": "value",
+          "label": {
+            "en": "Name",
+            "vi": "Tên"
+          },
+          "isRequired": true
+        }
+      ]
+    },
+    {
+      "name": "ShoeSize",
+      "fields": [
+        {
+          "type": "ENUM",
+          "key": "system",
+          "label": {
+            "en": "System",
+            "vi": "Hệ"
+          },
+          "isRequired": true,
+          "options": [
+            {
+              "value": "US",
+              "label": {
+                "en": "US",
+                "vi": "US"
+              }
+            },
+            {
+              "value": "UK",
+              "label": {
+                "en": "UK",
+                "vi": "UK"
+              }
+            },
+            {
+              "value": "EU",
+              "label": {
+                "en": "EU",
+                "vi": "EU"
+              }
+            },
+            {
+              "value": "JP",
+              "label": {
+                "en": "JP",
+                "vi": "JP"
+              }
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "key": "value",
+          "label": {
+            "en": "Size",
+            "vi": "Cỡ"
+          },
+          "isRequired": true
+        }
+      ]
+    },
+    {
+      "name": "Shoe",
+      "fields": [
+        {
+          "type": "DEFINITION",
+          "key": "shoe",
+          "label": {
+            "en": "Shoe",
+            "vi": "Giày"
+          },
+          "isRequired": true,
+          "definitionRef": "Reference"
+        },
+        {
+          "type": "DEFINITION",
+          "key": "size",
+          "label": {
+            "en": "Size",
+            "vi": "Cỡ"
+          },
+          "isRequired": false,
+          "definitionRef": "ShoeSize"
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "key": "general",
+      "label": {
+        "en": "General",
+        "vi": "Thông tin chung"
+      },
+      "isAvailable": true,
+      "attributes": [
+        {
+          "type": "ENUM",
+          "key": "handedness",
+          "label": {
+            "en": "Hand",
+            "vi": "Tay thuận"
+          },
+          "isAvailable": true,
+          "options": [
+            {
+              "value": "LEFT",
+              "label": {
+                "en": "Left hand",
+                "vi": "Tay trái"
+              }
+            },
+            {
+              "value": "RIGHT",
+              "label": {
+                "en": "Right hand",
+                "vi": "Tay phải"
+              }
+            }
+          ]
+        },
+        {
+          "type": "ENUM",
+          "key": "playstyle",
+          "label": {
+            "en": "Playstyle",
+            "vi": "Lối chơi"
+          },
+          "isAvailable": true,
+          "options": [
+            {
+              "value": "ATTACK",
+              "label": {
+                "en": "Attack",
+                "vi": "Tấn công"
+              }
+            },
+            {
+              "value": "BALANCE",
+              "label": {
+                "en": "Balance",
+                "vi": "Cân bằng"
+              }
+            },
+            {
+              "value": "DEFENSE",
+              "label": {
+                "en": "Defense",
+                "vi": "Phòng thủ"
+              }
+            }
+          ]
+        },
+        {
+          "type": "ENUM",
+          "key": "category",
+          "label": {
+            "en": "Favorite category",
+            "vi": "Nội dung ưa thích"
+          },
+          "isAvailable": true,
+          "options": [
+            {
+              "value": "SINGLE",
+              "label": {
+                "en": "Single",
+                "vi": "Đơn"
+              }
+            },
+            {
+              "value": "DOUBLE",
+              "label": {
+                "en": "Double",
+                "vi": "Đôi"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gear",
+      "label": {
+        "en": "Gear",
+        "vi": "Trang bị"
+      },
+      "isAvailable": true,
+      "groups": [
+        {
+          "key": "racketStringGroup",
+          "label": {
+            "en": "String and tension",
+            "vi": "Lưới và mức căng"
+          },
+          "isAvailable": true,
+          "attributes": [
+            {
+              "type": "DEFINITION_LIST",
+              "key": "racketString",
+              "label": {
+                "en": "String",
+                "vi": "Dây vợt"
+              },
+              "isAvailable": true,
+              "definitionRef": "Reference",
+              "searchScope": "equipment.string.badminton"
+            },
+            {
+              "type": "NUMBER",
+              "key": "tension",
+              "label": {
+                "en": "Tension (pound)",
+                "vi": "Mức căng lưới (kg)"
+              },
+              "isAvailable": true,
+              "min": 0.1,
+              "max": 20
+            }
+          ]
+        }
+      ],
+      "attributes": [
+        {
+          "type": "DEFINITION_LIST",
+          "key": "rackets",
+          "label": {
+            "en": "Rackets",
+            "vi": "Vợt"
+          },
+          "isAvailable": true,
+          "definitionRef": "Reference",
+          "searchScope": "equipment.racket.badminton"
+        },
+        {
+          "type": "DEFINITION_LIST",
+          "key": "shuttlecocks",
+          "label": {
+            "en": "Shuttlecocks",
+            "vi": "Quả cầu"
+          },
+          "isAvailable": true,
+          "definitionRef": "Reference",
+          "searchScope": "equipment.shuttlecock"
+        },
+        {
+          "type": "DEFINITION_LIST",
+          "key": "footwear",
+          "label": {
+            "en": "Footwear",
+            "vi": "Giày"
+          },
+          "isAvailable": true,
+          "definitionRef": "Shoe",
+          "searchScope": "equipment.shoe.court"
+        }
+      ]
+    }
+  ],
+  "defaultLocale": "en"
+}

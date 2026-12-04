@@ -2,7 +2,7 @@ import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
- * C13 slice 1. The whole e2e suite otherwise runs in a UTC browser, where a time with no zone and the same time with
+ * C13 slice 1. The e2e config sets no time zone, so the rest of the suite runs in the host's zone: UTC in CI, where a time with no zone and the same time with
  * a `Z` are the same moment, so it cannot see the bug this guards: the API used to write times as
  * "2026-11-13T07:15:49.68" (no zone), a browser reads that as LOCAL time, and a post made just now showed as
  * 7 hours old to anyone in UTC+7 (Vietnam). The server now writes every time as an instant ("...Z"); the mock server

@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -38,7 +38,7 @@ public class HealthController {
         Map<String, Object> healthData = new HashMap<>();
         healthData.put("status", "UP");
         healthData.put("application", applicationName);
-        healthData.put("timestamp", LocalDateTime.now());
+        healthData.put("timestamp", Instant.now());
         healthData.put("port", serverPort);
 
         return ResponseEntity.ok(ApiResponse.success("Application is running", healthData));

@@ -777,7 +777,7 @@ consumer exercises it — no login form is used, just raw `fetch()` calls.
 
 ### `e2e/flows/timestamps-time-zone.spec.ts` (C13 slice 1, 1 `test()` with 2 steps)
 
-The only spec that runs the browser outside UTC (`test.use({ timezoneId: 'Asia/Ho_Chi_Minh' })`); every other spec runs in UTC, where a time with no zone and the same time with a `Z` are the same moment, so none of them can see the bug class C13 fixes (the API wrote times with no zone, a browser read them as local time, a post made just now showed 7 hours old in UTC+7). The mock server stamps a created post with `new Date().toISOString()`, the wire format the server now writes.
+The only spec that pins the browser's time zone outside UTC (`test.use({ timezoneId: 'Asia/Ho_Chi_Minh' })`); the config sets no zone, so every other spec runs in the host's zone: UTC in CI, where a time with no zone and the same time with a `Z` are the same moment, so none of them can see the bug class C13 fixes (the API wrote times with no zone, a browser read them as local time, a post made just now showed 7 hours old in UTC+7). The mock server stamps a created post with `new Date().toISOString()`, the wire format the server now writes.
 
 | Step | What it checks | Notes |
 |---|---|---|
