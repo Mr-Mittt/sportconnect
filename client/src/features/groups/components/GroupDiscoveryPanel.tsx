@@ -11,7 +11,8 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { GroupInvitationsSection } from './GroupInvitationsSection';
 import { initialsFor } from './initialsFor';
-import { SuggestedGroupsSection, type SuggestedGroupsViewModel } from './SuggestedGroupsSection';
+import type { SuggestedGroupsViewModel } from './SuggestedGroupsList';
+import { SuggestedGroupsSection } from './SuggestedGroupsSection';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
 interface GroupDiscoveryPanelProps {

@@ -9,19 +9,26 @@ import { expect, test } from '../mocks/test.ts';
 
 const SECTION = 'Groups you may want to join';
 
-test('lists the active sport’s suggested groups, the newest broadcast first, below Join requests', async ({
-  page,
-}) => {
+test('lists the active sport’s suggested groups, the newest broadcast first, below Join requests', async ({ page }) => {
   await seedAuthenticatedSession(page, '/groups');
   const section = page.getByRole('region', { name: SECTION });
 
   await expect(section.getByRole('heading', { level: 3 })).toHaveCount(10);
+  // The title is a centered hint, not a heading.
+  await expect(section.getByRole('heading', { name: SECTION })).toHaveCount(0);
+  const hintBox = await section.getByText(SECTION, { exact: true }).boundingBox();
+  const sectionBox = await section.boundingBox();
+  expect(Math.abs(hintBox!.x + hintBox!.width / 2 - (sectionBox!.x + sectionBox!.width / 2))).toBeLessThan(4);
   const first = section.getByRole('article').first();
   await expect(first.getByRole('heading', { name: 'Harbour Smashers' })).toBeVisible();
+  await expect(first).toContainText('Vietnam - Hanoi');
+  await expect(first).toContainText('5 members');
   await expect(first).toContainText('Two spots open for Thursday doubles!');
-  await expect(first).toContainText('Broadcast from Priya Shah');
-  await expect(section.getByRole('article').nth(2)).not.toContainText('Broadcast from');
+  await expect(first).not.toContainText('Broadcast from');
+  await expect(section.getByRole('article').nth(2)).not.toContainText('Two spots open');
   await expect(section.getByRole('button', { name: /^Ask to join / })).toHaveCount(10);
+  // The member count and Ask to join share a line: the button is inside the count's row.
+  await expect(first.getByText('5 members').locator('..').getByRole('button', { name: 'Ask to join Harbour Smashers' })).toBeVisible();
   // Another sport's groups are not in the Badminton list.
   await expect(section.getByRole('heading', { name: 'Paddle Pals' })).toHaveCount(0);
 });
@@ -63,6 +70,9 @@ test('switching the sport pill switches the suggestions to that sport', async ({
   const section = page.getByRole('region', { name: SECTION });
   await expect(section.getByRole('heading', { level: 3 })).toHaveCount(2);
   await expect(section.getByRole('heading', { name: 'Paddle Pals' })).toBeVisible();
+  // The place line: country - region, or the country alone when the region is not in the reference data (Singapore).
+  await expect(section.getByRole('article').filter({ hasText: 'Paddle Pals' })).toContainText('Vietnam - Ho Chi Minh City');
+  await expect(section.getByRole('article').filter({ hasText: 'Dink Dynasty' })).toContainText('Singapore');
   await expect(section.getByRole('heading', { name: 'Harbour Smashers' })).toHaveCount(0);
   await expect(section.getByRole('button', { name: 'Load more' })).toHaveCount(0);
 });

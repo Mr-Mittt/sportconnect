@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { useSuggestedGroups } from '@/features/feed/hooks/useSuggestedGroups';
-import { useSportCatalogStore } from '@/shared/lib/sportCatalogStore';
 import type { SuggestedGroup } from '@/features/feed/types';
+import { useSportCatalogStore } from '@/shared/lib/sportCatalogStore';
 import type { SportKey } from '@/shared/types/sport';
 
 export interface SuggestedGroupsData {
   groups: SuggestedGroup[];
   isLoading: boolean;
-  /** The first page failed: the section shows its own retry. */
+  /** The first page failed: the list shows its own retry. */
   isError: boolean;
   retry: () => void;
   hasMore: boolean;
@@ -17,43 +17,55 @@ export interface SuggestedGroupsData {
   isLoadMoreError: boolean;
 }
 
+/** What narrows the suggestions; the same shape for the section and the Join Group dialog. */
+export interface SuggestedGroupsQuery {
+  /** The sports to list (none = every sport). */
+  sportKeys: SportKey[];
+  /** A part of the group name; empty for the suggestions. */
+  keyword: string;
+  /** The place: the region, else the country, else everywhere (the server takes the narrower and never widens it). */
+  countryId: number | null;
+  regionId: number | null;
+}
+
 /**
- * CLIENT-GROUP-DISCOVERY-1: the data of the Groups page's "Groups you may want to join" section. `activeSport` is the page's own value:
- * a sport key sends that sport's id, `'all'` (a caller with no sport profile) sends none, so every sport is suggested. A sport that
- * has no id yet in the catalog makes the query wait (shown as loading) rather than send an unfiltered request that would flash groups of
- * other sports. Pages are flattened and a group id seen twice
- * (the server pages by number, so a list that shifts can repeat one) is shown once, in its first position.
+ * CLIENT-GROUP-DISCOVERY-1: the data of the Groups page's "Groups you may want to join" section and of the Join Group dialog (one endpoint,
+ * B26). A sport key is sent as its catalog id; a sport that is not in the catalog yet makes the query wait (shown as loading) rather than
+ * send an unfiltered request that would flash groups of other sports. Pages are flattened and a group id seen twice (the server pages by
+ * number, so a list that shifts can repeat one) is shown once, in its first position.
  */
-export function useSuggestedGroupsData(
-  activeSport: SportKey | 'all',
-  enabled: boolean,
-): SuggestedGroupsData {
-  const sportId = useSportCatalogStore((state) =>
-    activeSport === 'all' ? undefined : state.byKey.get(activeSport)?.id,
+export function useSuggestedGroupsData(query: SuggestedGroupsQuery, enabled: boolean): SuggestedGroupsData {
+  const byKey = useSportCatalogStore((state) => state.byKey);
+  const sportIds = useMemo(
+    () => query.sportKeys.map((key) => byKey.get(key)?.id).filter((id): id is number => id !== undefined),
+    [query.sportKeys, byKey],
   );
-  const isWaitingForSport = activeSport !== 'all' && sportId === undefined;
-  const query = useSuggestedGroups(sportId, enabled && !isWaitingForSport);
+  const isWaitingForSport = sportIds.length < query.sportKeys.length;
+  const result = useSuggestedGroups(
+    { keyword: query.keyword, sportIds, countryId: query.countryId, regionId: query.regionId },
+    enabled && !isWaitingForSport,
+  );
   const groups = useMemo(() => {
     const seen = new Set<number>();
-    const result: SuggestedGroup[] = [];
-    for (const page of query.data?.pages ?? []) {
+    const unique: SuggestedGroup[] = [];
+    for (const page of result.data?.pages ?? []) {
       for (const group of page.content) {
         if (seen.has(group.id)) continue;
         seen.add(group.id);
-        result.push(group);
+        unique.push(group);
       }
     }
-    return result;
-  }, [query.data]);
-  const isFirstPageError = query.isError && !query.isFetchNextPageError;
+    return unique;
+  }, [result.data]);
+  const isFirstPageError = result.isError && !result.isFetchNextPageError;
   return {
     groups,
-    isLoading: query.isPending && enabled,
+    isLoading: result.isPending && enabled,
     isError: isFirstPageError,
-    retry: () => void query.refetch(),
-    hasMore: query.hasNextPage,
-    loadMore: () => void query.fetchNextPage(),
-    isLoadingMore: query.isFetchingNextPage,
-    isLoadMoreError: query.isFetchNextPageError,
+    retry: () => void result.refetch(),
+    hasMore: result.hasNextPage,
+    loadMore: () => void result.fetchNextPage(),
+    isLoadingMore: result.isFetchingNextPage,
+    isLoadMoreError: result.isFetchNextPageError,
   };
 }

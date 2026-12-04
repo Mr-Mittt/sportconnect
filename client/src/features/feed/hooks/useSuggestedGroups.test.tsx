@@ -17,17 +17,7 @@ function page(number: number, last: boolean, content: SuggestedGroup[] = []) {
       success: true,
       message: '',
       timestamp: '',
-      data: {
-        content,
-        totalPages: 2,
-        totalElements: 12,
-        number,
-        size: 10,
-        first: number === 0,
-        last,
-        numberOfElements: content.length,
-        empty: content.length === 0,
-      },
+      data: { content, totalPages: 2, totalElements: 12, number, size: 10, first: number === 0, last, numberOfElements: content.length, empty: content.length === 0 },
     },
   };
 }
@@ -35,41 +25,37 @@ function page(number: number, last: boolean, content: SuggestedGroup[] = []) {
 describe('useSuggestedGroups', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('calls GET /groups/suggested with page 0 and size 10, and no sportId when none is given', async () => {
+  it('calls GET /groups/suggested with page 0 and size 10 and no filter when none is given', async () => {
     vi.spyOn(apiClient, 'get').mockResolvedValueOnce(page(0, true));
-    const { result } = renderHook(() => useSuggestedGroups(undefined), { wrapper });
+    const { result } = renderHook(() => useSuggestedGroups({}), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(apiClient.get).toHaveBeenCalledWith('/groups/suggested', {
-      params: { page: 0, size: 10 },
-    });
+    expect(apiClient.get).toHaveBeenCalledWith('/groups/suggested', { params: { page: 0, size: 10 } });
   });
 
-  it('sends the active sport id', async () => {
-    vi.spyOn(apiClient, 'get').mockResolvedValueOnce(page(0, true));
-    const { result } = renderHook(() => useSuggestedGroups(5), { wrapper });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(apiClient.get).toHaveBeenCalledWith('/groups/suggested', {
-      params: { sportId: 5, page: 0, size: 10 },
-    });
+  it('sends the keyword (trimmed), the sports and the place, and leaves out a null place or an empty keyword or sport list', async () => {
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue(page(0, true));
+    const full = renderHook(() => useSuggestedGroups({ keyword: '  smash ', sportIds: [5, 6], countryId: 1, regionId: 101 }), { wrapper });
+    await waitFor(() => expect(full.result.current.isSuccess).toBe(true));
+    expect(get).toHaveBeenLastCalledWith('/groups/suggested', { params: { keyword: 'smash', sportIds: [5, 6], countryId: 1, regionId: 101, page: 0, size: 10 } });
+
+    const bare = renderHook(() => useSuggestedGroups({ keyword: ' ', sportIds: [], countryId: null, regionId: null }), { wrapper });
+    await waitFor(() => expect(bare.result.current.isSuccess).toBe(true));
+    expect(get).toHaveBeenLastCalledWith('/groups/suggested', { params: { page: 0, size: 10 } });
   });
 
   it('asks for the next page number only while the last page says there is more', async () => {
-    vi.spyOn(apiClient, 'get')
-      .mockResolvedValueOnce(page(0, false))
-      .mockResolvedValueOnce(page(1, true));
-    const { result } = renderHook(() => useSuggestedGroups(undefined), { wrapper });
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce(page(0, false)).mockResolvedValueOnce(page(1, true));
+    const { result } = renderHook(() => useSuggestedGroups({}), { wrapper });
     await waitFor(() => expect(result.current.hasNextPage).toBe(true));
     await result.current.fetchNextPage();
     await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
-    expect(apiClient.get).toHaveBeenLastCalledWith('/groups/suggested', {
-      params: { page: 1, size: 10 },
-    });
+    expect(apiClient.get).toHaveBeenLastCalledWith('/groups/suggested', { params: { page: 1, size: 10 } });
     expect(result.current.hasNextPage).toBe(false);
   });
 
   it('does not call the API while disabled', () => {
     const get = vi.spyOn(apiClient, 'get');
-    renderHook(() => useSuggestedGroups(undefined, false), { wrapper });
+    renderHook(() => useSuggestedGroups({}, false), { wrapper });
     expect(get).not.toHaveBeenCalled();
   });
 });

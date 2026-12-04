@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   GeoLocaleCountrySelect,
@@ -21,6 +22,10 @@ interface GroupGeoFieldsProps {
   /** "Check unsaved changes" points at the field that holds an unsaved change. */
   blinkCountry?: boolean;
   blinkRegion?: boolean;
+  /** `stacked` (default): one select under the other; `row`: the two side by side from the small breakpoint up (the Join Group dialog's filter). */
+  layout?: 'stacked' | 'row';
+  /** With `layout="row"`: a control placed in the row's first slot, before the Country (the Join Group dialog puts its Sport select there). */
+  leading?: ReactNode;
 }
 
 /**
@@ -28,12 +33,13 @@ interface GroupGeoFieldsProps {
  * the parent owns the pair. Picking another country clears the region (a region belongs to one country), and the pair is only complete with both.
  * Reads the reference data itself (`useGroupGeoFieldsData`); the select components and their strings are the ones sign-up and profile edit use.
  */
-export function GroupGeoFields({ value, onChange, idPrefix, blinkCountry = false, blinkRegion = false }: GroupGeoFieldsProps) {
+export function GroupGeoFields({ value, onChange, idPrefix, blinkCountry = false, blinkRegion = false, layout = 'stacked', leading }: GroupGeoFieldsProps) {
   const { t } = useTranslation();
   const data = useGroupGeoFieldsData(value.countryId);
   return (
-    <div className="flex flex-col gap-3" data-testid={`${idPrefix}-geo`}>
+    <div className={layout === 'row' ? (leading ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2') : 'flex flex-col gap-3'} data-testid={`${idPrefix}-geo`}>
       <GeoLocaleReferenceError isReferenceError={data.isReferenceError} />
+      {leading}
       <div className={blinkCountry ? 'settings-blink' : ''} data-blink={blinkCountry ? 'true' : undefined}>
         <Label htmlFor={`${idPrefix}-country`}>{t('geoLocaleFields.country')}</Label>
         <GeoLocaleCountrySelect

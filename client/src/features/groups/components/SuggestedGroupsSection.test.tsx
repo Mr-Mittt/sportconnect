@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { SuggestedGroup } from '@/features/feed/types';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
-import { SuggestedGroupsSection, type SuggestedGroupsViewModel } from './SuggestedGroupsSection';
+import type { SuggestedGroupsViewModel } from './SuggestedGroupsList';
+import { SuggestedGroupsSection } from './SuggestedGroupsSection';
+
+vi.mock('@/shared/hooks/usePlaceName', () => ({ usePlaceName: () => 'Vietnam - Hanoi' }));
 
 const sportsByKey = {
   football: { key: 'football', label: 'Football', iconUrl: '', colorRamp: 'teal' },
@@ -14,11 +17,11 @@ function suggested(id: number, overrides: Partial<SuggestedGroup> = {}): Suggest
     id,
     sportId: 5,
     groupName: `Group ${id}`,
-    description: null,
     avatarUrl: null,
     memberCount: 3,
-    createdByFullName: 'Jordan Lee',
-    broadcast: null,
+    countryId: 1,
+    regionId: 101,
+    broadcastContent: null,
     ...overrides,
   };
 }
@@ -62,13 +65,19 @@ describe('SuggestedGroupsSection', () => {
     ).toEqual(['Group 2', 'Group 1']);
   });
 
-  it('shows skeletons while loading, with the heading, and no cards', () => {
+  it("shows the title as a centered hint (the app hint style), not a heading", () => {
+    render(<SuggestedGroupsSection suggestions={model({ groups: [suggested(1)] })} sportsByKey={sportsByKey} />);
+    const hint = screen.getByText('Groups you may want to join');
+    expect(hint.tagName).toBe('P');
+    expect(hint).toHaveClass('text-center', 'text-text-muted');
+    expect(screen.queryByRole('heading', { name: 'Groups you may want to join' })).not.toBeInTheDocument();
+  });
+
+  it('shows skeletons while loading, with the hint, and no cards', () => {
     render(
       <SuggestedGroupsSection suggestions={model({ isLoading: true })} sportsByKey={sportsByKey} />,
     );
-    expect(
-      screen.getByRole('heading', { name: 'Groups you may want to join' }),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Groups you may want to join')).toBeInTheDocument();
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
   });
 
@@ -101,7 +110,7 @@ describe('SuggestedGroupsSection', () => {
     );
     expect(screen.getByRole('button', { name: 'Ask to join Group 2' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Ask to join Group 1' }));
-    expect(onAskToJoin).toHaveBeenCalledExactlyOnceWith('Group 1');
+    expect(onAskToJoin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 1, groupName: 'Group 1', sportId: 5 }));
   });
 
   it('shows Load more only while there is a next page, and calls it', async () => {

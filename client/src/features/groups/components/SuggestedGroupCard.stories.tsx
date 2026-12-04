@@ -9,19 +9,11 @@ const meta = {
       id: 1,
       sportId: 1,
       groupName: 'Harbour Smashers',
-      description: 'Friendly doubles, all levels welcome.',
       avatarUrl: null,
       memberCount: 18,
-      createdByFullName: 'Priya Shah',
-      broadcast: {
-        postId: 10,
-        content: 'Two spots open for Thursday doubles!',
-        createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-        broadcastEndTime: new Date(Date.now() + 48 * 3_600_000).toISOString(),
-        authorId: 'user-2',
-        authorFullName: 'Priya Shah',
-        authorAvatarUrl: null,
-      },
+      countryId: 1,
+      regionId: 101,
+      broadcastContent: 'Two spots open for Thursday doubles!',
     },
     ramp: 'teal',
     isRequesting: false,
@@ -32,8 +24,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Name, "{country} - {region}", the member count with Ask to join on the same line, and the broadcast text only. */
 export const WithBroadcast: Story = {};
-export const WithoutBroadcast: Story = {
-  args: { group: { ...meta.args.group, broadcast: null, description: null } },
+export const WithoutBroadcast: Story = { args: { group: { ...meta.args.group, broadcastContent: null } } };
+export const LongText: Story = {
+  args: {
+    group: {
+      ...meta.args.group,
+      groupName: 'The Extraordinarily Long Named Lakeside Weekend Rally Club',
+      broadcastContent: 'A very long broadcast. '.repeat(30),
+    },
+  },
 };
 export const Requesting: Story = { args: { isRequesting: true } };

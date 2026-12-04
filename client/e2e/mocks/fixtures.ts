@@ -463,37 +463,26 @@ export const mockPublicGroup: GroupSearchResult = {
 
 /**
  * CLIENT-GROUP-DISCOVERY-1: what `GET /api/groups/suggested` serves, in the server's order (the groups with an active broadcast first).
- * Twelve Badminton groups (sportId 1, the test user's first sport: one full page of 10 plus a second page of 2) and two Pickleball
- * groups (sportId 3). The names avoid the existing groups' names and anything starting "Group", so no existing locator matches twice.
+ * Twelve Badminton groups (sportId 1, the test user's first sport: one full page of 10 plus a second page of 2; the first six in Hanoi, the
+ * rest in Ho Chi Minh City) and two Pickleball groups (sportId 3; one in Vietnam, one in Singapore, whose region id has no seeded region).
+ * The names avoid the existing groups' names and anything starting "Group", so no existing locator matches twice.
  */
 export const mockSuggestedGroups: SuggestedGroup[] = [
   ...Array.from({ length: 12 }, (_, index): SuggestedGroup => {
-    const id = 500 + index;
     const names = ['Harbour Smashers', 'Dawn Shuttlers', 'Lakeside Rally Club', 'Nightowl Badminton', 'Kingfisher Doubles', 'Maple Court Crew', 'Sunday Drop Shots', 'Tide Pool Netters', 'Ironwood Birdies', 'Quiet Corner Club', 'Lantern Feathers', 'Redwood Rackets'];
     return {
-      id,
+      id: 500 + index,
       sportId: 1,
       groupName: names[index]!,
-      description: index === 0 ? 'Friendly doubles, all levels welcome.' : null,
       avatarUrl: null,
       memberCount: 5 + index,
-      createdByFullName: 'Priya Shah',
-      broadcast:
-        index < 2
-          ? {
-              postId: 9000 + index,
-              content: index === 0 ? 'Two spots open for Thursday doubles!' : 'New season starts next week.',
-              createdAt: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
-              broadcastEndTime: new Date(Date.now() + 2 * 86_400_000).toISOString(),
-              authorId: 'user-2',
-              authorFullName: 'Priya Shah',
-              authorAvatarUrl: null,
-            }
-          : null,
+      countryId: 1,
+      regionId: index < 6 ? 101 : 102,
+      broadcastContent: index === 0 ? 'Two spots open for Thursday doubles!' : index === 1 ? 'New season starts next week.' : null,
     };
   }),
-  { id: 600, sportId: 3, groupName: 'Paddle Pals', description: null, avatarUrl: null, memberCount: 7, createdByFullName: 'Sam Ito', broadcast: null },
-  { id: 601, sportId: 3, groupName: 'Dink Dynasty', description: null, avatarUrl: null, memberCount: 9, createdByFullName: 'Sam Ito', broadcast: null },
+  { id: 600, sportId: 3, groupName: 'Paddle Pals', avatarUrl: null, memberCount: 7, countryId: 1, regionId: 102, broadcastContent: null },
+  { id: 601, sportId: 3, groupName: 'Dink Dynasty', avatarUrl: null, memberCount: 9, countryId: 2, regionId: 201, broadcastContent: null },
 ];
 
 export const mockJoinRequest: JoinRequest = {

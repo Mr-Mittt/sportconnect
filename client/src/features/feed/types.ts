@@ -178,27 +178,32 @@ export interface GroupSearchResult {
   isMember: boolean;
 }
 
-/** B26: the newest active broadcast of a suggested group (SuggestedGroupBroadcastResponse). */
-export interface SuggestedGroupBroadcast {
-  postId: number;
-  content: string;
-  createdAt: string; // ISO instant
-  broadcastEndTime: string; // ISO instant
-  authorId: string;
-  authorFullName: string;
-  authorAvatarUrl: string | null;
-}
-
-/** B26: one card of GET /api/groups/suggested (SuggestedGroupResponse); `broadcast` is null for a group with no active one. */
+/**
+ * B26: one card of GET /api/groups/suggested (SuggestedGroupResponse): a public group the caller is not in, as the "Groups you may want
+ * to join" section and the Join Group dialog list it. The place is ids (the client resolves the names); `broadcastContent` is the text of the
+ * group's newest active broadcast, null when it has none.
+ */
 export interface SuggestedGroup {
   id: number;
   sportId: number;
   groupName: string;
-  description: string | null;
   avatarUrl: string | null;
   memberCount: number;
-  createdByFullName: string;
-  broadcast: SuggestedGroupBroadcast | null;
+  countryId: number;
+  regionId: number;
+  broadcastContent: string | null;
+}
+
+/**
+ * The filters of GET /api/groups/suggested: all optional. `keyword` is a part of the group name; `sportIds` the sports (none = every sport); the
+ * place is `regionId`, else `countryId` (the server takes the narrower and never widens it, and never defaults it from the caller: the client
+ * sends the user's own place, or what the user picked).
+ */
+export interface SuggestedGroupsFilters {
+  keyword?: string;
+  sportIds?: number[];
+  countryId?: number | null;
+  regionId?: number | null;
 }
 
 // JoinRequestResponse. status is a plain string on the wire (verified

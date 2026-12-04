@@ -1,84 +1,65 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SuggestedGroup } from '@/features/feed/types';
+import { usePlaceName } from '@/shared/hooks/usePlaceName';
 import { SuggestedGroupCard } from './SuggestedGroupCard';
+
+vi.mock('@/shared/hooks/usePlaceName', () => ({ usePlaceName: vi.fn(() => 'Vietnam - Hanoi') }));
 
 function suggested(overrides: Partial<SuggestedGroup> = {}): SuggestedGroup {
   return {
     id: 7,
     sportId: 5,
     groupName: 'Riverside Smashers',
-    description: 'Friendly doubles every Thursday.',
     avatarUrl: null,
     memberCount: 18,
-    createdByFullName: 'Jordan Lee',
-    broadcast: {
-      postId: 70,
-      content: 'Two spots open this Thursday!',
-      createdAt: '2026-12-04T08:00:00Z',
-      broadcastEndTime: '2026-12-06T08:00:00Z',
-      authorId: 'user-9',
-      authorFullName: 'Priya Shah',
-      authorAvatarUrl: null,
-    },
+    countryId: 1,
+    regionId: 101,
+    broadcastContent: 'Two spots open this Thursday!',
     ...overrides,
   };
 }
 
 describe('SuggestedGroupCard', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-04T10:00:00Z'));
-  });
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => vi.mocked(usePlaceName).mockClear());
 
-  it('shows the group, its member count, description and the newest broadcast with its author and age', () => {
-    render(
-      <SuggestedGroupCard
-        group={suggested()}
-        ramp="teal"
-        isRequesting={false}
-        onAskToJoin={vi.fn()}
-      />,
-    );
+  it('shows three lines: the name, the place as "country - region", and the member count', () => {
+    render(<SuggestedGroupCard group={suggested()} ramp="teal" isRequesting={false} onAskToJoin={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Riverside Smashers' })).toBeInTheDocument();
+    expect(screen.getByText('Vietnam - Hanoi')).toBeInTheDocument();
     expect(screen.getByText('18 members')).toBeInTheDocument();
-    expect(screen.getByText('Friendly doubles every Thursday.')).toBeInTheDocument();
+    expect(usePlaceName).toHaveBeenCalledWith(1, 101, ' - ');
+  });
+
+  it('puts Ask to join on the same line as the member count', () => {
+    render(<SuggestedGroupCard group={suggested()} ramp="" isRequesting={false} onAskToJoin={vi.fn()} />);
+    const line = screen.getByText('18 members').parentElement!;
+    expect(line).toContainElement(screen.getByRole('button', { name: 'Ask to join Riverside Smashers' }));
+  });
+
+  it('shows the broadcast text only: no author, no time', () => {
+    render(<SuggestedGroupCard group={suggested()} ramp="" isRequesting={false} onAskToJoin={vi.fn()} />);
     expect(screen.getByText('Two spots open this Thursday!')).toBeInTheDocument();
-    expect(screen.getByText(/Broadcast from Priya Shah/)).toHaveTextContent('2h ago');
-  });
-
-  it('omits the broadcast block and the description when the group has neither', () => {
-    render(
-      <SuggestedGroupCard
-        group={suggested({ broadcast: null, description: null })}
-        ramp=""
-        isRequesting={false}
-        onAskToJoin={vi.fn()}
-      />,
-    );
     expect(screen.queryByText(/Broadcast from/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Friendly doubles every Thursday.')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Ask to join Riverside Smashers' }),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/ago/)).not.toBeInTheDocument();
   });
 
-  it('Ask to join sends the group name, nothing else', async () => {
-    vi.useRealTimers();
+  it('omits the broadcast block when the group has none, and the place line while the names are not known', () => {
+    vi.mocked(usePlaceName).mockReturnValueOnce('');
+    render(<SuggestedGroupCard group={suggested({ broadcastContent: null })} ramp="" isRequesting={false} onAskToJoin={vi.fn()} />);
+    expect(screen.queryByText('Two spots open this Thursday!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Vietnam - Hanoi')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask to join Riverside Smashers' })).toBeInTheDocument();
+  });
+
+  it('Ask to join sends the whole group (the page checks its sport before it asks)', async () => {
     const user = userEvent.setup();
     const onAskToJoin = vi.fn();
-    render(
-      <SuggestedGroupCard
-        group={suggested()}
-        ramp=""
-        isRequesting={false}
-        onAskToJoin={onAskToJoin}
-      />,
-    );
+    const group = suggested();
+    render(<SuggestedGroupCard group={group} ramp="" isRequesting={false} onAskToJoin={onAskToJoin} />);
     await user.click(screen.getByRole('button', { name: 'Ask to join Riverside Smashers' }));
-    expect(onAskToJoin).toHaveBeenCalledExactlyOnceWith('Riverside Smashers');
+    expect(onAskToJoin).toHaveBeenCalledExactlyOnceWith(group);
   });
 
   it('is disabled and says it is requesting while the request is in flight', () => {

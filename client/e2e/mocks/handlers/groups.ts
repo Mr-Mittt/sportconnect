@@ -453,18 +453,31 @@ export const groupHandlers: HttpHandler[] = [
     return HttpResponse.json(apiResponse(mockPageResponse(results), 'Groups retrieved successfully'));
   }),
 
-  // CLIENT-GROUP-DISCOVERY-1 (B26): the suggested groups, paged by number; a group with a pending request by the caller is not suggested.
+  // CLIENT-GROUP-DISCOVERY-1 (B26): the suggested groups and the Join Group dialog's search, one endpoint, paged by number. Mirrors the
+  // server: the keyword (name contains, case-insensitive), `sportIds`, the place (the region; else the country; never widened and never
+  // defaulted from the caller), and the exclusions (groups the caller is in, has a pending join request to, or a pending invitation to).
   http.get('/api/groups/suggested', ({ request }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
     const url = new URL(request.url);
-    const sportId = url.searchParams.get('sportId');
+    const keyword = (url.searchParams.get('keyword') ?? '').trim().toLowerCase();
+    const sportIds = url.searchParams.getAll('sportIds').map(Number);
+    const countryId = url.searchParams.get('countryId');
+    const regionId = url.searchParams.get('regionId');
     const page = Number(url.searchParams.get('page') ?? 0);
     const size = Number(url.searchParams.get('size') ?? 10);
     const session = groupsSessions.get(sessionIdFromRequest(request));
-    const pending = new Set(session.joinRequestsState.filter((request_) => request_.status === 'pending').map((request_) => request_.groupId));
+    const excluded = new Set<number>([
+      ...session.userGroupsState.map((group) => group.id),
+      ...session.joinRequestsState.filter((request_) => request_.status === 'pending').map((request_) => request_.groupId),
+      ...session.userPendingInvitationsState.map((invitation) => invitation.groupId),
+    ]);
     const eligible = session.suggestedGroupsState.filter(
-      (group) => (sportId === null || group.sportId === Number(sportId)) && !pending.has(group.id),
+      (group) =>
+        !excluded.has(group.id) &&
+        (keyword === '' || group.groupName.toLowerCase().includes(keyword)) &&
+        (sportIds.length === 0 || sportIds.includes(group.sportId)) &&
+        (regionId !== null ? group.regionId === Number(regionId) : countryId === null || group.countryId === Number(countryId)),
     );
     const content = eligible.slice(page * size, page * size + size);
     return HttpResponse.json(

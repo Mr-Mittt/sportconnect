@@ -228,6 +228,7 @@ e2e/
     group-session-shortcut.spec.ts # CLIENT-GROUP-SESSION-1
     group-sessions-tab.spec.ts # CLIENT-GROUP-SESSION-2
     group-discovery.spec.ts   # CLIENT-GROUP-DISCOVERY-1
+    join-group-dialog.spec.ts # CLIENT-GROUP-DISCOVERY-1
     group-invitations.spec.ts
     friends-journey.spec.ts
     msw-setup.spec.ts
@@ -685,17 +686,36 @@ status." and no date row, and no `/history` request is made afterwards.
 ### `e2e/flows/group-discovery.spec.ts` (CLIENT-GROUP-DISCOVERY-1, 4 `test()`s)
 
 "Groups you may want to join", the last section of the Groups page's All groups state. The mock (`GET /api/groups/suggested`, `mockSuggestedGroups`)
-serves 12 Badminton groups (the test user's first sport; the first two have an active broadcast), 2 Pickleball groups, 10 per page, and stops
-suggesting a group once the caller has a pending request to it. The names avoid every existing group's name, so no older locator matches twice.
+serves 12 Badminton groups (the test user's first sport; the first six in Hanoi, the rest in Ho Chi Minh City; the first two have an active broadcast), 2
+Pickleball groups (one in Vietnam, one in Singapore, whose region has no reference data), 10 per page, and mirrors the server's filters (keyword,
+`sportIds`, the narrower place, never widened) and exclusions (groups you are in, have asked, or are invited to). The names avoid every existing group's
+name, so no older locator matches twice.
 
 | Test | What it checks |
 |---|---|
-| lists the active sport's suggested groups | 10 cards under the "Groups you may want to join" region; the first is "Harbour Smashers" with its broadcast text and "Broadcast from Priya Shah"; a group without a broadcast shows none; 10 "Ask to join" buttons; another sport's group is absent |
+| lists the active sport's suggested groups | the title is a centered hint, not a heading; 10 cards; the first card has the name, "Vietnam - Hanoi", "5 members" and the broadcast text only (no "Broadcast from"); the member count and "Ask to join" share a row; a group without a broadcast shows none; 10 "Ask to join" buttons; another sport's group is absent |
 | Load more adds the second page | 10 cards, "Load more" gives 12, then the button is gone |
-| Ask to join sends a request | clicking "Ask to join Harbour Smashers": the card leaves the list (10 cards again, from the next page) and the name shows under the "Join requests" region |
-| switching the sport pill | the Pickleball pill shows exactly its 2 groups, no Load more, none of the Badminton ones |
+| Ask to join sends a request | the card leaves the list (10 cards again, from the next page) and the name shows under the "Join requests" region |
+| switching the sport pill | the Pickleball pill shows exactly its 2 groups with their place lines ("Vietnam - Ho Chi Minh City", "Singapore"), no Load more, none of the Badminton ones |
 
 Related docs: `client/docs/MVP/CLIENT-GROUP-DISCOVERY-1_SUGGESTED_GROUPS_IN_ALL_GROUPS.md`.
+
+### `e2e/flows/join-group-dialog.spec.ts` (CLIENT-GROUP-DISCOVERY-1, 7 `test()`s)
+
+The Join Group dialog on the same endpoint. It opens on the suggestions (the same cards, no title over them), searches by name, has one filter row (a Sport
+dropdown of every active sport, Country, Region; the default test profile has no place, so those start empty) and is as wide as the post dialog.
+
+| Test | What it checks |
+|---|---|
+| opens on the suggestions | 10 cards of the active sport, no "Groups you may want to join" text in the dialog, the first card's place line and broadcast text, "Load more" gives 12 |
+| searching by name | "smash" leaves "Harbour Smashers" only; a nonsense name shows "No groups found." |
+| the Country and Region filter | Vietnam keeps 10; Hanoi gives 6 (no Load more, every card "Vietnam - Hanoi"); Ho Chi Minh City gives the other 6; clearing the country widens back to 10 |
+| the Sport dropdown | options "All sports", "Badminton", "Pickleball"; Badminton preselected; it shares a row with Country and Region (same top, left to right); Pickleball gives its 2 groups; All sports gives Badminton's first page again |
+| the width | 540 to 560px at the default viewport (35rem) |
+| Ask to join without a sport profile | a user with no profile: the add-sport intro ("asking to join will first add this sport to your profile"), OK, the "Add a sport" form, and no join request was sent |
+| Ask to join sends the request | the card leaves the dialog's list and the request shows under Join requests once the dialog is closed |
+
+`group-errors.spec.ts`'s Join Group test now clicks "Ask to join Harbour Smashers" on the suggestions instead of searching and picking Pickleball.
 
 ### `e2e/flows/group-invitations.spec.ts` (GRP-7, GRP-8, 5 `test()`s)
 

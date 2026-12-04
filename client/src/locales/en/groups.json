@@ -104,14 +104,10 @@
     "searchAria": "Search groups",
     "search": "Search",
     "sportFilter": "Sport filter",
-    "searching": "Searching…",
-    "loadError": "Couldn't load groups.",
     "requestError": "Couldn't send the request. Try again.",
     "noResults": "No groups found.",
-    "members": "{{count}} members",
-    "alreadyMember": "Already a member",
-    "pending": "Pending",
-    "request": "Request to join"
+    "sport": "Sport",
+    "allSports": "All sports"
   },
   "members": {
     "you": "(you)",

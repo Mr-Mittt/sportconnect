@@ -1,38 +1,48 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { GroupSearchResult } from '@/features/feed/types';
-import type { GroupedSearchResults } from '@/features/groups/useJoinGroupModalData';
+import type { SuggestedGroup } from '@/features/feed/types';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { JoinGroupModal } from './JoinGroupModal';
+import type { SuggestedGroupsViewModel } from './SuggestedGroupsList';
 
-function result(overrides: Partial<GroupSearchResult>): GroupSearchResult {
+function group(overrides: Partial<SuggestedGroup>): SuggestedGroup {
   return {
     id: 1,
     sportId: 5,
     groupName: 'Riverside Ballers',
-    description: null,
     avatarUrl: null,
     memberCount: 12,
-    createdByFullName: 'Priya Shah',
-    isMember: false,
+    countryId: 1,
+    regionId: 101,
+    broadcastContent: null,
     ...overrides,
   };
 }
 
 const football: SportProfile = { key: 'football', label: 'Football', iconUrl: '/images/sports/football.png', colorRamp: 'teal' };
 const tennis: SportProfile = { key: 'tennis', label: 'Tennis', iconUrl: '/images/sports/tennis.png', colorRamp: 'purple' };
-const sportProfiles = [football, tennis];
-
-function grouped(sportProfile: SportProfile, results: GroupSearchResult[]): GroupedSearchResults {
-  return { sportKey: sportProfile.key, sportProfile, results };
-}
-
-const groupedResults: GroupedSearchResults[] = [
-  grouped(football, [
-    result({ id: 1, groupName: 'Riverside Ballers', memberCount: 12 }),
-    result({ id: 2, groupName: 'FC Weekend Warriors', memberCount: 8, isMember: true }),
-  ]),
-  grouped(tennis, [result({ id: 3, sportId: 2, groupName: 'Downtown Aces', memberCount: 20 })]),
+const sportOptions = [
+  { key: 'football' as const, label: 'Football' },
+  { key: 'tennis' as const, label: 'Tennis' },
+  { key: 'basketball' as const, label: 'Basketball' },
 ];
+const sportsByKey = { football, tennis } as Record<SportKey, SportProfile>;
+
+const base: SuggestedGroupsViewModel = {
+  groups: [
+    group({ id: 1, groupName: 'Riverside Ballers', broadcastContent: 'Two spots open this Thursday!' }),
+    group({ id: 2, groupName: 'FC Weekend Warriors', memberCount: 8, regionId: 102 }),
+    group({ id: 3, sportId: 2, groupName: 'Downtown Aces', memberCount: 20 }),
+  ],
+  isLoading: false,
+  isError: false,
+  onRetry: () => {},
+  hasMore: false,
+  onLoadMore: () => {},
+  isLoadingMore: false,
+  isLoadMoreError: false,
+  requestingGroupName: null,
+  onAskToJoin: () => {},
+};
 
 const meta = {
   title: 'Groups/JoinGroupModal',
@@ -43,15 +53,13 @@ const meta = {
     inputValue: '',
     onInputChange: () => {},
     onSearch: () => {},
-    sportProfiles,
-    selectedSports: new Set<SportKey>(['football', 'tennis']),
-    onToggleSport: () => {},
-    groupedResults: [],
-    isSearching: false,
-    isSearchError: false,
-    pendingGroupIds: new Set<number>(),
-    onRequestToJoin: () => {},
-    isRequesting: false,
+    sport: 'football' as SportKey | null,
+    onSportChange: () => {},
+    sportOptions,
+    place: { countryId: 1, regionId: 101 },
+    onPlaceChange: () => {},
+    suggestions: base,
+    sportsByKey,
     isRequestError: false,
   },
 } satisfies Meta<typeof JoinGroupModal>;
@@ -59,41 +67,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const SearchResultsGroupedBySport: Story = {
-  args: { inputValue: 'club', groupedResults },
+/** The dialog opens on the suggestions (the same cards as the Groups page), filtered to the user's own region. */
+export const Suggestions: Story = {};
+
+/** A submitted name: the list narrows to the matches (the dialog has no title over the list in either state). */
+export const SearchResults: Story = {
+  args: { inputValue: 'ball', suggestions: { ...base, groups: [base.groups[0]!] } },
 };
 
-/** Only one sport pill selected — mirrors opening the modal with a specific sport tab active. */
-export const SingleSportSelected: Story = {
-  args: {
-    inputValue: 'club',
-    selectedSports: new Set(['tennis']),
-    groupedResults: [grouped(tennis, [result({ id: 3, sportId: 2, groupName: 'Downtown Aces' })])],
-  },
-};
+/** The Sport dropdown on "All sports": every active sport's groups. */
+export const AllSports: Story = { args: { sport: null } };
 
-/** One row's request is already pending — shows the "Pending" badge instead of a button. */
-export const WithPendingRequest: Story = {
-  args: { inputValue: 'club', groupedResults, pendingGroupIds: new Set([3]) },
-};
+/** The place cleared: the widest search. */
+export const NoPlaceFilter: Story = { args: { sport: null, place: { countryId: null, regionId: null } } };
 
-export const Empty: Story = {
-  args: { inputValue: 'nonexistent group' },
-};
-
-/** No sport pill selected — a genuine zero-result search, same empty state as no matches. */
-export const NoSportSelected: Story = {
-  args: { inputValue: 'club', selectedSports: new Set() },
-};
-
-export const Loading: Story = {
-  args: { inputValue: 'club', isSearching: true },
-};
-
-export const SearchErrorState: Story = {
-  args: { inputValue: 'club', isSearchError: true },
-};
-
-export const RequestErrorState: Story = {
-  args: { inputValue: 'club', groupedResults, isRequestError: true },
-};
+export const WithLoadMore: Story = { args: { suggestions: { ...base, hasMore: true } } };
+export const RequestInFlight: Story = { args: { suggestions: { ...base, requestingGroupName: 'Riverside Ballers' } } };
+export const Empty: Story = { args: { inputValue: 'nonexistent group', suggestions: { ...base, groups: [] } } };
+export const Loading: Story = { args: { suggestions: { ...base, groups: [], isLoading: true } } };
+export const LoadError: Story = { args: { suggestions: { ...base, groups: [], isError: true } } };
+export const RequestErrorState: Story = { args: { isRequestError: true } };

@@ -7,6 +7,8 @@ interface AddSportIntroDialogProps {
   onClose: () => void;
   onConfirm: () => void;
   sportName: string;
+  /** What the sport is being added for: `invitation` (accepting one, GRP-8) or `join` (asking to join a group, CLIENT-GROUP-DISCOVERY-1); picks the body copy. */
+  purpose?: 'invitation' | 'join';
   /** CLIENT-I18N-3: i18next `"namespace:key.path"` prefix overriding this dialog's default copy
    * (`sharedDialogs.addSportIntro.*`) for a specific caller. No current caller passes this. */
   i18nOverridePrefix?: string;
@@ -25,6 +27,7 @@ export function AddSportIntroDialog({
   onClose,
   onConfirm,
   sportName,
+  purpose = 'invitation',
   i18nOverridePrefix,
 }: AddSportIntroDialogProps) {
   const t = useOverridableText('sharedDialogs', i18nOverridePrefix);
@@ -33,7 +36,7 @@ export function AddSportIntroDialog({
       <DialogContent className="p-4">
         <DialogHeader title={t('addSportIntro.title')} className="mb-3" />
         <p className="mb-3 text-2sm text-text-secondary">
-          {t('addSportIntro.body', { sportName })}
+          {t(purpose === 'join' ? 'addSportIntro.bodyJoin' : 'addSportIntro.body', { sportName })}
         </p>
         <div className="flex justify-end">
           <Button variant="primary" size="sm" onClick={onConfirm}>

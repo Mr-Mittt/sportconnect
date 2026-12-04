@@ -5,6 +5,8 @@ import type { Group, GroupInvitation, JoinRequest, SuggestedGroup } from '@/feat
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { GroupDiscoveryPanel } from './GroupDiscoveryPanel';
 
+vi.mock('@/shared/hooks/usePlaceName', () => ({ usePlaceName: () => 'Vietnam - Hanoi' }));
+
 const sportsByKey: Record<SportKey, SportProfile> = {
   football: { key: 'football', label: 'Football', iconUrl: '/images/sports/football.png', colorRamp: 'teal' },
   basketball: { key: 'basketball', label: 'Basketball', iconUrl: '/images/sports/basketball.png', colorRamp: 'coral' },
@@ -79,11 +81,11 @@ function suggestedGroup(id: number): SuggestedGroup {
     id,
     sportId: 5,
     groupName: `Suggested ${id}`,
-    description: null,
     avatarUrl: null,
     memberCount: 4,
-    createdByFullName: 'Jordan Lee',
-    broadcast: null,
+    countryId: 1,
+    regionId: 101,
+    broadcastContent: null,
   };
 }
 

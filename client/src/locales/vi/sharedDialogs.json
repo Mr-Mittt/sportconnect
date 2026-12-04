@@ -41,7 +41,8 @@
   "addSportIntro": {
     "title": "Thêm môn thể thao này vào hồ sơ của bạn?",
     "body": "Đây là nhóm {{sportName}} — chấp nhận lời mời này sẽ thêm môn thể thao này vào hồ sơ của bạn.",
-    "ok": "Đồng ý"
+    "ok": "Đồng ý",
+    "bodyJoin": "Đây là nhóm {{sportName}} — để xin tham gia, trước tiên bạn cần thêm môn thể thao này vào hồ sơ của mình."
   },
   "noSportsToAdd": {
     "unavailableTitle": "Không thể tải danh sách môn thể thao",

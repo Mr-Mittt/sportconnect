@@ -1,13 +1,12 @@
-import type { ReactNode } from 'react';
-import type { GroupSearchResult } from '@/features/feed/types';
-import type { GroupedSearchResults } from '@/features/groups/useJoinGroupModalData';
-import { SportIcon } from '@/shared/components/SportIcon';
+import { GroupGeoFields, type GroupGeo } from '@/features/groups/components/GroupGeoFields';
+import { SuggestedGroupsList, type SuggestedGroupsViewModel } from '@/features/groups/components/SuggestedGroupsList';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { Button } from '@/shared/ui/button';
-import { cn } from '@/shared/lib/utils';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { Dialog, DialogContent, DialogHeader } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
+import { Select } from '@/shared/ui/select';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
 interface JoinGroupModalProps {
@@ -16,133 +15,31 @@ interface JoinGroupModalProps {
   inputValue: string;
   onInputChange: (value: string) => void;
   onSearch: () => void;
-  sportProfiles: SportProfile[];
-  selectedSports: Set<SportKey>;
-  onToggleSport: (key: SportKey) => void;
-  groupedResults: GroupedSearchResults[];
-  isSearching: boolean;
-  isSearchError: boolean;
-  pendingGroupIds: Set<number>;
-  onRequestToJoin: (groupName: string) => void;
-  isRequesting: boolean;
+  /** The sport filter: one sport, or `null` for every sport. */
+  sport: SportKey | null;
+  onSportChange: (sport: SportKey | null) => void;
+  /** Every active sport of the catalog (not only the user's own profiles): the Sport select's options. */
+  sportOptions: { key: SportKey; label: string }[];
+  /** The place filter (the user's own region and country when the dialog opens); clear a select to widen. */
+  place: GroupGeo;
+  onPlaceChange: (next: GroupGeo) => void;
+  suggestions: SuggestedGroupsViewModel;
+  /** The sport colour ramps of the cards (the page's `sportsByKey`). */
+  sportsByKey: Record<SportKey, SportProfile>;
   isRequestError: boolean;
   /** CLIENT-I18N-7: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
 }
 
-interface SportFilterPillProps {
-  label: string;
-  icon: ReactNode;
-  isSelected: boolean;
-  onClick: () => void;
-}
-
 /**
- * GRP-6's multi-select sport filter pill — visually mirrors
- * `SportSwitcher`'s `Pill` (same active-border treatment) but is a separate
- * component, not a shared one: `SportSwitcher` is single-select
- * (`active: SportKey | 'all'`), this one is independent multi-select
- * (`aria-pressed` per pill, toggled via a `Set<SportKey>`). `icon` is
- * resolved by the caller (same convention as `SportSwitcher`'s `Pill`) —
- * resolving it inside this component would create a new component
- * reference on every render, which `eslint-plugin-react-hooks` flags.
- */
-function SportFilterPill({ label, icon, isSelected, onClick }: SportFilterPillProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={isSelected}
-      onClick={onClick}
-      className={cn(
-        'flex cursor-pointer items-center gap-1.5 rounded-full bg-surface-1 px-3 py-1.75 text-2sm text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0',
-        isSelected ? 'border-2 border-border-accent font-medium' : 'border-hairline border-border',
-      )}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-}
-
-interface ResultSectionProps {
-  label: string;
-  icon: ReactNode;
-  results: GroupSearchResult[];
-  pendingGroupIds: Set<number>;
-  onRequestToJoin: (groupName: string) => void;
-  isRequesting: boolean;
-  t: ReturnType<typeof useOverridableText>;
-}
-
-/** One sport's group of search results — header icon resolved by the caller, same reasoning as `SportFilterPill`. */
-function ResultSection({
-  label,
-  icon,
-  results,
-  pendingGroupIds,
-  onRequestToJoin,
-  isRequesting,
-  t,
-}: ResultSectionProps) {
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-center gap-1.5 text-2xs font-medium text-text-secondary">
-        {icon}
-        {label}
-      </div>
-      <div className="flex flex-col gap-2.5">
-        {results.map((result) => {
-          const isPending = pendingGroupIds.has(result.id);
-          return (
-            <div
-              key={result.id}
-              className="border-hairline flex items-center justify-between gap-3 rounded-lg border-border p-2.5"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-sm font-medium text-text-primary">{result.groupName}</div>
-                <div className="text-2xs text-text-muted">{t('join.members', { count: result.memberCount })}</div>
-              </div>
-              {result.isMember ? (
-                <span className="shrink-0 text-2xs text-text-muted">{t('join.alreadyMember')}</span>
-              ) : isPending ? (
-                <span className="shrink-0 text-2xs text-text-accent">{t('join.pending')}</span>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 cursor-pointer"
-                  disabled={isRequesting}
-                  onClick={() => onRequestToJoin(result.groupName)}
-                >
-                  {t('join.request')}
-                </Button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/**
- * FEED-5's real join flow — search/browse public groups (`GET /groups/public`)
- * since joining is by group NAME, not id (`CreateJoinRequestRequest` has no
- * groupId field at all). Presentational and controlled per client/CLAUDE.md —
- * all data/mutations come from the parent's `useJoinGroupModalData()` hook,
- * same shape as CommentSection/useCommentsData, so this stays
- * Storybook-testable without a TanStack Query provider.
+ * The Join Group dialog (FEED-5, GRP-6; CLIENT-GROUP-DISCOVERY-1 rebuilt its body on the suggested-groups endpoint). Presentational and
+ * controlled per client/CLAUDE.md: all data and mutations come from the parent's `useJoinGroupModalData()`.
  *
- * GRP-6: adds a multi-select sport filter (pre-seeded by the hook from page
- * context) and renders results grouped into one section per sport, instead
- * of a flat list. Search is submit-triggered (Enter/button) and, per GRP-6,
- * does not run at all while the search input is empty — the hook owns that
- * gating, this component just renders whatever `groupedResults` it's given.
- *
- * Each row's action is derived from two independent signals the parent hook
- * already resolved: `GroupSearchResult.isMember` (already a member — no
- * action) and `pendingGroupIds` (request already sent — shows "Pending",
- * not a second button).
+ * It opens on the **suggestions**, the same cards as the Groups page's "Groups you may want to join" section (`SuggestedGroupsList`), with a
+ * name search (submit-triggered: Enter or Search) and one row of filters: a **Sport** dropdown (every active sport, the page's sport
+ * preselected), then **Country and Region** prefilled with the user's own (clear one to widen). One flat list in the server's order (groups
+ * with a broadcast first), Load more for the next page. Joining is by group NAME (`CreateJoinRequestRequest` has no groupId field): "Ask to
+ * join" sends the join request (after the page's sport check); the card then leaves the list.
  */
 export function JoinGroupModal({
   isOpen,
@@ -150,22 +47,22 @@ export function JoinGroupModal({
   inputValue,
   onInputChange,
   onSearch,
-  sportProfiles,
-  selectedSports,
-  onToggleSport,
-  groupedResults,
-  isSearching,
-  isSearchError,
-  pendingGroupIds,
-  onRequestToJoin,
-  isRequesting,
+  sport,
+  onSportChange,
+  sportOptions,
+  place,
+  onPlaceChange,
+  suggestions,
+  sportsByKey,
   isRequestError,
   i18nOverridePrefix,
 }: JoinGroupModalProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
+  const isEmpty = !suggestions.isLoading && !suggestions.isError && suggestions.groups.length === 0;
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent fixedHeight>
+      {/* As wide as the post dialog (`CommentSection`: 35rem), so the three filters fit on one row and the cards read well. */}
+      <DialogContent fixedHeight className="max-w-[35rem]">
         <DialogHeader title={t('join.title')} className="border-hairline-b border-border px-4 py-3" />
         <div className="border-hairline-b flex items-center gap-2 border-border px-4 py-3">
           <Input
@@ -181,48 +78,39 @@ export function JoinGroupModal({
             {t('join.search')}
           </Button>
         </div>
-        {sportProfiles.length > 0 && (
-          <div
-            role="group"
-            aria-label={t('join.sportFilter')}
-            className="border-hairline-b flex flex-wrap gap-2 border-border px-4 py-3"
-          >
-            {sportProfiles.map((sport) => (
-              <SportFilterPill
-                key={sport.key}
-                label={sport.label}
-                icon={<SportIcon iconUrl={sport.iconUrl} className="size-4" />}
-                isSelected={selectedSports.has(sport.key)}
-                onClick={() => onToggleSport(sport.key)}
-              />
-            ))}
-          </div>
-        )}
-        <div className="flex-1 overflow-y-auto px-4 py-3">
-          {isSearching && <p className="text-2sm text-text-muted">{t('join.searching')}</p>}
-          {isSearchError && <p className="text-2sm text-text-danger">{t('join.loadError')}</p>}
+        <div className="border-hairline-b border-border px-4 py-3">
+          <GroupGeoFields
+            value={place}
+            onChange={onPlaceChange}
+            idPrefix="join-group"
+            layout="row"
+            leading={
+              <div>
+                <Label htmlFor="join-group-sport">{t('join.sport')}</Label>
+                <Select
+                  id="join-group-sport"
+                  value={sport ?? ''}
+                  onChange={(event) => onSportChange(event.target.value === '' ? null : (event.target.value as SportKey))}
+                >
+                  <option value="">{t('join.allSports')}</option>
+                  {sportOptions.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            }
+          />
+        </div>
+        <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-3">
           {isRequestError && (
-            <p role="alert" className="mb-2.5 text-2sm text-text-danger">
+            <p role="alert" className="text-2sm text-text-danger">
               {t('join.requestError')}
             </p>
           )}
-          {!isSearching && !isSearchError && groupedResults.length === 0 && (
-            <EmptyHint>{t('join.noResults')}</EmptyHint>
-          )}
-          <div className="flex flex-col gap-4">
-            {groupedResults.map(({ sportKey, sportProfile, results }) => (
-              <ResultSection
-                key={sportKey}
-                label={sportProfile.label}
-                icon={<SportIcon iconUrl={sportProfile.iconUrl} className="size-4" />}
-                results={results}
-                pendingGroupIds={pendingGroupIds}
-                onRequestToJoin={onRequestToJoin}
-                isRequesting={isRequesting}
-                t={t}
-              />
-            ))}
-          </div>
+          <SuggestedGroupsList suggestions={suggestions} sportsByKey={sportsByKey} i18nOverridePrefix={i18nOverridePrefix} />
+          {isEmpty && <EmptyHint>{t('join.noResults')}</EmptyHint>}
         </div>
       </DialogContent>
     </Dialog>
