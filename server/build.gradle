@@ -131,7 +131,13 @@ tasks.named('test') {
     // CI failures that moved from test to test ("Java heap space" while building a Spring context, then "ApplicationContext failure
     // threshold (1) exceeded" for every later test of that context): the test JVM got Gradle's default 512 MB for ~50 cached Spring
     // contexts. See TestJvmHeapTest.
-    maxHeapSize = '2g'
+    // CI and the default stay at 2g. A machine short of memory can try less with -PtestHeap=1g (or in ~/.gradle/gradle.properties); the
+    // guard test then steps aside (it pins the default, not a local experiment).
+    def testHeapOverride = findProperty('testHeap')
+    maxHeapSize = testHeapOverride ?: '2g'
+    if (testHeapOverride) {
+        systemProperty 'test.heap.overridden', 'true'
+    }
     // C13: the server pins the JVM zone to UTC in SportConnectApplication.main(), which a @SpringBootTest never runs, and
     // Hibernate captures the zone when the first Spring context is built. Without this a test run on a UTC+7 machine stamps
     // local wall-clock time into every createdAt (CI and production are UTC), and a time test measures the host.
