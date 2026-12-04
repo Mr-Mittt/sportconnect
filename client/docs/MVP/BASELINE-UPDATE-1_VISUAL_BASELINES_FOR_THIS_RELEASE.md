@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-1 · Update the visual baselines for this release
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-04)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged (the last: B26 / CLIENT-GROUP-DISCOVERY-1, PR #488) ·
 **Filed:** 2026-11-12 as CLIENT-SESSION-36, renamed BASELINE-UPDATE-1 the same day. Origin: the CLIENT-SESSION-34 CI fix; that ticket's own visual-regression expectation says these baselines change and wait for a regenerate (a Windows host cannot render a valid baseline).
 
@@ -140,4 +140,5 @@ Two `client-visual` `update-baselines` runs; the second one's artifact is applie
 - **Eye check:** every changed or new surface compared old against new at 768 (first run); 375 and 1280 were not looked at. The three date-hidden states were looked at in the second run's images.
 - **No row explains:** `notification-bell-empty` (375, 768) and `reactivate-nudge-sport-pill` (768, 1280) changed with no difference visible by eye.
 - **Between the two runs** (same code outside the date hiding) 25 other files differ: 24 by small rendering variation, and `session-detail-preparing-768` by a 1px scroll offset, which could make a diff run fail.
-- **Still open:** the `client-visual` diff run on this branch (not run yet). The ticket stays `IN PROGRESS` until it passes.
+- **Diff run:** the `client-visual` run without `update-baselines` on this branch passed (owner's word, 2026-12-04).
+- **Next:** [BASELINE-UPDATE-2](BASELINE-UPDATE-2_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
