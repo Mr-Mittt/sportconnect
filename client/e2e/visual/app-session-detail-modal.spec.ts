@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
@@ -45,6 +46,12 @@ import { expect, test } from '../mocks/test.ts';
 const FROZEN_TIME = new Date('2026-07-07T19:00:00');
 const breakpoints = [375, 768, 1280] as const;
 
+/** The mock builds season dates from the real today; the dates line is hidden (it keeps its place), the name and buttons stay. */
+async function hideSeasonDates(dialog: Locator) {
+  const dates = dialog.getByTestId('season-hint').locator(':scope > span').nth(1);
+  await dates.evaluate((element) => Object.assign((element as unknown as { style: object }).style, { visibility: 'hidden' }));
+}
+
 for (const width of breakpoints) {
   test(`session detail modal — not-joined @ ${width}px`, async ({ page }) => {
     await page.clock.setFixedTime(FROZEN_TIME);
@@ -72,6 +79,7 @@ for (const width of breakpoints) {
     await page.evaluate('document.activeElement && document.activeElement.blur()');
     await page.evaluate('document.fonts.ready');
 
+    await hideSeasonDates(dialog);
     await expect(dialog).toHaveScreenshot(`session-detail-already-joined-${width}.png`);
   });
 
@@ -117,6 +125,7 @@ for (const width of breakpoints) {
     await page.evaluate('document.activeElement && document.activeElement.blur()');
     await page.evaluate('document.fonts.ready');
 
+    await hideSeasonDates(dialog);
     await expect(dialog).toHaveScreenshot(`session-detail-approval-queue-${width}.png`);
   });
 

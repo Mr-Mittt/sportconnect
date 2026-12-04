@@ -127,6 +127,8 @@ Exactly the expected files changed or new; the `client-visual` diff run passes a
 
 **Scope change (2026-12-04, owner):** the visual specs that can no longer get through their steps are fixed in this ticket, because `client-visual` uploads no artifact while any of them fails. Found by a local pre-check (264 tests: 248 passed; 4 first-test cold-start timeouts that pass alone; 4 broken tests at 3 widths each: post modal populated, session detail preparing, create session session detail, reactivate nudge group). Each root cause and fix is shown to the owner before a spec is edited; a cause that turns out to be an app bug is filed as its own ticket, not hidden by rewriting the test.
 
+**Scope change 2 (2026-12-04, owner):** three states draw dates the mock server builds from the real today while the browser clock is frozen (`session-results-section`: header end and the Duration / Ends summary; `session-detail-already-joined` and `-approval-queue`: the season dates), so a diff run on another day would fail. Their specs hide that moving text before the screenshot (this also edits two specs that did get through their steps), then `client-visual` runs once more and everything is applied from that run.
+
 **Out of scope:** regenerating on Windows; changing a spec that still gets through its steps; changing app code; a new visual state (a scrolled or collapsed-section state is its own ticket).
 
 **Tests:** none to write; the `client-visual` run is the check.
