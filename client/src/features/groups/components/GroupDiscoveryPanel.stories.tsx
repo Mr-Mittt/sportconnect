@@ -101,6 +101,18 @@ const meta = {
     onRetryJoinRequests: () => {},
     onWithdrawJoinRequest: () => {},
     isWithdrawingJoinRequest: false,
+    suggestions: {
+    groups: [],
+    isLoading: false,
+    isError: false,
+    onRetry: () => {},
+    hasMore: false,
+    onLoadMore: () => {},
+    isLoadingMore: false,
+    isLoadMoreError: false,
+    requestingGroupName: null,
+    onAskToJoin: () => {},
+  },
   },
 } satisfies Meta<typeof GroupDiscoveryPanel>;
 

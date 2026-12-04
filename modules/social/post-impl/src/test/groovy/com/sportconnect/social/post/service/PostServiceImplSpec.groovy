@@ -13,6 +13,8 @@ import com.sportconnect.social.post.api.dto.PostType
 import com.sportconnect.social.post.entity.Post
 import com.sportconnect.social.post.entity.PostLike
 import com.sportconnect.social.post.api.service.HashtagService
+import com.sportconnect.social.post.repository.ActiveBroadcastTime
+import com.sportconnect.social.post.repository.ActiveBroadcastContent
 import com.sportconnect.social.post.repository.CommentRepository
 import com.sportconnect.social.post.repository.PostHashtagRepository
 import com.sportconnect.social.post.repository.PostLikeRepository
@@ -1355,5 +1357,101 @@ class PostServiceImplSpec extends Specification {
         1 * postLikeRepository.countAndCallerLikedGroupedByPostIdIn([1L], null) >> [[1L, 2L, 0L] as Object[]]
         result[1L].likeCount == 2L
         result[1L].isLikedByCurrentUser == false
+    }
+
+    // ── B26: getActiveBroadcastContents ─────────────────────────────────────────
+
+    def "getActiveBroadcastContents: a null or empty list is an empty map and asks nobody"() {
+        when:
+        def fromNull = postService.getActiveBroadcastContents(null)
+        def fromEmpty = postService.getActiveBroadcastContents([])
+
+        then:
+        fromNull == [:]
+        fromEmpty == [:]
+        0 * groupService.getPublicActiveGroupIds(_)
+        0 * postRepository.findActiveBroadcastContentsByGroupIds(_)
+    }
+
+    def "getActiveBroadcastContents: only public active groups are looked up; if none is, the post table is not read"() {
+        when:
+        def result = postService.getActiveBroadcastContents([1L, 2L])
+
+        then: "the group domain keeps no id (every group is private or inactive)"
+        1 * groupService.getPublicActiveGroupIds([1L, 2L]) >> []
+        0 * postRepository.findActiveBroadcastContentsByGroupIds(_)
+        result == [:]
+    }
+
+    def "getActiveBroadcastContents: only the ids the group domain confirmed reach the query, the newest broadcast of a group wins, and no user is read"() {
+        when:
+        def result = postService.getActiveBroadcastContents([1L, 2L, 3L])
+
+        then: "group 1 has two active rows (the newer first, as the query orders them), group 3 has one; group 2 was dropped by the guard"
+        1 * groupService.getPublicActiveGroupIds([1L, 2L, 3L]) >> [1L, 3L]
+        1 * postRepository.findActiveBroadcastContentsByGroupIds([1L, 3L]) >> [
+                new ActiveBroadcastContent(1L, "newest of group 1"), new ActiveBroadcastContent(3L, "group 3"),
+                new ActiveBroadcastContent(1L, "older of group 1")]
+        0 * userService.getUserSummariesByIds(_)
+
+        and: "one text per group, the newest row"
+        result == [(1L): "newest of group 1", (3L): "group 3"]
+    }
+
+    // ── B26: getActiveBroadcastCreatedAt (the light step) ─────────────────────────────────
+
+    def "getActiveBroadcastCreatedAt: a null or empty list is an empty map and asks nobody"() {
+        when:
+        def fromNull = postService.getActiveBroadcastCreatedAt(null)
+        def fromEmpty = postService.getActiveBroadcastCreatedAt([])
+
+        then:
+        fromNull == [:]
+        fromEmpty == [:]
+        0 * groupService.getPublicActiveGroupIds(_)
+        0 * postRepository.findActiveBroadcastTimesByGroupIds(_)
+    }
+
+    def "getActiveBroadcastCreatedAt: only public active groups are looked up, the newest broadcast of a group wins, and no author is read"() {
+        given:
+        def now = Instant.parse("2026-12-04T10:00:00Z")
+
+        when:
+        def result = postService.getActiveBroadcastCreatedAt([1L, 2L, 3L])
+
+        then: "group 2 is dropped by the guard"
+        1 * groupService.getPublicActiveGroupIds([1L, 2L, 3L]) >> [1L, 3L]
+        1 * postRepository.findActiveBroadcastTimesByGroupIds([1L, 3L]) >> [
+                new ActiveBroadcastTime(1L, now.plusSeconds(60)), new ActiveBroadcastTime(3L, now.plusSeconds(30)), new ActiveBroadcastTime(1L, now)]
+        0 * userService.getUserSummariesByIds(_)
+
+        and: "one time per group, the newest row"
+        result == [(1L): now.plusSeconds(60), (3L): now.plusSeconds(30)]
+    }
+
+    def "getActiveBroadcastCreatedAt: a long list goes in chunks of 1,000, one guard call and one query per chunk, never one per group"() {
+        given: "2,500 groups"
+        def ids = (1L..2500L).toList()
+        def now = Instant.parse("2026-12-04T10:00:00Z")
+
+        when:
+        def result = postService.getActiveBroadcastCreatedAt(ids)
+
+        then: "three chunks: 1,000, 1,000 and 500"
+        1 * groupService.getPublicActiveGroupIds({ it.size() == 1000 && it.first() == 1L }) >> { args -> args[0] }
+        1 * groupService.getPublicActiveGroupIds({ it.size() == 1000 && it.first() == 1001L }) >> { args -> args[0] }
+        1 * groupService.getPublicActiveGroupIds({ it.size() == 500 && it.first() == 2001L }) >> { args -> args[0] }
+        3 * postRepository.findActiveBroadcastTimesByGroupIds(_) >> { args -> [new ActiveBroadcastTime(args[0].first(), now)] }
+        result.keySet() == [1L, 1001L, 2001L] as Set
+    }
+
+    def "getActiveBroadcastCreatedAt: a chunk the guard empties does not read the post table"() {
+        when:
+        def result = postService.getActiveBroadcastCreatedAt([1L, 2L])
+
+        then:
+        1 * groupService.getPublicActiveGroupIds([1L, 2L]) >> []
+        0 * postRepository.findActiveBroadcastTimesByGroupIds(_)
+        result == [:]
     }
 }

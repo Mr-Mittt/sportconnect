@@ -62,7 +62,17 @@
     "members": "{{count}} members",
     "joinRequests": "Join requests",
     "joinRequestsLoadError": "Couldn't load your join requests.",
-    "withdraw": "Withdraw"
+    "withdraw": "Withdraw",
+    "suggested": {
+      "title": "Groups you may want to join",
+      "askToJoin": "Ask to join",
+      "askToJoinAria": "Ask to join {{groupName}}",
+      "requesting": "Requesting…",
+      "loadMore": "Load more",
+      "loadError": "Couldn't load suggested groups.",
+      "loadMoreError": "Couldn't load more groups.",
+      "broadcastBy": "Broadcast from {{name}}"
+    }
   },
   "invitations": {
     "title": "Invitations",
@@ -94,14 +104,10 @@
     "searchAria": "Search groups",
     "search": "Search",
     "sportFilter": "Sport filter",
-    "searching": "Searching…",
-    "loadError": "Couldn't load groups.",
     "requestError": "Couldn't send the request. Try again.",
     "noResults": "No groups found.",
-    "members": "{{count}} members",
-    "alreadyMember": "Already a member",
-    "pending": "Pending",
-    "request": "Request to join"
+    "sport": "Sport",
+    "allSports": "All sports"
   },
   "members": {
     "you": "(you)",

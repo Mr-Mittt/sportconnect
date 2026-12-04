@@ -8,6 +8,7 @@ import type {
   GroupInvitation,
   GroupMember,
   GroupSearchResult,
+  SuggestedGroup,
   GroupSettings,
   JoinRequest,
   JoinRequestPayload,
@@ -30,6 +31,7 @@ import {
   mockOwnedGroup,
   mockPageResponse,
   mockPublicGroup,
+  mockSuggestedGroups,
   mockReceivedInvitation,
   mockSentInvitation,
   mockUser,
@@ -269,6 +271,8 @@ const SEASON_WRITABLE: readonly SeasonStatus[] = ['SCHEDULED', 'ONGOING', 'COMPL
 interface GroupsSession {
   userGroupsState: Group[];
   publicGroupsState: GroupSearchResult[];
+  // CLIENT-GROUP-DISCOVERY-1: what GET /api/groups/suggested serves (already in the server's order).
+  suggestedGroupsState: SuggestedGroup[];
   joinRequestsState: JoinRequest[];
   // GRP-2: keyed by groupId — only mockOwnedGroup has a real fixture entry;
   // any other groupId 404s (no group-settings row for a group that isn't
@@ -333,6 +337,7 @@ function defaultGroupsSession(): GroupsSession {
       { ...mockGroup, description: mockGroup.description, isMember: true } as unknown as GroupSearchResult,
       mockPublicGroup,
     ],
+    suggestedGroupsState: mockSuggestedGroups.map((group) => ({ ...group })),
     joinRequestsState: [],
     // mockGroup (the one the test user only belongs to) has settings and info too: the real server lets a member read them, and the Settings tab of a
     // member shows them read-only. Without them the member's tab raced a 404 ("Couldn't load permission settings") against the test's assertions.
@@ -448,12 +453,59 @@ export const groupHandlers: HttpHandler[] = [
     return HttpResponse.json(apiResponse(mockPageResponse(results), 'Groups retrieved successfully'));
   }),
 
+  // CLIENT-GROUP-DISCOVERY-1 (B26): the suggested groups and the Join Group dialog's search, one endpoint, paged by number. Mirrors the
+  // server: the keyword (name contains, case-insensitive), `sportIds`, the place (the region; else the country; never widened and never
+  // defaulted from the caller), and the exclusions (groups the caller is in, has a pending join request to, or a pending invitation to).
+  http.get('/api/groups/suggested', ({ request }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const url = new URL(request.url);
+    const keyword = (url.searchParams.get('keyword') ?? '').trim().toLowerCase();
+    const sportIds = url.searchParams.getAll('sportIds').map(Number);
+    const countryId = url.searchParams.get('countryId');
+    const regionId = url.searchParams.get('regionId');
+    const page = Number(url.searchParams.get('page') ?? 0);
+    const size = Number(url.searchParams.get('size') ?? 10);
+    const session = groupsSessions.get(sessionIdFromRequest(request));
+    const excluded = new Set<number>([
+      ...session.userGroupsState.map((group) => group.id),
+      ...session.joinRequestsState.filter((request_) => request_.status === 'pending').map((request_) => request_.groupId),
+      ...session.userPendingInvitationsState.map((invitation) => invitation.groupId),
+    ]);
+    const eligible = session.suggestedGroupsState.filter(
+      (group) =>
+        !excluded.has(group.id) &&
+        (keyword === '' || group.groupName.toLowerCase().includes(keyword)) &&
+        (sportIds.length === 0 || sportIds.includes(group.sportId)) &&
+        (regionId !== null ? group.regionId === Number(regionId) : countryId === null || group.countryId === Number(countryId)),
+    );
+    const content = eligible.slice(page * size, page * size + size);
+    return HttpResponse.json(
+      apiResponse(
+        {
+          content,
+          totalPages: Math.max(1, Math.ceil(eligible.length / size)),
+          totalElements: eligible.length,
+          number: page,
+          size,
+          first: page === 0,
+          last: (page + 1) * size >= eligible.length,
+          numberOfElements: content.length,
+          empty: content.length === 0,
+        },
+        'Suggested groups retrieved successfully',
+      ),
+    );
+  }),
+
   http.post('/api/groups/join-requests', async ({ request }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
     const body = (await request.json()) as JoinRequestPayload;
     const session = groupsSessions.get(sessionIdFromRequest(request));
-    const targetGroup = session.publicGroupsState.find((group) => group.groupName === body.groupName);
+    const targetGroup =
+      session.publicGroupsState.find((group) => group.groupName === body.groupName) ??
+      session.suggestedGroupsState.find((group) => group.groupName === body.groupName);
     if (!targetGroup) {
       return HttpResponse.json(apiError('Group not found'), { status: 404 });
     }

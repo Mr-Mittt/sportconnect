@@ -15,6 +15,7 @@ import com.sportconnect.group.api.dto.GroupMemberResponse;
 import com.sportconnect.group.api.dto.GroupMemberSearchResultResponse;
 import com.sportconnect.group.api.dto.GroupResponse;
 import com.sportconnect.group.api.dto.GroupSearchResponse;
+import com.sportconnect.group.api.dto.SuggestedGroupResponse;
 import com.sportconnect.group.api.dto.GroupSettingsResponse;
 import com.sportconnect.group.api.dto.JoinRequestResponse;
 import com.sportconnect.group.api.dto.PinnedPostResponse;
@@ -37,6 +38,8 @@ import com.sportconnect.group.repository.GroupJoinRequestRepository;
 import com.sportconnect.group.repository.GroupMemberRepository;
 import com.sportconnect.group.repository.GroupPinnedPostRepository;
 import com.sportconnect.group.repository.GroupRepository;
+import com.sportconnect.group.repository.SuggestedGroupCandidate;
+import com.sportconnect.group.repository.SuggestedGroupRow;
 import com.sportconnect.group.repository.GroupRoleRepository;
 import com.sportconnect.group.repository.GroupSettingsRepository;
 import com.sportconnect.group.repository.GroupTypeRepository;
@@ -63,11 +66,12 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -376,6 +380,71 @@ public class GroupServiceImpl implements GroupService {
                 .collect(Collectors.toList());
 
         return new org.springframework.data.domain.PageImpl<>(sorted, pageable, rawPage.getTotalElements());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<SuggestedGroupResponse> getSuggestedGroups(UUID callerId, String keyword, List<Long> sportIds, Long countryId, Long regionId,
+                                                           Pageable pageable) {
+        // Normalised once: a blank keyword and an empty sport list mean "no filter", and the narrower place wins (a region is in one country).
+        String effectiveKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        List<Long> effectiveSportIds = sportIds == null || sportIds.isEmpty() ? null : sportIds;
+        Long effectiveCountryId = regionId != null ? null : countryId;
+        List<SuggestedGroupCandidate> candidates = groupRepository.findSuggestedCandidates(
+                callerId, effectiveSportIds, effectiveKeyword, effectiveCountryId, regionId);
+        if (candidates.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        // Step 1, light: when each candidate's newest active broadcast was created (two columns, no text), for EVERY eligible group, so
+        // the newest broadcast is on top whatever the age of its group. A group without one is absent from the map.
+        Map<Long, Instant> broadcastCreated = postService.getActiveBroadcastCreatedAt(
+                candidates.stream().map(SuggestedGroupCandidate::id).toList());
+        List<SuggestedGroupCandidate> ordered = SuggestedGroupOrdering.order(candidates, broadcastCreated);
+
+        int from = (int) Math.min(pageable.getOffset(), ordered.size());
+        int to = Math.min(from + pageable.getPageSize(), ordered.size());
+        List<SuggestedGroupCandidate> pageCandidates = ordered.subList(from, to);
+        if (pageCandidates.isEmpty()) {
+            return new org.springframework.data.domain.PageImpl<>(List.of(), pageable, ordered.size());
+        }
+
+        // Step 2: the broadcast texts of THIS PAGE's groups only, not of every candidate.
+        List<Long> pageBroadcastGroupIds = pageCandidates.stream().map(SuggestedGroupCandidate::id).filter(broadcastCreated::containsKey).toList();
+        Map<Long, String> broadcastContents = pageBroadcastGroupIds.isEmpty()
+                ? Map.of() : postService.getActiveBroadcastContents(pageBroadcastGroupIds);
+
+        // The group rows of this page only.
+        Map<Long, SuggestedGroupRow> groupsById = groupRepository.findSuggestedGroupRows(pageCandidates.stream().map(SuggestedGroupCandidate::id).toList())
+                .stream().collect(Collectors.toMap(SuggestedGroupRow::id, group -> group));
+
+        List<SuggestedGroupResponse> content = new ArrayList<>();
+        for (SuggestedGroupCandidate candidate : pageCandidates) {
+            SuggestedGroupRow group = groupsById.get(candidate.id());
+            if (group == null) {
+                continue; // deleted between the two reads; the next request no longer lists it
+            }
+            content.add(SuggestedGroupResponse.builder()
+                    .id(group.id())
+                    .sportId(group.sportId())
+                    .groupName(group.groupName())
+                    .avatarUrl(group.avatarUrl())
+                    .memberCount(candidate.memberCount().intValue())
+                    .countryId(group.countryId())
+                    .regionId(group.regionId())
+                    .broadcastContent(broadcastContents.get(candidate.id()))
+                    .build());
+        }
+        return new org.springframework.data.domain.PageImpl<>(content, pageable, ordered.size());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> getPublicActiveGroupIds(List<Long> groupIds) {
+        if (groupIds == null || groupIds.isEmpty()) {
+            return List.of();
+        }
+        return groupRepository.findPublicActiveGroupIds(groupIds);
     }
 
     @Override

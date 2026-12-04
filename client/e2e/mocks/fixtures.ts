@@ -7,6 +7,7 @@ import type {
   GroupInvitation,
   GroupMember,
   GroupSearchResult,
+  SuggestedGroup,
   GroupSettings,
   JoinRequest,
   PageResponse,
@@ -459,6 +460,30 @@ export const mockPublicGroup: GroupSearchResult = {
   createdByFullName: 'Priya Shah',
   isMember: false,
 };
+
+/**
+ * CLIENT-GROUP-DISCOVERY-1: what `GET /api/groups/suggested` serves, in the server's order (the groups with an active broadcast first).
+ * Twelve Badminton groups (sportId 1, the test user's first sport: one full page of 10 plus a second page of 2; the first six in Hanoi, the
+ * rest in Ho Chi Minh City) and two Pickleball groups (sportId 3; one in Vietnam, one in Singapore, whose region id has no seeded region).
+ * The names avoid the existing groups' names and anything starting "Group", so no existing locator matches twice.
+ */
+export const mockSuggestedGroups: SuggestedGroup[] = [
+  ...Array.from({ length: 12 }, (_, index): SuggestedGroup => {
+    const names = ['Harbour Smashers', 'Dawn Shuttlers', 'Lakeside Rally Club', 'Nightowl Badminton', 'Kingfisher Doubles', 'Maple Court Crew', 'Sunday Drop Shots', 'Tide Pool Netters', 'Ironwood Birdies', 'Quiet Corner Club', 'Lantern Feathers', 'Redwood Rackets'];
+    return {
+      id: 500 + index,
+      sportId: 1,
+      groupName: names[index]!,
+      avatarUrl: null,
+      memberCount: 5 + index,
+      countryId: 1,
+      regionId: index < 6 ? 101 : 102,
+      broadcastContent: index === 0 ? 'Two spots open for Thursday doubles!' : index === 1 ? 'New season starts next week.' : null,
+    };
+  }),
+  { id: 600, sportId: 3, groupName: 'Paddle Pals', avatarUrl: null, memberCount: 7, countryId: 1, regionId: 102, broadcastContent: null },
+  { id: 601, sportId: 3, groupName: 'Dink Dynasty', avatarUrl: null, memberCount: 9, countryId: 2, regionId: 201, broadcastContent: null },
+];
 
 export const mockJoinRequest: JoinRequest = {
   id: 1,

@@ -41,7 +41,8 @@
   "addSportIntro": {
     "title": "Add this sport to your profile?",
     "body": "This {{sportName}} group — accepting this invitation will add this sport to your profile.",
-    "ok": "OK"
+    "ok": "OK",
+    "bodyJoin": "This {{sportName}} group — asking to join will first add this sport to your profile."
   },
   "noSportsToAdd": {
     "unavailableTitle": "Could not load sports",

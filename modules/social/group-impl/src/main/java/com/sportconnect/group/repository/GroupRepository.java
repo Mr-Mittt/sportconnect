@@ -95,4 +95,51 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
             @Param("sportIds") List<Long> sportIds,
             @Param("keyword") String keyword,
             Pageable pageable);
+
+    /**
+     * B26: the candidates of "Groups you may want to join", newest group first (the service re-orders them with the broadcasts):
+     * public and active; the sport filter ({@code sportIds} null or ids, the same {@code IS NULL OR IN} shape as the public search);
+     * the name filter ({@code keyword} null or a part of the name, case-insensitive, the public search's rule); the place filter
+     * ({@code countryId} / {@code regionId}, each null for no filter; the service passes only the narrower one); the user is not a
+     * member; the user has no {@code pending} join request to it and no {@code pending_user} invitation to it; and the group is not
+     * full (its member count is below its type's {@code max_members}, the rule {@code createJoinRequest} enforces). Only the id, the
+     * creation time and the member count are selected. <b>No limit</b>: the broadcasts decide the order over every eligible group, so
+     * cutting the list by group age first would hide an old group that has just published the newest broadcast.
+     */
+    @Query("""
+            SELECT new com.sportconnect.group.repository.SuggestedGroupCandidate(
+                       g.id, g.createdAt, (SELECT COUNT(m) FROM GroupMember m WHERE m.groupId = g.id))
+            FROM Group g, GroupSettings s, GroupType t
+            WHERE s.groupId = g.id AND t.id = s.groupTypeId
+              AND g.isActive = true AND g.isPrivate = false
+              AND (:sportIds IS NULL OR g.sportId IN :sportIds)
+              AND (:keyword IS NULL OR LOWER(g.groupName) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))
+              AND (CAST(:countryId AS long) IS NULL OR g.countryId = :countryId)
+              AND (CAST(:regionId AS long) IS NULL OR g.regionId = :regionId)
+              AND NOT EXISTS (SELECT 1 FROM GroupMember me WHERE me.groupId = g.id AND me.userId = :userId)
+              AND NOT EXISTS (SELECT 1 FROM GroupJoinRequest r
+                              WHERE r.groupId = g.id AND r.userId = :userId AND r.status = 'pending')
+              AND NOT EXISTS (SELECT 1 FROM GroupInvitation i
+                              WHERE i.groupId = g.id AND i.inviteeId = :userId AND i.status = 'pending_user')
+              AND (SELECT COUNT(m2) FROM GroupMember m2 WHERE m2.groupId = g.id) < t.maxMembers
+            ORDER BY g.createdAt DESC, g.id DESC
+            """)
+    List<SuggestedGroupCandidate> findSuggestedCandidates(
+            @Param("userId") UUID userId,
+            @Param("sportIds") List<Long> sportIds,
+            @Param("keyword") String keyword,
+            @Param("countryId") Long countryId,
+            @Param("regionId") Long regionId);
+
+    /** B26: the card columns of the given groups (a projection of six columns, not the whole row). */
+    @Query("""
+            SELECT new com.sportconnect.group.repository.SuggestedGroupRow(
+                       g.id, g.sportId, g.groupName, g.avatarUrl, g.countryId, g.regionId)
+            FROM Group g WHERE g.id IN :ids
+            """)
+    List<SuggestedGroupRow> findSuggestedGroupRows(@Param("ids") List<Long> ids);
+
+    /** B26: of the given ids, those of public and active groups (an ids-only query). */
+    @Query("SELECT g.id FROM Group g WHERE g.id IN :groupIds AND g.isActive = true AND g.isPrivate = false")
+    List<Long> findPublicActiveGroupIds(@Param("groupIds") List<Long> groupIds);
 }

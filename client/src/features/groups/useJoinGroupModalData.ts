@@ -1,163 +1,113 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useJoinGroup } from '@/features/feed/hooks/useJoinGroup';
-import { useJoinRequests } from '@/features/feed/hooks/useJoinRequests';
-import { usePublicGroups } from '@/features/feed/hooks/usePublicGroups';
-import { sportIdForKey, sportKeyForId } from '@/features/feed/sportIdMap';
-import type { GroupSearchResult } from '@/features/feed/types';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
-import type { SportKey, SportProfile } from '@/shared/types/sport';
-
-export interface GroupedSearchResults {
-  sportKey: SportKey;
-  sportProfile: SportProfile;
-  results: GroupSearchResult[];
-}
+import { useMyProfile } from '@/features/profile/useMyProfile';
+import type { SuggestedGroup } from '@/features/feed/types';
+import type { SportKey } from '@/shared/types/sport';
+import type { SuggestedGroupsViewModel } from './components/SuggestedGroupsList';
+import { useSuggestedGroupsData } from './useSuggestedGroupsData';
 
 /**
- * JoinGroupModal's data boundary (FEED-5; GRP-6 added the multi-select sport
- * filter + grouped results). Same role as useCommentsData: owns the search
- * text + sport-filter selection, composes the real hooks it needs
- * (usePublicGroups, useJoinRequests, useJoinGroup), so JoinGroupModal itself
- * stays presentational and controlled, matching client/CLAUDE.md's
- * component convention.
+ * JoinGroupModal's data boundary (FEED-5; GRP-6 the multi-select sport filter; CLIENT-GROUP-DISCOVERY-1 moved it onto
+ * `GET /api/groups/suggested`, the endpoint of the Groups page's "Groups you may want to join" section; the sport filter became one Sport
+ * dropdown of every active sport). It owns the search text, the sport filter and the place filter, composes the real hooks it needs, so JoinGroupModal itself stays presentational and controlled.
  *
- * `isOpen` gates both queries (same reasoning as useComments' `isOpen`
- * param) — the modal component stays mounted between opens (only its
- * `Dialog` toggles), so without this it would keep fetching in the
- * background even while visually closed. For the same reason, the
- * multi-select sport filter can't just be `useState`'s initial value — it's
- * re-seeded via `seededForOpenRef` exactly once per open (not on every
- * render while already open, which would otherwise silently reset the
- * user's in-progress pill choices if `sportProfiles`' reference changes):
- * `lockedSport` (the page's active sport tab) pre-selects just that one
- * pill, or every one of the user's sports if the page is on "All".
+ * **The dialog opens on the suggestions** (the keyword is empty): the same list, the same cards and the same server order as the section.
+ * Typing a name and submitting (Enter or Search) sends it as the `keyword`; the sport and place filters apply as soon as they change. The
+ * suggestion rules hold for a search too (the server leaves out groups you are in or have asked), so there are no "member" or "pending" rows.
  *
- * GRP-6: the query only runs once a keyword has been submitted
- * (`enabled: isOpen && submittedKeyword !== ''`) — a deliberate change from
- * FEED-5's original "browse with no query" default. `sportIds` (plural) is
- * sent to `usePublicGroups`; results come back as one flat page, which this
- * hook groups by `sportId` into `groupedResults`, ordered to match the
- * filter pills — no per-sport fan-out, per A10's single combined-filter
- * endpoint.
+ * `isOpen` gates the query (the modal stays mounted between opens). The filters are **derived, not seeded**: the defaults are the page's active
+ * sport (`lockedSport`; none = every sport) and the user's own place (their region and country from the profile; the server uses the narrower),
+ * and what the user picks in the dialog overrides them until it closes. Deriving them (rather than copying them into state once) means a sport
+ * the page resolves a moment after the dialog opens is still the default. The query waits for the profile to settle (loaded, or failed), so the
+ * first request is never an unfiltered one that the place default would immediately replace.
  */
 export function useJoinGroupModalData(
-  currentUserId: string | undefined,
   lockedSport: SportKey | null,
-  sportProfiles: SportProfile[],
   isOpen: boolean,
   /** CLIENT-ERR-5: called with a request failure that has a server code the client has copy for;
    * the page shows it in `GroupActionErrorDialog` (a pop-up with "Got it"), and `isRequestError`
    * stays false for it. Uncoded failures keep the modal's inline "Couldn't send the request"
-   * line. The requests list reloads on settle either way (`useJoinGroup`). */
+   * line. The suggestions reload on settle either way (`useJoinGroup` invalidates the feed keys). */
   onCodedError?: (error: unknown) => void,
+  /** Called before a request is sent; return true when it took the request over (the page's sport gate opened the add-sport or reactivate
+   * dialog first and sends the request itself once the profile is active), so nothing is sent here. */
+  beforeAskToJoin?: (group: SuggestedGroup) => boolean,
 ) {
   const [inputValue, setInputValue] = useState('');
   const [submittedKeyword, setSubmittedKeyword] = useState('');
-  const [selectedSports, setSelectedSports] = useState<Set<SportKey>>(new Set());
-
-  const seededForOpenRef = useRef(false);
-  useEffect(() => {
+  // The user's own choices; `undefined` = not touched, so the default applies. Closing the dialog drops them (state adjusted while rendering, the
+  // React-sanctioned reset), so the next open starts from the defaults again.
+  const [sportOverride, setSportOverride] = useState<SportKey | null | undefined>(undefined);
+  const [placeOverride, setPlaceOverride] = useState<{ countryId: number | null; regionId: number | null } | undefined>(undefined);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
     if (!isOpen) {
-      seededForOpenRef.current = false;
-      return;
+      setSportOverride(undefined);
+      setPlaceOverride(undefined);
     }
-    if (seededForOpenRef.current) return;
-    seededForOpenRef.current = true;
-    setSelectedSports(
-      lockedSport !== null ? new Set([lockedSport]) : new Set(sportProfiles.map((sport) => sport.key)),
-    );
-  }, [isOpen, lockedSport, sportProfiles]);
+  }
 
-  const sportIds = useMemo(
-    () =>
-      Array.from(selectedSports)
-        .map((key) => sportIdForKey(key))
-        .filter((id): id is number => id !== undefined),
-    [selectedSports],
+  const profile = useMyProfile();
+  const isProfileSettled = profile.data !== undefined || profile.isError;
+  const sport = sportOverride !== undefined ? sportOverride : lockedSport;
+  const place = placeOverride ?? { countryId: profile.data?.countryId ?? null, regionId: profile.data?.regionId ?? null };
+
+  const sportKeys = useMemo<SportKey[]>(() => (sport !== null ? [sport] : []), [sport]);
+  const data = useSuggestedGroupsData(
+    { sportKeys, keyword: submittedKeyword, countryId: place.countryId, regionId: place.regionId },
+    isOpen && isProfileSettled,
   );
-
-  const searchQuery = usePublicGroups(sportIds, submittedKeyword, isOpen && submittedKeyword !== '');
-  const joinRequestsQuery = useJoinRequests(isOpen ? currentUserId : undefined);
   const joinMutation = useJoinGroup();
 
-  const pendingGroupIds = useMemo(
-    () => new Set((joinRequestsQuery.data?.content ?? []).map((request) => request.groupId)),
-    [joinRequestsQuery.data],
-  );
-
-  const sportsByKey = useMemo(
-    () =>
-      Object.fromEntries(sportProfiles.map((sport) => [sport.key, sport])) as Record<
-        SportKey,
-        SportProfile
-      >,
-    [sportProfiles],
-  );
-
-  // A selected sport with zero matches produces no rows and thus no section —
-  // there's one combined query now, not an independent per-sport call to
-  // hang an explicit empty section off of.
-  const groupedResults = useMemo<GroupedSearchResults[]>(() => {
-    const results = searchQuery.data?.content ?? [];
-    const bySport = new Map<SportKey, GroupSearchResult[]>();
-    for (const result of results) {
-      const key = sportKeyForId(result.sportId);
-      if (key === undefined) continue;
-      const bucket = bySport.get(key);
-      if (bucket) bucket.push(result);
-      else bySport.set(key, [result]);
-    }
-    return Array.from(selectedSports)
-      .filter((key) => bySport.has(key))
-      .map((key) => ({ sportKey: key, sportProfile: sportsByKey[key], results: bySport.get(key)! }));
-  }, [searchQuery.data, selectedSports, sportsByKey]);
-
-  const toggleSport = useCallback((key: SportKey) => {
-    setSelectedSports((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-
   const submitSearch = useCallback(() => setSubmittedKeyword(inputValue.trim()), [inputValue]);
-  // GRP-1: opening the modal from GroupDiscoveryPanel's shared "Group name or
-  // invite code" input — sets both pieces of state directly from the typed
-  // value rather than `setInputValue` + `submitSearch()`, which would read
-  // the stale pre-update `inputValue` from this render's closure.
+  // GRP-1: opening the modal from GroupDiscoveryPanel's shared "Group name or invite code" input — sets both pieces of state directly from
+  // the typed value rather than `setInputValue` + `submitSearch()`, which would read the stale pre-update `inputValue` from this render's closure.
   const openSearch = useCallback((query: string) => {
     setInputValue(query);
     setSubmittedKeyword(query.trim());
   }, []);
   const requestToJoin = useCallback(
-    (groupName: string) =>
+    (group: SuggestedGroup) => {
+      if (beforeAskToJoin?.(group) === true) return;
       joinMutation.mutate(
-        { groupName },
+        { groupName: group.groupName },
         {
           onError: (error) => {
             if (onCodedError !== undefined && getCodedErrorMessage(error) !== undefined) onCodedError(error);
           },
         },
-      ),
-    [joinMutation, onCodedError],
+      );
+    },
+    [joinMutation, onCodedError, beforeAskToJoin],
   );
-  const isRequestCodedError =
-    onCodedError !== undefined && getCodedErrorMessage(joinMutation.error) !== undefined;
+  const isRequestCodedError = onCodedError !== undefined && getCodedErrorMessage(joinMutation.error) !== undefined;
+
+  const suggestions: SuggestedGroupsViewModel = {
+    groups: data.groups,
+    // Until the profile is known the list is loading, not empty.
+    isLoading: data.isLoading || (isOpen && !isProfileSettled),
+    isError: data.isError,
+    onRetry: data.retry,
+    hasMore: data.hasMore,
+    onLoadMore: data.loadMore,
+    isLoadingMore: data.isLoadingMore,
+    isLoadMoreError: data.isLoadMoreError,
+    requestingGroupName: joinMutation.isPending ? (joinMutation.variables?.groupName ?? null) : null,
+    onAskToJoin: requestToJoin,
+  };
 
   return {
     inputValue,
     setInputValue,
     submitSearch,
     openSearch,
-    selectedSports,
-    toggleSport,
-    groupedResults,
-    isSearching: searchQuery.isLoading,
-    isSearchError: searchQuery.isError,
-    pendingGroupIds,
-    requestToJoin,
-    isRequesting: joinMutation.isPending,
+    sport,
+    setSport: setSportOverride,
+    place,
+    setPlace: setPlaceOverride,
+    suggestions,
     isRequestError: joinMutation.isError && !isRequestCodedError,
   };
 }

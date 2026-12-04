@@ -133,20 +133,8 @@ test('Join Group modal shows the already-pending error in a pop-up and stays ope
 
   await page.getByRole('button', { name: 'Join Group' }).click();
   const dialog = page.getByRole('dialog', { name: 'Join a group' });
-  await dialog.getByLabel('Search groups').fill('Riverside');
-  await dialog.getByRole('button', { name: 'Search' }).click();
-  // The MSW search reads a single sportId, so narrow the filter to the group's sport (Pickleball).
-  // Force the filter to Pickleball only. The pills are seeded once, when the modal opens: from the user's
-  // profiles (both on) if they have loaded by then, otherwise from an empty set (both off), so set each
-  // pill to the state we need rather than toggling blindly.
-  const badminton = dialog.getByRole('button', { name: 'Badminton' });
-  const pickleball = dialog.getByRole('button', { name: 'Pickleball' });
-  if ((await badminton.getAttribute('aria-pressed')) === 'true') await badminton.click();
-  if ((await pickleball.getAttribute('aria-pressed')) !== 'true') await pickleball.click();
-  await expect(badminton).toHaveAttribute('aria-pressed', 'false');
-  await expect(pickleball).toHaveAttribute('aria-pressed', 'true');
-  await dialog.getByRole('button', { name: 'Search' }).click();
-  await dialog.getByRole('button', { name: 'Request to join' }).click();
+  // The dialog opens on the suggestions (the page's active sport, Badminton, is seeded), so a card is there to ask without searching.
+  await dialog.getByRole('button', { name: 'Ask to join Harbour Smashers' }).click();
 
   await expectErrorDialog(page, "You've already asked to join this group. It's waiting for approval.");
   await expect(dialog).toBeVisible();

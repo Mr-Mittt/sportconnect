@@ -10,6 +10,9 @@ import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { GroupInvitationsSection } from './GroupInvitationsSection';
+import { initialsFor } from './initialsFor';
+import type { SuggestedGroupsViewModel } from './SuggestedGroupsList';
+import { SuggestedGroupsSection } from './SuggestedGroupsSection';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
 interface GroupDiscoveryPanelProps {
@@ -48,18 +51,10 @@ interface GroupDiscoveryPanelProps {
   onRetryJoinRequests: () => void;
   onWithdrawJoinRequest: (requestId: number) => void;
   isWithdrawingJoinRequest: boolean;
+  /** CLIENT-GROUP-DISCOVERY-1: "Groups you may want to join", the last section; hidden entirely when there is nothing to show. */
+  suggestions: SuggestedGroupsViewModel;
   /** CLIENT-I18N-7: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
-}
-
-function initialsFor(groupName: string): string {
-  return groupName
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 }
 
 /**
@@ -86,6 +81,8 @@ function initialsFor(groupName: string): string {
  * current user's own pending join requests, each with a direct "Withdraw"
  * button (no confirmation, user decision). Hidden entirely when empty, same
  * convention as the Invitations section above it.
+ *
+ * CLIENT-GROUP-DISCOVERY-1: "Groups you may want to join" (`SuggestedGroupsSection`) is the last section, below Join requests.
  */
 export function GroupDiscoveryPanel({
   groups,
@@ -110,6 +107,7 @@ export function GroupDiscoveryPanel({
   onRetryJoinRequests,
   onWithdrawJoinRequest,
   isWithdrawingJoinRequest,
+  suggestions,
   i18nOverridePrefix,
 }: GroupDiscoveryPanelProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
@@ -271,6 +269,8 @@ export function GroupDiscoveryPanel({
           )}
         </section>
       )}
+
+      <SuggestedGroupsSection suggestions={suggestions} sportsByKey={sportsByKey} i18nOverridePrefix={i18nOverridePrefix} />
     </div>
   );
 }

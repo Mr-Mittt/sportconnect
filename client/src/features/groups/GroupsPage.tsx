@@ -7,6 +7,8 @@ import { useCancelJoinRequest } from '@/features/feed/hooks/useCancelJoinRequest
 import { useCreateGroup } from '@/features/feed/hooks/useCreateGroup';
 import { useDeleteGroup } from '@/features/feed/hooks/useDeleteGroup';
 import { useJoinRequests } from '@/features/feed/hooks/useJoinRequests';
+import { useJoinGroup } from '@/features/feed/hooks/useJoinGroup';
+import type { SuggestedGroup } from '@/features/feed/types';
 import { useLeaveGroup } from '@/features/feed/hooks/useLeaveGroup';
 import { usePost } from '@/features/feed/hooks/usePost';
 import { usePostErrorGuard } from '@/features/feed/postErrors';
@@ -48,7 +50,7 @@ import { useAnchorBottom, ModalAnchorProvider } from '@/shared/lib/modalAnchor';
 import { getApiError, getErrorMessage } from '@/shared/lib/apiError';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { getPageAccessNoSportsPrompt } from '@/shared/lib/noSportsPrompt';
-import { getSportProfileConfig } from '@/shared/lib/sportProfileConfig';
+import { getSportLabel, getSportProfileConfig } from '@/shared/lib/sportProfileConfig';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { CreateGroupModal } from './components/CreateGroupModal';
 import { DeleteGroupConfirmDialog } from './components/DeleteGroupConfirmDialog';
@@ -73,6 +75,7 @@ import { useGroupMembersTabData } from './useGroupMembersTabData';
 import { useGroupsPageData } from './useGroupsPageData';
 import { useInviteFriendModalData } from './useInviteFriendModalData';
 import { useJoinGroupModalData } from './useJoinGroupModalData';
+import { useSuggestedGroupsData } from './useSuggestedGroupsData';
 import { useSettingsUnsavedGuard } from './useSettingsUnsavedGuard';
 import { selectAnyPartDirty, useSettingsDirtyStore, type CheckTarget } from '@/app/settingsDirtyStore';
 import { useGroupSessionsConfigData } from './sessionConfig/useGroupSessionsConfigData';
@@ -190,10 +193,14 @@ export function GroupsPage() {
   // of the two dialogs (the plain-copy intro, then AddSportModal itself) is
   // currently showing — doubles as both dialogs' open state.
   const [sportGate, setSportGate] = useState<{
-    invitationId: number;
     sportKey: SportKey;
     step: 'intro' | 'form';
+    /** What runs once the profile exists: accept the invitation (GRP-8), or send the join request (CLIENT-GROUP-DISCOVERY-1). */
+    then: { kind: 'accept'; invitationId: number } | { kind: 'join'; groupName: string };
   } | null>(null);
+  // CLIENT-GROUP-DISCOVERY-1: "Ask to join" for a group whose sport the user has a deactivated profile for: the reactivate nudge first (the join
+  // request goes out once it is reactivated; closing it cancels the request). `null` = closed.
+  const [joinReactivate, setJoinReactivate] = useState<{ groupName: string; sportKey: SportKey } | null>(null);
   // GroupsPage renders behind ProtectedRoute (AUTH-4), so user is guaranteed
   // non-null here — same guarantee HomeFeedPage already relies on.
   const user = useAuthStore((state) => state.user)!;
@@ -345,6 +352,7 @@ export function GroupsPage() {
   const hashtagResultsData = useHashtagResultsData(activeHashtag, activeHashtag !== null);
   const createGroupMutation = useCreateGroup(currentUserId);
   const addSportMutation = useAddSportProfile(currentUserId);
+  const askToJoinMutation = useJoinGroup();
   const inactiveSportPill = useInactiveSportPillSelect({
     userId: currentUserId,
     onSelectSport: (key) => guardedSetActiveSport(key),
@@ -372,13 +380,24 @@ export function GroupsPage() {
   const [addSportPromptMessage, setAddSportPromptMessage] = useState<string | undefined>(undefined);
 
   const lockedSport = activeSport !== 'all' ? activeSport : null;
-  const joinGroupModalData = useJoinGroupModalData(
-    currentUserId,
-    lockedSport,
-    data.sportProfiles,
-    isJoinGroupOpen,
-    showActionError,
-  );
+  // CLIENT-GROUP-DISCOVERY-1: "Ask to join" needs an ACTIVE profile for the group's sport (owner, 2026-12-04). A sport the user has no profile for
+  // opens the add-sport intro and form first; one whose profile is deactivated opens the reactivate nudge; the join request goes out when that
+  // succeeds. Returns true when it took the request over (nothing is sent now). A sport the client does not map yet is not gated (the same
+  // "unknown sport, don't block" precedent as the invitation gate).
+  const sendJoinRequest = (groupName: string) => askToJoinMutation.mutate({ groupName }, { onError: showActionError });
+  const gateAskToJoin = (group: SuggestedGroup): boolean => {
+    const key = sportKeyForId(group.sportId);
+    if (key === undefined || data.sportProfiles.some((sport) => sport.key === key)) return false;
+    addSportMutation.reset();
+    if (inactiveSports.some((sport) => sport.key === key)) {
+      setJoinReactivate({ groupName: group.groupName, sportKey: key });
+    } else {
+      hasEngagedInvitationSportGateRef.current = true;
+      setSportGate({ sportKey: key, step: 'intro', then: { kind: 'join', groupName: group.groupName } });
+    }
+    return true;
+  };
+  const joinGroupModalData = useJoinGroupModalData(lockedSport, isJoinGroupOpen, showActionError, gateAskToJoin);
   // GRP-4
   const inviteFriendModalData = useInviteFriendModalData(
     selectedGroupId ?? undefined,
@@ -402,6 +421,12 @@ export function GroupsPage() {
         .map((sport) => sport.key)
         .filter((key) => !data.sportProfiles.some((sport) => sport.key === key)),
     [sportCatalog.data, data.sportProfiles],
+  );
+
+  // The Join Group dialog's Sport select: every active sport of the catalog, not only the user's own profiles.
+  const sportOptions = useMemo(
+    () => sportCatalog.data.map((entry) => ({ key: entry.key, label: getSportLabel(entry.key, entry.name) })),
+    [sportCatalog.data],
   );
 
   // GRP-1: the full selected Group (cover banner, Settings tab) — found in
@@ -503,6 +528,27 @@ export function GroupsPage() {
   const joinRequestsQuery = useJoinRequests(currentUserId);
   const cancelJoinRequestMutation = useCancelJoinRequest();
 
+  // CLIENT-GROUP-DISCOVERY-1: "Groups you may want to join" in the All groups state. The page's active sport narrows it (none for a caller
+  // with no sport profile) and so does the user's own place: their region, else their country, else none (the server takes the narrower and
+  // never widens it). It loads only while the All groups panel is what is shown (not for a group, nor a pending selection of one) and once
+  // the sport profiles and the user's profile are known (else the first request would go out unfiltered). "Ask to join" is the same join
+  // request the Join Group dialog sends, so its coded errors show in the same dialog.
+  const placeProfile = useMyProfile();
+  const suggestedSportKeys = useMemo<SportKey[]>(() => (activeSport === 'all' ? [] : [activeSport]), [activeSport]);
+  const myRegionId = placeProfile.data?.regionId ?? null;
+  const suggestedGroupsData = useSuggestedGroupsData(
+    {
+      sportKeys: suggestedSportKeys,
+      keyword: '',
+      regionId: myRegionId,
+      countryId: myRegionId === null ? (placeProfile.data?.countryId ?? null) : null,
+    },
+    selectedGroup === null &&
+      !isSelectionPending &&
+      sportProfilesQuery.isReady &&
+      (placeProfile.data !== undefined || placeProfile.isError),
+  );
+
   // GRP-8 part 5: gate accepting an invitation on the invitee already having
   // a profile for the group's sport. sportKeyForId returning undefined (an
   // invitation for a sport the client doesn't map yet) skips the gate
@@ -518,7 +564,7 @@ export function GroupsPage() {
       sportKey === undefined || data.sportProfiles.some((sport) => sport.key === sportKey);
     if (!hasSportProfile && sportKey !== undefined) {
       hasEngagedInvitationSportGateRef.current = true;
-      setSportGate({ invitationId, sportKey, step: 'intro' });
+      setSportGate({ sportKey, step: 'intro', then: { kind: 'accept', invitationId } });
       return;
     }
     groupInvitationsData.acceptInvitation(invitationId);
@@ -745,6 +791,30 @@ export function GroupsPage() {
           isError={addSportMutation.isError}
           errorText={getCodedErrorMessage(addSportMutation.error)}
         />
+        {/* CLIENT-GROUP-DISCOVERY-1: "Ask to join" a group of a sport whose profile is deactivated: reactivate it first, then the request goes out. */}
+        <ReactivateSportNudgeDialog
+          key={joinReactivate ? `join-nudge-${joinReactivate.sportKey}` : 'join-closed'}
+          isOpen={joinReactivate !== null}
+          mode="group"
+          sportName={joinReactivate !== null ? getSportProfileConfig(joinReactivate.sportKey).label : ''}
+          onLater={() => setJoinReactivate(null)}
+          onReactivate={() => {
+            if (joinReactivate === null) return;
+            const { groupName, sportKey } = joinReactivate;
+            addSportMutation.mutate(
+              { sportId: sportIdForKey(sportKey) ?? 0, isResume: true },
+              {
+                onSuccess: () => {
+                  sendJoinRequest(groupName);
+                  setJoinReactivate(null);
+                },
+              },
+            );
+          }}
+          isReactivating={addSportMutation.isPending}
+          isError={addSportMutation.isError}
+          errorText={getCodedErrorMessage(addSportMutation.error)}
+        />
         {/* Every modal on this page positions below the group pill row specifically (user
           decision) — regardless of whether the cover banner is also showing underneath it.
           `modalAnchorRef` on the outer wrapper still measures through the banner too, for
@@ -804,6 +874,20 @@ export function GroupsPage() {
                   cancelJoinRequestMutation.mutate(requestId, { onError: showActionError })
                 }
                 isWithdrawingJoinRequest={cancelJoinRequestMutation.isPending}
+                suggestions={{
+                  groups: suggestedGroupsData.groups,
+                  isLoading: suggestedGroupsData.isLoading,
+                  isError: suggestedGroupsData.isError,
+                  onRetry: suggestedGroupsData.retry,
+                  hasMore: suggestedGroupsData.hasMore,
+                  onLoadMore: suggestedGroupsData.loadMore,
+                  isLoadingMore: suggestedGroupsData.isLoadingMore,
+                  isLoadMoreError: suggestedGroupsData.isLoadMoreError,
+                  requestingGroupName: askToJoinMutation.isPending ? (askToJoinMutation.variables?.groupName ?? null) : null,
+                  onAskToJoin: (group) => {
+                    if (!gateAskToJoin(group)) sendJoinRequest(group.groupName);
+                  },
+                }}
               />
             ) : (
               <div
@@ -1071,15 +1155,13 @@ export function GroupsPage() {
           inputValue={joinGroupModalData.inputValue}
           onInputChange={joinGroupModalData.setInputValue}
           onSearch={joinGroupModalData.submitSearch}
-          sportProfiles={data.sportProfiles}
-          selectedSports={joinGroupModalData.selectedSports}
-          onToggleSport={joinGroupModalData.toggleSport}
-          groupedResults={joinGroupModalData.groupedResults}
-          isSearching={joinGroupModalData.isSearching}
-          isSearchError={joinGroupModalData.isSearchError}
-          pendingGroupIds={joinGroupModalData.pendingGroupIds}
-          onRequestToJoin={joinGroupModalData.requestToJoin}
-          isRequesting={joinGroupModalData.isRequesting}
+          sport={joinGroupModalData.sport}
+          onSportChange={joinGroupModalData.setSport}
+          sportOptions={sportOptions}
+          place={joinGroupModalData.place}
+          onPlaceChange={joinGroupModalData.setPlace}
+          suggestions={joinGroupModalData.suggestions}
+          sportsByKey={sportsByKey}
           isRequestError={joinGroupModalData.isRequestError}
         />
         <InviteFriendModal
@@ -1146,9 +1228,10 @@ export function GroupsPage() {
             setSportGate((current) => (current !== null ? { ...current, step: 'form' } : null))
           }
           sportName={sportGate !== null ? getSportProfileConfig(sportGate.sportKey).label : ''}
+          purpose={sportGate?.then.kind === 'join' ? 'join' : 'invitation'}
         />
         <AddSportModal
-          key={`sport-gate-${sportGate?.invitationId ?? 'none'}`}
+          key={sportGate !== null ? `sport-gate-${sportGate.then.kind}-${sportGate.sportKey}` : 'sport-gate-none'}
           isOpen={sportGate?.step === 'form'}
           onClose={() => {
             addSportMutation.reset();
@@ -1162,8 +1245,8 @@ export function GroupsPage() {
           onSubmit={(payload) =>
             addSportMutation.mutate(payload, {
               onSuccess: () => {
-                if (sportGate !== null)
-                  groupInvitationsData.acceptInvitation(sportGate.invitationId);
+                if (sportGate?.then.kind === 'accept') groupInvitationsData.acceptInvitation(sportGate.then.invitationId);
+                if (sportGate?.then.kind === 'join') sendJoinRequest(sportGate.then.groupName);
                 setSportGate(null);
               },
             })

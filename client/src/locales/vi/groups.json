@@ -62,7 +62,17 @@
     "members": "{{count}} thành viên",
     "joinRequests": "Yêu cầu tham gia",
     "joinRequestsLoadError": "Không thể tải các yêu cầu tham gia của bạn.",
-    "withdraw": "Rút lại"
+    "withdraw": "Rút lại",
+    "suggested": {
+      "title": "Nhóm bạn có thể muốn tham gia",
+      "askToJoin": "Xin tham gia",
+      "askToJoinAria": "Xin tham gia {{groupName}}",
+      "requesting": "Đang gửi…",
+      "loadMore": "Xem thêm",
+      "loadError": "Không thể tải các nhóm gợi ý.",
+      "loadMoreError": "Không thể tải thêm nhóm.",
+      "broadcastBy": "Thông báo từ {{name}}"
+    }
   },
   "invitations": {
     "title": "Lời mời",
@@ -94,14 +104,10 @@
     "searchAria": "Tìm nhóm",
     "search": "Tìm kiếm",
     "sportFilter": "Bộ lọc môn thể thao",
-    "searching": "Đang tìm kiếm…",
-    "loadError": "Không thể tải các nhóm.",
     "requestError": "Không thể gửi yêu cầu. Vui lòng thử lại.",
     "noResults": "Không tìm thấy nhóm nào.",
-    "members": "{{count}} thành viên",
-    "alreadyMember": "Đã là thành viên",
-    "pending": "Đang chờ",
-    "request": "Yêu cầu tham gia"
+    "sport": "Môn thể thao",
+    "allSports": "Tất cả môn thể thao"
   },
   "members": {
     "you": "(bạn)",

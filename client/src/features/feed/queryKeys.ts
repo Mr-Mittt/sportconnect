@@ -1,3 +1,5 @@
+import type { SuggestedGroupsFilters } from './types';
+
 // Single source of truth for this feature's TanStack Query keys. Mutations
 // invalidate via `feedKeys.all` (blunt but simple) rather than enumerating
 // every specific key they might affect — FEED-1 layers true optimistic
@@ -13,8 +15,9 @@ export const feedKeys = {
   userGroups: (userId: string) => [...feedKeys.all, 'user-groups', userId] as const,
   comments: (postId: number) => [...feedKeys.all, 'comments', postId] as const,
   post: (postId: number) => [...feedKeys.all, 'post', postId] as const,
-  publicGroups: (sportIds: number[] | undefined, keyword: string) =>
-    [...feedKeys.all, 'public-groups', sportIds ?? 'any', keyword] as const,
+  /** B26: "Groups you may want to join" and the Join Group dialog's search: one key per filter set, under `all`, so a join request (which invalidates `feedKeys.all`) refreshes every list. */
+  suggestedGroups: (filters: SuggestedGroupsFilters) =>
+    [...feedKeys.all, 'suggested-groups', filters.keyword ?? '', filters.sportIds ?? 'any', filters.countryId ?? 'any', filters.regionId ?? 'any'] as const,
   joinRequests: (userId: string) => [...feedKeys.all, 'join-requests', userId] as const,
   groupSettings: (groupId: number) => [...feedKeys.all, 'group-settings', groupId] as const,
   groupInfo: (groupId: number) => [...feedKeys.all, 'group-info', groupId] as const,

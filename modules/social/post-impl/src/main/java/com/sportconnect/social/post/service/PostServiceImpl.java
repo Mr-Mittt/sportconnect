@@ -22,6 +22,8 @@ import com.sportconnect.social.post.entity.Post;
 import com.sportconnect.social.post.entity.PostLike;
 import com.sportconnect.social.post.entity.PostMedia;
 import com.sportconnect.social.post.repository.CommentRepository;
+import com.sportconnect.social.post.repository.ActiveBroadcastTime;
+import com.sportconnect.social.post.repository.ActiveBroadcastContent;
 import com.sportconnect.social.post.repository.PostHashtagRepository;
 import com.sportconnect.social.post.repository.PostLikeRepository;
 import com.sportconnect.social.post.repository.PostRepository;
@@ -47,6 +49,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -642,6 +645,48 @@ public class PostServiceImpl implements PostService {
         Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(postsPage.getContent());
         return postsPage.map(post -> mapToResponse(post, callerId,
                 hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById));
+    }
+
+    /** B26: how many group ids go into one query (PostgreSQL allows 32,767 bind parameters; 1,000 keeps every list far below it). */
+    static final int BROADCAST_LOOKUP_CHUNK = 1000;
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Instant> getActiveBroadcastCreatedAt(List<Long> groupIds) {
+        if (groupIds == null || groupIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Instant> newestPerGroup = new LinkedHashMap<>();
+        for (int from = 0; from < groupIds.size(); from += BROADCAST_LOOKUP_CHUNK) {
+            List<Long> chunk = groupIds.subList(from, Math.min(from + BROADCAST_LOOKUP_CHUNK, groupIds.size()));
+            // The guard, per chunk: only public, active groups are ever looked up (this read has no caller).
+            List<Long> publicGroupIds = groupService.getPublicActiveGroupIds(chunk);
+            if (publicGroupIds.isEmpty()) {
+                continue;
+            }
+            for (ActiveBroadcastTime row : postRepository.findActiveBroadcastTimesByGroupIds(publicGroupIds)) {
+                newestPerGroup.putIfAbsent(row.groupId(), row.createdAt()); // rows arrive newest first
+            }
+        }
+        return newestPerGroup;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, String> getActiveBroadcastContents(List<Long> groupIds) {
+        if (groupIds == null || groupIds.isEmpty()) {
+            return Map.of();
+        }
+        // The guard: this read has no caller and leaves the membership gate, so only public, active groups are ever looked up.
+        List<Long> publicGroupIds = groupService.getPublicActiveGroupIds(groupIds);
+        if (publicGroupIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> newestPerGroup = new LinkedHashMap<>();
+        for (ActiveBroadcastContent broadcast : postRepository.findActiveBroadcastContentsByGroupIds(publicGroupIds)) {
+            newestPerGroup.putIfAbsent(broadcast.groupId(), broadcast.content()); // rows arrive newest first
+        }
+        return newestPerGroup;
     }
 
     @Override

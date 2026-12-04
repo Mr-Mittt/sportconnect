@@ -21,7 +21,9 @@ import com.sportconnect.user.api.dto.UserResponse
 import com.sportconnect.user.api.dto.UserSummaryResponse
 import com.sportconnect.user.api.service.UserFriendService
 import com.sportconnect.user.api.service.UserService
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.redis.connection.stream.MapRecord
 import org.springframework.data.redis.core.StreamOperations
@@ -4178,5 +4180,211 @@ class GroupServiceImplSpec extends Specification {
         and:
         result.totalElements == 0
         result.content.isEmpty()
+    }
+
+    // ── B26: getSuggestedGroups / getPublicActiveGroupIds ─────────────────────────────────
+
+    private static SuggestedGroupCandidate candidate(long id, Instant createdAt, long members) {
+        new SuggestedGroupCandidate(id, createdAt, members)
+    }
+
+    private SuggestedGroupRow groupRow(long id) {
+        new SuggestedGroupRow(id, 1L, "Group " + id, "a" + id, 1L, 10L)
+    }
+
+    /** The unfiltered call: no keyword, no sports, no place. */
+    private Page<SuggestedGroupResponse> suggested(Pageable pageable = PageRequest.of(0, 10)) {
+        groupService.getSuggestedGroups(userId, null, null, null, null, pageable)
+    }
+
+    def "getSuggestedGroups: groups with an active broadcast come first (newest first), then the rest newest group first; light step for all, texts for the page only"() {
+        given: "four candidates; groups 1 and 3 have a broadcast (3 is newer); 2 and 4 have none (4 is the newer group)"
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        def candidates = [candidate(1, base.plusSeconds(10), 3), candidate(2, base.plusSeconds(30), 5),
+                          candidate(3, base.plusSeconds(20), 1), candidate(4, base.plusSeconds(40), 2)]
+        groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> candidates
+
+        when:
+        def page = suggested()
+
+        then: "step 1 asks for the broadcast TIMES of every candidate, step 2 for the TEXTS of the page's broadcast groups only"
+        1 * postService.getActiveBroadcastCreatedAt([1L, 2L, 3L, 4L]) >> [(1L): base.plusSeconds(100), (3L): base.plusSeconds(200)]
+        1 * postService.getActiveBroadcastContents({ it as Set == [3L, 1L] as Set }) >> [(1L): "Join us 1", (3L): "Join us 3"]
+        1 * groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long) } }
+        0 * userService._
+
+        and: "the order and the totals"
+        page.content*.id == [3L, 1L, 4L, 2L]
+        page.totalElements == 4
+
+        and: "the card fields: the text of a group that has a broadcast, null for one that has none; the place ids and member count"
+        page.content[0].broadcastContent == "Join us 3"
+        page.content[1].broadcastContent == "Join us 1"
+        page.content[2].broadcastContent == null
+        page.content[3].broadcastContent == null
+        page.content*.memberCount == [1, 3, 2, 5]
+        page.content[0].countryId == 1L
+        page.content[0].regionId == 10L
+        page.content[0].groupName == "Group 3"
+        page.content[0].avatarUrl == "a3"
+    }
+
+    def "getSuggestedGroups: the newest broadcast is on top whatever the age of its group, even among thousands of candidates"() {
+        given: "1,500 candidates; group 1 is the OLDEST group and is the only one with a broadcast"
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        def candidates = (1..1500).collect { long id -> candidate(id, base.plusSeconds(id), 1) }
+        groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> candidates
+
+        when:
+        def page = suggested()
+
+        then: "every candidate is asked about, with no cut by group age"
+        1 * postService.getActiveBroadcastCreatedAt({ it.size() == 1500 }) >> [(1L): base.plusSeconds(99999)]
+        1 * postService.getActiveBroadcastContents([1L]) >> [(1L): "Join us 1"]
+        1 * groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long) } }
+
+        and: "the oldest group is first because it has the newest broadcast; the rest follow newest group first; the total counts everyone"
+        page.content*.id == [1L, 1500L, 1499L, 1498L, 1497L, 1496L, 1495L, 1494L, 1493L, 1492L]
+        page.content[0].broadcastContent == "Join us 1"
+        page.totalElements == 1500
+    }
+
+    def "getSuggestedGroups: pages by page number over the same order, and a page past the end is empty without reading any group row"() {
+        given:
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> [candidate(1, base.plusSeconds(10), 3), candidate(2, base.plusSeconds(30), 5),
+                                                                                    candidate(3, base.plusSeconds(20), 1), candidate(4, base.plusSeconds(40), 2)]
+        postService.getActiveBroadcastCreatedAt(_) >> [(1L): base.plusSeconds(100), (3L): base.plusSeconds(200)]
+        postService.getActiveBroadcastContents(_) >> { args -> args[0].collectEntries { [(it): "text " + it] } }
+        groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long) } }
+
+        expect: "page 0 of size 2 is [3, 1], page 1 is [4, 2], both with the total of 4"
+        suggested(PageRequest.of(0, 2)).content*.id == [3L, 1L]
+        suggested(PageRequest.of(1, 2)).content*.id == [4L, 2L]
+        suggested(PageRequest.of(1, 2)).totalElements == 4
+
+        when: "a page past the end"
+        def past = suggested(PageRequest.of(2, 2))
+
+        then: "nothing else is read for it"
+        past.content.isEmpty()
+        past.totalElements == 4
+        0 * groupRepository.findSuggestedGroupRows(_)
+        0 * postService.getActiveBroadcastContents(_)
+    }
+
+    def "getSuggestedGroups: the broadcast texts are fetched for the groups of the page only, not for every group that has one"() {
+        given: "four groups, all with a broadcast (4 newest, then 3, 2, 1); the page holds two"
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> (1..4).collect { long id -> candidate(id, base.plusSeconds(id), 1) }
+
+        when:
+        def page = suggested(PageRequest.of(0, 2))
+
+        then: "the light step covers all four, the texts only the two on the page"
+        1 * postService.getActiveBroadcastCreatedAt([1L, 2L, 3L, 4L]) >> [(1L): base.plusSeconds(10), (2L): base.plusSeconds(20), (3L): base.plusSeconds(30), (4L): base.plusSeconds(40)]
+        1 * postService.getActiveBroadcastContents({ it as Set == [4L, 3L] as Set }) >> [(4L): "t4", (3L): "t3"]
+        1 * groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long) } }
+        page.content*.id == [4L, 3L]
+        page.totalElements == 4
+    }
+
+    def "getSuggestedGroups: a page whose groups have no broadcast does not ask for any text"() {
+        given:
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> [candidate(1, base, 2), candidate(2, base.plusSeconds(1), 2)]
+        postService.getActiveBroadcastCreatedAt(_) >> [:]
+        groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long) } }
+
+        when:
+        def page = suggested()
+
+        then:
+        0 * postService.getActiveBroadcastContents(_)
+        page.content*.id == [2L, 1L]
+        page.content*.broadcastContent == [null, null]
+    }
+
+    def "getSuggestedGroups: the filters are passed to the query normalised: a blank keyword and an empty sport list are no filter, the keyword is trimmed"() {
+        when:
+        groupService.getSuggestedGroups(userId, "  smash  ", [7L, 8L], null, null, PageRequest.of(0, 10))
+
+        then: "trimmed keyword, the sports as they are"
+        1 * groupRepository.findSuggestedCandidates(userId, [7L, 8L], "smash", null, null) >> []
+
+        when:
+        groupService.getSuggestedGroups(userId, "   ", [], null, null, PageRequest.of(0, 10))
+
+        then: "blank keyword and empty sports are null: no filter"
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> []
+
+        when:
+        groupService.getSuggestedGroups(userId, null, null, null, null, PageRequest.of(0, 10))
+
+        then:
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> []
+    }
+
+    def "getSuggestedGroups: the narrower place wins and there is no fallback: a region ignores the country, a country alone is a country filter, neither is none"() {
+        when: "a region and a country"
+        groupService.getSuggestedGroups(userId, null, null, 1L, 10L, PageRequest.of(0, 10))
+
+        then: "only the region is asked for (a region is in one country), and only once: an empty answer is not widened"
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, null, 10L) >> []
+        0 * groupRepository.findSuggestedCandidates(*_)
+
+        when: "a country only"
+        groupService.getSuggestedGroups(userId, null, null, 1L, null, PageRequest.of(0, 10))
+
+        then:
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, 1L, null) >> []
+        0 * groupRepository.findSuggestedCandidates(*_)
+
+        when: "a region only"
+        groupService.getSuggestedGroups(userId, null, null, null, 10L, PageRequest.of(0, 10))
+
+        then:
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, null, 10L) >> []
+        0 * groupRepository.findSuggestedCandidates(*_)
+    }
+
+    def "getSuggestedGroups: no candidate means no broadcast lookup, no group read and an empty page"() {
+        when:
+        def none = suggested()
+
+        then:
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> []
+        0 * postService.getActiveBroadcastCreatedAt(_)
+        0 * postService.getActiveBroadcastContents(_)
+        0 * groupRepository.findSuggestedGroupRows(_)
+        0 * userService._
+        none.content.isEmpty()
+    }
+
+    def "getSuggestedGroups: a group deleted between the candidate read and the row read is skipped"() {
+        given:
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> [candidate(1, base, 2), candidate(2, base.plusSeconds(1), 2)]
+        postService.getActiveBroadcastCreatedAt(_) >> [:]
+        groupRepository.findSuggestedGroupRows(_) >> [groupRow(1)]
+
+        when:
+        def page = suggested()
+
+        then:
+        page.content*.id == [1L]
+    }
+
+    def "getPublicActiveGroupIds: null or empty is empty with no query, otherwise the repository answer"() {
+        expect:
+        groupService.getPublicActiveGroupIds(null) == []
+        groupService.getPublicActiveGroupIds([]) == []
+
+        when:
+        def ids = groupService.getPublicActiveGroupIds([1L, 2L, 3L])
+
+        then:
+        1 * groupRepository.findPublicActiveGroupIds([1L, 2L, 3L]) >> [1L, 3L]
+        ids == [1L, 3L]
     }
 }

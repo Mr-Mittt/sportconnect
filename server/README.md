@@ -212,3 +212,10 @@ $buf = New-Object byte[] 1024; $n = $s.Read($buf,0,1024)
 ```
 A healthy broker answers `CONNECTED ... server:RabbitMQ/...`. CI is unaffected either way (Linux
 runners, no Hyper-V port reservations).
+
+**The test run takes too much memory on your machine.** The server test JVM has a 2 GB heap (`server/build.gradle`), because the
+integration suite caches about 50 Spring contexts in one JVM (512 MB failed in CI with `Java heap space`). A measured run at 1 GB
+(2026-12-04: the whole `:server:test`, 1,237 tests, no out-of-memory, no full GC, peak about 700 MB after a collection) passed, so a
+machine short of memory can use it locally: `./gradlew :server:test -PtestHeap=1g` (or `testHeap=1g` in `~/.gradle/gradle.properties`).
+CI and the default stay at 2 GB; `TestJvmHeapTest` steps aside for an override. The contexts grow as tests are added: if a 1 GB run
+ever fails with `Java heap space`, go back to 2 GB.

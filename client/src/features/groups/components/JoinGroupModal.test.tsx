@@ -1,31 +1,47 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { GroupSearchResult } from '@/features/feed/types';
-import type { GroupedSearchResults } from '@/features/groups/useJoinGroupModalData';
+import type { SuggestedGroup } from '@/features/feed/types';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
+import type { GroupGeo } from './GroupGeoFields';
 import { JoinGroupModal } from './JoinGroupModal';
+import type { SuggestedGroupsViewModel } from './SuggestedGroupsList';
 
-function result(overrides: Partial<GroupSearchResult>): GroupSearchResult {
-  return {
-    id: 1,
-    sportId: 5,
-    groupName: 'Riverside Ballers',
-    description: null,
-    avatarUrl: null,
-    memberCount: 12,
-    createdByFullName: 'Priya Shah',
-    isMember: false,
-    ...overrides,
-  };
+vi.mock('@/shared/hooks/usePlaceName', () => ({ usePlaceName: () => 'Vietnam - Hanoi' }));
+// The country and region selects read the reference data over the network; the dialog's wiring of them is what is under test here.
+vi.mock('./GroupGeoFields', () => ({
+  GroupGeoFields: ({ value, onChange, idPrefix, leading }: { value: GroupGeo; onChange: (next: GroupGeo) => void; idPrefix: string; leading?: ReactNode }) => (
+    <div data-testid={`${idPrefix}-geo`}>
+      {leading}
+      <span>{`place ${value.countryId ?? 'none'}/${value.regionId ?? 'none'}`}</span>
+      <button type="button" onClick={() => onChange({ countryId: null, regionId: null })}>
+        clear place
+      </button>
+    </div>
+  ),
+}));
+
+function group(overrides: Partial<SuggestedGroup>): SuggestedGroup {
+  return { id: 1, sportId: 5, groupName: 'Riverside Ballers', avatarUrl: null, memberCount: 12, countryId: 1, regionId: 101, broadcastContent: null, ...overrides };
 }
 
 const football: SportProfile = { key: 'football', label: 'Football', iconUrl: '/images/sports/football.png', colorRamp: 'teal' };
 const tennis: SportProfile = { key: 'tennis', label: 'Tennis', iconUrl: '/images/sports/tennis.png', colorRamp: 'purple' };
+const sportsByKey = { football, tennis } as Record<SportKey, SportProfile>;
 
-function grouped(sportProfile: SportProfile, results: GroupSearchResult[]): GroupedSearchResults {
-  return { sportKey: sportProfile.key, sportProfile, results };
-}
+const emptySuggestions: SuggestedGroupsViewModel = {
+  groups: [],
+  isLoading: false,
+  isError: false,
+  onRetry: () => {},
+  hasMore: false,
+  onLoadMore: () => {},
+  isLoadingMore: false,
+  isLoadMoreError: false,
+  requestingGroupName: null,
+  onAskToJoin: () => {},
+};
 
 const baseProps = {
   isOpen: true,
@@ -33,15 +49,16 @@ const baseProps = {
   inputValue: '',
   onInputChange: () => {},
   onSearch: () => {},
-  sportProfiles: [football, tennis],
-  selectedSports: new Set<SportKey>(['football', 'tennis']),
-  onToggleSport: () => {},
-  groupedResults: [] as GroupedSearchResults[],
-  isSearching: false,
-  isSearchError: false,
-  pendingGroupIds: new Set<number>(),
-  onRequestToJoin: () => {},
-  isRequesting: false,
+  sport: 'football' as SportKey | null,
+  onSportChange: () => {},
+  sportOptions: [
+    { key: 'football' as const, label: 'Football' },
+    { key: 'tennis' as const, label: 'Tennis' },
+  ],
+  place: { countryId: 1, regionId: 101 },
+  onPlaceChange: () => {},
+  suggestions: emptySuggestions,
+  sportsByKey,
   isRequestError: false,
 };
 
@@ -62,98 +79,82 @@ describe('JoinGroupModal', () => {
 
     await user.type(screen.getByLabelText('Search groups'), '{Enter}');
     expect(onSearch).toHaveBeenCalledTimes(1);
-
     await user.click(screen.getByRole('button', { name: 'Search' }));
     expect(onSearch).toHaveBeenCalledTimes(2);
   });
 
-  it('renders a pill per sport profile and reflects selection via aria-pressed', () => {
-    render(<JoinGroupModal {...baseProps} selectedSports={new Set(['football'])} />);
-    expect(screen.getByRole('button', { name: 'Football' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Tennis' })).toHaveAttribute('aria-pressed', 'false');
+  it('opens on the suggestions: the same cards as the Groups page, in the given order, with no title over them', () => {
+    render(
+      <JoinGroupModal
+        {...baseProps}
+        suggestions={{ ...emptySuggestions, groups: [group({ id: 2, groupName: 'Second' }), group({ id: 1, groupName: 'First' })] }}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Join a group' });
+    expect(within(dialog).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Second', 'First']);
+    expect(within(dialog).getAllByText('Vietnam - Hanoi')).toHaveLength(2);
+    expect(within(dialog).queryByText('Groups you may want to join')).not.toBeInTheDocument();
   });
 
-  it('calls onToggleSport with the clicked sport\'s key', async () => {
+  it('shows the place filter with the given place and reports a change', async () => {
     const user = userEvent.setup();
-    const onToggleSport = vi.fn();
-    render(<JoinGroupModal {...baseProps} onToggleSport={onToggleSport} />);
+    const onPlaceChange = vi.fn();
+    render(<JoinGroupModal {...baseProps} onPlaceChange={onPlaceChange} />);
 
-    await user.click(screen.getByRole('button', { name: 'Tennis' }));
-    expect(onToggleSport).toHaveBeenCalledWith('tennis');
+    expect(screen.getByText('place 1/101')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'clear place' }));
+    expect(onPlaceChange).toHaveBeenCalledWith({ countryId: null, regionId: null });
   });
 
-  it('renders results grouped into sections by sport', () => {
-    render(
-      <JoinGroupModal
-        {...baseProps}
-        groupedResults={[
-          grouped(football, [result({ id: 1, groupName: 'Riverside Ballers' })]),
-          grouped(tennis, [result({ id: 2, sportId: 2, groupName: 'Ace Club' })]),
-        ]}
-      />,
-    );
-    // "Football"/"Tennis" each appear twice: once as a filter pill label, once as a section header.
-    expect(screen.getAllByText('Football')).toHaveLength(2);
-    expect(screen.getByText('Riverside Ballers')).toBeInTheDocument();
-    expect(screen.getAllByText('Tennis')).toHaveLength(2);
-    expect(screen.getByText('Ace Club')).toBeInTheDocument();
+  it('has a Sport dropdown in the filter row: "All sports" plus every active sport, the given one selected', () => {
+    render(<JoinGroupModal {...baseProps} sport="tennis" />);
+    const select = screen.getByLabelText('Sport');
+    expect(select).toHaveValue('tennis');
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['All sports', 'Football', 'Tennis']);
+    // it shares the row of the place filter: the same container holds the Sport select and the place fields
+    expect(screen.getByTestId('join-group-geo')).toContainElement(select);
   });
 
-  it('shows "Already a member" with no action for a joined group', () => {
-    render(
-      <JoinGroupModal
-        {...baseProps}
-        groupedResults={[grouped(football, [result({ isMember: true })])]}
-      />,
-    );
-    expect(screen.getByText('Already a member')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Request to join' })).not.toBeInTheDocument();
-  });
-
-  it('shows "Pending" with no action for a group with a pending request', () => {
-    render(
-      <JoinGroupModal
-        {...baseProps}
-        groupedResults={[grouped(football, [result({ id: 5 })])]}
-        pendingGroupIds={new Set([5])}
-      />,
-    );
-    expect(screen.getByText('Pending')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Request to join' })).not.toBeInTheDocument();
-  });
-
-  it('calls onRequestToJoin with the group name when clicking "Request to join"', async () => {
+  it('picking a sport, or All sports, reports it', async () => {
     const user = userEvent.setup();
-    const onRequestToJoin = vi.fn();
-    render(
-      <JoinGroupModal
-        {...baseProps}
-        groupedResults={[grouped(football, [result({ groupName: 'Riverside Ballers' })])]}
-        onRequestToJoin={onRequestToJoin}
-      />,
-    );
+    const onSportChange = vi.fn();
+    render(<JoinGroupModal {...baseProps} sport={null} onSportChange={onSportChange} />);
 
-    await user.click(screen.getByRole('button', { name: 'Request to join' }));
-    expect(onRequestToJoin).toHaveBeenCalledWith('Riverside Ballers');
+    expect(screen.getByLabelText('Sport')).toHaveValue('');
+    await user.selectOptions(screen.getByLabelText('Sport'), 'football');
+    expect(onSportChange).toHaveBeenLastCalledWith('football');
+    await user.selectOptions(screen.getByLabelText('Sport'), '');
+    expect(onSportChange).toHaveBeenLastCalledWith(null);
   });
 
-  it('shows a loading message while searching', () => {
-    render(<JoinGroupModal {...baseProps} isSearching />);
-    expect(screen.getByText('Searching…')).toBeInTheDocument();
+  it('is as wide as the post dialog (35rem)', () => {
+    render(<JoinGroupModal {...baseProps} />);
+    expect(screen.getByRole('dialog', { name: 'Join a group' }).className).toContain('max-w-[35rem]');
   });
 
-  it('shows an error message on search failure', () => {
-    render(<JoinGroupModal {...baseProps} isSearchError />);
-    expect(screen.getByText("Couldn't load groups.")).toBeInTheDocument();
+  it('Ask to join on a card sends that group name through the view model', async () => {
+    const user = userEvent.setup();
+    const onAskToJoin = vi.fn();
+    render(<JoinGroupModal {...baseProps} suggestions={{ ...emptySuggestions, groups: [group({})], onAskToJoin }} />);
+
+    await user.click(screen.getByRole('button', { name: 'Ask to join Riverside Ballers' }));
+    expect(onAskToJoin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 1, groupName: 'Riverside Ballers', sportId: 5 }));
   });
 
-  it('shows an error message on request failure', () => {
-    render(<JoinGroupModal {...baseProps} isRequestError />);
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't send the request");
-  });
-
-  it('shows an empty state when there are no grouped results (no matches, or zero sports selected)', () => {
-    render(<JoinGroupModal {...baseProps} selectedSports={new Set()} groupedResults={[]} />);
+  it('says "No groups found" for an empty result, and not while loading or after an error', () => {
+    const { rerender } = render(<JoinGroupModal {...baseProps} />);
     expect(screen.getByText('No groups found.')).toBeInTheDocument();
+
+    rerender(<JoinGroupModal {...baseProps} suggestions={{ ...emptySuggestions, isLoading: true }} />);
+    expect(screen.queryByText('No groups found.')).not.toBeInTheDocument();
+
+    rerender(<JoinGroupModal {...baseProps} suggestions={{ ...emptySuggestions, isError: true }} />);
+    expect(screen.queryByText('No groups found.')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load suggested groups.");
+  });
+
+  it('shows the request error line when a request failed', () => {
+    render(<JoinGroupModal {...baseProps} isRequestError />);
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't send the request. Try again.");
   });
 });
