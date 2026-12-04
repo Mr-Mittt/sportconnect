@@ -132,3 +132,12 @@ Exactly the expected files changed or new; the `client-visual` diff run passes a
 **Out of scope:** regenerating on Windows; changing a spec that still gets through its steps; changing app code; a new visual state (a scrolled or collapsed-section state is its own ticket).
 
 **Tests:** none to write; the `client-visual` run is the check.
+
+## Executed (2026-12-04)
+
+Two `client-visual` `update-baselines` runs; the second one's artifact is applied (`24f4306`). SHA-256 against the committed set: **196 changed, 21 new, 47 identical, 0 missing**, the same file list as the first run.
+
+- **Eye check:** every changed or new surface compared old against new at 768 (first run); 375 and 1280 were not looked at. The three date-hidden states were looked at in the second run's images.
+- **No row explains:** `notification-bell-empty` (375, 768) and `reactivate-nudge-sport-pill` (768, 1280) changed with no difference visible by eye.
+- **Between the two runs** (same code outside the date hiding) 25 other files differ: 24 by small rendering variation, and `session-detail-preparing-768` by a 1px scroll offset, which could make a diff run fail.
+- **Still open:** the `client-visual` diff run on this branch (not run yet). The ticket stays `IN PROGRESS` until it passes.
