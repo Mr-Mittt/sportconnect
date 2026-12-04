@@ -171,6 +171,19 @@ good; sed -i 's/$/\r/' "$work/SERVER.md"; expect "CRLF file is ready" 0 "$rn" ch
 expect "CRLF cut succeeds" 0 "$rn" cut server 0.4.0 2026-12-03
 grep -q $'\r' "$work/SERVER.md" && fail "cut output has no CR" || pass "cut output has no CR"
 
+# --- large files: a reader that stops early must not turn into a false answer (pipefail + SIGPIPE) ------------------------
+filler() { seq -f '- filler line %g to make this block larger than any pipe buffer' 1 3000; }
+export RELEASE_NOTES_DIR="$work"
+{ printf '## Unreleased\n\n### Changes\n\n- A change.\n\n### Manual actions on the box\n\n- none\n\n### Rollback\n\n- none\n\n### Applied automatically\n\n'; filler; } > "$work/SERVER.md"
+expect "large Unreleased block is ready" 0 "$rn" check-unreleased server
+expect "large block cuts" 0 "$rn" cut server 0.5.0 2026-12-03
+expect "large released section is found" 0 "$rn" check-released server 0.5.0
+expect "block followed by a large file is read" 1 "$rn" check-unreleased server
+expect_out "and judged on its content" "nothing to release"
+{ printf '## Unreleased\n\n## 0.6.0\n\n- six\n\n## 0.5.0\n\n'; filler; } > "$work/SERVER.md"
+expect "section above a large file is printed" 0 "$rn" section server 0.6.0
+expect_out "with its text" "- six"
+
 # --- the *-version.sh check integration (uses the repository's own notes) ------------------------------------------------
 unset RELEASE_NOTES_DIR
 for c in server client chat box; do
