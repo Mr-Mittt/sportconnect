@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `modules/social/group-impl`  
-**Last updated:** 2026-12-04 (B26 done: suggested public groups)
+**Last updated:** 2026-12-04 (B26 done: suggested public groups; B27 filed: remove GET /api/groups/public)
 
 ---
 
@@ -21,6 +21,7 @@
 |---|---|---|---|
 | 1 | [B21](MVP/B21_NOTIFICATION_OUTBOX_WIRING.md) | Notification outbox wiring — join requests, invites | `TODO` |
 | 2 | [B24](MVP/B24_GROUP_INVITE_AND_ADD_MUST_REFUSE_DEACTIVATED_ACCOUNTS.md) | Group `createInvitation` and `addMember` check only a friendship row, so a deactivated friend can be invited or added: refuse a deactivated target (coded, proposal `404 USER_NOT_FOUND` like `sendFriendRequest`); also decide the accept/approve paths (the deactivated-accounts rule, NEXT_TOPICS) | `TODO` |
+| 3 | [B27](MVP/B27_REMOVE_GET_GROUPS_PUBLIC_REPLACED_BY_SUGGESTED.md) | Remove `GET /api/groups/public` (and its service method, query, DTO, tests): `GET /api/groups/suggested` replaced it and the Join Group dialog no longer calls it; only after the client that dropped the call is out | `TODO` |
 
 ---
 
@@ -28,7 +29,7 @@
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | [B26](MVP/B26_SUGGESTED_PUBLIC_GROUPS_WITH_THEIR_NEWEST_BROADCAST.md) | Suggested public groups: `GET` a page (10) of public groups the caller is not in (no pending request or invitation), optionally of one sport, groups with an active broadcast first (newest first) each with a reduced view of that broadcast (visible to a non-member only through this read), then the groups without one; the groups and the posts are two domains, so the lookup is one batch through `post-api`; feeds `CLIENT-GROUP-DISCOVERY-1` | `DONE` (2026-12-04) |
+| 1 | [B26](MVP/B26_SUGGESTED_PUBLIC_GROUPS_WITH_THEIR_NEWEST_BROADCAST.md) | Suggested public groups and the Join Group search, one endpoint: `GET /api/groups/suggested` a page (10) of public groups the caller is not in (no pending request or invitation, not full), each with the text of its newest active broadcast; optional `keyword`, `sportIds` and the place (`regionId`, else `countryId`: the narrower wins, never widened); groups with an active broadcast first (newest first), then the groups without one; the groups and the posts are two domains, so the lookup is one light call for every candidate and the texts for the page only through `post-api`; feeds `CLIENT-GROUP-DISCOVERY-1` | `DONE` (2026-12-04) |
 | 2 | [B25](MVP/B25_GROUP_COUNTRY_AND_REGION.md) | A group has a required country and region (`NOT NULL`, the owner's on creation, owner or admin can change them; V110 fills existing groups from the current owner's and deactivates those whose owner has none); the reference data carries the timezone and the group answers it derived | `DONE` |
 | 3 | [GROUP-1](MVP/GROUP-1_REMOVE_THE_OLD_SINGLE_RECURRENCE_RULE.md) | Removed the old single weekly recurrence rule: V097 drops `groups.recurrence_*` and `group_settings.auto_generate_sessions` (destructive, backup first), `GET/PUT /api/groups/{id}/recurrence`, three DTOs, four `GroupService` methods, the settings flag and group-impl's location dependency; replaced by the session domain's configurations (`modules/session/docs/BACKLOG_MVP.md`, SESSION-GROUP-4/5). `GroupOldRecurrenceRuleRemovedIntegrationTest` 3 | `DONE` (2026-11-19) |
 | 4 | [B22](MVP/B22_GROUP_RECURRENCE_GAME_MOOD.md) | Group recurrence config carries a game mood: **closed as superseded by GROUP-1** (the game mood is a field of the new recurrence configuration, SESSION-GROUP-4) | `DONE` (2026-11-19) |

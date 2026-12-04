@@ -10,7 +10,6 @@ import com.sportconnect.group.api.service.GroupService;
 import com.sportconnect.social.post.access.PostGate;
 import com.sportconnect.social.post.api.dto.CommentResponse;
 import com.sportconnect.social.post.api.dto.CreatePostRequest;
-import com.sportconnect.social.post.api.dto.GroupBroadcastSummary;
 import com.sportconnect.social.post.api.dto.PostLikeInfoResponse;
 import com.sportconnect.social.post.api.dto.PostMediaResponse;
 import com.sportconnect.social.post.api.dto.PostResponse;
@@ -24,7 +23,7 @@ import com.sportconnect.social.post.entity.PostLike;
 import com.sportconnect.social.post.entity.PostMedia;
 import com.sportconnect.social.post.repository.CommentRepository;
 import com.sportconnect.social.post.repository.ActiveBroadcastTime;
-import com.sportconnect.social.post.repository.ActiveBroadcastView;
+import com.sportconnect.social.post.repository.ActiveBroadcastContent;
 import com.sportconnect.social.post.repository.PostHashtagRepository;
 import com.sportconnect.social.post.repository.PostLikeRepository;
 import com.sportconnect.social.post.repository.PostRepository;
@@ -674,7 +673,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<Long, GroupBroadcastSummary> getActiveBroadcastSummaries(List<Long> groupIds) {
+    public Map<Long, String> getActiveBroadcastContents(List<Long> groupIds) {
         if (groupIds == null || groupIds.isEmpty()) {
             return Map.of();
         }
@@ -683,30 +682,11 @@ public class PostServiceImpl implements PostService {
         if (publicGroupIds.isEmpty()) {
             return Map.of();
         }
-        Map<Long, ActiveBroadcastView> newestPerGroup = new LinkedHashMap<>();
-        for (ActiveBroadcastView view : postRepository.findActiveBroadcastViewsByGroupIds(publicGroupIds)) {
-            newestPerGroup.putIfAbsent(view.groupId(), view); // rows arrive newest first
+        Map<Long, String> newestPerGroup = new LinkedHashMap<>();
+        for (ActiveBroadcastContent broadcast : postRepository.findActiveBroadcastContentsByGroupIds(publicGroupIds)) {
+            newestPerGroup.putIfAbsent(broadcast.groupId(), broadcast.content()); // rows arrive newest first
         }
-        if (newestPerGroup.isEmpty()) {
-            return Map.of();
-        }
-        List<UUID> authorIds = newestPerGroup.values().stream().map(ActiveBroadcastView::authorId).distinct().toList();
-        Map<UUID, UserSummaryResponse> authors = userService.getUserSummariesByIds(authorIds);
-        Map<Long, GroupBroadcastSummary> result = new LinkedHashMap<>();
-        newestPerGroup.forEach((groupId, view) -> {
-            UserSummaryResponse author = authors.get(view.authorId());
-            result.put(groupId, GroupBroadcastSummary.builder()
-                    .postId(view.postId())
-                    .groupId(groupId)
-                    .content(view.content())
-                    .createdAt(view.createdAt())
-                    .broadcastEndTime(view.broadcastEndTime())
-                    .authorId(view.authorId())
-                    .authorFullName(author != null ? author.getFullName() : "Unknown User")
-                    .authorAvatarUrl(author != null ? author.getAvatarUrl() : null)
-                    .build());
-        });
-        return result;
+        return newestPerGroup;
     }
 
     @Override

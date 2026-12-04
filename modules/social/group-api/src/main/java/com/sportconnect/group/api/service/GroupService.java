@@ -52,31 +52,39 @@ public interface GroupService {
     Page<GroupSearchResponse> getPublicGroups(UUID currentUserId, Long sportId, List<Long> sportIds, String keyword, Pageable pageable);
 
     /**
-     * B26: "Groups you may want to join": a page of public groups the caller is not in, each with its newest active broadcast.
+     * B26: "Groups you may want to join" and the Join Group dialog's search: a page of public groups the caller is not in, each with the
+     * text of its newest active broadcast.
      *
-     * <p>Candidates: public and active, the optional {@code sportId} (a plain filter like {@link #getPublicGroups}: no check
-     * that the caller holds a profile for it), the caller is not a member, has no pending join request to it and no
-     * {@code pending_user} invitation to it (the Join requests and Invitations sections already show those), and the group is not
-     * full (a full group refuses {@code createJoinRequest}, so a card for it would carry a button that is certain to fail).
-     * Place (owner, 2026-12-04), a filter in the SQL with a fallback: only the groups in the caller's region; when the caller has no region
-     * or none of those is eligible, only the groups in the caller's country; when that is empty too, every eligible group. The first level
-     * with a candidate wins. Order inside it: groups with an active broadcast first, newest broadcast first, then the groups without one,
-     * newest group first; the group id breaks every tie.
+     * <p>Candidates: public and active, the caller is not a member, has no pending join request to it and no {@code pending_user}
+     * invitation to it (the Join requests and Invitations sections already show those), and the group is not full (a full group
+     * refuses {@code createJoinRequest}, so a card for it would carry a button that is certain to fail). Optional filters, all
+     * applied in the SQL: {@code keyword} (the group name contains it, case-insensitive, the rule of {@link #getPublicGroups}),
+     * {@code sportIds} (the same {@code IS NULL OR IN} shape as {@link #getPublicGroups}: no check that the caller holds a profile for
+     * them), and the place. <b>The narrower place wins and there is no fallback</b> (owner, 2026-12-04): with a {@code regionId} only
+     * the groups of that region are listed ({@code countryId} is then ignored, a region is in one country); else with a
+     * {@code countryId} only that country's; else every place. A level with no eligible group stays empty. The server never defaults
+     * the place from the caller: the client sends the user's own region (else country) and the user may clear it.
+     *
+     * <p>Order: groups with an active broadcast first, newest broadcast first, then the groups without one, newest group first; the
+     * group id breaks every tie.
      *
      * <p>Paging is by page number, like {@link #getPublicGroups}: a broadcast that ends or a join that happens between two page
      * requests can show one group on two pages or hide one until a refresh (the client drops a group id it already has). The
      * candidate list (ids, creation time, member count) is built in memory with <b>no cap</b>, so the newest broadcast is on top
      * whatever the age of its group; the page's totals count that list.
      *
-     * <p>Flow: one {@code UserService.getUserById} for the caller's region and country, one to three candidate queries (region, country, all; the first
-     * with a candidate wins), one light {@code PostService.getActiveBroadcastCreatedAt} call for every candidate, the in-memory order, then, for the page only, one {@code PostService.getActiveBroadcastSummaries} call, one read of the page's group rows and
-     * one {@code UserService.getUserSummariesByIds} call for the creators. The caller must be
-     * active; a deactivated caller is refused before this method by the request filter (A25).
+     * <p>Flow: one candidate query, one light {@code PostService.getActiveBroadcastCreatedAt} call for every candidate, the in-memory
+     * order, then, for the page only, one {@code PostService.getActiveBroadcastContents} call and one read of the page's group rows.
+     * The caller must be active; a deactivated caller is refused before this method by the request filter (A25).
      *
-     * @param callerId the signed-in user
-     * @param sportId  only this sport's groups; null for every sport (a user with no sport profile yet)
+     * @param callerId  the signed-in user
+     * @param keyword   a part of the group name; null or blank for no name filter
+     * @param sportIds  only these sports' groups; null or empty for every sport
+     * @param countryId only this country's groups; ignored when {@code regionId} is given; null for no country filter
+     * @param regionId  only this region's groups; null for no region filter
      */
-    Page<SuggestedGroupResponse> getSuggestedGroups(UUID callerId, Long sportId, Pageable pageable);
+    Page<SuggestedGroupResponse> getSuggestedGroups(UUID callerId, String keyword, List<Long> sportIds, Long countryId, Long regionId,
+                                                    Pageable pageable);
 
     /**
      * B26: of the given ids, those of groups that are <b>public and active</b>, in one ids-only query. The guard

@@ -16,7 +16,6 @@ import com.sportconnect.group.api.dto.GroupMemberSearchResultResponse;
 import com.sportconnect.group.api.dto.GroupResponse;
 import com.sportconnect.group.api.dto.GroupSearchResponse;
 import com.sportconnect.group.api.dto.SuggestedGroupResponse;
-import com.sportconnect.group.api.dto.SuggestedGroupBroadcastResponse;
 import com.sportconnect.group.api.dto.GroupSettingsResponse;
 import com.sportconnect.group.api.dto.JoinRequestResponse;
 import com.sportconnect.group.api.dto.PinnedPostResponse;
@@ -49,7 +48,6 @@ import com.sportconnect.social.post.api.dto.PostResponse;
 import com.sportconnect.social.post.api.dto.PostType;
 import com.sportconnect.social.post.api.dto.SystemCode;
 import com.sportconnect.social.post.api.service.PostService;
-import com.sportconnect.social.post.api.dto.GroupBroadcastSummary;
 import com.sportconnect.sport.api.dto.UserSportProfileResponse;
 import com.sportconnect.sport.api.service.SportService;
 import com.sportconnect.sport.api.service.UserSportProfileService;
@@ -384,41 +382,22 @@ public class GroupServiceImpl implements GroupService {
         return new org.springframework.data.domain.PageImpl<>(sorted, pageable, rawPage.getTotalElements());
     }
 
-    /**
-     * B26: the candidates narrowed by the caller's own place, in the SQL (owner, 2026-12-04): only the groups in the caller's region; when the
-     * caller has no region or none of those is eligible, only the groups in the caller's country; when that is empty too (or the caller has no
-     * country), every eligible group. The first level with a candidate wins; "eligible" is every other rule of the query (sport included), so
-     * a region whose groups the caller already belongs to does not hide the country's. One user read for the place, then at most three
-     * indexed-shape candidate queries.
-     */
-    private List<SuggestedGroupCandidate> findSuggestedCandidatesNearCaller(UUID callerId, List<Long> sportIds) {
-        UserResponse caller = userService.getUserById(callerId);
-        if (caller.getRegionId() != null) {
-            List<SuggestedGroupCandidate> inRegion = groupRepository.findSuggestedCandidates(callerId, sportIds, null, caller.getRegionId());
-            if (!inRegion.isEmpty()) {
-                return inRegion;
-            }
-        }
-        if (caller.getCountryId() != null) {
-            List<SuggestedGroupCandidate> inCountry = groupRepository.findSuggestedCandidates(callerId, sportIds, caller.getCountryId(), null);
-            if (!inCountry.isEmpty()) {
-                return inCountry;
-            }
-        }
-        return groupRepository.findSuggestedCandidates(callerId, sportIds, null, null);
-    }
-
     @Override
     @Transactional(readOnly = true)
-    public Page<SuggestedGroupResponse> getSuggestedGroups(UUID callerId, Long sportId, Pageable pageable) {
-        List<Long> sportIds = sportId != null ? List.of(sportId) : null;
-        List<SuggestedGroupCandidate> candidates = findSuggestedCandidatesNearCaller(callerId, sportIds);
+    public Page<SuggestedGroupResponse> getSuggestedGroups(UUID callerId, String keyword, List<Long> sportIds, Long countryId, Long regionId,
+                                                           Pageable pageable) {
+        // Normalised once: a blank keyword and an empty sport list mean "no filter", and the narrower place wins (a region is in one country).
+        String effectiveKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        List<Long> effectiveSportIds = sportIds == null || sportIds.isEmpty() ? null : sportIds;
+        Long effectiveCountryId = regionId != null ? null : countryId;
+        List<SuggestedGroupCandidate> candidates = groupRepository.findSuggestedCandidates(
+                callerId, effectiveSportIds, effectiveKeyword, effectiveCountryId, regionId);
         if (candidates.isEmpty()) {
             return Page.empty(pageable);
         }
 
-        // Step 1, light: when each candidate's newest active broadcast was created (two columns, no text, no author), for EVERY eligible
-        // group, so the newest broadcast is on top whatever the age of its group. A group without one is absent from the map.
+        // Step 1, light: when each candidate's newest active broadcast was created (two columns, no text), for EVERY eligible group, so
+        // the newest broadcast is on top whatever the age of its group. A group without one is absent from the map.
         Map<Long, Instant> broadcastCreated = postService.getActiveBroadcastCreatedAt(
                 candidates.stream().map(SuggestedGroupCandidate::id).toList());
         List<SuggestedGroupCandidate> ordered = SuggestedGroupOrdering.order(candidates, broadcastCreated);
@@ -430,17 +409,14 @@ public class GroupServiceImpl implements GroupService {
             return new org.springframework.data.domain.PageImpl<>(List.of(), pageable, ordered.size());
         }
 
-        // Step 2: the full broadcasts (text and author) of THIS PAGE's groups only, not of every candidate.
+        // Step 2: the broadcast texts of THIS PAGE's groups only, not of every candidate.
         List<Long> pageBroadcastGroupIds = pageCandidates.stream().map(SuggestedGroupCandidate::id).filter(broadcastCreated::containsKey).toList();
-        Map<Long, GroupBroadcastSummary> broadcasts = pageBroadcastGroupIds.isEmpty()
-                ? Map.of() : postService.getActiveBroadcastSummaries(pageBroadcastGroupIds);
+        Map<Long, String> broadcastContents = pageBroadcastGroupIds.isEmpty()
+                ? Map.of() : postService.getActiveBroadcastContents(pageBroadcastGroupIds);
 
-        // The group rows of this page only, and every creator in one display lookup (a deactivated creator keeps the real name).
+        // The group rows of this page only.
         Map<Long, SuggestedGroupRow> groupsById = groupRepository.findSuggestedGroupRows(pageCandidates.stream().map(SuggestedGroupCandidate::id).toList())
                 .stream().collect(Collectors.toMap(SuggestedGroupRow::id, group -> group));
-        Map<UUID, String> creatorNames = userService.getUserSummariesByIds(
-                        groupsById.values().stream().map(SuggestedGroupRow::createdBy).distinct().toList())
-                .values().stream().collect(Collectors.toMap(UserSummaryResponse::getId, UserSummaryResponse::getFullName));
 
         List<SuggestedGroupResponse> content = new ArrayList<>();
         for (SuggestedGroupCandidate candidate : pageCandidates) {
@@ -448,24 +424,15 @@ public class GroupServiceImpl implements GroupService {
             if (group == null) {
                 continue; // deleted between the two reads; the next request no longer lists it
             }
-            GroupBroadcastSummary summary = broadcasts.get(candidate.id());
             content.add(SuggestedGroupResponse.builder()
                     .id(group.id())
                     .sportId(group.sportId())
                     .groupName(group.groupName())
-                    .description(group.description())
                     .avatarUrl(group.avatarUrl())
                     .memberCount(candidate.memberCount().intValue())
-                    .createdByFullName(creatorNames.getOrDefault(group.createdBy(), "Unknown User"))
-                    .broadcast(summary == null ? null : SuggestedGroupBroadcastResponse.builder()
-                            .postId(summary.getPostId())
-                            .content(summary.getContent())
-                            .createdAt(summary.getCreatedAt())
-                            .broadcastEndTime(summary.getBroadcastEndTime())
-                            .authorId(summary.getAuthorId())
-                            .authorFullName(summary.getAuthorFullName())
-                            .authorAvatarUrl(summary.getAuthorAvatarUrl())
-                            .build())
+                    .countryId(group.countryId())
+                    .regionId(group.regionId())
+                    .broadcastContent(broadcastContents.get(candidate.id()))
                     .build());
         }
         return new org.springframework.data.domain.PageImpl<>(content, pageable, ordered.size());

@@ -132,10 +132,11 @@ public class GroupController {
     }
 
     @Operation(summary = "Groups you may want to join",
-            description = "B26. Public groups the caller is not in (no pending join request or invitation, not full), optionally of one sport, "
-                    + "each with a reduced view of its newest active broadcast (visible here to a non-member because the group is public; the "
-                    + "group's posts stay members-only). Groups with an active broadcast first, newest first, then the rest, newest group first. "
-                    + "Paged by page number (default 10). Joining is a request: POST /api/groups/join-requests.")
+            description = "B26. Public groups the caller is not in (no pending join request or invitation, not full), each with the text of its "
+                    + "newest active broadcast (visible here to a non-member because the group is public; the group's posts stay members-only). "
+                    + "Optional filters: keyword (name contains), sportIds, and the place: regionId, else countryId (the narrower wins, no "
+                    + "fallback; the server never defaults it from the caller). Groups with an active broadcast first, newest first, then the "
+                    + "rest, newest group first. Paged by page number (default 10). Joining is a request: POST /api/groups/join-requests.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "A page of suggested groups (possibly empty)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated")
@@ -144,10 +145,13 @@ public class GroupController {
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<Page<SuggestedGroupResponse>>> getSuggestedGroups(
             Authentication authentication,
-            @RequestParam(required = false) Long sportId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) List<Long> sportIds,
+            @RequestParam(required = false) Long countryId,
+            @RequestParam(required = false) Long regionId,
             @PageableDefault(size = 10) Pageable pageable) {
         UUID currentUserId = SecurityUtils.extractUserId(authentication);
-        Page<SuggestedGroupResponse> response = groupService.getSuggestedGroups(currentUserId, sportId, pageable);
+        Page<SuggestedGroupResponse> response = groupService.getSuggestedGroups(currentUserId, keyword, sportIds, countryId, regionId, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

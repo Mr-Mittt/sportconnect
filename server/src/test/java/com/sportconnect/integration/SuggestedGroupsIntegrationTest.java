@@ -15,7 +15,6 @@ import com.sportconnect.group.repository.GroupJoinRequestRepository;
 import com.sportconnect.group.repository.GroupMemberRepository;
 import com.sportconnect.group.repository.GroupRepository;
 import com.sportconnect.group.repository.GroupSettingsRepository;
-import com.sportconnect.social.post.api.dto.GroupBroadcastSummary;
 import com.sportconnect.social.post.api.dto.PostType;
 import com.sportconnect.social.post.api.service.PostService;
 import com.sportconnect.social.post.entity.Post;
@@ -29,7 +28,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,7 +46,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 class SuggestedGroupsIntegrationTest extends RedisBaseIT {
 
-    private static final Pattern INSTANT = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$");
     private static final Integer OWNER_ROLE_ID = 1;
     private static final Long DEFAULT_GROUP_TYPE_ID = 1L;
 
@@ -154,7 +151,7 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
     // ---- tests ------------------------------------------------------------------------------------------------------
 
     @Test
-    void groupsWithABroadcastComeFirstNewestFirst_thenTheRestNewestGroupFirst_eachCardWithItsBroadcast() throws Exception {
+    void groupsWithABroadcastComeFirstNewestFirst_thenTheRestNewestGroupFirst_eachCardWithItsBroadcastText() throws Exception {
         Long g1 = publicGroup("no broadcast, oldest");
         Long g2 = publicGroup("older broadcast");
         broadcast(g2, "the older broadcast");
@@ -165,21 +162,25 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
         JsonNode page = suggested(viewerId, "");
 
         assertThat(ids(page)).as("broadcast groups newest broadcast first, then the others newest group first").containsExactly(g4, g2, g3, g1);
-        assertThat(page.get("totalElements").asLong()).isEqualTo(4);
         JsonNode first = page.get("content").get(0);
-        assertThat(first.get("broadcast").get("content").asText()).isEqualTo("the newer broadcast");
-        assertThat(first.get("broadcast").get("createdAt").asText()).matches(INSTANT);
-        assertThat(first.get("broadcast").get("broadcastEndTime").asText()).matches(INSTANT);
-        assertThat(first.get("broadcast").get("authorFullName").asText()).isNotBlank().isNotEqualTo("Unknown User");
-        assertThat(first.get("memberCount").asInt()).as("the owner").isEqualTo(1);
-        assertThat(first.get("createdByFullName").asText()).isNotBlank();
-        assertThat(page.get("content").get(2).get("broadcast").isNull()).as("a group without a broadcast").isTrue();
-        assertThat(page.get("content").get(3).get("broadcast").isNull()).isTrue();
+        assertThat(first.get("broadcastContent").asText()).isEqualTo("the newer broadcast");
+        assertThat(first.get("groupName").asText()).startsWith("newer broadcast");
+        assertThat(first.get("memberCount").asInt()).isEqualTo(1);
+        assertThat(first.get("countryId").asLong()).isEqualTo(1L);
+        assertThat(first.get("regionId").asLong()).isEqualTo(1L);
+        assertThat(page.get("content").get(2).get("broadcastContent").isNull()).as("a group without a broadcast").isTrue();
+        assertThat(page.get("content").get(3).get("broadcastContent").isNull()).isTrue();
+
+        List<String> fields = new ArrayList<>();
+        first.fieldNames().forEachRemaining(fields::add);
+        assertThat(fields).as("the card carries only what it shows: no description, creator, broadcast author or time")
+                .containsExactlyInAnyOrder("id", "sportId", "groupName", "avatarUrl", "memberCount", "countryId", "regionId", "broadcastContent");
+        assertThat(page.get("totalElements").asInt()).isEqualTo(4);
+        assertThat(page.get("size").asInt()).isEqualTo(10);
     }
 
     @Test
-    void theCallersRegionIsAFilter_notARanking_evenAgainstTheNewestBroadcastElsewhere() throws Exception {
-        jdbc.update("UPDATE users SET country_id = 1, region_id = 10 WHERE id = ?", viewerId);
+    void aRegionIsAFilter_notARanking_evenAgainstTheNewestBroadcastElsewhere() throws Exception {
         Long elsewhereNewestBroadcast = publicGroupIn("other country, the newest broadcast", 2L, 20L);
         Long sameCountry = publicGroupIn("same country, other region", 1L, 11L);
         Long sameRegionOlder = publicGroupIn("same region, older", 1L, 10L);
@@ -187,62 +188,71 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
         broadcast(elsewhereNewestBroadcast, "the newest broadcast of all, in another country");
         broadcast(sameCountry, "a broadcast in the country");
 
-        JsonNode page = suggested(viewerId, "");
+        JsonNode page = suggested(viewerId, "?regionId=10");
 
-        assertThat(ids(page)).as("only the caller's region is listed, newest group first (no broadcast in it)")
-                .containsExactly(sameRegionNewer, sameRegionOlder);
+        assertThat(ids(page)).as("only the region's groups, newest group first (no broadcast in it)").containsExactly(sameRegionNewer, sameRegionOlder);
         assertThat(page.get("totalElements").asInt()).as("the total counts the region only").isEqualTo(2);
+        assertThat(ids(suggested(viewerId, ""))).as("without a place every group is listed").hasSize(4);
     }
 
     @Test
-    void whenTheRegionHasNothingEligible_theCallersCountryIsListed_andOnlyThat() throws Exception {
-        jdbc.update("UPDATE users SET country_id = 1, region_id = 10 WHERE id = ?", viewerId);
+    void aCountryIsAFilter_andTheNarrowerRegionWinsWhenBothAreGiven() throws Exception {
         Long foreign = publicGroupIn("other country", 2L, 20L);
-        Long sameCountryOlder = publicGroupIn("same country, other region, older", 1L, 11L);
-        Long sameCountryWithBroadcast = publicGroupIn("same country, other region, broadcast", 1L, 12L);
-        broadcast(sameCountryWithBroadcast, "country broadcast");
-        // the caller's own region has a group, but the caller is already in it: not eligible, so it must not hide the country
+        Long sameCountryOtherRegion = publicGroupIn("same country, other region", 1L, 11L);
+        Long sameRegion = publicGroupIn("same region", 1L, 10L);
+
+        assertThat(ids(suggested(viewerId, "?countryId=1"))).as("a country alone: every group of it, the foreign one out")
+                .containsExactly(sameRegion, sameCountryOtherRegion).doesNotContain(foreign);
+        assertThat(ids(suggested(viewerId, "?countryId=1&regionId=10"))).as("both: the region is the narrower, the country is ignored")
+                .containsExactly(sameRegion);
+    }
+
+    @Test
+    void anEmptyRegionStaysEmpty_theListIsNeverWidened() throws Exception {
+        publicGroupIn("same country, other region", 1L, 11L);
+        publicGroupIn("other country", 2L, 20L);
         Long regionGroupIAmIn = publicGroupIn("my region, I am a member", 1L, 10L);
         groupMemberRepository.save(GroupMember.builder().groupId(regionGroupIAmIn).userId(viewerId).roleId(3).build());
 
-        JsonNode page = suggested(viewerId, "");
+        JsonNode page = suggested(viewerId, "?regionId=10&countryId=1");
 
-        assertThat(ids(page)).as("the country's groups, the broadcast one first; the foreign one is filtered out")
-                .containsExactly(sameCountryWithBroadcast, sameCountryOlder).doesNotContain(foreign, regionGroupIAmIn);
+        assertThat(ids(page)).as("the region has no eligible group (the only one is the caller's own): nothing, not the country's").isEmpty();
+        assertThat(page.get("totalElements").asInt()).isZero();
+        assertThat(ids(suggested(viewerId, "?regionId=999"))).as("an unknown region is an empty page, not an error").isEmpty();
     }
 
     @Test
-    void whenTheCountryHasNothingEither_everyEligibleGroupIsListed() throws Exception {
-        jdbc.update("UPDATE users SET country_id = 1, region_id = 10 WHERE id = ?", viewerId);
-        Long foreignA = publicGroupIn("other country A", 2L, 20L);
-        Long foreignB = publicGroupIn("other country B", 3L, 30L);
+    void thePlaceSportAndKeywordFiltersCombine() throws Exception {
+        Long regionSportA = publicGroupIn("region smashers", 1L, 10L);
+        Long regionSportB = saveGroup("region rally", false, true, sportB, DEFAULT_GROUP_TYPE_ID, 1L, 10L);
+        Long countrySportB = saveGroup("country smashers", false, true, sportB, DEFAULT_GROUP_TYPE_ID, 1L, 11L);
 
-        assertThat(ids(suggested(viewerId, ""))).containsExactly(foreignB, foreignA);
+        assertThat(ids(suggested(viewerId, "?regionId=10&sportIds=" + sportA))).containsExactly(regionSportA);
+        assertThat(ids(suggested(viewerId, "?regionId=10&sportIds=" + sportB))).containsExactly(regionSportB);
+        assertThat(ids(suggested(viewerId, "?countryId=1&sportIds=" + sportB))).containsExactlyInAnyOrder(regionSportB, countrySportB);
+        assertThat(ids(suggested(viewerId, "?countryId=1&sportIds=" + sportA + "&sportIds=" + sportB)))
+                .as("several sports at once, like the public search").containsExactlyInAnyOrder(regionSportA, regionSportB, countrySportB);
+        assertThat(ids(suggested(viewerId, "?countryId=1&keyword=SMASH"))).as("the keyword is a case-insensitive part of the name")
+                .containsExactlyInAnyOrder(regionSportA, countrySportB);
+        assertThat(ids(suggested(viewerId, "?regionId=10&keyword=smash&sportIds=" + sportA))).containsExactly(regionSportA);
+        assertThat(ids(suggested(viewerId, "?regionId=10&keyword=smash&sportIds=" + sportB))).isEmpty();
     }
 
     @Test
-    void aCallerWithoutARegionAndCountry_getsEveryEligibleGroup_withTheBroadcastOrder() throws Exception {
-        jdbc.update("UPDATE users SET country_id = NULL, region_id = NULL WHERE id = ?", viewerId);
-        Long foreignOldest = publicGroupIn("foreign, the newest broadcast", 2L, 20L);
-        Long home = publicGroupIn("home, no broadcast", 1L, 10L);
-        broadcast(foreignOldest, "wins on the broadcast order");
+    void searchingByNameKeepsTheSuggestionRules_aGroupYouAreInOrHaveAskedIsNotFound() throws Exception {
+        Long free = publicGroup("riverside open");
+        Long member = publicGroup("riverside member");
+        groupMemberRepository.save(GroupMember.builder().groupId(member).userId(viewerId).roleId(3).build());
+        Long requested = publicGroup("riverside requested");
+        joinRequestRepository.save(GroupJoinRequest.builder().groupId(requested).userId(viewerId).status("pending").build());
+        Long full = saveGroup("riverside full", false, true, sportA, TINY_GROUP_TYPE_ID);
+        Long privateGroup = saveGroup("riverside private", true, true, sportA, DEFAULT_GROUP_TYPE_ID);
+        broadcast(requested, "text of the requested group");
 
-        assertThat(ids(suggested(viewerId, ""))).containsExactly(foreignOldest, home);
-    }
+        JsonNode page = suggested(viewerId, "?keyword=riverside");
 
-    @Test
-    void thePlaceFilterAndTheSportFilterCombine() throws Exception {
-        jdbc.update("UPDATE users SET country_id = 1, region_id = 10 WHERE id = ?", viewerId);
-        Long regionSportA = publicGroupIn("region, sport A", 1L, 10L);
-        Long regionSportB = saveGroup("region, sport B", false, true, sportB, DEFAULT_GROUP_TYPE_ID, 1L, 10L);
-        Long countrySportB = saveGroup("country, sport B", false, true, sportB, DEFAULT_GROUP_TYPE_ID, 1L, 11L);
-
-        assertThat(ids(suggested(viewerId, "?sportId=" + sportA))).containsExactly(regionSportA);
-        assertThat(ids(suggested(viewerId, "?sportId=" + sportB))).as("the region has a sport B group").containsExactly(regionSportB)
-                .doesNotContain(countrySportB);
-        jdbc.update("UPDATE groups SET region_id = 12 WHERE id = ?", regionSportB);
-        assertThat(ids(suggested(viewerId, "?sportId=" + sportB))).as("no sport B group left in the region: the country's, regionSportB too")
-                .containsExactlyInAnyOrder(regionSportB, countrySportB);
+        assertThat(ids(page)).containsExactly(free).doesNotContain(member, requested, full, privateGroup);
+        assertThat(ids(suggested(viewerId, "?keyword=nothing-like-this"))).isEmpty();
     }
 
     @Test
@@ -257,7 +267,7 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
         JsonNode page = suggested(viewerId, "");
 
         assertThat(ids(page)).as("the broadcasts decide the order, not the age of the groups").containsExactly(oldest, middle, newest);
-        assertThat(page.get("content").get(0).get("broadcast").get("content").asText()).isEqualTo("published last, so the newest broadcast of all");
+        assertThat(page.get("content").get(0).get("broadcastContent").asText()).isEqualTo("published last, so the newest broadcast of all");
     }
 
     @Test
@@ -291,7 +301,7 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
             }
         }
         assertThat(expiredCard).isNotNull();
-        assertThat(expiredCard.get("broadcast").isNull()).as("an ended broadcast is not shown, the group still is").isTrue();
+        assertThat(expiredCard.get("broadcastContent").isNull()).as("an ended broadcast is not shown, the group still is").isTrue();
     }
 
     @Test
@@ -299,10 +309,10 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
         Long a = saveGroup("in A", false, true, sportA, DEFAULT_GROUP_TYPE_ID);
         Long b = saveGroup("in B", false, true, sportB, DEFAULT_GROUP_TYPE_ID);
 
-        assertThat(ids(suggested(viewerId, "?sportId=" + sportA))).containsExactly(a);
-        assertThat(ids(suggested(viewerId, "?sportId=" + sportB))).containsExactly(b);
+        assertThat(ids(suggested(viewerId, "?sportIds=" + sportA))).containsExactly(a);
+        assertThat(ids(suggested(viewerId, "?sportIds=" + sportB))).containsExactly(b);
         assertThat(ids(suggested(viewerId, ""))).as("no sport (a user with no sport profile yet): every public group").containsExactlyInAnyOrder(a, b);
-        assertThat(ids(suggested(viewerId, "?sportId=999999"))).as("an unknown sport is an empty page, not an error").isEmpty();
+        assertThat(ids(suggested(viewerId, "?sportIds=999999"))).as("an unknown sport is an empty page, not an error").isEmpty();
     }
 
     @Test
@@ -335,7 +345,7 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
         Long postId = broadcast(group, "Come and play on Sunday");
 
         JsonNode card = suggested(viewerId, "").get("content").get(0);
-        assertThat(card.get("broadcast").get("content").asText()).isEqualTo("Come and play on Sunday");
+        assertThat(card.get("broadcastContent").asText()).isEqualTo("Come and play on Sunday");
 
         // the membership gate is untouched: the same non-member cannot read the post, the group's feed or its comments
         mockMvc.perform(get("/api/posts/{id}", postId).header("Authorization", bearer(viewerId))).andExpect(status().isForbidden());
@@ -352,22 +362,10 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
         Long inactiveGroup = saveGroup("inactive", false, false, sportA, DEFAULT_GROUP_TYPE_ID);
         broadcast(inactiveGroup, "SECRET inactive broadcast");
 
-        Map<Long, GroupBroadcastSummary> summaries = postService.getActiveBroadcastSummaries(List.of(publicGroup, privateGroup, inactiveGroup));
+        Map<Long, String> summaries = postService.getActiveBroadcastContents(List.of(publicGroup, privateGroup, inactiveGroup));
 
         assertThat(summaries.keySet()).as("the guard in post-impl keeps only public, active groups").containsExactly(publicGroup);
-        assertThat(summaries.get(publicGroup).getContent()).isEqualTo("public broadcast");
-    }
-
-    @Test
-    void aBroadcastWrittenByADeactivatedAccountIsStillShownByName() throws Exception {
-        UUID deactivatedAuthor = createUserWithRoles(false, "USER");
-        Long group = publicGroup("broadcast by someone who left the app");
-        broadcast(group, "an old announcement", Instant.now().plus(1, ChronoUnit.HOURS), deactivatedAuthor);
-
-        JsonNode card = suggested(viewerId, "").get("content").get(0);
-
-        assertThat(card.get("broadcast").get("authorFullName").asText()).as("a display lookup includes deactivated accounts")
-                .isNotBlank().isNotEqualTo("Unknown User");
+        assertThat(summaries.get(publicGroup)).isEqualTo("public broadcast");
     }
 
     @Test

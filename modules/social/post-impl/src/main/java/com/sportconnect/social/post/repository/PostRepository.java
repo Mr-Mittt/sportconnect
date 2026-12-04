@@ -79,8 +79,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
      * served by {@code idx_posts_broadcast_active (group_id, broadcast_end_time)}.
      */
     @Query("""
-            SELECT new com.sportconnect.social.post.repository.ActiveBroadcastView(
-                       p.id, p.groupId, p.userId, p.content, p.createdAt, p.broadcastEndTime)
+            SELECT new com.sportconnect.social.post.repository.ActiveBroadcastContent(p.groupId, p.content)
             FROM Post p
             WHERE p.groupId IN :groupIds
               AND p.postType = com.sportconnect.social.post.api.dto.PostType.GROUP_BROADCAST
@@ -88,11 +87,11 @@ public interface PostRepository extends JpaRepository<Post, Long> {
               AND p.broadcastEndTime > CURRENT_TIMESTAMP
             ORDER BY p.createdAt DESC, p.id DESC
             """)
-    List<ActiveBroadcastView> findActiveBroadcastViewsByGroupIds(@Param("groupIds") List<Long> groupIds);
+    List<ActiveBroadcastContent> findActiveBroadcastContentsByGroupIds(@Param("groupIds") List<Long> groupIds);
 
     /**
      * B26: when each group's active broadcast was created, newest first (ties by id), as a two-column projection. Same conditions and
-     * the same index as {@link #findActiveBroadcastViewsByGroupIds}; the caller keeps the first row per group and passes at most 1,000
+     * the same index as {@link #findActiveBroadcastContentsByGroupIds}; the caller keeps the first row per group and passes at most 1,000
      * ids at a time.
      */
     @Query("""
