@@ -58,15 +58,18 @@ public interface GroupService {
      * that the caller holds a profile for it), the caller is not a member, has no pending join request to it and no
      * {@code pending_user} invitation to it (the Join requests and Invitations sections already show those), and the group is not
      * full (a full group refuses {@code createJoinRequest}, so a card for it would carry a button that is certain to fail).
-     * Order: groups with an active broadcast first, newest broadcast first, then the groups without one, newest group first; the
-     * group id breaks every tie.
+     * Place (owner, 2026-12-04), a filter in the SQL with a fallback: only the groups in the caller's region; when the caller has no region
+     * or none of those is eligible, only the groups in the caller's country; when that is empty too, every eligible group. The first level
+     * with a candidate wins. Order inside it: groups with an active broadcast first, newest broadcast first, then the groups without one,
+     * newest group first; the group id breaks every tie.
      *
      * <p>Paging is by page number, like {@link #getPublicGroups}: a broadcast that ends or a join that happens between two page
      * requests can show one group on two pages or hide one until a refresh (the client drops a group id it already has). The
      * candidate list (ids, creation time, member count) is built in memory with <b>no cap</b>, so the newest broadcast is on top
      * whatever the age of its group; the page's totals count that list.
      *
-     * <p>Flow: one candidate query, one light {@code PostService.getActiveBroadcastCreatedAt} call for every candidate, the in-memory order, then, for the page only, one {@code PostService.getActiveBroadcastSummaries} call, one read of the page's group rows and
+     * <p>Flow: one {@code UserService.getUserById} for the caller's region and country, one to three candidate queries (region, country, all; the first
+     * with a candidate wins), one light {@code PostService.getActiveBroadcastCreatedAt} call for every candidate, the in-memory order, then, for the page only, one {@code PostService.getActiveBroadcastSummaries} call, one read of the page's group rows and
      * one {@code UserService.getUserSummariesByIds} call for the creators. The caller must be
      * active; a deactivated caller is refused before this method by the request filter (A25).
      *

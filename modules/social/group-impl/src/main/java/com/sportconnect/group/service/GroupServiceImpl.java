@@ -384,11 +384,35 @@ public class GroupServiceImpl implements GroupService {
         return new org.springframework.data.domain.PageImpl<>(sorted, pageable, rawPage.getTotalElements());
     }
 
+    /**
+     * B26: the candidates narrowed by the caller's own place, in the SQL (owner, 2026-12-04): only the groups in the caller's region; when the
+     * caller has no region or none of those is eligible, only the groups in the caller's country; when that is empty too (or the caller has no
+     * country), every eligible group. The first level with a candidate wins; "eligible" is every other rule of the query (sport included), so
+     * a region whose groups the caller already belongs to does not hide the country's. One user read for the place, then at most three
+     * indexed-shape candidate queries.
+     */
+    private List<SuggestedGroupCandidate> findSuggestedCandidatesNearCaller(UUID callerId, List<Long> sportIds) {
+        UserResponse caller = userService.getUserById(callerId);
+        if (caller.getRegionId() != null) {
+            List<SuggestedGroupCandidate> inRegion = groupRepository.findSuggestedCandidates(callerId, sportIds, null, caller.getRegionId());
+            if (!inRegion.isEmpty()) {
+                return inRegion;
+            }
+        }
+        if (caller.getCountryId() != null) {
+            List<SuggestedGroupCandidate> inCountry = groupRepository.findSuggestedCandidates(callerId, sportIds, caller.getCountryId(), null);
+            if (!inCountry.isEmpty()) {
+                return inCountry;
+            }
+        }
+        return groupRepository.findSuggestedCandidates(callerId, sportIds, null, null);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Page<SuggestedGroupResponse> getSuggestedGroups(UUID callerId, Long sportId, Pageable pageable) {
         List<Long> sportIds = sportId != null ? List.of(sportId) : null;
-        List<SuggestedGroupCandidate> candidates = groupRepository.findSuggestedCandidates(callerId, sportIds);
+        List<SuggestedGroupCandidate> candidates = findSuggestedCandidatesNearCaller(callerId, sportIds);
         if (candidates.isEmpty()) {
             return Page.empty(pageable);
         }

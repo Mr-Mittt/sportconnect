@@ -4187,6 +4187,9 @@ class GroupServiceImplSpec extends Specification {
         new SuggestedGroupCandidate(id, createdAt, members)
     }
 
+    private UserResponse callerIn(Long countryId, Long regionId) {
+        UserResponse.builder().id(userId).countryId(countryId).regionId(regionId).build()
+    }
 
     private GroupBroadcastSummary broadcastOf(long groupId, Instant createdAt) {
         GroupBroadcastSummary.builder().postId(groupId * 10).groupId(groupId).content("Join us " + groupId)
@@ -4203,9 +4206,10 @@ class GroupServiceImplSpec extends Specification {
         def base = Instant.parse("2026-12-01T00:00:00Z")
         def candidates = [candidate(1, base.plusSeconds(10), 3), candidate(2, base.plusSeconds(30), 5),
                           candidate(3, base.plusSeconds(20), 1), candidate(4, base.plusSeconds(40), 2)]
-        groupRepository.findSuggestedCandidates(userId, null) >> candidates
+        groupRepository.findSuggestedCandidates(userId, null, null, null) >> candidates
 
         when:
+        interaction { userService.getUserById(userId) >> callerIn(null, null) }
         def page = groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 10))
 
         then: "step 1 asks for the broadcast TIMES of every candidate, step 2 for the full broadcasts of the page's broadcast groups only"
@@ -4233,9 +4237,10 @@ class GroupServiceImplSpec extends Specification {
         given: "1,500 candidates; group 1 is the OLDEST group and is the only one with a broadcast"
         def base = Instant.parse("2026-12-01T00:00:00Z")
         def candidates = (1..1500).collect { long id -> candidate(id, base.plusSeconds(id), 1) }
-        groupRepository.findSuggestedCandidates(userId, null) >> candidates
+        groupRepository.findSuggestedCandidates(userId, null, null, null) >> candidates
 
         when:
+        interaction { userService.getUserById(userId) >> callerIn(null, null) }
         def page = groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 10))
 
         then: "every candidate is asked about, with no cut by group age"
@@ -4252,8 +4257,9 @@ class GroupServiceImplSpec extends Specification {
 
     def "getSuggestedGroups: pages by page number over the same order, and a page past the end is empty without reading any group row"() {
         given:
+        interaction { userService.getUserById(userId) >> callerIn(null, null) }
         def base = Instant.parse("2026-12-01T00:00:00Z")
-        groupRepository.findSuggestedCandidates(userId, null) >> [candidate(1, base.plusSeconds(10), 3), candidate(2, base.plusSeconds(30), 5),
+        groupRepository.findSuggestedCandidates(userId, null, null, null) >> [candidate(1, base.plusSeconds(10), 3), candidate(2, base.plusSeconds(30), 5),
                                                                    candidate(3, base.plusSeconds(20), 1), candidate(4, base.plusSeconds(40), 2)]
         postService.getActiveBroadcastCreatedAt(_) >> [(1L): base.plusSeconds(100), (3L): base.plusSeconds(200)]
         postService.getActiveBroadcastSummaries(_) >> { args -> args[0].collectEntries { [(it): broadcastOf(it as long, base.plusSeconds(100))] } }
@@ -4278,9 +4284,10 @@ class GroupServiceImplSpec extends Specification {
     def "getSuggestedGroups: the full broadcasts (text and author) are fetched for the groups of the page only, not for every group that has one"() {
         given: "four groups, all with a broadcast (4 newest, then 3, 2, 1); the page holds two"
         def base = Instant.parse("2026-12-01T00:00:00Z")
-        groupRepository.findSuggestedCandidates(userId, null) >> (1..4).collect { long id -> candidate(id, base.plusSeconds(id), 1) }
+        groupRepository.findSuggestedCandidates(userId, null, null, null) >> (1..4).collect { long id -> candidate(id, base.plusSeconds(id), 1) }
 
         when:
+        interaction { userService.getUserById(userId) >> callerIn(null, null) }
         def page = groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 2))
 
         then: "the light step covers all four, the details only the two on the page"
@@ -4292,10 +4299,94 @@ class GroupServiceImplSpec extends Specification {
         page.totalElements == 4
     }
 
-    def "getSuggestedGroups: a page whose groups have no broadcast does not ask for any"() {
+    def "getSuggestedGroups: the caller's region is a filter: only its groups are asked for and listed, the other levels are never queried"() {
         given:
         def base = Instant.parse("2026-12-01T00:00:00Z")
-        groupRepository.findSuggestedCandidates(userId, null) >> [candidate(1, base, 2), candidate(2, base.plusSeconds(1), 2)]
+        userService.getUserById(userId) >> callerIn(1L, 10L)
+        postService.getActiveBroadcastCreatedAt(_) >> [:]
+        groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long, userId) } }
+        userService.getUserSummariesByIds(_) >> [(userId): testUser]
+
+        when:
+        def page = groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 10))
+
+        then: "one query, for the region only (no country filter with it)"
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, 10L) >> [candidate(1, base, 3), candidate(2, base.plusSeconds(1), 3)]
+        0 * groupRepository.findSuggestedCandidates(_, _, _, _)
+        page.content*.id == [2L, 1L]
+        page.totalElements == 2
+    }
+
+    def "getSuggestedGroups: a region with no eligible group falls back to the caller's country, and the country to every group"() {
+        given:
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        userService.getUserById(userId) >> callerIn(1L, 10L)
+        postService.getActiveBroadcastCreatedAt(_) >> [:]
+        groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long, userId) } }
+        userService.getUserSummariesByIds(_) >> [(userId): testUser]
+
+        when: "the region is empty, the country has one group"
+        def inCountry = groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 10))
+
+        then:
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, 10L) >> []
+        1 * groupRepository.findSuggestedCandidates(userId, null, 1L, null) >> [candidate(5, base, 3)]
+        0 * groupRepository.findSuggestedCandidates(userId, null, null, null)
+        inCountry.content*.id == [5L]
+
+        when: "the region and the country are both empty"
+        def everywhere = groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 10))
+
+        then: "every eligible group"
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, 10L) >> []
+        1 * groupRepository.findSuggestedCandidates(userId, null, 1L, null) >> []
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, null) >> [candidate(8, base, 3), candidate(9, base.plusSeconds(1), 3)]
+        everywhere.content*.id == [9L, 8L]
+    }
+
+    def "getSuggestedGroups: a caller with no region skips that level, one with no country skips that too, and one with neither asks once for everything"() {
+        given:
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        postService.getActiveBroadcastCreatedAt(_) >> [:]
+        groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long, userId) } }
+        userService.getUserSummariesByIds(_) >> [(userId): testUser]
+
+        when: "a country but no region"
+        groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 10))
+
+        then: "straight to the country"
+        1 * userService.getUserById(userId) >> callerIn(1L, null)
+        1 * groupRepository.findSuggestedCandidates(userId, null, 1L, null) >> [candidate(5, base, 3)]
+        0 * groupRepository.findSuggestedCandidates(_, _, _, _)
+
+        when: "neither"
+        groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 10))
+
+        then: "one query, no place filter"
+        1 * userService.getUserById(userId) >> callerIn(null, null)
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, null) >> [candidate(6, base, 3)]
+        0 * groupRepository.findSuggestedCandidates(_, _, _, _)
+    }
+
+    def "getSuggestedGroups: the sport filter is carried to every level of the place fallback"() {
+        given:
+        userService.getUserById(userId) >> callerIn(1L, 10L)
+
+        when:
+        def page = groupService.getSuggestedGroups(userId, 7L, PageRequest.of(0, 10))
+
+        then:
+        1 * groupRepository.findSuggestedCandidates(userId, [7L], null, 10L) >> []
+        1 * groupRepository.findSuggestedCandidates(userId, [7L], 1L, null) >> []
+        1 * groupRepository.findSuggestedCandidates(userId, [7L], null, null) >> []
+        page.content.isEmpty()
+    }
+
+    def "getSuggestedGroups: a page whose groups have no broadcast does not ask for any"() {
+        given:
+        interaction { userService.getUserById(userId) >> callerIn(null, null) }
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        groupRepository.findSuggestedCandidates(userId, null, null, null) >> [candidate(1, base, 2), candidate(2, base.plusSeconds(1), 2)]
         postService.getActiveBroadcastCreatedAt(_) >> [:]
         groupRepository.findSuggestedGroupRows(_) >> { args -> args[0].collect { groupRow(it as long, userId) } }
         userService.getUserSummariesByIds(_) >> [(userId): testUser]
@@ -4310,11 +4401,14 @@ class GroupServiceImplSpec extends Specification {
     }
 
     def "getSuggestedGroups: the sport filter is one id, or null for every sport, and no candidate means no broadcast lookup"() {
+        given:
+        userService.getUserById(userId) >> callerIn(null, null)
+
         when:
         def none = groupService.getSuggestedGroups(userId, 7L, PageRequest.of(0, 10))
 
         then: "a sport is passed as a one-element list"
-        1 * groupRepository.findSuggestedCandidates(userId, [7L]) >> []
+        1 * groupRepository.findSuggestedCandidates(userId, [7L], null, null) >> []
         0 * postService.getActiveBroadcastCreatedAt(_)
         0 * postService.getActiveBroadcastSummaries(_)
         0 * userService.getUserSummariesByIds(_)
@@ -4324,13 +4418,14 @@ class GroupServiceImplSpec extends Specification {
         groupService.getSuggestedGroups(userId, null, PageRequest.of(0, 10))
 
         then: "no sport is null, as in the public search"
-        1 * groupRepository.findSuggestedCandidates(userId, null) >> []
+        1 * groupRepository.findSuggestedCandidates(userId, null, null, null) >> []
     }
 
     def "getSuggestedGroups: a group deleted between the candidate read and the row read is skipped, and a creator that is not found reads Unknown User"() {
         given:
+        interaction { userService.getUserById(userId) >> callerIn(null, null) }
         def base = Instant.parse("2026-12-01T00:00:00Z")
-        groupRepository.findSuggestedCandidates(userId, null) >> [candidate(1, base, 2), candidate(2, base.plusSeconds(1), 2)]
+        groupRepository.findSuggestedCandidates(userId, null, null, null) >> [candidate(1, base, 2), candidate(2, base.plusSeconds(1), 2)]
         postService.getActiveBroadcastCreatedAt(_) >> [:]
         groupRepository.findSuggestedGroupRows(_) >> [groupRow(1, UUID.randomUUID())]
         userService.getUserSummariesByIds(_) >> [:]

@@ -109,8 +109,13 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
     // ---- fixtures ---------------------------------------------------------------------------------------------------
 
     private Long saveGroup(String name, boolean isPrivate, boolean isActive, Long sportId, Long typeId) throws InterruptedException {
+        return saveGroup(name, isPrivate, isActive, sportId, typeId, 1L, 1L);
+    }
+
+    private Long saveGroup(String name, boolean isPrivate, boolean isActive, Long sportId, Long typeId, Long countryId, Long regionId)
+            throws InterruptedException {
         Thread.sleep(4); // creation times are the order key of the groups without a broadcast: keep them apart
-        Group group = groupRepository.save(Group.builder().countryId(1L).regionId(1L).groupName(name + " " + UUID.randomUUID())
+        Group group = groupRepository.save(Group.builder().countryId(countryId).regionId(regionId).groupName(name + " " + UUID.randomUUID())
                 .createdBy(ownerId).isPrivate(isPrivate).isActive(isActive).sportId(sportId).build());
         groupSettingsRepository.save(GroupSettings.builder().groupId(group.getId()).groupTypeId(typeId).build());
         groupMemberRepository.save(GroupMember.builder().groupId(group.getId()).userId(ownerId).roleId(OWNER_ROLE_ID).build());
@@ -119,6 +124,10 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
 
     private Long publicGroup(String name) throws InterruptedException {
         return saveGroup(name, false, true, sportA, DEFAULT_GROUP_TYPE_ID);
+    }
+
+    private Long publicGroupIn(String name, Long countryId, Long regionId) throws InterruptedException {
+        return saveGroup(name, false, true, sportA, DEFAULT_GROUP_TYPE_ID, countryId, regionId);
     }
 
     private Long broadcast(Long groupId, String text, Instant endsAt, UUID author) throws InterruptedException {
@@ -166,6 +175,74 @@ class SuggestedGroupsIntegrationTest extends RedisBaseIT {
         assertThat(first.get("createdByFullName").asText()).isNotBlank();
         assertThat(page.get("content").get(2).get("broadcast").isNull()).as("a group without a broadcast").isTrue();
         assertThat(page.get("content").get(3).get("broadcast").isNull()).isTrue();
+    }
+
+    @Test
+    void theCallersRegionIsAFilter_notARanking_evenAgainstTheNewestBroadcastElsewhere() throws Exception {
+        jdbc.update("UPDATE users SET country_id = 1, region_id = 10 WHERE id = ?", viewerId);
+        Long elsewhereNewestBroadcast = publicGroupIn("other country, the newest broadcast", 2L, 20L);
+        Long sameCountry = publicGroupIn("same country, other region", 1L, 11L);
+        Long sameRegionOlder = publicGroupIn("same region, older", 1L, 10L);
+        Long sameRegionNewer = publicGroupIn("same region, newer", 1L, 10L);
+        broadcast(elsewhereNewestBroadcast, "the newest broadcast of all, in another country");
+        broadcast(sameCountry, "a broadcast in the country");
+
+        JsonNode page = suggested(viewerId, "");
+
+        assertThat(ids(page)).as("only the caller's region is listed, newest group first (no broadcast in it)")
+                .containsExactly(sameRegionNewer, sameRegionOlder);
+        assertThat(page.get("totalElements").asInt()).as("the total counts the region only").isEqualTo(2);
+    }
+
+    @Test
+    void whenTheRegionHasNothingEligible_theCallersCountryIsListed_andOnlyThat() throws Exception {
+        jdbc.update("UPDATE users SET country_id = 1, region_id = 10 WHERE id = ?", viewerId);
+        Long foreign = publicGroupIn("other country", 2L, 20L);
+        Long sameCountryOlder = publicGroupIn("same country, other region, older", 1L, 11L);
+        Long sameCountryWithBroadcast = publicGroupIn("same country, other region, broadcast", 1L, 12L);
+        broadcast(sameCountryWithBroadcast, "country broadcast");
+        // the caller's own region has a group, but the caller is already in it: not eligible, so it must not hide the country
+        Long regionGroupIAmIn = publicGroupIn("my region, I am a member", 1L, 10L);
+        groupMemberRepository.save(GroupMember.builder().groupId(regionGroupIAmIn).userId(viewerId).roleId(3).build());
+
+        JsonNode page = suggested(viewerId, "");
+
+        assertThat(ids(page)).as("the country's groups, the broadcast one first; the foreign one is filtered out")
+                .containsExactly(sameCountryWithBroadcast, sameCountryOlder).doesNotContain(foreign, regionGroupIAmIn);
+    }
+
+    @Test
+    void whenTheCountryHasNothingEither_everyEligibleGroupIsListed() throws Exception {
+        jdbc.update("UPDATE users SET country_id = 1, region_id = 10 WHERE id = ?", viewerId);
+        Long foreignA = publicGroupIn("other country A", 2L, 20L);
+        Long foreignB = publicGroupIn("other country B", 3L, 30L);
+
+        assertThat(ids(suggested(viewerId, ""))).containsExactly(foreignB, foreignA);
+    }
+
+    @Test
+    void aCallerWithoutARegionAndCountry_getsEveryEligibleGroup_withTheBroadcastOrder() throws Exception {
+        jdbc.update("UPDATE users SET country_id = NULL, region_id = NULL WHERE id = ?", viewerId);
+        Long foreignOldest = publicGroupIn("foreign, the newest broadcast", 2L, 20L);
+        Long home = publicGroupIn("home, no broadcast", 1L, 10L);
+        broadcast(foreignOldest, "wins on the broadcast order");
+
+        assertThat(ids(suggested(viewerId, ""))).containsExactly(foreignOldest, home);
+    }
+
+    @Test
+    void thePlaceFilterAndTheSportFilterCombine() throws Exception {
+        jdbc.update("UPDATE users SET country_id = 1, region_id = 10 WHERE id = ?", viewerId);
+        Long regionSportA = publicGroupIn("region, sport A", 1L, 10L);
+        Long regionSportB = saveGroup("region, sport B", false, true, sportB, DEFAULT_GROUP_TYPE_ID, 1L, 10L);
+        Long countrySportB = saveGroup("country, sport B", false, true, sportB, DEFAULT_GROUP_TYPE_ID, 1L, 11L);
+
+        assertThat(ids(suggested(viewerId, "?sportId=" + sportA))).containsExactly(regionSportA);
+        assertThat(ids(suggested(viewerId, "?sportId=" + sportB))).as("the region has a sport B group").containsExactly(regionSportB)
+                .doesNotContain(countrySportB);
+        jdbc.update("UPDATE groups SET region_id = 12 WHERE id = ?", regionSportB);
+        assertThat(ids(suggested(viewerId, "?sportId=" + sportB))).as("no sport B group left in the region: the country's, regionSportB too")
+                .containsExactlyInAnyOrder(regionSportB, countrySportB);
     }
 
     @Test

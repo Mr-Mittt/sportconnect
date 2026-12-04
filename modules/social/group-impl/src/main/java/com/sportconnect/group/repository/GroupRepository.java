@@ -99,7 +99,8 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
     /**
      * B26: the candidates of "Groups you may want to join", newest group first (the service re-orders them with the broadcasts):
      * public and active; the sport filter ({@code sportIds} null or one id, the same {@code IS NULL OR IN} shape as the public
-     * search); the user is not a member; the user has no {@code pending} join request to it and no {@code pending_user} invitation
+     * search); the place filter ({@code countryId} / {@code regionId}, each null for no filter; the service asks for the caller's
+     * region, then their country, then none, and keeps the first level that has a candidate); the user is not a member; the user has no {@code pending} join request to it and no {@code pending_user} invitation
      * to it; and the group is not full (its member count is below its type's {@code max_members}, the rule
      * {@code createJoinRequest} enforces). Only the id, the creation time and the member count are selected. <b>No limit</b>: the
      * broadcasts decide the order over every eligible group, so cutting the list by group age first would hide an old group that has
@@ -112,6 +113,8 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
             WHERE s.groupId = g.id AND t.id = s.groupTypeId
               AND g.isActive = true AND g.isPrivate = false
               AND (:sportIds IS NULL OR g.sportId IN :sportIds)
+              AND (CAST(:countryId AS long) IS NULL OR g.countryId = :countryId)
+              AND (CAST(:regionId AS long) IS NULL OR g.regionId = :regionId)
               AND NOT EXISTS (SELECT 1 FROM GroupMember me WHERE me.groupId = g.id AND me.userId = :userId)
               AND NOT EXISTS (SELECT 1 FROM GroupJoinRequest r
                               WHERE r.groupId = g.id AND r.userId = :userId AND r.status = 'pending')
@@ -122,7 +125,9 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
             """)
     List<SuggestedGroupCandidate> findSuggestedCandidates(
             @Param("userId") UUID userId,
-            @Param("sportIds") List<Long> sportIds);
+            @Param("sportIds") List<Long> sportIds,
+            @Param("countryId") Long countryId,
+            @Param("regionId") Long regionId);
 
     /** B26: the card columns of the given groups (a projection of six columns, not the whole row). */
     @Query("""
