@@ -37,9 +37,12 @@ notes_file() {
   esac
 }
 
+# Every reader below takes all of its input (no "exit" in awk, no "grep -q" at the end of a pipe): under pipefail a reader
+# that stops early kills the writer (SIGPIPE, 141) on a large file, and a heading that is there reads as missing.
+
 # The text of "## Unreleased" up to the next "## " heading, without the heading itself and without CRs.
 unreleased_block() {
-  tr -d '\r' < "$1" | awk '/^## Unreleased[[:space:]]*$/ {on=1; next} on && /^## / {exit} on {print}'
+  tr -d '\r' < "$1" | awk '/^## Unreleased[[:space:]]*$/ {on=1; next} on && /^## / {on=0} on {print}'
 }
 
 # The lines of one subsection ("### Name") of a block read on stdin.
@@ -60,7 +63,7 @@ check_unreleased() {
 
   for sub in "Changes" "Manual actions on the box" "Rollback"; do
     n="$(printf '%s\n' "$block" | subsection "$sub" | bullets | wc -l | tr -d ' ')"
-    if ! printf '%s\n' "$block" | grep -qx "### $sub"; then
+    if ! grep -qx "### $sub" <<<"$block"; then
       problems+=("the '### $sub' heading is missing")
     elif [ "$n" = 0 ]; then
       if [ "$sub" = "Changes" ]; then problems+=("'### Changes' is empty: nothing to release")
@@ -95,7 +98,7 @@ check_released() {
   [[ "$version" =~ $semver ]] || die "'$version' is not X.Y.Z"
   file="$(notes_file "$comp")"
   [ -f "$file" ] || die "$file does not exist (every released version needs a '## $version' section, INFRA-24)"
-  tr -d '\r' < "$file" | grep -qE "^## ${version//./\\.}( |\$)" \
+  grep -qE "^## ${version//./\\.}( |\$)" < <(tr -d '\r' < "$file") \
     || die "$file has no '## $version' section: /release writes it (or run: infra/scripts/release-notes.sh cut $comp $version)"
   echo "release-notes: $comp $version has its section"
 }
@@ -106,8 +109,8 @@ section() {
   file="$(notes_file "$comp")"
   [ -f "$file" ] || die "$file does not exist"
   out="$(tr -d '\r' < "$file" | awk -v h="## $version" '
-    $0 == h || index($0, h " ") == 1 {on=1; next}
-    on && /^## / {exit}
+    !done && ($0 == h || index($0, h " ") == 1) {on=1; next}
+    on && /^## / {on=0; done=1}
     on {print}')"
   [ -n "$(printf '%s' "$out" | tr -d '[:space:]')" ] || die "no '## $version' section in $file"
   printf '%s\n' "$out"
@@ -119,7 +122,7 @@ cut_release() {
   [[ "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "'$date' is not YYYY-MM-DD"
   file="$(notes_file "$comp")"
   check_unreleased "$comp" >/dev/null || { check_unreleased "$comp"; return 1; }
-  if tr -d '\r' < "$file" | grep -qE "^## ${version//./\\.}( |\$)"; then
+  if grep -qE "^## ${version//./\\.}( |\$)" < <(tr -d '\r' < "$file"); then
     die "$file already has a '## $version' section"
   fi
   tmp="$(mktemp)"
