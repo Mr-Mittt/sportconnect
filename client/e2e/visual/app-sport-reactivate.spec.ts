@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession, seedSoftDeletedSportProfileOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedSoftDeletedSportProfileOnNextLoad } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -111,10 +111,24 @@ for (const width of breakpoints) {
     await seedSoftDeletedSportProfileOnNextLoad(mockSessionId); // Pickleball soft-deleted
     await page.clock.setFixedTime(FROZEN_TIME);
     await page.setViewportSize({ width, height: 900 });
+    // The muted Pickleball pill cannot be picked, so the page is restored on it as a saved view, the same way
+    // as the functional test (feed-groups-journey).
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'groups-page-storage',
+        JSON.stringify({
+          state: { activeSport: 'pickleball', selectedGroupId: null, selectedGroupSportId: null, activeGroupTab: 'posts' },
+          version: 1,
+        }),
+      );
+    });
     await seedAuthenticatedSession(page, '/groups');
+    // The group nudge depends on the inactive-sports query; the muted pill shows once it has answered.
+    await expect(
+      page.getByRole('group', { name: 'Sport filter' }).getByRole('button', { name: 'Pickleball', description: 'Reactivate Pickleball' }),
+    ).toBeVisible();
 
     // "Weekend Tennis Ladder" is a Pickleball group (mockOwnedGroup, sportId 3).
-    await pickSportPill(page, 'Pickleball');
     await page
       .getByRole('group', { name: 'Group filter' })
       .getByRole('button', { name: /Weekend Tennis Ladder/ })

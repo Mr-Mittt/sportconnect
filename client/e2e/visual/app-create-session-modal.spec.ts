@@ -94,7 +94,7 @@ for (const width of breakpoints) {
     // path is empty (the "Other… only" state). Pickleball (the other states above) has no session
     // schema, so this is the only state that renders `RefField`.
     await dialog.getByLabel(/^Sport/).selectOption('badminton');
-    await dialog.getByRole('button', { name: 'Session detail' }).click();
+    // CLIENT-SESSION-34: every section is open by default, so "Session detail" needs no click (one would close it).
     const singleRefHint = dialog.getByText('Nothing on your profile to pick from');
     await expect(dialog.getByLabel('Yonex Astrox 99')).toBeVisible();
     await expect(singleRefHint).toBeVisible();

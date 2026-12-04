@@ -35,6 +35,15 @@ async function openDetail(page: import('@playwright/test').Page, mockSessionId: 
 for (const width of breakpoints) {
   test(`session results — section @ ${width}px`, async ({ page, mockSessionId }) => {
     const detail = await openDetail(page, mockSessionId, width);
+    // The mock ends this ONGOING session at the real "now + 1 hour", so the header's times and the summary's Duration and Ends
+    // differ on every run. Hidden, not masked: a mask box would follow the text's width.
+    for (const moving of [
+      detail.getByText(/^\s*· .*–/),
+      detail.getByText('Duration:', { exact: true }).locator('..'),
+      detail.getByText('Ends:', { exact: true }).locator('..'),
+    ]) {
+      await moving.evaluate((element) => Object.assign((element as unknown as { style: object }).style, { visibility: 'hidden' }));
+    }
     await page.evaluate('document.activeElement && document.activeElement.blur()');
     await page.evaluate('document.fonts.ready');
     await expect(detail).toHaveScreenshot(`session-results-section-${width}.png`);
