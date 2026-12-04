@@ -71,4 +71,38 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             ORDER BY p.createdAt DESC
             """)
     Page<Post> findActiveBroadcasts(@Param("groupIds") List<Long> groupIds, Pageable pageable);
+
+    /**
+     * B26: every active broadcast of the given groups, newest first (ties by id), as a projection of only the columns the reduced
+     * summary needs. A group has at most one active broadcast by rule ({@code existsActiveGroupBroadcast} gates the creation), but
+     * nothing in the database enforces it, so the caller keeps the first row per group. One query for the whole list of groups,
+     * served by {@code idx_posts_broadcast_active (group_id, broadcast_end_time)}.
+     */
+    @Query("""
+            SELECT new com.sportconnect.social.post.repository.ActiveBroadcastView(
+                       p.id, p.groupId, p.userId, p.content, p.createdAt, p.broadcastEndTime)
+            FROM Post p
+            WHERE p.groupId IN :groupIds
+              AND p.postType = com.sportconnect.social.post.api.dto.PostType.GROUP_BROADCAST
+              AND p.isActive = true
+              AND p.broadcastEndTime > CURRENT_TIMESTAMP
+            ORDER BY p.createdAt DESC, p.id DESC
+            """)
+    List<ActiveBroadcastView> findActiveBroadcastViewsByGroupIds(@Param("groupIds") List<Long> groupIds);
+
+    /**
+     * B26: when each group's active broadcast was created, newest first (ties by id), as a two-column projection. Same conditions and
+     * the same index as {@link #findActiveBroadcastViewsByGroupIds}; the caller keeps the first row per group and passes at most 1,000
+     * ids at a time.
+     */
+    @Query("""
+            SELECT new com.sportconnect.social.post.repository.ActiveBroadcastTime(p.groupId, p.createdAt)
+            FROM Post p
+            WHERE p.groupId IN :groupIds
+              AND p.postType = com.sportconnect.social.post.api.dto.PostType.GROUP_BROADCAST
+              AND p.isActive = true
+              AND p.broadcastEndTime > CURRENT_TIMESTAMP
+            ORDER BY p.createdAt DESC, p.id DESC
+            """)
+    List<ActiveBroadcastTime> findActiveBroadcastTimesByGroupIds(@Param("groupIds") List<Long> groupIds);
 }

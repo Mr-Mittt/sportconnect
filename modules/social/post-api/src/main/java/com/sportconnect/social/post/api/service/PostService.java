@@ -1,6 +1,7 @@
 package com.sportconnect.social.post.api.service;
 
 import com.sportconnect.social.post.api.dto.CreatePostRequest;
+import com.sportconnect.social.post.api.dto.GroupBroadcastSummary;
 import com.sportconnect.social.post.api.dto.PostLikeInfoResponse;
 import com.sportconnect.social.post.api.dto.PostResponse;
 import com.sportconnect.social.post.api.dto.SystemCode;
@@ -115,6 +116,41 @@ public interface PostService {
     Page<PostResponse> getPostsByHashtag(String tag, UUID currentUserId, Pageable pageable);
 
     Page<PostResponse> getActiveBroadcasts(UUID callerId, Pageable pageable);
+
+    /**
+     * B26: for each of the given groups, a reduced view ({@link GroupBroadcastSummary}) of its newest <b>active</b> broadcast
+     * (a {@code GROUP_BROADCAST} post that is active and whose end time is still in the future), in one batched lookup.
+     * A group with no active broadcast is simply absent from the map.
+     *
+     * <p><b>This read leaves the membership gate on purpose</b> (owner decision, 2026-12-04: the broadcast of a <em>public</em>
+     * group is visible to people who are not members yet, so it can invite them): it takes no caller. Because of that, it keeps
+     * only the ids of groups that are public <em>and</em> active, asking the group domain once ({@code
+     * GroupService.getPublicActiveGroupIds}); the broadcast of a private or inactive group is never returned, whoever passes its
+     * id. It does not touch {@code PostGate}: {@code GET /api/posts/{id}}, the group feed and the comments stay members-only.
+     *
+     * <p>Flow: filter the ids to public active groups (one call), read the active broadcasts of those groups newest first (one
+     * query, a projection of only the columns the summary needs), keep the newest per group, resolve all authors in one
+     * {@code UserService.getUserSummariesByIds} call (a display lookup: a deactivated author is still shown by name).
+     *
+     * @param groupIds the groups to look up (null or empty gives an empty map)
+     * @return group id to its newest active broadcast; never null
+     */
+    Map<Long, GroupBroadcastSummary> getActiveBroadcastSummaries(List<Long> groupIds);
+
+    /**
+     * B26: for each of the given groups, <b>when</b> its newest active broadcast was created, and nothing else (two columns: no text,
+     * no author). The light first step of "Groups you may want to join": the broadcasts decide the order over <em>every</em> eligible
+     * group, whatever the number, and only the page that results is then filled in with {@link #getActiveBroadcastSummaries}. A group
+     * with no active broadcast is absent from the map.
+     *
+     * <p>Same visibility rule as {@link #getActiveBroadcastSummaries}: no caller, so only the ids of public, active groups are looked
+     * up (one {@code GroupService.getPublicActiveGroupIds} call per chunk). The ids are processed in chunks of 1,000 so the lists stay
+     * inside the database's bind-parameter limit however many groups are eligible: a few queries, never one per group.
+     *
+     * @param groupIds the groups to look up (null or empty gives an empty map)
+     * @return group id to the creation time of its newest active broadcast; never null
+     */
+    Map<Long, Instant> getActiveBroadcastCreatedAt(List<Long> groupIds);
 
     PostResponse updateBroadcastEndTime(Long postId, UUID callerId, Instant newEndTime);
 }

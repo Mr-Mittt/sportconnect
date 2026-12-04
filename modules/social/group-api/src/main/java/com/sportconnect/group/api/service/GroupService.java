@@ -10,6 +10,7 @@ import com.sportconnect.group.api.dto.GroupMemberResponse;
 import com.sportconnect.group.api.dto.GroupMemberSearchResultResponse;
 import com.sportconnect.group.api.dto.GroupResponse;
 import com.sportconnect.group.api.dto.GroupSearchResponse;
+import com.sportconnect.group.api.dto.SuggestedGroupResponse;
 import com.sportconnect.group.api.dto.GroupSettingsResponse;
 import com.sportconnect.group.api.dto.JoinRequestResponse;
 import com.sportconnect.group.api.dto.PinnedPostResponse;
@@ -49,6 +50,37 @@ public interface GroupService {
      * takes priority over {@code sportId} rather than the two being combined/ORed together.
      */
     Page<GroupSearchResponse> getPublicGroups(UUID currentUserId, Long sportId, List<Long> sportIds, String keyword, Pageable pageable);
+
+    /**
+     * B26: "Groups you may want to join": a page of public groups the caller is not in, each with its newest active broadcast.
+     *
+     * <p>Candidates: public and active, the optional {@code sportId} (a plain filter like {@link #getPublicGroups}: no check
+     * that the caller holds a profile for it), the caller is not a member, has no pending join request to it and no
+     * {@code pending_user} invitation to it (the Join requests and Invitations sections already show those), and the group is not
+     * full (a full group refuses {@code createJoinRequest}, so a card for it would carry a button that is certain to fail).
+     * Order: groups with an active broadcast first, newest broadcast first, then the groups without one, newest group first; the
+     * group id breaks every tie.
+     *
+     * <p>Paging is by page number, like {@link #getPublicGroups}: a broadcast that ends or a join that happens between two page
+     * requests can show one group on two pages or hide one until a refresh (the client drops a group id it already has). The
+     * candidate list (ids, creation time, member count) is built in memory with <b>no cap</b>, so the newest broadcast is on top
+     * whatever the age of its group; the page's totals count that list.
+     *
+     * <p>Flow: one candidate query, one light {@code PostService.getActiveBroadcastCreatedAt} call for every candidate, the in-memory order, then, for the page only, one {@code PostService.getActiveBroadcastSummaries} call, one read of the page's group rows and
+     * one {@code UserService.getUserSummariesByIds} call for the creators. The caller must be
+     * active; a deactivated caller is refused before this method by the request filter (A25).
+     *
+     * @param callerId the signed-in user
+     * @param sportId  only this sport's groups; null for every sport (a user with no sport profile yet)
+     */
+    Page<SuggestedGroupResponse> getSuggestedGroups(UUID callerId, Long sportId, Pageable pageable);
+
+    /**
+     * B26: of the given ids, those of groups that are <b>public and active</b>, in one ids-only query. The guard
+     * {@code PostService.getActiveBroadcastSummaries} uses so that the broadcast of a private or inactive group can never leave
+     * the membership gate, whichever caller passes its id. Empty for a null or empty input; never null.
+     */
+    List<Long> getPublicActiveGroupIds(List<Long> groupIds);
     
     GroupResponse updateGroup(Long groupId, UUID userId, UpdateGroupRequest request);
     

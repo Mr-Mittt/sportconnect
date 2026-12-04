@@ -12,6 +12,7 @@ import com.sportconnect.group.api.dto.GroupMemberResponse;
 import com.sportconnect.group.api.dto.GroupMemberSearchResultResponse;
 import com.sportconnect.group.api.dto.GroupResponse;
 import com.sportconnect.group.api.dto.GroupSearchResponse;
+import com.sportconnect.group.api.dto.SuggestedGroupResponse;
 import com.sportconnect.group.api.dto.GroupSettingsResponse;
 import com.sportconnect.group.api.dto.JoinRequestResponse;
 import com.sportconnect.group.api.dto.PinPostRequest;
@@ -29,6 +30,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -126,6 +128,26 @@ public class GroupController {
             Pageable pageable) {
         UUID currentUserId = SecurityUtils.extractUserId(authentication);
         Page<GroupSearchResponse> response = groupService.getPublicGroups(currentUserId, sportId, sportIds, keyword, pageable);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(summary = "Groups you may want to join",
+            description = "B26. Public groups the caller is not in (no pending join request or invitation, not full), optionally of one sport, "
+                    + "each with a reduced view of its newest active broadcast (visible here to a non-member because the group is public; the "
+                    + "group's posts stay members-only). Groups with an active broadcast first, newest first, then the rest, newest group first. "
+                    + "Paged by page number (default 10). Joining is a request: POST /api/groups/join-requests.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "A page of suggested groups (possibly empty)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated")
+    })
+    @GetMapping("/suggested")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<Page<SuggestedGroupResponse>>> getSuggestedGroups(
+            Authentication authentication,
+            @RequestParam(required = false) Long sportId,
+            @PageableDefault(size = 10) Pageable pageable) {
+        UUID currentUserId = SecurityUtils.extractUserId(authentication);
+        Page<SuggestedGroupResponse> response = groupService.getSuggestedGroups(currentUserId, sportId, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
