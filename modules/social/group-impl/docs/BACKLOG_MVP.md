@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `modules/social/group-impl`  
-**Last updated:** 2026-11-27 (B25 done)
+**Last updated:** 2026-12-04 (B26 filed: suggested public groups)
 
 ---
 
@@ -21,6 +21,7 @@
 |---|---|---|---|
 | 1 | [B21](MVP/B21_NOTIFICATION_OUTBOX_WIRING.md) | Notification outbox wiring — join requests, invites | `TODO` |
 | 2 | [B24](MVP/B24_GROUP_INVITE_AND_ADD_MUST_REFUSE_DEACTIVATED_ACCOUNTS.md) | Group `createInvitation` and `addMember` check only a friendship row, so a deactivated friend can be invited or added: refuse a deactivated target (coded, proposal `404 USER_NOT_FOUND` like `sendFriendRequest`); also decide the accept/approve paths (the deactivated-accounts rule, NEXT_TOPICS) | `TODO` |
+| 3 | [B26](MVP/B26_SUGGESTED_PUBLIC_GROUPS_WITH_THEIR_NEWEST_BROADCAST.md) | Suggested public groups: `GET` a page (10) of public groups the caller is not in (no pending request or invitation), optionally of one sport, groups with an active broadcast first (newest first) each with a reduced view of that broadcast (visible to a non-member only through this read), then the groups without one; the groups and the posts are two domains, so the lookup is one batch through `post-api`; feeds `CLIENT-GROUP-DISCOVERY-1` | `IN PROGRESS` |
 
 ---
 
