@@ -82,7 +82,7 @@ function user(overrides: Partial<UserResponse> = {}): UserResponse {
     isEmailVerified: true,
     isActive: true,
     roles: ['USER'],
-    createdAt: '2026-01-01T00:00:00',
+    createdAt: '2026-01-01T00:00:00Z',
     lastLoginAt: null,
     fullName: 'Jordan Lee',
     ...overrides,

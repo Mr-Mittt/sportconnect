@@ -55,7 +55,7 @@ function member(overrides: Partial<GroupMember>): GroupMember {
     roleId: 3,
     roleName: 'group_member',
     roleLevel: 1,
-    joinedAt: '2026-06-01T00:00:00',
+    joinedAt: '2026-06-01T00:00:00Z',
     ...overrides,
   };
 }
@@ -74,8 +74,8 @@ function invitation(overrides: Partial<GroupInvitation>): GroupInvitation {
     status: 'pending_owner',
     reviewedBy: null,
     reviewedAt: null,
-    createdAt: '2026-07-20T00:00:00',
-    updatedAt: '2026-07-20T00:00:00',
+    createdAt: '2026-07-20T00:00:00Z',
+    updatedAt: '2026-07-20T00:00:00Z',
     ...overrides,
   };
 }

@@ -1,0 +1,21 @@
+{
+  "groups": [
+    {
+      "key": "gear",
+      "label": {
+        "en": "Gear",
+        "vi": "Trang bị"
+      },
+      "isAvailable": true,
+      "attributes": [
+        {
+          "type": "REF",
+          "key": "shuttlecocks",
+          "cardinality": "SINGLE",
+          "#ref": "gear/shuttlecocks"
+        }
+      ]
+    }
+  ],
+  "defaultLocale": "en"
+}

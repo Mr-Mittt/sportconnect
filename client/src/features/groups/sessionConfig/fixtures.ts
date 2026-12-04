@@ -20,8 +20,8 @@ export function makeLocation(overrides: Partial<Location> = {}): Location {
     sourceMapsUrl: null,
     claimedByVendorId: null,
     createdBy: 'user-1',
-    createdAt: '2026-07-15T00:00:00',
-    updatedAt: '2026-07-15T00:00:00',
+    createdAt: '2026-07-15T00:00:00Z',
+    updatedAt: '2026-07-15T00:00:00Z',
     ...overrides,
   };
 }
@@ -47,8 +47,8 @@ export function makeRecurrence(overrides: Partial<GroupSessionRecurrence> = {}):
     attributes: null,
     draft: false,
     missing: [],
-    createdAt: '2026-11-01T00:00:00',
-    updatedAt: '2026-11-01T00:00:00',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-01T00:00:00Z',
     ...overrides,
   };
 }

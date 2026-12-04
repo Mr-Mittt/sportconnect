@@ -109,8 +109,8 @@ export const mockSportProfiles: UserSportProfileResponse[] = [
       'gear/racketModels': ['Yonex Astrox 99', 'Li-Ning Axforce 90'],
     },
     isActive: true,
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
   },
   {
     id: 2,
@@ -122,8 +122,8 @@ export const mockSportProfiles: UserSportProfileResponse[] = [
     bio: null,
     attributes: null,
     isActive: true,
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
   },
 ];
 
@@ -160,7 +160,7 @@ export const mockMyProfile: UserResponse = {
   isEmailVerified: true,
   isActive: true,
   roles: mockUser.roles,
-  createdAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
   lastLoginAt: null,
   fullName: `${mockUser.firstName} ${mockUser.lastName}`,
 };
@@ -187,8 +187,8 @@ export const mockGroup: Group = {
   createdByFullName: `${mockUser.firstName} ${mockUser.lastName}`,
   memberCount: 12,
   currentUserRole: 'group_member',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
   pinnedPosts: null,
   countryId: 1,
   regionId: 101,
@@ -214,8 +214,8 @@ export const mockOwnedGroup: Group = {
   createdByFullName: `${mockUser.firstName} ${mockUser.lastName}`,
   memberCount: 6,
   currentUserRole: 'group_owner',
-  createdAt: '2026-06-05T10:00:00',
-  updatedAt: '2026-06-05T10:00:00',
+  createdAt: '2026-06-05T10:00:00Z',
+  updatedAt: '2026-06-05T10:00:00Z',
   pinnedPosts: null,
   countryId: 1,
   regionId: 101,
@@ -231,8 +231,8 @@ export const mockGroupSettings: GroupSettings = {
   requirePostApproval: false,
   allowMemberInvites: false,
   groupTypeName: 'DEFAULT',
-  createdAt: '2026-06-05T10:00:00',
-  updatedAt: '2026-06-05T10:00:00',
+  createdAt: '2026-06-05T10:00:00Z',
+  updatedAt: '2026-06-05T10:00:00Z',
 };
 
 // GRP-2: rules/schedule for mockOwnedGroup — GET /api/groups/:groupId/info,
@@ -246,7 +246,7 @@ export const mockGroupInfo: GroupInfo = {
   coverUrl: null,
   rules: null,
   schedule: null,
-  updatedAt: '2026-06-05T10:00:00',
+  updatedAt: '2026-06-05T10:00:00Z',
 };
 
 // GRP-3: GET /api/groups/:groupId/members roster for mockOwnedGroup — the
@@ -264,7 +264,7 @@ export const mockGroupMembers: GroupMember[] = [
     roleId: 1,
     roleName: 'group_owner',
     roleLevel: 3,
-    joinedAt: '2026-06-05T10:00:00',
+    joinedAt: '2026-06-05T10:00:00Z',
   },
   {
     id: 2,
@@ -275,7 +275,7 @@ export const mockGroupMembers: GroupMember[] = [
     roleId: 2,
     roleName: 'group_admin',
     roleLevel: 2,
-    joinedAt: '2026-06-06T10:00:00',
+    joinedAt: '2026-06-06T10:00:00Z',
   },
   {
     id: 3,
@@ -286,7 +286,7 @@ export const mockGroupMembers: GroupMember[] = [
     roleId: 3,
     roleName: 'group_member',
     roleLevel: 1,
-    joinedAt: '2026-06-07T10:00:00',
+    joinedAt: '2026-06-07T10:00:00Z',
   },
 ];
 
@@ -306,8 +306,8 @@ export const mockGroupJoinRequest: JoinRequest = {
   reviewedBy: null,
   reviewedByFullName: null,
   reviewedAt: null,
-  createdAt: '2026-07-16T00:00:00',
-  updatedAt: '2026-07-16T00:00:00',
+  createdAt: '2026-07-16T00:00:00Z',
+  updatedAt: '2026-07-16T00:00:00Z',
 };
 
 // GRP-3: GET /api/groups/:groupId/invitations/sent — an invitation the test
@@ -328,8 +328,8 @@ export const mockSentInvitation: GroupInvitation = {
   status: 'pending_owner',
   reviewedBy: null,
   reviewedAt: null,
-  createdAt: '2026-07-17T00:00:00',
-  updatedAt: '2026-07-17T00:00:00',
+  createdAt: '2026-07-17T00:00:00Z',
+  updatedAt: '2026-07-17T00:00:00Z',
 };
 
 // GRP-7: GET /api/groups/:groupId/invitations — mockOwnedGroup's
@@ -350,8 +350,8 @@ export const mockGroupInvitation: GroupInvitation = {
   status: 'pending_owner',
   reviewedBy: null,
   reviewedAt: null,
-  createdAt: '2026-07-18T00:00:00',
-  updatedAt: '2026-07-18T00:00:00',
+  createdAt: '2026-07-18T00:00:00Z',
+  updatedAt: '2026-07-18T00:00:00Z',
 };
 
 export const mockPost: Post = {
@@ -378,8 +378,8 @@ export const mockPost: Post = {
   commentCount: 1,
   shareCount: 0,
   isLikedByCurrentUser: false,
-  createdAt: '2026-07-13T09:00:00',
-  updatedAt: '2026-07-13T09:00:00',
+  createdAt: '2026-07-13T09:00:00Z',
+  updatedAt: '2026-07-13T09:00:00Z',
   broadcastEndTime: null,
 };
 
@@ -389,8 +389,8 @@ export const mockGroupPost: Post = {
   postType: 'GROUP_POST',
   groupId: mockGroup.id,
   content: 'Who is in for Friday? #fridayrun',
-  createdAt: '2026-07-13T08:00:00',
-  updatedAt: '2026-07-13T08:00:00',
+  createdAt: '2026-07-13T08:00:00Z',
+  updatedAt: '2026-07-13T08:00:00Z',
 };
 
 // A friend's post, not the logged-in test user's — covers the "no delete
@@ -408,8 +408,8 @@ export const mockBasketballPost: Post = {
   sportId: 3,
   likeCount: 9,
   commentCount: 6,
-  createdAt: '2026-07-13T06:00:00',
-  updatedAt: '2026-07-13T06:00:00',
+  createdAt: '2026-07-13T06:00:00Z',
+  updatedAt: '2026-07-13T06:00:00Z',
 };
 
 export const mockBroadcastPost: Post = {
@@ -419,8 +419,8 @@ export const mockBroadcastPost: Post = {
   groupId: mockGroup.id,
   content: 'Pitch is booked for 7pm — see you all there!',
   hashtags: [],
-  createdAt: '2026-07-13T07:00:00',
-  updatedAt: '2026-07-13T07:00:00',
+  createdAt: '2026-07-13T07:00:00Z',
+  updatedAt: '2026-07-13T07:00:00Z',
   // Computed relative to load time, not hardcoded (FEED-10 fix) — the
   // previous hardcoded '2026-07-14T07:00:00' had silently drifted into the
   // past relative to "today" by the time this was found, so a genuine expiry
@@ -441,8 +441,8 @@ export const mockExpiredBroadcastPost: Post = {
   groupId: mockGroup.id,
   content: 'Last week: pitch was booked for 7pm.',
   hashtags: [],
-  createdAt: '2026-07-06T07:00:00',
-  updatedAt: '2026-07-06T07:00:00',
+  createdAt: '2026-07-06T07:00:00Z',
+  updatedAt: '2026-07-06T07:00:00Z',
   broadcastEndTime: hoursAgo(24),
 };
 
@@ -472,8 +472,8 @@ export const mockJoinRequest: JoinRequest = {
   reviewedBy: null,
   reviewedByFullName: null,
   reviewedAt: null,
-  createdAt: '2026-07-15T00:00:00',
-  updatedAt: '2026-07-15T00:00:00',
+  createdAt: '2026-07-15T00:00:00Z',
+  updatedAt: '2026-07-15T00:00:00Z',
 };
 
 // GRP-7: GET /api/groups/invitations/user — an invitation addressed to the
@@ -494,9 +494,9 @@ export const mockReceivedInvitation: GroupInvitation = {
   inviteeFullName: `${mockUser.firstName} ${mockUser.lastName}`,
   status: 'pending_user',
   reviewedBy: '77777777-7777-4777-8777-777777777777',
-  reviewedAt: '2026-07-19T00:00:00',
-  createdAt: '2026-07-19T00:00:00',
-  updatedAt: '2026-07-19T00:00:00',
+  reviewedAt: '2026-07-19T00:00:00Z',
+  createdAt: '2026-07-19T00:00:00Z',
+  updatedAt: '2026-07-19T00:00:00Z',
 };
 
 // FEED-2 comment fixtures. mockComment is mockPost's one existing comment
@@ -515,8 +515,8 @@ export const mockComment: Comment = {
   replyCount: 0,
   isLikedByCurrentUser: false,
   replies: [],
-  createdAt: '2026-07-13T09:30:00',
-  updatedAt: '2026-07-13T09:30:00',
+  createdAt: '2026-07-13T09:30:00Z',
+  updatedAt: '2026-07-13T09:30:00Z',
 };
 
 // FRIEND-1 fixtures. mockFriend is mockUser's one accepted friend (renders
@@ -538,7 +538,7 @@ export const mockIncomingFriendRequest: FriendRequest = {
   receiverId: mockUser.id,
   receiverName: `${mockUser.firstName} ${mockUser.lastName}`,
   status: 'PENDING',
-  createdAt: '2026-07-20T00:00:00',
+  createdAt: '2026-07-20T00:00:00Z',
 };
 
 // Outgoing — sent BY mockUser, resolves to the profile panel's disabled
@@ -550,7 +550,7 @@ export const mockSentFriendRequest: FriendRequest = {
   receiverId: 'diego-alvarez',
   receiverName: 'Diego Alvarez',
   status: 'PENDING',
-  createdAt: '2026-07-20T00:00:00',
+  createdAt: '2026-07-20T00:00:00Z',
 };
 
 // A directory-search result with no existing relationship — Add mode's
@@ -580,8 +580,8 @@ export const mockLocation: Location = {
   sourceMapsUrl: null,
   claimedByVendorId: null,
   createdBy: mockUser.id,
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 };
 
 // CLIENT-GROUP-SESSION-4: the regular-session settings and configurations of mockOwnedGroup (GET/PUT .../settings, GET/DELETE .../recurrences).
@@ -616,8 +616,8 @@ function mockRecurrence(overrides: Partial<GroupSessionRecurrence>): GroupSessio
     attributes: null,
     draft: false,
     missing: [],
-    createdAt: '2026-11-01T10:00:00',
-    updatedAt: '2026-11-01T10:00:00',
+    createdAt: '2026-11-01T10:00:00Z',
+    updatedAt: '2026-11-01T10:00:00Z',
     ...overrides,
   };
 }
@@ -695,8 +695,8 @@ export const mockSession: Session = {
   // Overwritten per-response by sessions.ts's resolveCallerParticipation (SESSION-9) — this
   // static value only matters as this store's initial seed.
   callerParticipation: null,
-  createdAt: '2026-06-20T10:00:00',
-  updatedAt: '2026-06-20T10:00:00',
+  createdAt: '2026-06-20T10:00:00Z',
+  updatedAt: '2026-06-20T10:00:00Z',
 };
 
 // A group-linked session for mockGroup (id 1, Badminton, currentUserRole
@@ -738,8 +738,8 @@ export const mockGroupSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-21T10:00:00',
-  updatedAt: '2026-06-21T10:00:00',
+  createdAt: '2026-06-21T10:00:00Z',
+  updatedAt: '2026-06-21T10:00:00Z',
 };
 
 // A group-linked session for mockOwnedGroup (id 3, Pickleball, currentUserRole
@@ -784,8 +784,8 @@ export const mockOwnedGroupSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-22T10:00:00',
-  updatedAt: '2026-06-22T10:00:00',
+  createdAt: '2026-06-22T10:00:00Z',
+  updatedAt: '2026-06-22T10:00:00Z',
 };
 
 // CLIENT-SESSION-4: a pre-seeded REQUESTED row on mockOwnedGroupSession (mockUser is group_owner
@@ -800,7 +800,7 @@ export const mockSessionJoinRequest: SessionParticipant = {
   userAvatarUrl: null,
   status: 'REQUESTED',
   rejectReason: null,
-  createdAt: '2026-07-17T00:00:00',
+  createdAt: '2026-07-17T00:00:00Z',
 };
 
 /** A second pre-seeded REQUESTED row on the same session, so the e2e journey can exercise both
@@ -813,7 +813,7 @@ export const mockSecondSessionJoinRequest: SessionParticipant = {
   userAvatarUrl: null,
   status: 'REQUESTED',
   rejectReason: null,
-  createdAt: '2026-07-17T00:05:00',
+  createdAt: '2026-07-17T00:05:00Z',
 };
 
 // CLIENT-SESSION-6: a standalone session created by someone other than mockUser, for a sport
@@ -864,8 +864,8 @@ export const mockDiscoverableSession: Session = {
     'match/racketBrand': 'Yonex',
     'match/format': 'Doubles',
   },
-  createdAt: '2026-06-23T10:00:00',
-  updatedAt: '2026-06-23T10:00:00',
+  createdAt: '2026-06-23T10:00:00Z',
+  updatedAt: '2026-06-23T10:00:00Z',
 };
 
 // CLIENT-SESSION-12: group-linked to mockGroup (mockUser is already group_member there, so it
@@ -907,8 +907,8 @@ export const mockInvitedSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-24T10:00:00',
-  updatedAt: '2026-06-24T10:00:00',
+  createdAt: '2026-06-24T10:00:00Z',
+  updatedAt: '2026-06-24T10:00:00Z',
 };
 
 /** mockUser's own pre-seeded INVITED row on mockInvitedSession — same reasoning as
@@ -921,7 +921,7 @@ export const mockUserInvitedRow: SessionParticipant = {
   userAvatarUrl: mockUser.avatarUrl,
   status: 'INVITED',
   rejectReason: null,
-  createdAt: '2026-07-18T00:00:00',
+  createdAt: '2026-07-18T00:00:00Z',
 };
 
 // CLIENT-SESSION-12: same shape as mockInvitedSession, for the REQUESTED (pending organizer
@@ -959,8 +959,8 @@ export const mockRequestedSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-25T10:00:00',
-  updatedAt: '2026-06-25T10:00:00',
+  createdAt: '2026-06-25T10:00:00Z',
+  updatedAt: '2026-06-25T10:00:00Z',
 };
 
 /** mockUser's own pre-seeded REQUESTED row on mockRequestedSession. */
@@ -972,7 +972,7 @@ export const mockUserRequestedRow: SessionParticipant = {
   userAvatarUrl: mockUser.avatarUrl,
   status: 'REQUESTED',
   rejectReason: null,
-  createdAt: '2026-07-19T00:00:00',
+  createdAt: '2026-07-19T00:00:00Z',
 };
 
 // CLIENT-SESSION-12: standalone + createdBy mockUser, so it surfaces via /sessions/mine (which
@@ -998,7 +998,7 @@ export const mockCancelledSession: Session = {
   cancelReason: 'Court unavailable due to maintenance.',
   cancelledBy: mockUser.id,
   cancelledByFullName: `${mockUser.firstName} ${mockUser.lastName}`,
-  cancelledAt: '2026-07-20T09:00:00',
+  cancelledAt: '2026-07-20T09:00:00Z',
   participantCount: 0,
   capacity: 10,
   feeType: 'FREE',
@@ -1013,8 +1013,8 @@ export const mockCancelledSession: Session = {
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null, // overwritten per-response — see mockSession's note above.
-  createdAt: '2026-06-26T10:00:00',
-  updatedAt: '2026-06-26T10:00:00',
+  createdAt: '2026-06-26T10:00:00Z',
+  updatedAt: '2026-06-26T10:00:00Z',
 };
 
 /** Builds a Spring Data `Page<T>`-shaped response from a full content array. */

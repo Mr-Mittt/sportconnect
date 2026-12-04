@@ -26,8 +26,8 @@ const location: Location = {
   sourceMapsUrl: null,
   claimedByVendorId: null,
   createdBy: 'user-1',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 };
 
 function makeSession(overrides: Partial<Session> = {}): Session {
@@ -66,8 +66,8 @@ function makeSession(overrides: Partial<Session> = {}): Session {
     likeCount: 0,
     isLikedByCurrentUser: false,
     callerParticipation: null,
-    createdAt: '2026-07-01T10:00:00',
-    updatedAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
+    updatedAt: '2026-07-01T10:00:00Z',
     ...overrides,
   };
 }
@@ -80,7 +80,7 @@ const joined: SessionParticipant = {
   userAvatarUrl: null,
   status: 'JOINED',
   rejectReason: null,
-  createdAt: '2026-07-01T10:00:00',
+  createdAt: '2026-07-01T10:00:00Z',
 };
 
 const requested: SessionParticipant = {
@@ -91,7 +91,7 @@ const requested: SessionParticipant = {
   userAvatarUrl: null,
   status: 'REQUESTED',
   rejectReason: null,
-  createdAt: '2026-07-02T10:00:00',
+  createdAt: '2026-07-02T10:00:00Z',
 };
 
 const inertLocationPicker: LocationPickerProps = {

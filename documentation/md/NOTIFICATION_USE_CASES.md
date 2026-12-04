@@ -215,6 +215,13 @@ A cancel told nobody before. Now cancelling a group session (by its creator whil
 
 When someone proposes a record as a ranking game, every other player named in it who is still active gets a notification (new type `session.record.verification_requested`, three words because the notification queue is bound `session.*.*`; client text and route in CLIENT-SESSION-54), one per player per proposal, and again to the other players when a proposed game is changed (its confirmations went stale); the existing aggregation keeps one unread notification per recipient and session. The proposer is not notified, and a deactivated player is skipped (a new interaction). Not decided: whether a game becoming verified, or a player's confirmation, should notify the proposer (candidate, not built); and the access-request notification of SESSION-74 (to be logged at its pickup). Design: `modules/session/docs/STATISTIC_RANKING_DESIGN.md`.
 
+### NOTIF-17 · A player is tagged in a stats card in group chat
+**Date added:** 2026-12-03
+**Status:** `OPEN` (owner said "yes, notify", but the mechanism is undecided: CHAT-24)
+**Source:** the owner's design discussion of `:h2h @A @B` and `:stats` cards in group chat.
+
+The two players named in a `:h2h @A @B` card (and the player of a `:stats @P` card) should be told. The difficulty: a chat message is sent straight to the chat service, which cannot tell the monolith back (one-way sync), and the monolith only learns that a card was *issued*, not that the message was *sent*. Options in CHAT-24: the monolith creates the message (notification natural), a signed snapshot with no notification in the first version, or a "message sent" event from chat to the monolith (reverses a direction the chat service rules forbid).
+
 ## SESSION-55 (group seasons, 2026-11-28): candidate triggers, none built
 There is no notification feature yet; a season writes only `GROUP_SYSTEM` posts in the group feed (created, started, finalised, cancelled). Candidate notifications for the day it exists:
 - a season **started** (to the group's members), and **finalised** (the final board is ready: to the members who played in it);

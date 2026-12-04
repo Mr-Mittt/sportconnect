@@ -280,7 +280,7 @@ function syntheticHistory(sportId: number): Session[] {
       userAvatarUrl: mockUser.avatarUrl,
       status: 'JOINED',
       rejectReason: null,
-      createdAt: '2026-07-01T00:00:00',
+      createdAt: '2026-07-01T00:00:00Z',
     },
   });
   const sessions: Session[] = [];
@@ -323,7 +323,7 @@ function seededJoinedRow(sessionId: number, id: number): SessionParticipant {
     userAvatarUrl: mockUser.avatarUrl,
     status: 'JOINED',
     rejectReason: null,
-    createdAt: '2026-07-01T00:00:00',
+    createdAt: '2026-07-01T00:00:00Z',
   };
 }
 
@@ -392,8 +392,8 @@ function defaultSessionsSession(): SessionsSession {
           replyCount: 0,
           isLikedByCurrentUser: false,
           replies: [],
-          createdAt: '2026-08-01T09:00:00',
-          updatedAt: '2026-08-01T09:00:00',
+          createdAt: '2026-08-01T09:00:00Z',
+          updatedAt: '2026-08-01T09:00:00Z',
         },
         // CLIENT-SESSION-13: a SESSION_SYSTEM entry alongside the user comment, so the
         // thread fixture covers both kinds the backend actually writes. Mirrors SESSION-21's
@@ -416,8 +416,8 @@ function defaultSessionsSession(): SessionsSession {
           replyCount: 0,
           isLikedByCurrentUser: false,
           replies: [],
-          createdAt: '2026-08-01T09:30:00',
-          updatedAt: '2026-08-01T09:30:00',
+          createdAt: '2026-08-01T09:30:00Z',
+          updatedAt: '2026-08-01T09:30:00Z',
         },
       ],
     },

@@ -94,6 +94,9 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 26 | [HF-23](MVP/HF-23_E2E_GROUP_SESSIONS_TAB_HISTORY_STEP_BREAKS_ON_THE_SECOND_OF_A_MONTH.md) | The group Sessions tab e2e (step 5, History) breaks on the 2nd of every month: no zero day to expand when yesterday is the 1st | `TODO` |
 | 27 | [HF-24](MVP/HF-24_E2E_ADMIN_IMPORT_TIMES_OUT_AT_THE_ADMIN_SIGN_IN.md) | The admin import e2e times out at the admin sign-in, every time and also without CLIENT-SESSION-67; its retry then reports "already imported" from the mock's leftover state | `TODO` |
 | 28 | [HF-26](MVP/HF-26_E2E_FLAKE_FRIENDS_JOURNEY_SEND_REQUEST_BUTTON_NOT_FOUND.md) | `friends-journey.spec.ts` step 4 cannot find "Send a friend request" after clicking a directory result: flaky (5 of 6 alone, 1 failed in the full run), not caused by CLIENT-SESSION-56; cause not found | `TODO` |
+| 29 | [HF-27](MVP/HF-27_E2E_FLAKE_LOCALE_LOCATION_PICKER_MENU_ITEM_DETACHED_BEFORE_THE_CLICK.md) | `locale.spec.ts` "LocationPicker renders Vietnamese copy" times out clicking the "Chọn địa điểm…" menu item: the element is detached before the click, intermittent (sport-19 alone fails 2 of 12), cause not found; related to HF-25, not a duplicate | `TODO` |
+| 30 | [HF-28](MVP/HF-28_E2E_FLAKE_GROUP_SETTINGS_RULES_TEXTAREA_EMPTY_AFTER_THE_SAVE_ON_BLUR.md) | `group-settings.spec.ts` (Permission / rules save on blur): the Rules textarea is empty where it should hold "No slide tackles.", intermittent (2 of 8 alone on the committed state), cause not found; same family as HF-26 and HF-27 | `TODO` |
+| 31 | [HF-29](MVP/HF-29_E2E_FOUR_SPECS_FAIL_IN_A_SLOW_FULL_RUN_AND_PASS_ALONE_NOT_REPRODUCED.md) | Four e2e specs (`group-errors` ×2, `session-results`, `session-ranked-games`) failed in a slow full run (28.6 minutes, 273 of 277 passed) and pass alone (17 of 17): likely machine load, not reproduced; find the cause if it happens again | `TODO` |
 
 #### Removed / Deferred
 

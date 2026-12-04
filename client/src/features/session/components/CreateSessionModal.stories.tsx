@@ -36,8 +36,8 @@ const location: Location = {
   sourceMapsUrl: null,
   claimedByVendorId: null,
   createdBy: 'user-1',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 };
 
 // CLIENT-SESSION-5: populates the location field's favorites dropdown.

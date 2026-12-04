@@ -50,6 +50,7 @@ CHAT-15, CHAT-16 only from the original four. `BACKLOG_V1.md` is no longer empty
 | 4 | [CHAT-20](MVP/CHAT-20_RESILIENT_CONVERSATION_CREATION.md) | Resilient conversation creation: no spurious 500 on a first-open race, failures logged in detail, and a chat box that never shows "could not create" (retry on first send / revisit) | `TODO` |
 | 5 | [CHAT-21](MVP/CHAT-21_TRIM_THE_DOMAIN_EVENTS_STREAM.md) | Trim the `sportconnect:domain-events` Redis stream: it is never trimmed, so it grows without bound; cap it without losing events chat has not applied yet | `TODO` |
 | 6 | [CHAT-23](MVP/CHAT-23_OPEN_DIRECT_CONVERSATION_MUST_REFUSE_A_DEACTIVATED_FRIEND.md) | Opening a direct conversation must refuse a deactivated friend: the chat service has no `is_active` (the monolith publishes no event on deactivate), so it needs an event, a cache column and a coded refusal (the deactivated-accounts rule, NEXT_TOPICS) | `TODO` |
+| 7 | [CHAT-24](MVP/CHAT-24_STATS_CARDS_IN_GROUP_CHAT_H2H_AND_STATS_SNAPSHOTS.md) | Stats cards in group chat: `:h2h @A @B [@season]` and `:stats ...` post a frozen snapshot of head-to-head or player statistics (design recorded, three decisions open: signed snapshot or monolith-created message, the `:stats` syntax, how tagged players are notified) | `TODO` |
 
 ---
 

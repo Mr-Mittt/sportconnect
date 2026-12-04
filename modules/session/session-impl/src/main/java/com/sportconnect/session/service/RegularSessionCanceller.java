@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -42,7 +42,7 @@ public class RegularSessionCanceller {
         if (sessions.isEmpty()) {
             return 0;
         }
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         for (Session session : sessions) {
             session.setStatus(SessionStatus.CANCELLED);
             session.setCancelReason(reason);

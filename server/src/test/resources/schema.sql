@@ -22,13 +22,13 @@ CREATE TABLE IF NOT EXISTS users (
     region_id BIGINT,
     is_email_verified BOOLEAN DEFAULT FALSE,
     is_active BOOLEAN DEFAULT TRUE,
-    last_login_at TIMESTAMP,
-    google_avatar_checked_at TIMESTAMP,
+    last_login_at TIMESTAMP WITH TIME ZONE,
+    google_avatar_checked_at TIMESTAMP WITH TIME ZONE,
     height_cm INTEGER,
     weight_kg NUMERIC(5,2),
     shoe_size_mm INTEGER,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE,
     -- U23/U25: mirrors V079/V080. H2 has no partial unique index, so uq_users_phone_number here is a plain unique on phone_number:
     -- two INVALID rows with the same text are the one case it cannot mirror.
     CONSTRAINT uq_users_phone_number UNIQUE (phone_number),
@@ -48,8 +48,8 @@ CREATE TABLE IF NOT EXISTS user_preferences (
     notification_sms BOOLEAN DEFAULT FALSE,
     privacy_profile VARCHAR(20) DEFAULT 'public',
     privacy_location VARCHAR(20) DEFAULT 'friends',
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 -- Create sports table (needed once PostServiceImpl started querying it directly — A9,
@@ -73,8 +73,8 @@ CREATE TABLE IF NOT EXISTS sports (
     result_schema JSON,
     -- SESSION-53 rework (sport-impl): statistics and ranking switched on or off for the sport (V105).
     statistics_enabled BOOLEAN DEFAULT FALSE NOT NULL,
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 -- user_sport_profiles (added by A7, for SportActiveGateIntegrationTest). Mirrors V003 minus the
@@ -91,8 +91,8 @@ CREATE TABLE IF NOT EXISTS user_sport_profiles (
     bio TEXT,
     attributes JSON,
     is_active BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, sport_id)
 );
 
@@ -111,8 +111,8 @@ CREATE TABLE IF NOT EXISTS group_settings (
     allow_member_posts BOOLEAN DEFAULT TRUE,
     require_post_approval BOOLEAN DEFAULT FALSE,
     allow_member_invites BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 MERGE INTO group_types (id, type_name, max_members) KEY(id) VALUES (1, 'DEFAULT', 50);
@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS group_roles (
     role_name VARCHAR(50) UNIQUE NOT NULL,
     description VARCHAR(500),
     level INTEGER NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 MERGE INTO group_roles (id, role_name, description, level) KEY(id) VALUES
@@ -151,8 +151,8 @@ CREATE TABLE IF NOT EXISTS groups (
     country_id BIGINT NOT NULL,
     region_id BIGINT NOT NULL,
     created_by UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (created_by) REFERENCES users(id)
 );
 
@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS group_members (
     group_id BIGINT NOT NULL,
     user_id UUID NOT NULL,
     role_id INTEGER NOT NULL,
-    joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    joined_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_group_user UNIQUE(group_id, user_id),
     FOREIGN KEY (group_id) REFERENCES groups(id),
     FOREIGN KEY (user_id) REFERENCES users(id),
@@ -178,10 +178,10 @@ CREATE TABLE IF NOT EXISTS group_join_requests (
     user_id UUID NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
     message TEXT,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     reviewed_by UUID,
-    reviewed_at TIMESTAMP
+    reviewed_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS group_invitations (
@@ -191,17 +191,17 @@ CREATE TABLE IF NOT EXISTS group_invitations (
     invitee_id UUID NOT NULL,
     status VARCHAR(25) NOT NULL DEFAULT 'pending_owner',
     reviewed_by UUID,
-    reviewed_at TIMESTAMP,
+    reviewed_at TIMESTAMP WITH TIME ZONE,
     reject_reason VARCHAR(255),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS group_invitation_inviters (
     id BIGSERIAL PRIMARY KEY,
     invitation_id BIGINT NOT NULL,
     inviter_id UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_invitation_inviter UNIQUE(invitation_id, inviter_id)
 );
 
@@ -210,7 +210,7 @@ CREATE TABLE IF NOT EXISTS group_pinned_posts (
     group_id BIGINT NOT NULL,
     post_id BIGINT NOT NULL,
     pinned_by UUID NOT NULL,
-    pinned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    pinned_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_group_pinned_post UNIQUE(group_id, post_id)
 );
 
@@ -221,7 +221,7 @@ CREATE TABLE IF NOT EXISTS friendships (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL,
     friend_id UUID NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_friendship_pair UNIQUE(user_id, friend_id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (friend_id) REFERENCES users(id)
@@ -233,8 +233,8 @@ CREATE TABLE IF NOT EXISTS friend_requests (
     sender_id UUID NOT NULL,
     receiver_id UUID NOT NULL,
     status VARCHAR(20) NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 -- Create posts table
@@ -251,10 +251,10 @@ CREATE TABLE IF NOT EXISTS posts (
     post_type VARCHAR(20) NOT NULL DEFAULT 'USER_FEED',
     system_code VARCHAR(40),
     system_params JSON,
-    last_interaction_at TIMESTAMP DEFAULT now(),
-    broadcast_end_time TIMESTAMP,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP,
+    last_interaction_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    broadcast_end_time TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
@@ -269,8 +269,8 @@ CREATE TABLE IF NOT EXISTS comments (
     system_code VARCHAR(40),
     system_params JSON,
     is_active BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (post_id) REFERENCES posts(id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (parent_comment_id) REFERENCES comments(id)
@@ -281,7 +281,7 @@ CREATE TABLE IF NOT EXISTS hashtags (
     id BIGSERIAL PRIMARY KEY,
     tag VARCHAR(100) UNIQUE NOT NULL,
     usage_count INTEGER DEFAULT 0,
-    created_at TIMESTAMP NOT NULL
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 -- Create post_hashtags table
@@ -289,7 +289,7 @@ CREATE TABLE IF NOT EXISTS post_hashtags (
     id BIGSERIAL PRIMARY KEY,
     post_id BIGINT NOT NULL,
     hashtag_id BIGINT NOT NULL,
-    created_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     FOREIGN KEY (post_id) REFERENCES posts(id),
     FOREIGN KEY (hashtag_id) REFERENCES hashtags(id)
 );
@@ -302,7 +302,7 @@ CREATE TABLE IF NOT EXISTS post_media (
     media_url VARCHAR(500) NOT NULL,
     thumbnail_url VARCHAR(500),
     display_order INTEGER DEFAULT 0,
-    created_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     FOREIGN KEY (post_id) REFERENCES posts(id)
 );
 
@@ -311,7 +311,7 @@ CREATE TABLE IF NOT EXISTS post_likes (
     id BIGSERIAL PRIMARY KEY,
     post_id BIGINT NOT NULL,
     user_id UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     FOREIGN KEY (post_id) REFERENCES posts(id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     UNIQUE (post_id, user_id)
@@ -323,7 +323,7 @@ CREATE TABLE IF NOT EXISTS comment_likes (
     id BIGSERIAL PRIMARY KEY,
     comment_id BIGINT NOT NULL,
     user_id UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     FOREIGN KEY (comment_id) REFERENCES comments(id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     UNIQUE (comment_id, user_id)
@@ -349,8 +349,8 @@ CREATE TABLE IF NOT EXISTS locations (
     country_id BIGINT,
     region_id BIGINT,
     created_by UUID NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- LOC-6: user_favorite_locations (V038), first needed when LocationErrorCodesIntegrationTest drove
@@ -360,7 +360,7 @@ CREATE TABLE IF NOT EXISTS user_favorite_locations (
     id BIGSERIAL PRIMARY KEY,
     user_id UUID NOT NULL,
     location_id BIGINT NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, location_id)
 );
 
@@ -403,12 +403,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     fee_note VARCHAR(300),
     cancel_reason VARCHAR(500),
     cancelled_by UUID,
-    cancelled_at TIMESTAMP,
+    cancelled_at TIMESTAMP WITH TIME ZONE,
     -- SESSION-23 (V064): per-session structured attributes. H2 JSON rather than Postgres JSONB,
     -- the same substitution this file already makes for user_sport_profiles.attributes.
     attributes JSON,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE,
     -- SESSION-GROUP-1 (V094): who a group session was made for; the unique (group_id, scheduled_start) key is gone.
     group_audience VARCHAR(20),
     -- Review (V098): the chosen members of a SPECIFIC audience, comma-separated UUIDs (session_audience_members is gone).
@@ -426,7 +426,7 @@ CREATE TABLE IF NOT EXISTS group_session_settings (
     mode VARCHAR(10) NOT NULL DEFAULT 'WEEKLY',
     statistics_enabled BOOLEAN NOT NULL DEFAULT FALSE,   -- SESSION-78 (V106)
     stats_config JSON,                                   -- SESSION-83 (V109)
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- SESSION-81 (V107): a permanent number for every member of a group, and the last number handed out.
@@ -461,8 +461,8 @@ CREATE TABLE IF NOT EXISTS group_session_recurrences (
     game_mood INTEGER NOT NULL DEFAULT 5,
     attributes JSON,
     is_draft BOOLEAN NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 -- SESSION-GROUP-5 (V096): the slots still to be generated, drained in target_start order.
@@ -478,8 +478,8 @@ CREATE TABLE IF NOT EXISTS group_session_generation_queue (
     -- SESSION-GROUP-5 review (V100): why a slot was skipped (IGNORED), and when it was last tried.
     ignored_reason VARCHAR(30),
     last_attempt_at TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (recurrence_id) REFERENCES group_session_recurrences(id) ON DELETE CASCADE,
     CONSTRAINT unique_group_session_queue_item UNIQUE (recurrence_id, occurrence_date)
 );
@@ -490,8 +490,8 @@ CREATE TABLE IF NOT EXISTS session_participants (
     user_id UUID NOT NULL,
     status VARCHAR(10) NOT NULL DEFAULT 'JOINED',
     reject_reason VARCHAR(500),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (session_id) REFERENCES sessions(id),
     CONSTRAINT unique_session_user UNIQUE (session_id, user_id)
 );
@@ -628,8 +628,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     actor_count INTEGER NOT NULL DEFAULT 0,
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     message VARCHAR(500),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS session_outbox_events (
@@ -638,9 +638,9 @@ CREATE TABLE IF NOT EXISTS session_outbox_events (
     payload TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     attempt_count INTEGER NOT NULL DEFAULT 0,
-    last_attempt_at TIMESTAMP,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    sent_at TIMESTAMP
+    last_attempt_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS user_outbox_events (
@@ -649,14 +649,14 @@ CREATE TABLE IF NOT EXISTS user_outbox_events (
     payload TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     attempt_count INTEGER NOT NULL DEFAULT 0,
-    last_attempt_at TIMESTAMP,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    sent_at TIMESTAMP
+    last_attempt_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS processed_messages (
     message_id VARCHAR(255) PRIMARY KEY,
-    processed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    processed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- REF-1 (reference-impl): the three reference tables (V072). Deliberately NO seed rows here — the seed

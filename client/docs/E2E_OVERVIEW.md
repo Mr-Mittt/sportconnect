@@ -250,6 +250,7 @@ e2e/
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
     post-tags.spec.ts           # CLIENT-GL-50 part 2
+    timestamps-time-zone.spec.ts # C13 slice 1 (browser in UTC+7)
     notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7
     admin-route-guard.spec.ts # ADMIN-1, ADMIN-4
     admin-sports.spec.ts      # ADMIN-2, ADMIN-4
@@ -773,6 +774,15 @@ opened, so `90001` is deterministic in step 6/7's `pushChatEvent` calls, not a h
 
 This file exists specifically to prove the mocking layer works in isolation, before any real UI
 consumer exercises it — no login form is used, just raw `fetch()` calls.
+
+### `e2e/flows/timestamps-time-zone.spec.ts` (C13 slice 1, 1 `test()` with 2 steps)
+
+The only spec that pins the browser's time zone outside UTC (`test.use({ timezoneId: 'Asia/Ho_Chi_Minh' })`); the config sets no zone, so every other spec runs in the host's zone: UTC in CI, where a time with no zone and the same time with a `Z` are the same moment, so none of them can see the bug class C13 fixes (the API wrote times with no zone, a browser read them as local time, a post made just now showed 7 hours old in UTC+7). The mock server stamps a created post with `new Date().toISOString()`, the wire format the server now writes.
+
+| Step | What it checks | Notes |
+|---|---|---|
+| the browser really is in UTC+7 | `getTimezoneOffset()` is -420 and `new Date('...Z')` is 7 hours later than the same string with no zone | Makes the next step non-vacuous: if the project's zone is ever dropped, this step fails first |
+| a new post shows "just now" | Create a post from the composer; the first article shows the text and "just now", not "7h ago" | Mutation-checked: the mock writing the time without its `Z` fails here with a 7-hour-old label |
 
 ### `e2e/flows/post-deep-link.spec.ts` (FEED-12, 2 independent `test()`s)
 

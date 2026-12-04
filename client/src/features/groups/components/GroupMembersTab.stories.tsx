@@ -16,8 +16,8 @@ const joinRequests: JoinRequest[] = [
     reviewedBy: null,
     reviewedByFullName: null,
     reviewedAt: null,
-    createdAt: '2026-07-16T00:00:00',
-    updatedAt: '2026-07-16T00:00:00',
+    createdAt: '2026-07-16T00:00:00Z',
+    updatedAt: '2026-07-16T00:00:00Z',
   },
 ];
 
@@ -37,8 +37,8 @@ const approvalQueueInvitation: GroupInvitation = {
   status: 'pending_owner',
   reviewedBy: null,
   reviewedAt: null,
-  createdAt: '2026-07-16T12:00:00',
-  updatedAt: '2026-07-16T12:00:00',
+  createdAt: '2026-07-16T12:00:00Z',
+  updatedAt: '2026-07-16T12:00:00Z',
 };
 
 // GRP-8 part 4: a second co-inviter joined this invitation.
@@ -68,8 +68,8 @@ const sentInvitations: GroupInvitation[] = [
     status: 'pending_owner',
     reviewedBy: null,
     reviewedAt: null,
-    createdAt: '2026-07-17T00:00:00',
-    updatedAt: '2026-07-17T00:00:00',
+    createdAt: '2026-07-17T00:00:00Z',
+    updatedAt: '2026-07-17T00:00:00Z',
   },
   {
     id: 2,
@@ -83,9 +83,9 @@ const sentInvitations: GroupInvitation[] = [
     inviteeFullName: 'Sam Ito',
     status: 'pending_user',
     reviewedBy: 'user-1',
-    reviewedAt: '2026-07-17T00:00:00',
-    createdAt: '2026-07-16T00:00:00',
-    updatedAt: '2026-07-17T00:00:00',
+    reviewedAt: '2026-07-17T00:00:00Z',
+    createdAt: '2026-07-16T00:00:00Z',
+    updatedAt: '2026-07-17T00:00:00Z',
   },
 ];
 
@@ -99,7 +99,7 @@ const administrators: GroupMember[] = [
     roleId: 1,
     roleName: 'group_owner',
     roleLevel: 3,
-    joinedAt: '2026-06-01T00:00:00',
+    joinedAt: '2026-06-01T00:00:00Z',
   },
   {
     id: 2,
@@ -110,7 +110,7 @@ const administrators: GroupMember[] = [
     roleId: 2,
     roleName: 'group_admin',
     roleLevel: 2,
-    joinedAt: '2026-06-02T00:00:00',
+    joinedAt: '2026-06-02T00:00:00Z',
   },
 ];
 
@@ -124,7 +124,7 @@ const members: GroupMember[] = [
     roleId: 3,
     roleName: 'group_member',
     roleLevel: 1,
-    joinedAt: '2026-06-03T00:00:00',
+    joinedAt: '2026-06-03T00:00:00Z',
   },
   {
     id: 4,
@@ -135,7 +135,7 @@ const members: GroupMember[] = [
     roleId: 3,
     roleName: 'group_member',
     roleLevel: 1,
-    joinedAt: '2026-06-04T00:00:00',
+    joinedAt: '2026-06-04T00:00:00Z',
   },
 ];
 

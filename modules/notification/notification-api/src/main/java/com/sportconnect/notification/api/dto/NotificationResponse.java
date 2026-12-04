@@ -1,6 +1,6 @@
 package com.sportconnect.notification.api.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -23,8 +23,8 @@ public class NotificationResponse {
     private List<UUID> actorIds;
     private Integer actorCount;
     private Boolean isRead;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 
     /** NTF-4: {@code actorIds} resolved to display names, batch-fetched, same order. */
     private List<NotificationActorSummary> actors;

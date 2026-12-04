@@ -16,7 +16,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 /** SESSION-GROUP-4 — a group's regular-session settings. No row means OFF and WEEKLY (and, SESSION-78, statistics off). {@code groupId} is cross-domain: no FK. */
@@ -61,5 +61,5 @@ public class GroupSessionSettings {
 
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 }

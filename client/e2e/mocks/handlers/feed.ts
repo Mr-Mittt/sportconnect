@@ -314,6 +314,9 @@ export const feedHandlers: HttpHandler[] = [
       ...mockPost,
       id: Date.now(),
       content: body.content,
+      // C13: like the real server, a created post is made now, and the time is an instant (with a Z), never the fixture's date.
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       postType,
       groupId: body.groupId ?? null,
       // The sport the composer tagged (the page's active pill), else the fixture's: a new post stays visible under its own pill.

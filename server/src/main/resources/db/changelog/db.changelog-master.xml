@@ -310,4 +310,22 @@
     <!-- SESSION-87: the head-to-head lives in each member's own row (group_member_stats.h2h, season_member_stats.h2h); group_stats and season_stats are dropped -->
     <include file="db/changelog/changes/V116__member_head_to_head.sql" relativeToChangelogFile="false"/>
 
+    <!-- C13 slice 2: the post and comment times are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V117__posts_and_comments_timestamptz.sql" relativeToChangelogFile="false"/>
+
+    <!-- C13 slice 3: the notification times are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V118__notifications_timestamptz.sql" relativeToChangelogFile="false"/>
+
+    <!-- C13 slice 4: the session times and the two outbox tables are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V119__sessions_and_outbox_timestamptz.sql" relativeToChangelogFile="false"/>
+
+    <!-- C13 slice 5: the group times are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V120__groups_timestamptz.sql" relativeToChangelogFile="false"/>
+
+    <!-- C13 slice 6: the user times are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V121__users_timestamptz.sql" relativeToChangelogFile="false"/>
+
+    <!-- C13 slice 7: the sport, sport profile and location times are instants (timestamptz), existing rows read as UTC -->
+    <include file="db/changelog/changes/V122__sports_and_locations_timestamptz.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

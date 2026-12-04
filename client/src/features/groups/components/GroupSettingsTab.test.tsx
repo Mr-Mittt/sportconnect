@@ -30,8 +30,8 @@ function group(overrides: Partial<Group> = {}): Group {
     createdByFullName: 'Jordan Lee',
     memberCount: 42,
     currentUserRole: 'group_member',
-    createdAt: '2026-07-15T00:00:00',
-    updatedAt: '2026-07-15T00:00:00',
+    createdAt: '2026-07-15T00:00:00Z',
+    updatedAt: '2026-07-15T00:00:00Z',
     pinnedPosts: null,
     countryId: 1,
     regionId: 101,
@@ -48,8 +48,8 @@ function groupSettings(overrides: Partial<GroupSettings> = {}): GroupSettings {
     requirePostApproval: false,
     allowMemberInvites: false,
     groupTypeName: 'DEFAULT',
-    createdAt: '2026-07-15T00:00:00',
-    updatedAt: '2026-07-15T00:00:00',
+    createdAt: '2026-07-15T00:00:00Z',
+    updatedAt: '2026-07-15T00:00:00Z',
     ...overrides,
   };
 }
@@ -64,7 +64,7 @@ function groupInfo(overrides: Partial<GroupInfo> = {}): GroupInfo {
     coverUrl: null,
     rules: 'Be on time.',
     schedule: 'Tuesdays at 7pm.',
-    updatedAt: '2026-07-15T00:00:00',
+    updatedAt: '2026-07-15T00:00:00Z',
     ...overrides,
   };
 }

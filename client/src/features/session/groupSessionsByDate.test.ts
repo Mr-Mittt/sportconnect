@@ -23,8 +23,8 @@ function makeSession(overrides: Partial<Session> & Pick<Session, 'id' | 'schedul
       sourceMapsUrl: null,
       claimedByVendorId: null,
       createdBy: 'user-1',
-      createdAt: '2026-06-01T10:00:00',
-      updatedAt: '2026-06-01T10:00:00',
+      createdAt: '2026-06-01T10:00:00Z',
+      updatedAt: '2026-06-01T10:00:00Z',
     },
     locationNote: null,
     scheduledEndAt: null,
@@ -47,8 +47,8 @@ function makeSession(overrides: Partial<Session> & Pick<Session, 'id' | 'schedul
     likeCount: 0,
     isLikedByCurrentUser: false,
     callerParticipation: null,
-    createdAt: '2026-07-01T10:00:00',
-    updatedAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
+    updatedAt: '2026-07-01T10:00:00Z',
     ...overrides,
   };
 }

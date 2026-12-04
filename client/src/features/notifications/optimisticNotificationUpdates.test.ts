@@ -13,8 +13,8 @@ function notification(id: number, isRead: boolean): Notification {
     actorIds: [],
     actorCount: 1,
     isRead,
-    createdAt: '2026-08-18T09:00:00',
-    updatedAt: '2026-08-18T09:00:00',
+    createdAt: '2026-08-18T09:00:00Z',
+    updatedAt: '2026-08-18T09:00:00Z',
     actors: [],
     entityTitle: 'Friday Pickup Game',
   };

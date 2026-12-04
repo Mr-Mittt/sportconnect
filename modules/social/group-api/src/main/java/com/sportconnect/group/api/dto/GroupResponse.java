@@ -6,7 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,8 +31,8 @@ public class GroupResponse {
     private String createdByFullName;
     private Integer memberCount;
     private String currentUserRole;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
     /** Top 3 pinned posts, latest first. Null except on getGroup(). */
     private List<PostResponse> pinnedPosts;
 }

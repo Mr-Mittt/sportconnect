@@ -27,9 +27,9 @@ const fixtureBroadcast: Post = {
   commentCount: 0,
   shareCount: 0,
   isLikedByCurrentUser: false,
-  createdAt: '2026-07-13T09:00:00',
-  updatedAt: '2026-07-13T09:00:00',
-  broadcastEndTime: '2026-07-14T09:00:00',
+  createdAt: '2026-07-13T09:00:00Z',
+  updatedAt: '2026-07-13T09:00:00Z',
+  broadcastEndTime: '2026-07-14T09:00:00Z',
 };
 
 function seedGroupFeedCache(queryClient: QueryClient, groupId: number, post: Post) {

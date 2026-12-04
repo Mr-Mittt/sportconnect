@@ -26,7 +26,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 
@@ -216,7 +217,7 @@ class PostErrorCodesIntegrationTest extends RedisBaseIT {
     void createPost_broadcastEndingInThePast_is400EndTimePast() throws Exception {
         authenticateAs(ownerId);
         createPost(body(PostType.GROUP_BROADCAST).groupId(groupId)
-                .broadcastEndTime(LocalDateTime.now().minusHours(1)).build())
+                .broadcastEndTime(Instant.now().minus(1, ChronoUnit.HOURS)).build())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("POST_BROADCAST_END_TIME_PAST"));
     }
@@ -322,7 +323,7 @@ class PostErrorCodesIntegrationTest extends RedisBaseIT {
                 .andExpect(jsonPath("$.errorCode").value("POST_TYPE_NOT_DELETABLE"));
     }
 
-    private ResultActions extend(Long postId, LocalDateTime endTime) throws Exception {
+    private ResultActions extend(Long postId, Instant endTime) throws Exception {
         return mockMvc.perform(patch("/api/posts/{id}/broadcast-end-time", postId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(toJson(UpdateBroadcastEndTimeRequest.builder().broadcastEndTime(endTime).build())));
@@ -332,7 +333,7 @@ class PostErrorCodesIntegrationTest extends RedisBaseIT {
     void extendBroadcast_onANonBroadcastPost_is400NotBroadcast() throws Exception {
         Long postId = seedPublicPost();
         authenticateAs(ownerId);
-        extend(postId, LocalDateTime.now().plusHours(2))
+        extend(postId, Instant.now().plus(2, ChronoUnit.HOURS))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("POST_NOT_BROADCAST"));
     }
@@ -341,7 +342,7 @@ class PostErrorCodesIntegrationTest extends RedisBaseIT {
     void extendBroadcast_asPlainMember_is403BroadcastAdminRequired() throws Exception {
         Long postId = seedPost(PostType.GROUP_BROADCAST, groupId, ownerId, "public", true);
         authenticateAs(memberId);
-        extend(postId, LocalDateTime.now().plusHours(2))
+        extend(postId, Instant.now().plus(2, ChronoUnit.HOURS))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("POST_BROADCAST_ADMIN_REQUIRED"));
     }
@@ -350,7 +351,7 @@ class PostErrorCodesIntegrationTest extends RedisBaseIT {
     void extendBroadcast_withAPastEndTime_is400EndTimePast() throws Exception {
         Long postId = seedPost(PostType.GROUP_BROADCAST, groupId, ownerId, "public", true);
         authenticateAs(ownerId);
-        extend(postId, LocalDateTime.now().minusHours(1))
+        extend(postId, Instant.now().minus(1, ChronoUnit.HOURS))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("POST_BROADCAST_END_TIME_PAST"));
     }

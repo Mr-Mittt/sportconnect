@@ -22,7 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.http.MediaType;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -67,8 +67,8 @@ class GroupControllerTest extends BaseIT {
                 .createdByFullName("Test User")
                 .memberCount(5)
                 .currentUserRole("group_owner")
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
                 .build();
 
         createRequest = CreateGroupRequest.builder()
@@ -436,7 +436,7 @@ class GroupControllerTest extends BaseIT {
                 .userFullName("Test User")
                 .roleName("group_owner")
                 .roleLevel(3)
-                .joinedAt(LocalDateTime.now())
+                .joinedAt(Instant.now())
                 .build();
 
         Page<GroupMemberResponse> page = new PageImpl<>(List.of(memberResponse), 
@@ -505,7 +505,7 @@ class GroupControllerTest extends BaseIT {
                 .userFullName("Test User")
                 .status("pending")
                 .message("I want to join")
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build();
 
         when(groupService.createJoinRequest(eq(userId), any(CreateJoinRequestRequest.class)))

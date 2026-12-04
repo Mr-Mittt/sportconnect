@@ -16,8 +16,8 @@ function location(overrides: Partial<Location>): Location {
     sourceMapsUrl: null,
     claimedByVendorId: null,
     createdBy: 'user-1',
-    createdAt: '2026-07-30T00:00:00',
-    updatedAt: '2026-07-30T00:00:00',
+    createdAt: '2026-07-30T00:00:00Z',
+    updatedAt: '2026-07-30T00:00:00Z',
     ...overrides,
   };
 }

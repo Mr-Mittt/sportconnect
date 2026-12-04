@@ -56,8 +56,8 @@ const location: Location = {
   sourceMapsUrl: null,
   claimedByVendorId: null,
   createdBy: 'user-1',
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
 };
 
 function makeSession(overrides: Partial<Session> = {}): Session {
@@ -94,8 +94,8 @@ function makeSession(overrides: Partial<Session> = {}): Session {
     likeCount: 2,
     isLikedByCurrentUser: false,
     callerParticipation: null,
-    createdAt: '2026-07-01T10:00:00',
-    updatedAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
+    updatedAt: '2026-07-01T10:00:00Z',
     ...overrides,
   };
 }
@@ -109,7 +109,7 @@ function makeCallerParticipation(status: SessionParticipant['status']): SessionP
     userAvatarUrl: null,
     status,
     rejectReason: null,
-    createdAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
   };
 }
 
@@ -122,7 +122,7 @@ const participants: SessionParticipant[] = [
     userAvatarUrl: null,
     status: 'JOINED',
     rejectReason: null,
-    createdAt: '2026-07-01T10:00:00',
+    createdAt: '2026-07-01T10:00:00Z',
   },
   {
     id: 2,
@@ -132,7 +132,7 @@ const participants: SessionParticipant[] = [
     userAvatarUrl: null,
     status: 'JOINED',
     rejectReason: null,
-    createdAt: '2026-07-02T10:00:00',
+    createdAt: '2026-07-02T10:00:00Z',
   },
 ];
 
@@ -145,7 +145,7 @@ const requestedParticipants: SessionParticipant[] = [
     userAvatarUrl: null,
     status: 'REQUESTED',
     rejectReason: null,
-    createdAt: '2026-07-03T10:00:00',
+    createdAt: '2026-07-03T10:00:00Z',
   },
 ];
 
@@ -412,7 +412,7 @@ export const AutoCancelled: Story = {
       status: 'CANCELLED',
       cancelledBy: null,
       cancelledByFullName: null,
-      cancelledAt: '2026-07-15T09:00:00',
+      cancelledAt: '2026-07-15T09:00:00Z',
       cancelReason: 'Auto-cancelled — session setup was not completed before it started.',
     }),
   },
@@ -424,7 +424,7 @@ export const Cancelled: Story = {
       status: 'CANCELLED',
       cancelledBy: 'user-1',
       cancelledByFullName: 'Jordan Lee',
-      cancelledAt: '2026-07-15T09:00:00',
+      cancelledAt: '2026-07-15T09:00:00Z',
       cancelReason: 'Court unavailable due to maintenance.',
     }),
   },
@@ -472,8 +472,8 @@ const discussionComment: Comment = {
   replyCount: 0,
   isLikedByCurrentUser: false,
   replies: [],
-  createdAt: '2026-07-03T10:00:00',
-  updatedAt: '2026-07-03T10:00:00',
+  createdAt: '2026-07-03T10:00:00Z',
+  updatedAt: '2026-07-03T10:00:00Z',
 };
 
 /** CLIENT-SESSION-8: the inline Discussion section, populated. */

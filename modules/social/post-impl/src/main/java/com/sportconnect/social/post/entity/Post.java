@@ -23,7 +23,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 import org.locationtech.jts.geom.Point;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -93,17 +93,17 @@ public class Post {
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @Column(name = "last_interaction_at")
-    private LocalDateTime lastInteractionAt;
+    private Instant lastInteractionAt;
 
     @Column(name = "broadcast_end_time")
-    private LocalDateTime broadcastEndTime;
+    private Instant broadcastEndTime;
 
     @UpdateTimestamp
     @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     public void addMedia(PostMedia postMedia) {
         media.add(postMedia);

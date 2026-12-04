@@ -31,8 +31,8 @@ function makeLocation(name: string): Location {
     sourceMapsUrl: null,
     claimedByVendorId: null,
     createdBy: 'user-1',
-    createdAt: '2026-06-01T10:00:00',
-    updatedAt: '2026-06-01T10:00:00',
+    createdAt: '2026-06-01T10:00:00Z',
+    updatedAt: '2026-06-01T10:00:00Z',
   };
 }
 
@@ -73,8 +73,8 @@ const makeMatch = (
   likeCount: 0,
   isLikedByCurrentUser: false,
   callerParticipation: null,
-  createdAt: '2026-06-01T10:00:00',
-  updatedAt: '2026-06-01T10:00:00',
+  createdAt: '2026-06-01T10:00:00Z',
+  updatedAt: '2026-06-01T10:00:00Z',
   id,
 });
 
@@ -235,7 +235,7 @@ it('disables the empty-state Join/Create CTAs until the sports list is known (PR
         userAvatarUrl: null,
         status: 'JOINED',
         rejectReason: null,
-        createdAt: '2026-06-01T10:00:00',
+        createdAt: '2026-06-01T10:00:00Z',
       },
     };
     renderMatches({ matches: [joinedByCreator], currentUserId: 'user-1' }); // matches createdBy

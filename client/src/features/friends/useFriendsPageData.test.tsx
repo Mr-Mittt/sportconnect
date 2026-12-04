@@ -53,7 +53,7 @@ const receivedRequest: FriendRequest = {
   receiverId: 'me',
   receiverName: 'Ben Nyx',
   status: 'PENDING',
-  createdAt: '2026-07-20T00:00:00',
+  createdAt: '2026-07-20T00:00:00Z',
 };
 
 const sentRequest: FriendRequest = {
@@ -63,7 +63,7 @@ const sentRequest: FriendRequest = {
   receiverId: 'f4',
   receiverName: 'Diego Alvarez',
   status: 'PENDING',
-  createdAt: '2026-07-20T00:00:00',
+  createdAt: '2026-07-20T00:00:00Z',
 };
 
 function mockGet({

@@ -9,7 +9,6 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -56,7 +55,7 @@ public interface GroupSessionGenerationQueueRepository extends JpaRepository<Gro
     int ignoreStartedPendingOthers(@Param("recurrenceId") Long recurrenceId, @Param("keepDate") LocalDate keepDate,
                                    @Param("now") Instant now, @Param("pending") GroupSessionGenerationItem.Status pending,
                                    @Param("ignored") GroupSessionGenerationItem.Status ignored,
-                                   @Param("reason") GroupSessionGenerationItem.IgnoredReason reason, @Param("at") LocalDateTime at);
+                                   @Param("reason") GroupSessionGenerationItem.IgnoredReason reason, @Param("at") Instant at);
 
     /** The recurrence's other {@code PENDING} slots (not started yet) are superseded by {@code keepDate}: {@code IGNORED} as {@code SUPERSEDED}. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -65,7 +64,7 @@ public interface GroupSessionGenerationQueueRepository extends JpaRepository<Gro
     int ignorePendingOthers(@Param("recurrenceId") Long recurrenceId, @Param("keepDate") LocalDate keepDate,
                             @Param("pending") GroupSessionGenerationItem.Status pending,
                             @Param("ignored") GroupSessionGenerationItem.Status ignored,
-                            @Param("reason") GroupSessionGenerationItem.IgnoredReason reason, @Param("at") LocalDateTime at);
+                            @Param("reason") GroupSessionGenerationItem.IgnoredReason reason, @Param("at") Instant at);
 
     /** A {@code PENDING} slot whose instant changed (the recurrence's time or its location's zone was edited): the order key is refreshed. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -73,7 +72,7 @@ public interface GroupSessionGenerationQueueRepository extends JpaRepository<Gro
             + "WHERE i.recurrenceId = :recurrenceId AND i.occurrenceDate = :date AND i.status = :pending AND i.targetStart <> :target")
     int refreshTargetStart(@Param("recurrenceId") Long recurrenceId, @Param("date") LocalDate date,
                            @Param("target") Instant target, @Param("pending") GroupSessionGenerationItem.Status pending,
-                           @Param("at") LocalDateTime at);
+                           @Param("at") Instant at);
 
     /**
      * Compare-and-set: a {@code FAILED} or {@code IGNORED} slot becomes {@code PENDING} again, due now, with the attempts and the
@@ -85,5 +84,5 @@ public interface GroupSessionGenerationQueueRepository extends JpaRepository<Gro
             + "WHERE i.recurrenceId = :recurrenceId AND i.occurrenceDate = :date AND i.status IN :revivable")
     int revive(@Param("recurrenceId") Long recurrenceId, @Param("date") LocalDate date, @Param("target") Instant target,
                @Param("now") Instant now, @Param("pending") GroupSessionGenerationItem.Status pending,
-               @Param("revivable") Collection<GroupSessionGenerationItem.Status> revivable, @Param("at") LocalDateTime at);
+               @Param("revivable") Collection<GroupSessionGenerationItem.Status> revivable, @Param("at") Instant at);
 }

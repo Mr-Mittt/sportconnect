@@ -17,7 +17,7 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 /**
@@ -55,7 +55,7 @@ public class RecordRequestSizeFilter extends OncePerRequestFilter {
             objectMapper.writeValue(response.getOutputStream(), ApiResponse.<Void>builder()
                     .success(false)
                     .message("The request is too large")
-                    .timestamp(LocalDateTime.now())
+                    .timestamp(Instant.now())
                     .errorCode("SESSION_RECORD_TOO_LARGE")
                     .errorParams(Map.of("maxBytes", MAX_BODY_BYTES))
                     .build());

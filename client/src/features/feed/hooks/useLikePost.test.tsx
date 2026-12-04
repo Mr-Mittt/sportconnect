@@ -30,8 +30,8 @@ const fixturePost: Post = {
   commentCount: 0,
   shareCount: 0,
   isLikedByCurrentUser: false,
-  createdAt: '2026-07-13T09:00:00',
-  updatedAt: '2026-07-13T09:00:00',
+  createdAt: '2026-07-13T09:00:00Z',
+  updatedAt: '2026-07-13T09:00:00Z',
   broadcastEndTime: null,
 };
 
@@ -159,8 +159,8 @@ describe('useLikePost', () => {
       replyCount: 0,
       isLikedByCurrentUser: false,
       replies: [],
-      createdAt: '2026-07-13T09:00:00',
-      updatedAt: '2026-07-13T09:00:00',
+      createdAt: '2026-07-13T09:00:00Z',
+      updatedAt: '2026-07-13T09:00:00Z',
     };
     const commentsPage = {
       content: [collidingComment],

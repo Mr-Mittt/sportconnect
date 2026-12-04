@@ -17,8 +17,8 @@ const group: Group = {
   createdByFullName: 'Jordan Lee',
   memberCount: 42,
   currentUserRole: 'group_member',
-  createdAt: '2026-07-15T00:00:00',
-  updatedAt: '2026-07-15T00:00:00',
+  createdAt: '2026-07-15T00:00:00Z',
+  updatedAt: '2026-07-15T00:00:00Z',
   pinnedPosts: null,
   countryId: 1,
   regionId: 101,
@@ -32,8 +32,8 @@ const groupSettings: GroupSettings = {
   requirePostApproval: false,
   allowMemberInvites: false,
   groupTypeName: 'DEFAULT',
-  createdAt: '2026-07-15T00:00:00',
-  updatedAt: '2026-07-15T00:00:00',
+  createdAt: '2026-07-15T00:00:00Z',
+  updatedAt: '2026-07-15T00:00:00Z',
 };
 
 const groupInfo: GroupInfo = {
@@ -45,7 +45,7 @@ const groupInfo: GroupInfo = {
   coverUrl: null,
   rules: 'Be on time. Bring both light and dark shirts.',
   schedule: 'Every Tuesday, 7pm at Riverside Courts.',
-  updatedAt: '2026-07-15T00:00:00',
+  updatedAt: '2026-07-15T00:00:00Z',
 };
 
 const meta = {

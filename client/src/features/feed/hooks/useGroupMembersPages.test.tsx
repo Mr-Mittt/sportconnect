@@ -23,7 +23,7 @@ function member(id: number) {
     roleId: 3,
     roleName: 'group_member',
     roleLevel: 1,
-    joinedAt: '2026-01-01T00:00:00',
+    joinedAt: '2026-01-01T00:00:00Z',
   };
 }
 

@@ -9,8 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -38,25 +36,24 @@ public class GroupSessionQueueWriter {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int supersedeOthers(Long recurrenceId, LocalDate keepDate, Instant now) {
-        LocalDateTime at = at(now);
         int outdated = queueRepository.ignoreStartedPendingOthers(recurrenceId, keepDate, now,
                 GroupSessionGenerationItem.Status.PENDING, GroupSessionGenerationItem.Status.IGNORED,
-                GroupSessionGenerationItem.IgnoredReason.OUTDATED, at);
+                GroupSessionGenerationItem.IgnoredReason.OUTDATED, now);
         int superseded = queueRepository.ignorePendingOthers(recurrenceId, keepDate, GroupSessionGenerationItem.Status.PENDING,
-                GroupSessionGenerationItem.Status.IGNORED, GroupSessionGenerationItem.IgnoredReason.SUPERSEDED, at);
+                GroupSessionGenerationItem.Status.IGNORED, GroupSessionGenerationItem.IgnoredReason.SUPERSEDED, now);
         return outdated + superseded;
     }
 
     /** @return 1 if the slot was {@code PENDING} with another instant and now has {@code targetStart} (a same-day time edit), else 0 */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int refreshTarget(Long recurrenceId, LocalDate date, Instant targetStart, Instant now) {
-        return queueRepository.refreshTargetStart(recurrenceId, date, targetStart, GroupSessionGenerationItem.Status.PENDING, at(now));
+        return queueRepository.refreshTargetStart(recurrenceId, date, targetStart, GroupSessionGenerationItem.Status.PENDING, now);
     }
 
     /** @return 1 if this call revived a {@code FAILED} or {@code IGNORED} slot, 0 if another planner already had (or it is not revivable) */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int revive(Long recurrenceId, LocalDate date, Instant targetStart, Instant now) {
-        return queueRepository.revive(recurrenceId, date, targetStart, now, GroupSessionGenerationItem.Status.PENDING, REVIVABLE, at(now));
+        return queueRepository.revive(recurrenceId, date, targetStart, now, GroupSessionGenerationItem.Status.PENDING, REVIVABLE, now);
     }
 
     /**
@@ -71,9 +68,5 @@ public class GroupSessionQueueWriter {
                 .targetStart(targetStart)
                 .nextAttemptAt(now)
                 .build());
-    }
-
-    private static LocalDateTime at(Instant now) {
-        return LocalDateTime.ofInstant(now, ZoneId.systemDefault());
     }
 }

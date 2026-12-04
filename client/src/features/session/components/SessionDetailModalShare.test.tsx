@@ -55,7 +55,7 @@ const joinedHost: SessionParticipant = {
   userAvatarUrl: null,
   status: 'JOINED',
   rejectReason: null,
-  createdAt: '2026-07-01T10:00:00',
+  createdAt: '2026-07-01T10:00:00Z',
 };
 
 const joinedFriend: SessionParticipant = {

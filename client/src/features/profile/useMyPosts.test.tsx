@@ -31,8 +31,8 @@ const fixturePost: Post = {
   commentCount: 0,
   shareCount: 0,
   isLikedByCurrentUser: false,
-  createdAt: '2026-08-26T09:00:00',
-  updatedAt: '2026-08-26T09:00:00',
+  createdAt: '2026-08-26T09:00:00Z',
+  updatedAt: '2026-08-26T09:00:00Z',
   broadcastEndTime: null,
 };
 

@@ -1,6 +1,6 @@
 package com.sportconnect.common.outbox;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -66,7 +66,7 @@ public class OutboxRelay<T extends OutboxEvent> {
 
     private void publish(T event) {
         event.setAttemptCount(event.getAttemptCount() + 1);
-        event.setLastAttemptAt(LocalDateTime.now());
+        event.setLastAttemptAt(Instant.now());
 
         String routingKey = routingKeyResolver.apply(event);
         // Consumer-side dedup key (a redelivered message must be recognizable as "already seen"):
@@ -85,7 +85,7 @@ public class OutboxRelay<T extends OutboxEvent> {
                 return null;
             });
             event.setStatus(OutboxEventStatus.SENT);
-            event.setSentAt(LocalDateTime.now());
+            event.setSentAt(Instant.now());
         } catch (AmqpException ex) {
             log.warn("Outbox publish failed, leaving PENDING for retry: eventType={} attemptCount={}",
                     event.getEventType(), event.getAttemptCount(), ex);

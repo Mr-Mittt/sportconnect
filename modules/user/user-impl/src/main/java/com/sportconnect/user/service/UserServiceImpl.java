@@ -51,8 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -742,7 +741,7 @@ public class UserServiceImpl implements UserService {
         if (user.getGoogleAvatarCheckedAt() != null) {
             return toUserResponse(user);
         }
-        user.setGoogleAvatarCheckedAt(LocalDateTime.now());
+        user.setGoogleAvatarCheckedAt(Instant.now());
         boolean fill = isBlank(user.getAvatarUrl()) && isGoogleImageUrl(pictureUrl);
         if (fill) {
             user.setAvatarUrl(pictureUrl.trim());
@@ -946,7 +945,7 @@ public class UserServiceImpl implements UserService {
     public void updateLastLogin(UUID userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
-        user.setLastLoginAt(LocalDateTime.now());
+        user.setLastLoginAt(Instant.now());
         userRepository.save(user);
     }
 

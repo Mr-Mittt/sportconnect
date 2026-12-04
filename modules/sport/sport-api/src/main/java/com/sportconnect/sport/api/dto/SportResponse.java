@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Data
 @Builder
@@ -23,6 +23,6 @@ public class SportResponse {
     private Boolean isActive;
     /** Statistics and ranking on or off for this sport (SESSION-53 rework). */
     private Boolean statisticsEnabled;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

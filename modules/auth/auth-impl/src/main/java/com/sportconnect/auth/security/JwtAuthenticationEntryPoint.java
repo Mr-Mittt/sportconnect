@@ -1,6 +1,7 @@
 package com.sportconnect.auth.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.sportconnect.common.dto.ApiResponse;
 import jakarta.servlet.ServletException;
@@ -27,6 +28,8 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
         ObjectMapper mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
+        // C13: the envelope's timestamp is an Instant; written as an ISO string ("...Z") like every other response, not as epoch seconds.
+        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
         // A25: the filter could not decide (Keycloak keys unreachable, user lookup failed). That is the server's
         // problem, not a bad credential, so it is not a 401 (the client would drop its session and refresh for nothing).

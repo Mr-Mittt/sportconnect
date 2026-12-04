@@ -30,7 +30,7 @@ import org.springframework.data.redis.core.script.RedisScript
 import spock.lang.Specification
 import spock.lang.Subject
 
-import java.time.LocalDateTime
+import java.time.Instant
 
 class CommentServiceImplSpec extends Specification {
 
@@ -82,7 +82,7 @@ class CommentServiceImplSpec extends Specification {
                 .content(request.content)
                 .parentCommentId(null)
                 .isActive(true)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build()
 
         and: "a user"
@@ -110,7 +110,7 @@ class CommentServiceImplSpec extends Specification {
         1 * userService.getUserById(userId) >> UserResponse.builder().id(userId).firstName("Test").lastName("User")
                 .avatarUrl("https://lh3.googleusercontent.com/a/photo=s96-c").build()
         // A36: the cached preview carries the author's avatar too
-        1 * zSetOps.add("post:" + postId + ":comments:preview", { String json -> json.contains("a/photo=s96-c") }, _)
+        1 * zSetOps.add("post:" + postId + ":comments:preview:v2", { String json -> json.contains("a/photo=s96-c") }, _)
         // a freshly created comment can never have replies yet — createComment passes an empty
         // replies map directly instead of querying
         0 * commentRepository.findByParentCommentIdAndIsActiveTrueOrderByCreatedAtAsc(_)
@@ -180,7 +180,7 @@ class CommentServiceImplSpec extends Specification {
                 .content(request.content)
                 .parentCommentId(parentCommentId)
                 .isActive(true)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build()
 
         and: "a user"
@@ -246,7 +246,7 @@ class CommentServiceImplSpec extends Specification {
                 .content("Test comment")
                 .parentCommentId(null)
                 .isActive(true)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build()
 
         def pageable = PageRequest.of(0, 20)
@@ -487,7 +487,7 @@ class CommentServiceImplSpec extends Specification {
                 .content("Parent comment")
                 .parentCommentId(null)
                 .isActive(true)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build()
 
         def replyComment = Comment.builder()
@@ -497,7 +497,7 @@ class CommentServiceImplSpec extends Specification {
                 .content("Reply comment")
                 .parentCommentId(1L)
                 .isActive(true)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build()
 
         and: "a user"
@@ -543,7 +543,7 @@ class CommentServiceImplSpec extends Specification {
                 .content("Test comment")
                 .parentCommentId(null)
                 .isActive(true)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build()
         def user = UserSummaryResponse.builder().id(userId).fullName("Test User").build()
 
@@ -576,7 +576,7 @@ class CommentServiceImplSpec extends Specification {
                 .content("Test comment")
                 .parentCommentId(null)
                 .isActive(true)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.now())
                 .build()
 
         when: "getting post comments"
@@ -605,7 +605,7 @@ class CommentServiceImplSpec extends Specification {
         def request = CreateCommentRequest.builder().content("see you there").build()
         def post = Post.builder().id(postId).postType(PostType.SESSION_POST).isActive(true).build()
         def savedComment = Comment.builder().id(commentId).postId(postId).userId(userId)
-                .content(request.content).isActive(true).createdAt(LocalDateTime.now()).build()
+                .content(request.content).isActive(true).createdAt(Instant.now()).build()
         def user = UserSummaryResponse.builder().id(userId).fullName("Test User").build()
 
         when:
@@ -658,7 +658,7 @@ class CommentServiceImplSpec extends Specification {
         def pageable = PageRequest.of(0, 20)
         def post = Post.builder().id(postId).postType(PostType.SESSION_POST).isActive(true).build()
         def comment = Comment.builder().id(commentId).postId(postId).userId(userId)
-                .content("hi").isActive(true).createdAt(LocalDateTime.now()).build()
+                .content("hi").isActive(true).createdAt(Instant.now()).build()
         def user = UserSummaryResponse.builder().id(userId).fullName("Test User").build()
 
         when:
@@ -858,9 +858,9 @@ class CommentServiceImplSpec extends Specification {
         def post = Post.builder().id(postId).isActive(true).build()
         def system = Comment.builder().id(commentId).postId(postId).userId(userId).content("Alex has updated the result")
                 .commentType(CommentType.SESSION_SYSTEM).systemCode(SystemCode.SESSION_RECORDS_UPDATED).systemParams([name: "Alex"])
-                .isActive(true).createdAt(LocalDateTime.now()).build()
+                .isActive(true).createdAt(Instant.now()).build()
         def user = Comment.builder().id(commentId + 1).postId(postId).userId(userId).content("hello")
-                .isActive(true).createdAt(LocalDateTime.now()).build()
+                .isActive(true).createdAt(Instant.now()).build()
 
         when:
         def result = commentService.getPostComments(postId, userId, pageable)
@@ -1008,7 +1008,7 @@ class CommentServiceImplSpec extends Specification {
         def pageable = PageRequest.of(0, 20)
         def post = Post.builder().id(postId).postType(PostType.SESSION_POST).isActive(true).build()
         def comment = Comment.builder().id(commentId).postId(postId).userId(userId)
-                .content("hi").isActive(true).createdAt(LocalDateTime.now()).build()
+                .content("hi").isActive(true).createdAt(Instant.now()).build()
         def user = UserSummaryResponse.builder().id(userId).fullName("Test User").build()
 
         when:

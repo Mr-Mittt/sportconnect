@@ -35,8 +35,8 @@ const group: Group = {
   createdByFullName: 'Jordan Lee',
   memberCount: 12,
   currentUserRole: 'group_member',
-  createdAt: '2026-07-15T00:00:00',
-  updatedAt: '2026-07-15T00:00:00',
+  createdAt: '2026-07-15T00:00:00Z',
+  updatedAt: '2026-07-15T00:00:00Z',
   pinnedPosts: null,
   countryId: 1,
   regionId: 101,
@@ -53,8 +53,8 @@ const footballProfile = {
   bio: null,
   attributes: {},
   isActive: true,
-  createdAt: '2026-01-01T00:00:00',
-  updatedAt: '2026-01-01T00:00:00',
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
 };
 
 /** Data router — `GroupsPage`'s unsaved-changes guard uses `useBlocker`. */
