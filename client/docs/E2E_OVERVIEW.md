@@ -227,6 +227,7 @@ e2e/
     group-members.spec.ts
     group-session-shortcut.spec.ts # CLIENT-GROUP-SESSION-1
     group-sessions-tab.spec.ts # CLIENT-GROUP-SESSION-2
+    group-discovery.spec.ts   # CLIENT-GROUP-DISCOVERY-1
     group-invitations.spec.ts
     friends-journey.spec.ts
     msw-setup.spec.ts
@@ -680,6 +681,21 @@ status." and no date row, and no `/history` request is made afterwards.
 **Test 3 — a group with no session shows the empty hint today and one hint for the month in History:** "Friday Night Football" shows "No session today."; History shows "No finished session in <yesterday's month>." with no day rows and no Load more (CLIENT-GROUP-UI-1).
 
 **Test 4 — the group tab survives a reload:** on "Weekend Tennis Ladder" the Sessions tab stays selected after `page.reload()` (`groupsPageStore` persists `activeGroupTab`).
+
+### `e2e/flows/group-discovery.spec.ts` (CLIENT-GROUP-DISCOVERY-1, 4 `test()`s)
+
+"Groups you may want to join", the last section of the Groups page's All groups state. The mock (`GET /api/groups/suggested`, `mockSuggestedGroups`)
+serves 12 Badminton groups (the test user's first sport; the first two have an active broadcast), 2 Pickleball groups, 10 per page, and stops
+suggesting a group once the caller has a pending request to it. The names avoid every existing group's name, so no older locator matches twice.
+
+| Test | What it checks |
+|---|---|
+| lists the active sport's suggested groups | 10 cards under the "Groups you may want to join" region; the first is "Harbour Smashers" with its broadcast text and "Broadcast from Priya Shah"; a group without a broadcast shows none; 10 "Ask to join" buttons; another sport's group is absent |
+| Load more adds the second page | 10 cards, "Load more" gives 12, then the button is gone |
+| Ask to join sends a request | clicking "Ask to join Harbour Smashers": the card leaves the list (10 cards again, from the next page) and the name shows under the "Join requests" region |
+| switching the sport pill | the Pickleball pill shows exactly its 2 groups, no Load more, none of the Badminton ones |
+
+Related docs: `client/docs/MVP/CLIENT-GROUP-DISCOVERY-1_SUGGESTED_GROUPS_IN_ALL_GROUPS.md`.
 
 ### `e2e/flows/group-invitations.spec.ts` (GRP-7, GRP-8, 5 `test()`s)
 

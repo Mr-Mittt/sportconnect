@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
 import { useAuthStore } from '@/app/authStore';
 import { useGroupsPageStore } from '@/app/groupsPageStore';
-import type { Group } from '@/features/feed/types';
+import type { Group, SuggestedGroup } from '@/features/feed/types';
+import { useSportCatalogStore } from '@/shared/lib/sportCatalogStore';
 import { GroupsPage } from './GroupsPage';
 
 const testUser = {
@@ -176,6 +178,65 @@ describe('GroupsPage', () => {
 
       expect(await screen.findByLabelText(DISCOVERY_SEARCH_LABEL)).toBeInTheDocument();
       expect(screen.queryByTestId('group-cover-banner-placeholder')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('CLIENT-GROUP-DISCOVERY-1: groups you may want to join', () => {
+    const football = { id: 5, key: 'football' as const, name: 'Football', iconUrl: null };
+    const suggested: SuggestedGroup = {
+      id: 77,
+      sportId: 5,
+      groupName: 'Harbour Kickers',
+      description: null,
+      avatarUrl: null,
+      memberCount: 9,
+      createdByFullName: 'Priya Shah',
+      broadcast: null,
+    };
+
+    beforeEach(() => {
+      // A real first visit has no stored sport: the page then resolves the first held one (the file's default stores 'all').
+      useGroupsPageStore.setState({ activeSport: null });
+      useSportCatalogStore.setState({ sports: [football], byKey: new Map([['football', football]]), byId: new Map([[5, football]]) });
+    });
+
+    /** `mockGet` plus the suggestions endpoint. */
+    function mockGetWithSuggestions(content: SuggestedGroup[]) {
+      const base = mockGet(async () => page([]));
+      const fallback = base.getMockImplementation()!;
+      base.mockImplementation(async (url: string, config?: unknown) =>
+        url === '/groups/suggested' ? (page(content) as never) : fallback(url, config as never),
+      );
+      return base;
+    }
+
+    it("lists the suggested groups in the All groups state, narrowed to the active sport's id", async () => {
+      const get = mockGetWithSuggestions([suggested]);
+      render(<GroupsPage />, { wrapper });
+
+      expect(await screen.findByRole('button', { name: 'Ask to join Harbour Kickers' })).toBeInTheDocument();
+      expect(get.mock.calls.filter((call) => call[0] === '/groups/suggested')).toHaveLength(1);
+      expect(get).toHaveBeenCalledWith('/groups/suggested', { params: { sportId: 5, page: 0, size: 10 } });
+    });
+
+    it('Ask to join sends the same join request as the Join Group modal: the group name', async () => {
+      mockGetWithSuggestions([suggested]);
+      const post = vi.spyOn(apiClient, 'post').mockResolvedValue(apiResponse({ id: 1 }) as never);
+      const user = userEvent.setup();
+      render(<GroupsPage />, { wrapper });
+
+      await user.click(await screen.findByRole('button', { name: 'Ask to join Harbour Kickers' }));
+
+      await waitFor(() => expect(post).toHaveBeenCalledWith('/groups/join-requests', { groupName: 'Harbour Kickers' }));
+    });
+
+    it('does not load suggestions while a group is selected', async () => {
+      useGroupsPageStore.getState().selectGroup(42, 5);
+      const get = mockGetWithSuggestions([suggested]);
+      render(<GroupsPage />, { wrapper });
+
+      expect(await screen.findByText('Loading group…')).toBeInTheDocument();
+      expect(get).not.toHaveBeenCalledWith('/groups/suggested', expect.anything());
     });
   });
 });

@@ -7,6 +7,7 @@ import { useCancelJoinRequest } from '@/features/feed/hooks/useCancelJoinRequest
 import { useCreateGroup } from '@/features/feed/hooks/useCreateGroup';
 import { useDeleteGroup } from '@/features/feed/hooks/useDeleteGroup';
 import { useJoinRequests } from '@/features/feed/hooks/useJoinRequests';
+import { useJoinGroup } from '@/features/feed/hooks/useJoinGroup';
 import { useLeaveGroup } from '@/features/feed/hooks/useLeaveGroup';
 import { usePost } from '@/features/feed/hooks/usePost';
 import { usePostErrorGuard } from '@/features/feed/postErrors';
@@ -73,6 +74,7 @@ import { useGroupMembersTabData } from './useGroupMembersTabData';
 import { useGroupsPageData } from './useGroupsPageData';
 import { useInviteFriendModalData } from './useInviteFriendModalData';
 import { useJoinGroupModalData } from './useJoinGroupModalData';
+import { useSuggestedGroupsData } from './useSuggestedGroupsData';
 import { useSettingsUnsavedGuard } from './useSettingsUnsavedGuard';
 import { selectAnyPartDirty, useSettingsDirtyStore, type CheckTarget } from '@/app/settingsDirtyStore';
 import { useGroupSessionsConfigData } from './sessionConfig/useGroupSessionsConfigData';
@@ -503,6 +505,14 @@ export function GroupsPage() {
   const joinRequestsQuery = useJoinRequests(currentUserId);
   const cancelJoinRequestMutation = useCancelJoinRequest();
 
+  // CLIENT-GROUP-DISCOVERY-1: "Groups you may want to join" in the All groups state. The page's active sport narrows it (none for a caller
+  // with no sport profile), and it loads only while the All groups panel is what is shown (not for a group, nor a pending selection of one) and once the sport profiles are known (else the first request would go out unfiltered); "Ask to join" is the same join request the Join Group modal sends, so its coded errors show in the same dialog.
+  const suggestedGroupsData = useSuggestedGroupsData(
+    activeSport,
+    selectedGroup === null && !isSelectionPending && sportProfilesQuery.isReady,
+  );
+  const askToJoinMutation = useJoinGroup();
+
   // GRP-8 part 5: gate accepting an invitation on the invitee already having
   // a profile for the group's sport. sportKeyForId returning undefined (an
   // invitation for a sport the client doesn't map yet) skips the gate
@@ -804,6 +814,18 @@ export function GroupsPage() {
                   cancelJoinRequestMutation.mutate(requestId, { onError: showActionError })
                 }
                 isWithdrawingJoinRequest={cancelJoinRequestMutation.isPending}
+                suggestions={{
+                  groups: suggestedGroupsData.groups,
+                  isLoading: suggestedGroupsData.isLoading,
+                  isError: suggestedGroupsData.isError,
+                  onRetry: suggestedGroupsData.retry,
+                  hasMore: suggestedGroupsData.hasMore,
+                  onLoadMore: suggestedGroupsData.loadMore,
+                  isLoadingMore: suggestedGroupsData.isLoadingMore,
+                  isLoadMoreError: suggestedGroupsData.isLoadMoreError,
+                  requestingGroupName: askToJoinMutation.isPending ? (askToJoinMutation.variables?.groupName ?? null) : null,
+                  onAskToJoin: (groupName) => askToJoinMutation.mutate({ groupName }, { onError: showActionError }),
+                }}
               />
             ) : (
               <div

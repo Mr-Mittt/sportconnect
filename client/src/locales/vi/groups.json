@@ -62,7 +62,17 @@
     "members": "{{count}} thành viên",
     "joinRequests": "Yêu cầu tham gia",
     "joinRequestsLoadError": "Không thể tải các yêu cầu tham gia của bạn.",
-    "withdraw": "Rút lại"
+    "withdraw": "Rút lại",
+    "suggested": {
+      "title": "Nhóm bạn có thể muốn tham gia",
+      "askToJoin": "Xin tham gia",
+      "askToJoinAria": "Xin tham gia {{groupName}}",
+      "requesting": "Đang gửi…",
+      "loadMore": "Xem thêm",
+      "loadError": "Không thể tải các nhóm gợi ý.",
+      "loadMoreError": "Không thể tải thêm nhóm.",
+      "broadcastBy": "Thông báo từ {{name}}"
+    }
   },
   "invitations": {
     "title": "Lời mời",

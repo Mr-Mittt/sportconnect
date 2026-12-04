@@ -15,6 +15,8 @@ export const feedKeys = {
   post: (postId: number) => [...feedKeys.all, 'post', postId] as const,
   publicGroups: (sportIds: number[] | undefined, keyword: string) =>
     [...feedKeys.all, 'public-groups', sportIds ?? 'any', keyword] as const,
+  /** B26: the Groups page's "Groups you may want to join"; under `all`, so a join request (which invalidates `feedKeys.all`) refreshes it. */
+  suggestedGroups: (sportId: number | undefined) => [...feedKeys.all, 'suggested-groups', sportId ?? 'any'] as const,
   joinRequests: (userId: string) => [...feedKeys.all, 'join-requests', userId] as const,
   groupSettings: (groupId: number) => [...feedKeys.all, 'group-settings', groupId] as const,
   groupInfo: (groupId: number) => [...feedKeys.all, 'group-info', groupId] as const,

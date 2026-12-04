@@ -585,6 +585,33 @@ function renderGroupCover() {
   });
 }
 
+// CLIENT-GROUP-DISCOVERY-1: "Groups you may want to join", the LAST section of the All groups state (below the joined-groups grid, and below Join requests
+// in the app). Cards of public groups the viewer is not in: avatar, name, member count, a clamped description, the newest active broadcast (author, age,
+// text, clamped to 3 lines) when the group has one, and "Ask to join" at the bottom right. Order is the server's: the viewer's region, then country, then the
+// rest; inside each, groups with a broadcast first. Hidden entirely when there is nothing to suggest.
+function suggestedGroupCard(name, members, description, broadcast) {
+  return '<article style="border:0.5px solid var(--border);background:var(--surface-2);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+    '<div style="display:flex;align-items:center;gap:12px;">' +
+    '<span style="width:44px;height:44px;border-radius:50%;background:var(--bg-accent);color:var(--text-primary);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;flex-shrink:0;">' + name.split(' ').map(function(w) { return w[0]; }).join('').slice(0, 2).toUpperCase() + '</span>' +
+    '<div style="min-width:0;"><h3 style="margin:0;font-size:14px;font-weight:500;color:var(--text-primary);">' + name + '</h3><div style="font-size:11px;color:var(--text-muted);">' + members + ' members</div></div>' +
+    '</div>' +
+    (description ? '<p style="margin:0;font-size:13px;color:var(--text-secondary);">' + description + '</p>' : '') +
+    (broadcast ? '<div style="border:0.5px solid var(--border);background:var(--surface-1);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;">' +
+      '<div style="font-size:11px;color:var(--text-muted);">Broadcast from ' + broadcast.author + ' · ' + broadcast.age + '</div>' +
+      '<p style="margin:0;font-size:13px;color:var(--text-primary);">' + broadcast.text + '</p></div>' : '') +
+    '<div style="display:flex;justify-content:flex-end;"><button style="border:none;background:var(--bg-accent);color:var(--text-primary);font-size:12px;padding:6px 12px;border-radius:8px;cursor:pointer;">Ask to join</button></div>' +
+    '</article>';
+}
+
+function suggestedGroupsSection() {
+  return '<section aria-label="Groups you may want to join" style="display:flex;flex-direction:column;gap:10px;">' +
+    '<h2 style="margin:0;font-size:13px;font-weight:600;color:var(--text-primary);">Groups you may want to join</h2>' +
+    suggestedGroupCard('Harbour Smashers', 18, 'Friendly doubles, all levels welcome.', { author: 'Priya Shah', age: '2h ago', text: 'Two spots open for Thursday doubles!' }) +
+    suggestedGroupCard('Dawn Shuttlers', 6, '', null) +
+    '<div style="display:flex;justify-content:center;"><button style="border:0.5px solid var(--border-strong);background:none;color:var(--text-primary);font-size:12px;padding:6px 12px;border-radius:8px;cursor:pointer;">Load more</button></div>' +
+    '</section>';
+}
+
 function renderGroupMain() {
   var el = document.getElementById('group-main');
   if (activeGroupKey === 'all') {
@@ -595,6 +622,7 @@ function renderGroupMain() {
       '<button data-group-action="create" style="border:0.5px dashed var(--border-strong);background:var(--surface-2);display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);padding:7px 12px;border-radius:20px;cursor:pointer;white-space:nowrap;"><i class="ti ti-plus" style="font-size:15px;" aria-hidden="true"></i>Create Group</button>' +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:10px;">' + groups.map(groupCard).join('') + '</div>' +
+      suggestedGroupsSection() +
       '</div>';
     var actionInput = document.getElementById('group-action-input');
     el.querySelector('[data-group-action="join"]').addEventListener('click', function() {

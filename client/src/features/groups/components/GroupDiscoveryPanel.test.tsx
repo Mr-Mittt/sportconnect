@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { Group, GroupInvitation, JoinRequest } from '@/features/feed/types';
+import type { Group, GroupInvitation, JoinRequest, SuggestedGroup } from '@/features/feed/types';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { GroupDiscoveryPanel } from './GroupDiscoveryPanel';
 
@@ -74,6 +74,19 @@ function joinRequest(overrides: Partial<JoinRequest> = {}): JoinRequest {
   };
 }
 
+function suggestedGroup(id: number): SuggestedGroup {
+  return {
+    id,
+    sportId: 5,
+    groupName: `Suggested ${id}`,
+    description: null,
+    avatarUrl: null,
+    memberCount: 4,
+    createdByFullName: 'Jordan Lee',
+    broadcast: null,
+  };
+}
+
 const baseProps = {
   sportsByKey,
   onOpenGroup: vi.fn(),
@@ -96,6 +109,18 @@ const baseProps = {
   onRetryJoinRequests: vi.fn(),
   onWithdrawJoinRequest: vi.fn(),
   isWithdrawingJoinRequest: false,
+  suggestions: {
+    groups: [] as SuggestedGroup[],
+    isLoading: false,
+    isError: false,
+    onRetry: vi.fn(),
+    hasMore: false,
+    onLoadMore: vi.fn(),
+    isLoadingMore: false,
+    isLoadMoreError: false,
+    requestingGroupName: null as string | null,
+    onAskToJoin: vi.fn(),
+  },
 };
 
 describe('GroupDiscoveryPanel', () => {
@@ -228,5 +253,28 @@ describe('GroupDiscoveryPanel', () => {
 
     await user.click(within(section).getByRole('button', { name: 'Withdraw' }));
     expect(onWithdrawJoinRequest).toHaveBeenCalledWith(9);
+  });
+
+  // CLIENT-GROUP-DISCOVERY-1
+  it('renders "Groups you may want to join" as the last section, below Join requests', () => {
+    const suggestions = { ...baseProps.suggestions, groups: [suggestedGroup(1)] };
+    render(
+      <GroupDiscoveryPanel {...baseProps} groups={[]} joinRequests={[joinRequest({ id: 9 })]} suggestions={suggestions} />,
+    );
+    const joinRequests = screen.getByRole('region', { name: 'Join requests' });
+    const suggested = screen.getByRole('region', { name: 'Groups you may want to join' });
+    expect(joinRequests.compareDocumentPosition(suggested) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(suggested.nextElementSibling).toBeNull();
+  });
+
+  it('hides the suggestions section entirely when there are none', () => {
+    render(<GroupDiscoveryPanel {...baseProps} groups={[]} />);
+    expect(screen.queryByRole('region', { name: 'Groups you may want to join' })).not.toBeInTheDocument();
+  });
+
+  it('shows suggestions even when the user has joined no group yet (the empty hint stays above them)', () => {
+    render(<GroupDiscoveryPanel {...baseProps} groups={[]} suggestions={{ ...baseProps.suggestions, groups: [suggestedGroup(1)] }} />);
+    expect(screen.getByText("You haven't joined any groups yet.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask to join Suggested 1' })).toBeInTheDocument();
   });
 });

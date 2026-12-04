@@ -178,6 +178,29 @@ export interface GroupSearchResult {
   isMember: boolean;
 }
 
+/** B26: the newest active broadcast of a suggested group (SuggestedGroupBroadcastResponse). */
+export interface SuggestedGroupBroadcast {
+  postId: number;
+  content: string;
+  createdAt: string; // ISO instant
+  broadcastEndTime: string; // ISO instant
+  authorId: string;
+  authorFullName: string;
+  authorAvatarUrl: string | null;
+}
+
+/** B26: one card of GET /api/groups/suggested (SuggestedGroupResponse); `broadcast` is null for a group with no active one. */
+export interface SuggestedGroup {
+  id: number;
+  sportId: number;
+  groupName: string;
+  description: string | null;
+  avatarUrl: string | null;
+  memberCount: number;
+  createdByFullName: string;
+  broadcast: SuggestedGroupBroadcast | null;
+}
+
 // JoinRequestResponse. status is a plain string on the wire (verified
 // against GroupServiceImpl), not a Java enum — exactly these 3 lowercase
 // literals.
