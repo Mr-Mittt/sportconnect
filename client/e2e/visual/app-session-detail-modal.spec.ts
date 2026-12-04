@@ -166,12 +166,11 @@ for (const width of breakpoints) {
 
     await page.getByRole('button', { name: /Court booking pending — View details/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Court booking pending' });
-    const completion = dialog.getByRole('region', { name: 'Complete session setup' });
-    await expect(completion).toBeVisible();
-    // Neither location nor fee is set, so the amber notice names both and both controls render.
-    await expect(completion.getByText('Location and Fee', { exact: true })).toBeVisible();
-    await expect(completion.getByRole('button', { name: 'Choose location' })).toBeVisible();
-    await expect(completion.getByRole('checkbox', { name: 'Free' })).toBeVisible();
+    // CLIENT-SESSION-34: the host sees the editable sections, the notice of what is still missing, and the
+    // footer button that stays disabled until nothing is.
+    await expect(dialog.getByText('Still missing:')).toBeVisible();
+    await expect(dialog.getByText('location, fee, duration')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Mark it scheduled' })).toBeDisabled();
     await page.evaluate('document.activeElement && document.activeElement.blur()');
     await page.evaluate('document.fonts.ready');
 

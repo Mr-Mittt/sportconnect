@@ -78,12 +78,11 @@ for (const width of breakpoints) {
     // Add one reply live, through the real UI, to catch CommentItem's
     // nested-reply indentation — reconciles via invalidate+refetch (same as
     // every other comment mutation against MSW-1's stateful fake backend).
-    // Two "Post" buttons exist once the reply box is open — the reply's own
-    // (inside the comments list) precedes the main composer's in DOM order,
-    // so .first() is the reply's, not the composer's.
+    // The reply box's button is named exactly "Post"; the main composer above the
+    // thread (CLIENT-GL-38) is "Post comment", so the name must be exact.
     await dialog.getByRole('button', { name: 'Reply' }).click();
     await dialog.getByLabel('Reply to Priya Shah').fill('Count me in too!');
-    await dialog.getByRole('button', { name: 'Post' }).first().click();
+    await dialog.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(dialog.getByText('Count me in too!')).toBeVisible();
     await page.evaluate('document.fonts.ready');
 
