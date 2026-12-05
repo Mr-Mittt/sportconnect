@@ -15,3 +15,7 @@ An ADMIN-only operation that recomputes the blobs and the projection rows of one
 - Only for a sport with statistics switched on; the collected stats are whatever the sport's current columns (and ranking sort) need (`StatisticsSchema.of(schema).collected()`).
 
 **Hand-over from SESSION-81 (2026-11-25):** the rebuild writes counters through `StatsCounters.encode` (one string by stat id, never a hand-built map), the history and the job result in their compact string formats (`StatsHistory.entry`), and **a group's rows by the group's member numbers** (`GroupMemberNumberService.getMemberNumbers`, which allocates a missing number), so a rebuilt row is byte for byte what the engine writes. The head-to-head document has no member dictionary any more.
+
+## Note from SESSION-94 (2026-12-05)
+
+Once SESSION-94 ships, a group game counts when each named player joined **or is a group member at counting time**. A rebuild that re-reads through `SessionGames` applies today's membership, so it would **drop games of non-joined players who have since left the group**, which were counted the first time. Decide at pickup: take the counted record ids from the job results without re-checking players (as the season removal does), or accept the difference and report it.

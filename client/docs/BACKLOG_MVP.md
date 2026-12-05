@@ -98,6 +98,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 30 | [HF-28](MVP/HF-28_E2E_FLAKE_GROUP_SETTINGS_RULES_TEXTAREA_EMPTY_AFTER_THE_SAVE_ON_BLUR.md) | `group-settings.spec.ts` (Permission / rules save on blur): the Rules textarea is empty where it should hold "No slide tackles.", intermittent (2 of 8 alone on the committed state), cause not found; same family as HF-26 and HF-27 | `TODO` |
 | 31 | [HF-29](MVP/HF-29_E2E_FOUR_SPECS_FAIL_IN_A_SLOW_FULL_RUN_AND_PASS_ALONE_NOT_REPRODUCED.md) | Four e2e specs (`group-errors` ×2, `session-results`, `session-ranked-games`) failed in a slow full run (28.6 minutes, 273 of 277 passed) and pass alone (17 of 17): likely machine load, not reproduced; find the cause if it happens again | `TODO` |
 | 32 | [CLIENT-SESSION-74](MVP/CLIENT-SESSION-74_RESULT_SCOREBOARD_NAME_AND_POINTS_PLACEHOLDER_CUT_OFF.md) | Session results: the scoreboard cuts "(You)" at 375 and the score box cuts the "Points" placeholder at 768 | `TODO` |
+| 33 | [CLIENT-SESSION-75](MVP/CLIENT-SESSION-75_RESULTS_FOR_GROUP_MEMBERS_WHO_DID_NOT_JOIN.md) | Group sessions: members who did not join can enter games; pick any member as a player (depends on SESSION-94) | `TODO` |
 
 #### Removed / Deferred
 
