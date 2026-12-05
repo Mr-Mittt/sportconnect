@@ -8,6 +8,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Changes
 - Group session games can name any active group member, joined or not (SESSION-94). Such games count in statistics; the member is not joined and takes no slot. A refused player in a group session is `SESSION_RECORD_PLAYER_NOT_MEMBER` (standalone: `SESSION_RECORD_PLAYER_NOT_JOINED`, unchanged). The statistics job ignores a game naming a non-joined player who has left the group (`PLAYER_NOT_MEMBER`), and the `sessions` stat rule is asked about game players too. Proposing a ranked game still needs a joined player. New read `GET /api/sessions/{sessionId}/records/players`. A client older than CLIENT-SESSION-75 shows a non-joined player as a former player.
+- Session statuses follow the clock more closely (SESSION-95): a session starts within about a minute (was up to 15), and is completed or auto-cancelled within about 5 minutes. The schedules are `app.session.lifecycle.start-cron`, `close-cron`, `cancel-cron`; nothing needs to be set.
 
 ### Applied automatically
 
@@ -15,7 +16,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - none
 
 ### Rollback
-- The previous release still works (no migration). It would ignore games naming a non-joined player that it has not counted yet.
+- The previous release still works (no migration in either change). It would ignore games naming a non-joined player that it has not counted yet.
 
 ### Depends on
 - none
