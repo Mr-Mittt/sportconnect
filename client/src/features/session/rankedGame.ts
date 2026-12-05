@@ -54,10 +54,10 @@ export function canConfirmGame(params: {
   record: SessionRecord;
   schema: RecordSchema;
   currentUserId: string | undefined;
-  canEdit: boolean;
+  canConfirm: boolean;
 }): boolean {
-  const { record, schema, currentUserId, canEdit } = params;
-  if (!canEdit || currentUserId === undefined) return false;
+  const { record, schema, currentUserId, canConfirm } = params;
+  if (!canConfirm || currentUserId === undefined) return false;
   if (record.status !== 'PREPARED' && record.status !== 'PROPOSED') return false;
   if (!namedPlayers(record, schema).includes(currentUserId)) return false;
   return !(record.ranking?.confirmedBy ?? []).includes(currentUserId);

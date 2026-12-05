@@ -580,7 +580,10 @@
     "picker": {
       "addPlayer": "Add player",
       "clear": "Remove player",
-      "slotLabel": "{{team}}, player {{n}}"
+      "slotLabel": "{{team}}, player {{n}}",
+      "otherMembers": "Other members",
+      "filter": "Search by name",
+      "noMatch": "No player matches."
     },
     "score": {
       "label": "{{team}}, {{slot}}"

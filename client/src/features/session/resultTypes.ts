@@ -45,6 +45,7 @@ export type RecordRejectionCode =
   | 'SESSION_RECORD_INVALID'
   | 'SESSION_RECORD_TOO_LARGE'
   | 'SESSION_RECORD_PLAYER_NOT_JOINED'
+  | 'SESSION_RECORD_PLAYER_NOT_MEMBER'
   | 'SESSION_RECORD_LIMIT_REACHED'
   | 'SESSION_RECORD_NORMAL_NOT_ALLOWED'
   | 'SESSION_RECORD_RANKED_PLAYERS_ONLY'
@@ -106,3 +107,14 @@ export const MAX_RECORD_OPERATIONS = 50;
 export const MAX_RECORD_BYTES = 4096;
 /** How long after `scheduledEndAt` a session's records can still be changed. */
 export const RECORD_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** CLIENT-SESSION-75: one item of `GET /sessions/{id}/records/players` (SESSION-94's `SessionRecordPlayerDto`). */
+export interface SessionRecordPlayer {
+  userId: string;
+  fullName: string;
+  avatarUrl: string | null;
+  /** A JOINED participant of the session. */
+  joined: boolean;
+  /** Can be named in a game saved now; false for a deactivated group member who has not joined (kept for the name). */
+  selectable: boolean;
+}

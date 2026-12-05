@@ -1,6 +1,6 @@
 # CLIENT-SESSION-75 · Results for group members who did not join
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-05)
 **Type:** Enhancement
 **Depends on:** SESSION-94 (server)
 **Filed:** 2026-12-05, owner (`/feature` "group session: allow add game for all members, not only joined"). Plan approved the same day. The rule and its decisions are in `modules/session/docs/MVP/SESSION-94_GROUP_MEMBERS_WHO_DID_NOT_JOIN_CAN_BE_NAMED_IN_GAMES.md`.
@@ -54,3 +54,19 @@ Vitest for the access split, the two lists, the picker's grouping and filter, th
 ## Docs
 
 `documentation/release-notes/CLIENT.md` (depends on the server release carrying SESSION-94), `PROGRESS.md`.
+
+## Implementation summary (2026-12-05)
+
+- **Access:** `ResultAccess` has `canEdit`, `canRank` and `canConfirm` (`resultAccess.ts`).
+- **Players:** `useSessionRecordPlayers`; `useSessionResultData` returns `playerIds` (joined, scoreboard rows) and `pickerIds` (joined, then other selectable members by name). The participants list no longer feeds the Result section.
+- **Picker:** `PlayerSelect` has the "Other members" heading, and a name filter with a no-match hint above 8 options.
+- **Commands:** offer `pickerIds`; the `@` list in a command lists all joined players first (the caller first within their group) and shows at most 20, or every joined match when there are more (owner, 2026-12-05).
+- **Mocks and copy:** MSW `records/players`; en and vi `result.picker.otherMembers`, `filter`, `noMatch`. No I18N-4 census change (no new error path).
+
+**Consumer census:** `canConfirmGame` and `RankedRowActions` (prop renamed to `canConfirm`), `useSessionResultData` (one caller), `RecordEditorCells` and `PlayerSelect` (the dialog only): all updated here.
+
+**Verified:** `tsc -b`, ESLint on `features/session` and `e2e/mocks`, Vitest for `features/session` with `i18n` and the empty-hint guard, and the `session-results` and `session-ranked-games` Playwright specs. The new tests were not mutation-checked.
+
+**Not run:** the full Vitest and Playwright suites (CI runs them; the diff touches `e2e/mocks`), Storybook (new story type-checked only), the app in a browser, the real server. No Playwright flow covers a non-joined member; Vitest does.
+
+**Visual-regression expectation:** no baselined change expected (the baselines use a joined caller and a closed picker); not run.

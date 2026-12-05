@@ -111,3 +111,7 @@ Open items this ticket adds to section 5: none new. Still waiting on the BA: que
 - The app checks the command with the same rules as the Update dialog and sends the same request; the server has no separate rules for it. A mistake shows a short note that only the person who typed it sees, and it disappears when the session is closed. Nothing is written into the chat, and the other players are not told yet (SESSION-GL-63 adds a chat line and a notification, NOTIF-11).
 - Only a joined participant inside the 24 hours can use commands; for anyone else the same text is an ordinary message.
 - The Results section no longer shows game numbers (#1, #2); a switch next to Update shows only the games you played in.
+
+## SESSION-94 (2026-12-05): players need not have joined a group session
+
+The owner changed the rule that every player of a game has joined the session. In a **group** session a game can name any active group member; the game counts in statistics, the member stays not joined. Standalone sessions are unchanged. Preparing and proposing a ranked game still need a joined caller. Client part: CLIENT-SESSION-75.

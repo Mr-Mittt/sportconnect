@@ -5,6 +5,7 @@ import com.sportconnect.session.entity.SessionParticipant;
 import com.sportconnect.session.api.dto.ParticipantStatus;
 import com.sportconnect.session.api.dto.RankingStatus;
 import com.sportconnect.session.record.RecordFacts;
+import com.sportconnect.session.record.SessionPlayerEligibility;
 import com.sportconnect.session.record.RecordTypeReader;
 import com.sportconnect.session.record.SessionRecord;
 import com.sportconnect.session.record.SessionRecordRepository;
@@ -13,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,7 +26,8 @@ import java.util.stream.Collectors;
  * them, so the engine and a season (which counts a session on its own, at finalise or when a session is linked) read exactly the same games.
  *
  * <p>A record is a <b>game</b> when the sport's reader says it is valid and countable (an outcome), and every player named in it is still
- * {@code JOINED}; any other record is <b>ignored</b> with the reason. SESSION-88: what the record says about its own ranking decides the
+ * {@code JOINED} or, in a group session, a member of the group (SESSION-94, {@link SessionPlayerEligibility}); any other record is
+ * <b>ignored</b> with the reason. SESSION-88: what the record says about its own ranking decides the
  * rest, from its stored status: {@code NORMAL} and {@code PROPOSED} games count as normal games, {@code PREPARED} games are ignored
  * (reason {@code PREPARED}), and a {@code VERIFIED} game is a <b>ranking game</b> when it is rankable; one with no score at all is ignored
  * (reason {@code VERIFIED_NO_SCORE}), and one that cannot be ranked for another reason (sides of different size) counts as a normal
@@ -48,6 +51,7 @@ public class SessionGames {
 
     private final SessionRecordRepository recordRepository;
     private final SessionParticipantRepository participantRepository;
+    private final SessionPlayerEligibility eligibility;
 
     /**
      * Reads the session's records through the reader of the sport's schema.
@@ -55,15 +59,43 @@ public class SessionGames {
      * @param schema the sport's result schema; {@code reader} is the reader {@code RecordReaders} chose for it
      */
     public Read read(Session session, Map<String, Object> schema, RecordTypeReader reader) {
+        return read(session, schema, reader, null);
+    }
+
+    /**
+     * SESSION-94: reads records that were counted before, for taking them back out of a season. <b>Who the players are now is not
+     * checked</b>: a player who has since left the group must still have the numbers subtracted.
+     *
+     * @param countedRecordIds the records the season's ledger says it counted
+     */
+    public Read readCounted(Session session, Map<String, Object> schema, RecordTypeReader reader, Set<Long> countedRecordIds) {
+        return read(session, schema, reader, countedRecordIds);
+    }
+
+    private Read read(Session session, Map<String, Object> schema, RecordTypeReader reader, Set<Long> countedRecordIds) {
         Long sessionId = session.getId();
         List<SessionRecord> records = recordRepository.findBySessionIdOrderByIdAsc(sessionId);
         Set<UUID> joined = participantRepository.findBySessionIdAndStatusIn(sessionId, List.of(ParticipantStatus.JOINED))
                 .stream().map(SessionParticipant::getUserId).collect(Collectors.toSet());
 
+        if (countedRecordIds != null) {
+            records = records.stream().filter(record -> countedRecordIds.contains(record.getId())).toList();
+        }
+        List<RecordFacts> read = records.stream().map(record -> reader.read(schema, record.getData())).toList();
+        Set<UUID> eligible = joined;
+        if (countedRecordIds == null) {
+            // one membership lookup for the whole session, made only when someone named has not joined
+            Set<UUID> named = new HashSet<>();
+            read.stream().filter(RecordFacts::valid).forEach(facts -> named.addAll(facts.players()));
+            eligible = eligibility.mayBeCounted(session, named, joined);
+        }
+        String notEligible = session.getGroupId() == null ? "PLAYER_NOT_JOINED" : "PLAYER_NOT_MEMBER";
+
         List<Game> games = new ArrayList<>();
         List<Ignored> ignored = new ArrayList<>();
-        for (SessionRecord record : records) {
-            RecordFacts facts = reader.read(schema, record.getData());
+        for (int i = 0; i < records.size(); i++) {
+            SessionRecord record = records.get(i);
+            RecordFacts facts = read.get(i);
             RankingStatus status = record.getRankingStatus();
             if (!facts.valid()) {
                 ignored.add(new Ignored(record.getId(), facts.invalidReason()));
@@ -71,8 +103,8 @@ public class SessionGames {
                 ignored.add(new Ignored(record.getId(), "PREPARED"));
             } else if (!facts.countable()) {
                 ignored.add(new Ignored(record.getId(), facts.notCountableReason()));
-            } else if (!joined.containsAll(facts.players())) {
-                ignored.add(new Ignored(record.getId(), "PLAYER_NOT_JOINED"));
+            } else if (countedRecordIds == null && !eligible.containsAll(facts.players())) {
+                ignored.add(new Ignored(record.getId(), notEligible));
             } else if (status == RankingStatus.VERIFIED && "NO_SCORE".equals(facts.notRankableReason())) {
                 // Confirmed by everyone but never scored: nothing to rank, and (owner, SESSION-88) it is not counted as a normal game either.
                 ignored.add(new Ignored(record.getId(), "VERIFIED_NO_SCORE"));

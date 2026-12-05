@@ -30,6 +30,8 @@ describe('getResultAccess', () => {
       expect(getResultAccess(session({ status: 'SCHEDULED' }), true, at('2026-08-01T10:00:00Z'), true)).toEqual({
         visible: true,
         canEdit: true,
+        canRank: true,
+        canConfirm: true,
         windowClosed: false,
         rankedOnly: true,
       });
@@ -51,18 +53,54 @@ describe('getResultAccess', () => {
     expect(getResultAccess(session({ status }), true, at('2026-08-01T22:00:00Z'))).toEqual({
       visible: true,
       canEdit: true,
+      canRank: true,
+      canConfirm: true,
       windowClosed: false,
     });
   });
 
-  it('is read-only for a caller who has not joined (a group member, an invitee, no row)', () => {
+  it('is read-only for a caller who has not joined a standalone session (an invitee, a request, no row)', () => {
     for (const callerParticipation of [null, { status: 'INVITED' } as SessionParticipant, { status: 'REQUESTED' } as SessionParticipant]) {
       expect(getResultAccess(session({ callerParticipation }), true, at('2026-08-01T22:00:00Z'))).toEqual({
         visible: true,
         canEdit: false,
+        canRank: false,
+        canConfirm: false,
         windowClosed: false,
       });
     }
+  });
+
+  describe('a group member who has not joined (CLIENT-SESSION-75)', () => {
+    const member = (status: 'SCHEDULED' | 'ONGOING' | 'COMPLETED') => ({ ...session({ status, callerParticipation: null }), groupId: 5 });
+
+    it.each(['ONGOING', 'COMPLETED'] as const)('enters and confirms games of a %s group session, but cannot rank', (status) => {
+      expect(getResultAccess(member(status), true, at('2026-08-01T22:00:00Z'))).toEqual({
+        visible: true,
+        canEdit: true,
+        canRank: false,
+        canConfirm: true,
+        windowClosed: false,
+      });
+    });
+
+    it('may only confirm before the start', () => {
+      expect(getResultAccess(member('SCHEDULED'), true, at('2026-08-01T10:00:00Z'), true)).toMatchObject({
+        canEdit: false,
+        canRank: false,
+        canConfirm: true,
+        rankedOnly: true,
+      });
+    });
+
+    it('has nothing once the window is closed', () => {
+      expect(getResultAccess(member('COMPLETED'), true, at('2026-08-02T22:00:00Z'))).toMatchObject({
+        canEdit: false,
+        canRank: false,
+        canConfirm: false,
+        windowClosed: true,
+      });
+    });
   });
 
   it('closes 24 hours after the end: still open at +23h, closed at +25h', () => {

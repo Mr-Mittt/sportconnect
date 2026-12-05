@@ -27,8 +27,8 @@ interface RankedRowActionsProps {
   schema: RecordSchema;
   names: PlayerNames;
   currentUserId?: string;
-  /** A JOINED participant inside the 24-hour window. */
-  canEdit: boolean;
+  /** `ResultAccess.canConfirm`: a named player may confirm now. */
+  canConfirm: boolean;
   /** The trailing copy-id button (or nothing). */
   copy?: ReactNode;
 }
@@ -46,7 +46,7 @@ export function RankedRowActions({
   schema,
   names,
   currentUserId,
-  canEdit,
+  canConfirm,
   copy,
 }: RankedRowActionsProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
@@ -66,7 +66,7 @@ export function RankedRowActions({
   const proposer = record.ranking?.requestedBy;
   const proposerName =
     proposer === null || proposer === undefined ? t('result.formerPlayer') : nameOf(proposer);
-  const confirmable = canConfirmGame({ record, schema, currentUserId, canEdit });
+  const confirmable = canConfirmGame({ record, schema, currentUserId, canConfirm });
 
   // What a ranked game needs to be counted (CLIENT-SESSION-54): every named player confirmed it, and it has a score.
   const allConfirmed = players.length > 0 && confirmedNames.length === players.length;

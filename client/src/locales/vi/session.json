@@ -580,7 +580,10 @@
     "picker": {
       "addPlayer": "Thêm người chơi",
       "clear": "Bỏ người chơi",
-      "slotLabel": "{{team}}, người chơi {{n}}"
+      "slotLabel": "{{team}}, người chơi {{n}}",
+      "otherMembers": "Thành viên khác",
+      "filter": "Tìm theo tên",
+      "noMatch": "Không có người chơi phù hợp."
     },
     "score": {
       "label": "{{team}}, {{slot}}"

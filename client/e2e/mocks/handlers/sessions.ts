@@ -1717,6 +1717,24 @@ export const sessionHandlers: HttpHandler[] = [
     }),
   ),
 
+  // CLIENT-SESSION-75 (SESSION-94): who a game can name: the joined players, then a group session's other members.
+  http.get('/api/sessions/:sessionId/records/players', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const state = sessionsSessions.get(sessionIdFromRequest(request));
+    ensureResultsFriend(state, request);
+    const sessionId = Number(params.sessionId);
+    const gate = recordsGate(state, sessionId);
+    if (gate instanceof Response) return gate;
+    const joined = (state.participantsState[sessionId] ?? [])
+      .filter((row) => row.status === 'JOINED')
+      .map((row) => ({ userId: row.userId, fullName: row.userFullName, avatarUrl: row.userAvatarUrl, joined: true, selectable: true }));
+    const others = (gate.groupId === null ? [] : mockGroupMembers)
+      .filter((member) => !joined.some((player) => player.userId === member.userId))
+      .map((member) => ({ userId: member.userId, fullName: member.userFullName, avatarUrl: member.userAvatarUrl, joined: false, selectable: true }));
+    return HttpResponse.json(apiResponse([...joined, ...others], 'Record players retrieved successfully'));
+  }),
+
   // The proposer sends the game as the confirmation dialog shows it; the mock checks the same sides and a normal game.
   http.post('/api/sessions/:sessionId/records/:recordId/ranking-request', async ({ request, params }) => {
     const unauthorized = requireAuth(request);

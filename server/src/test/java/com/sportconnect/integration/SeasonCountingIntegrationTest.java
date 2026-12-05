@@ -378,6 +378,28 @@ class SeasonCountingIntegrationTest extends RedisBaseIT {
     }
 
     @Test
+    void unlinkingASessionAfterANonJoinedPlayerLeftTheGroup_stillSubtractsExactlyWhatItAdded() {
+        GroupSeason manual = season(SeasonStatus.ONGOING, SeasonCollectionMode.MANUAL, -10, 10);
+        Long keep = completedSession(2);
+        game(keep, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        Long drop = completedSession(3);
+        participantRepository.delete(participantRepository.findBySessionIdAndUserId(drop, danId).orElseThrow());
+        game(drop, List.of(aliceId, carolId), List.of(bobId, danId), 21, 10);
+        runner.processDue();
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(keep)).build());
+        String afterKeep = rowsOf(manual.getId());
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().add(List.of(drop)).build());
+        assertThat(seasonDoc(manual.getId(), danId).counters().value("games")).isEqualTo(2.0);
+
+        groupMemberRepository.deleteAll(groupMemberRepository.findAll().stream()
+                .filter(m -> danId.equals(m.getUserId())).toList());
+        seasonService.updateLinks(groupId, manual.getId(), hostId, SeasonLinksRequest.builder().remove(List.of(drop)).build());
+
+        assertThat(rowsOf(manual.getId())).isEqualTo(afterKeep);
+        assertThat(reload(manual.getId()).getCountedSessions()).containsOnlyKeys(String.valueOf(keep));
+    }
+
+    @Test
     void unlinkingSeveralSessionsInOneCall_subtractsThemAllInOnePass_andLeavesExactlyTheOneKept() {
         GroupSeason manual = season(SeasonStatus.ONGOING, SeasonCollectionMode.MANUAL, -10, 10);
         Long keep = completedSession(2);

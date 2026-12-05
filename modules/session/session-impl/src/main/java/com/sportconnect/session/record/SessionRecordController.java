@@ -6,6 +6,7 @@ import com.sportconnect.session.api.dto.RecordChangeSetRequest;
 import com.sportconnect.session.api.dto.RecordChangeSetResponse;
 import com.sportconnect.session.api.dto.RecordRankingRequest;
 import com.sportconnect.session.api.dto.SessionRecordDto;
+import com.sportconnect.session.api.dto.SessionRecordPlayerDto;
 import com.sportconnect.session.api.service.SessionRecordService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -72,6 +73,25 @@ public class SessionRecordController {
         return ResponseEntity.ok(ApiResponse.success("Normal records retrieved successfully", records));
     }
 
+    @Operation(summary = "List who a session's games can name",
+            description = "SESSION-94: the JOINED players in join order and, in a group session, every other member of the group. "
+                    + "selectable is false for a deactivated member who has not joined (listed for their name). Same access as the "
+                    + "record lists. Not paginated: a group has at most 500 members.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Players returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "SESSION_RECORD_NOT_ALLOWED"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "SESSION_NOT_FOUND")
+    })
+    @GetMapping("/players")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<List<SessionRecordPlayerDto>>> getRecordPlayers(
+            @PathVariable Long sessionId, Authentication authentication) {
+        List<SessionRecordPlayerDto> players = sessionRecordService.getRecordPlayers(
+                sessionId, SecurityUtils.extractUserId(authentication));
+        return ResponseEntity.ok(ApiResponse.success("Record players retrieved successfully", players));
+    }
+
     @Operation(summary = "Apply a change set to a session's result records",
             description = "Adds, updates and deletes in one transaction (at most 50 operations, 64 KB). "
                     + "Only while the session is SCHEDULED, ONGOING or COMPLETED (SESSION-72) and no later than 24 hours after it "
@@ -109,9 +129,9 @@ public class SessionRecordController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Proposed"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "SESSION_RECORD_INVALID or SESSION_RECORD_TOO_LARGE"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "SESSION_RECORD_NOT_ALLOWED or SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "SESSION_RECORD_NOT_ALLOWED, SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER or SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "SESSION_NOT_FOUND or SESSION_RECORD_NOT_FOUND"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "SESSION_RECORD_NOT_LOGGABLE, SESSION_RECORD_WINDOW_CLOSED, SESSION_RECORD_RANKING_NOT_AVAILABLE, SESSION_RECORD_RANKING_ALREADY_REQUESTED, SESSION_RECORD_RANKING_PLAYERS_CHANGED, SESSION_RECORD_PLAYER_NOT_JOINED or SESSION_RECORD_RANKING_NOT_RANKABLE (errorParams.reason)")
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "SESSION_RECORD_NOT_LOGGABLE, SESSION_RECORD_WINDOW_CLOSED, SESSION_RECORD_RANKING_NOT_AVAILABLE, SESSION_RECORD_RANKING_ALREADY_REQUESTED, SESSION_RECORD_RANKING_PLAYERS_CHANGED, SESSION_RECORD_PLAYER_NOT_JOINED, SESSION_RECORD_PLAYER_NOT_MEMBER or SESSION_RECORD_RANKING_NOT_RANKABLE (errorParams.reason)")
     })
     @PostMapping("/{recordId}/ranking-request")
     @PreAuthorize("hasRole('USER')")

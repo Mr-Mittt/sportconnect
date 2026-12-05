@@ -6,6 +6,7 @@ import com.sportconnect.common.exception.BadRequestException;
 import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.ForbiddenException;
 import com.sportconnect.common.exception.ResourceNotFoundException;
+import com.sportconnect.group.api.service.GroupService;
 import com.sportconnect.session.api.dto.ParticipantStatus;
 import com.sportconnect.session.api.dto.RankingStatus;
 import com.sportconnect.session.api.dto.RecordAddOperation;
@@ -17,6 +18,7 @@ import com.sportconnect.session.api.dto.RecordRankingDto;
 import com.sportconnect.session.api.dto.RecordRankingRequest;
 import com.sportconnect.session.api.dto.RecordUpdateOperation;
 import com.sportconnect.session.api.dto.SessionRecordDto;
+import com.sportconnect.session.api.dto.SessionRecordPlayerDto;
 import com.sportconnect.session.api.dto.SessionStatus;
 import com.sportconnect.session.api.event.SessionRecordVerificationRequestedEvent;
 import com.sportconnect.session.api.event.SessionRecordsChangedEvent;
@@ -84,6 +86,7 @@ public class SessionRecordServiceImpl implements SessionRecordService {
     private final SessionRecordRepository recordRepository;
     private final SessionParticipantRepository participantRepository;
     private final SessionRecordGate gate;
+    private final GroupService groupService;
     private final SportService sportService;
     private final ObjectMapper objectMapper;
     private final CommentService commentService;
@@ -92,6 +95,7 @@ public class SessionRecordServiceImpl implements SessionRecordService {
     private final SessionRecordVerificationRepository verificationRepository;
     private final RecordReaders readers;
     private final RecordRankingSupport rankingSupport;
+    private final SessionPlayerEligibility eligibility;
 
     /** Replaceable in tests; not a constructor dependency. */
     private Clock clock = Clock.systemUTC();
@@ -116,6 +120,39 @@ public class SessionRecordServiceImpl implements SessionRecordService {
         requireAccess(sessionId, callerId);
         return toDtos(recordRepository.findBySessionIdAndRankingStatusInOrderByIdAsc(sessionId,
                 List.of(RankingStatus.NORMAL)));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Four batched reads at most: the joined ids, the group's member ids, which of those are active, and their names.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<SessionRecordPlayerDto> getRecordPlayers(Long sessionId, UUID callerId) {
+        Session session = requireAccess(sessionId, callerId);
+        List<UUID> joined = participantRepository.findUserIdsBySessionIdAndStatus(sessionId, ParticipantStatus.JOINED);
+        Set<UUID> all = new LinkedHashSet<>(joined);
+        if (session.getGroupId() != null) {
+            all.addAll(groupService.getMemberUserIds(session.getGroupId()));
+        }
+        if (all.isEmpty()) {
+            return List.of();
+        }
+        Set<UUID> joinedIds = new HashSet<>(joined);
+        List<UUID> others = all.stream().filter(id -> !joinedIds.contains(id)).toList();
+        Set<UUID> activeOthers = others.isEmpty() ? Set.of() : userService.getActiveUserIds(others);
+        Map<UUID, UserSummaryResponse> users = userService.getUserSummariesByIds(new ArrayList<>(all));
+        return all.stream()
+                .filter(users::containsKey)
+                .map(id -> SessionRecordPlayerDto.builder()
+                        .userId(id)
+                        .fullName(users.get(id).getFullName())
+                        .avatarUrl(users.get(id).getAvatarUrl())
+                        .joined(joinedIds.contains(id))
+                        .selectable(joinedIds.contains(id) || activeOthers.contains(id))
+                        .build())
+                .toList();
     }
 
     /**
@@ -194,14 +231,17 @@ public class SessionRecordServiceImpl implements SessionRecordService {
             named.add(callerId);   // the same query tells whether the caller may prepare a ranked game
         }
         Set<UUID> joined = joinedAmong(sessionId, named);
+        // SESSION-94: a group session's game may also name a member who has not joined.
+        Set<UUID> eligible = eligibility.mayBeNamed(session, named, joined);
+        Rejection notEligible = session.getGroupId() == null ? NOT_JOINED : NOT_MEMBER;
         for (int i = 0; i < adds.size(); i++) {
-            if (addRejections.get(i) == null && !joined.containsAll(adds.get(i).getPlayerIds())) {
-                addRejections.set(i, NOT_JOINED);
+            if (addRejections.get(i) == null && !eligible.containsAll(adds.get(i).getPlayerIds())) {
+                addRejections.set(i, notEligible);
             }
         }
         for (int i = 0; i < updates.size(); i++) {
-            if (updateRejections.get(i) == null && !joined.containsAll(updates.get(i).getPlayerIds())) {
-                updateRejections.set(i, NOT_JOINED);
+            if (updateRejections.get(i) == null && !eligible.containsAll(updates.get(i).getPlayerIds())) {
+                updateRejections.set(i, notEligible);
             }
         }
         // SESSION-88: the status rules of an add.
@@ -503,6 +543,8 @@ public class SessionRecordServiceImpl implements SessionRecordService {
 
     private static final Rejection INVALID = new Rejection("SESSION_RECORD_INVALID", null);
     private static final Rejection NOT_JOINED = new Rejection("SESSION_RECORD_PLAYER_NOT_JOINED", null);
+    /** SESSION-94: a group session's player who neither joined nor is an active member. */
+    private static final Rejection NOT_MEMBER = new Rejection("SESSION_RECORD_PLAYER_NOT_MEMBER", null);
     /** SESSION-88: a normal game cannot be logged in a SCHEDULED session; only a prepared ranked game can. */
     private static final Rejection NORMAL_NOT_ALLOWED = new Rejection("SESSION_RECORD_NORMAL_NOT_ALLOWED", null);
     /** SESSION-88: a ranked game is changed or deleted only by a player named in it. */
@@ -624,6 +666,10 @@ public class SessionRecordServiceImpl implements SessionRecordService {
             throw new ForbiddenException("SESSION_RECORD_RANKING_PROPOSER_NOT_A_PLAYER",
                     "Only a player named in the game can propose it as a ranking game", null);
         }
+        if (!joinedAmong(sessionId, Set.of(callerId)).contains(callerId)) {
+            throw new ForbiddenException("SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED",
+                    "Only a player who joined this session can propose a ranked game", null);
+        }
         if (record.getRankingStatus() != RankingStatus.NORMAL) {
             throw new ConflictException("SESSION_RECORD_RANKING_ALREADY_REQUESTED",
                     "This game is already a ranking game or waiting to become one", null);
@@ -636,9 +682,13 @@ public class SessionRecordServiceImpl implements SessionRecordService {
             throw notRankable(submitted.notRankableReason());
         }
         Set<UUID> players = new LinkedHashSet<>(submitted.players());
-        if (!joinedAmong(sessionId, players).containsAll(players)) {
-            throw new ConflictException("SESSION_RECORD_PLAYER_NOT_JOINED",
-                    "A player in the game has not joined the session", null);
+        if (!eligibility.mayBeNamed(session, players, joinedAmong(sessionId, players)).containsAll(players)) {
+            if (session.getGroupId() == null) {
+                throw new ConflictException("SESSION_RECORD_PLAYER_NOT_JOINED",
+                        "A player in the game has not joined the session", null);
+            }
+            throw new ConflictException("SESSION_RECORD_PLAYER_NOT_MEMBER",
+                    "A player in the game is not an active member of the group", null);
         }
 
         // The submitted game is saved (the revision is raised only when its content changed), then it waits for the others.

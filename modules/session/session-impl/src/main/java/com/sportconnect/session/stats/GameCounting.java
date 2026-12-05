@@ -3,9 +3,13 @@ package com.sportconnect.session.stats;
 import com.sportconnect.session.record.RecordFacts;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
@@ -84,5 +88,21 @@ public final class GameCounting {
     public static RecordFacts.Outcome outcomeOfFirstTeam(RecordFacts facts) {
         return facts.participants().stream().filter(p -> p.team() == 0).map(RecordFacts.Participant::outcome)
                 .findFirst().orElse(RecordFacts.Outcome.NONE);
+    }
+
+    /**
+     * SESSION-82, SESSION-94: who gets +1 in the {@code sessions} stat by a rule: the joined players and the players of the counted
+     * games (a group member can have a game without having joined), each asked of the rule with what is true of them.
+     */
+    static Set<UUID> sessionPlayers(StatisticsSchema.SessionsRule rule, Set<UUID> joined, Set<UUID> gamePlayers) {
+        Set<UUID> result = new TreeSet<>(Comparator.comparing(UUID::toString));
+        Set<UUID> candidates = new HashSet<>(joined);
+        candidates.addAll(gamePlayers);
+        for (UUID player : candidates) {
+            if (rule.counts(joined.contains(player), gamePlayers.contains(player))) {
+                result.add(player);
+            }
+        }
+        return result;
     }
 }

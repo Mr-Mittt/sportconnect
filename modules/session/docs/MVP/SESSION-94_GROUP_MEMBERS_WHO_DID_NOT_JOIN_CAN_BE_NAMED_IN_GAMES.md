@@ -1,6 +1,6 @@
 # SESSION-94 · Group members who did not join can be named in games
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-05)
 **Type:** Enhancement
 **Depends on:** none. CLIENT-SESSION-75 depends on this.
 **Filed:** 2026-12-05, owner (`/feature` "group session: allow add game for all members, not only joined"). Plan approved the same day.
@@ -87,3 +87,29 @@ The client (CLIENT-SESSION-75). Standalone sessions. Recounting past ignored gam
 ## Docs
 
 `SESSION_RECORDS_DESIGN.md`, `STATISTICS_JSONB_REFERENCE.md` (reason token), `STATISTIC_RANKING_DESIGN.md` where it states the joined rule, `ERROR_CODES.md`, `session-impl/CLAUDE.md`, `BA_GAME_LOGGING_DELTA.md`, `documentation/release-notes/SERVER.md`, `PROGRESS.md`.
+
+## Implementation summary (2026-12-05)
+
+Built as planned.
+
+- **Rule:** `record/SessionPlayerEligibility` (saving: joined, or a member with an active account; counting: joined, or a member).
+- **Saving and proposing:** `SessionRecordServiceImpl`; `requestRanking` has its own "caller joined" 403.
+- **Counting:** `SessionGames.read` / `readCounted` (removal, no player check), `GameCounting.sessionPlayers` shared by the engine and the season counter.
+- **Read:** `GET /api/sessions/{sessionId}/records/players` (`SessionRecordPlayerDto`).
+- **Client:** en/vi copy and the code union only.
+- **No** migration, table, security or `common` change.
+
+**Consumer census:** as in the table above; nothing new found. `SessionRecordService` has one implementation.
+
+**Verified:** full `:modules:session:session-impl:test` and `:server:test` pass; client `tsc -b` and 6 related Vitest files (148 tests). The season-removal test was mutation-checked (fails when removal re-checks players). The other new tests were not mutation-checked.
+
+**Integration tests:**
+- `SessionRecordsIntegrationTest`: the old "never-joined member cannot be named" case now expects `CREATED`; added deactivated member and non-member refused, standalone unchanged, the players read (group content and flags, standalone content and 404, 403).
+- `SessionStatsIntegrationTest`: a non-joined player's game counts and the `sessions` stat under four rules; a non-joined player who left the group ignores the game. Two comments updated.
+- `SeasonCountingIntegrationTest`: unlinking after a non-joined player left the group subtracts exactly.
+
+**Visual-regression expectation:** no baselined surface changes (copy for a new error code only).
+
+**E2E:** not run; the client change is two locale strings and a type union, and no screen can produce the code until CLIENT-SESSION-75.
+
+**Not run:** PostgreSQL, two real instances, the real client.

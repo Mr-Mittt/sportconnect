@@ -17,8 +17,10 @@ import { PlayerSelect, type PlayerOption } from './PlayerSelect';
 interface RecordEditorCellsProps {
   schema: RecordSchema;
   data: RecordData;
-  /** Who can be picked: the session's JOINED participants, in roster order. */
+  /** Who can be picked, in list order: the joined players, then the other group members. */
   playerIds: string[];
+  /** CLIENT-SESSION-75: the joined ones; the rest are listed under "Other members". Absent = all are joined. */
+  joinedIds?: string[];
   names: PlayerNames;
   locale: 'en' | 'vi';
   /** The problems to show now (already filtered to touched fields, or all after a Save attempt): they only color borders. */
@@ -35,6 +37,9 @@ interface RecordEditorCellsProps {
     addPlayer: string;
     clearPlayer: string;
     formerPlayer: string;
+    otherMembers: string;
+    filterPlayers: string;
+    noMatch: string;
     slotLabel: (team: string, n: number) => string;
     scoreLabel: (team: string, slot: string) => string;
   };
@@ -48,7 +53,7 @@ const INVALID_BORDER = 'border-2 border-text-danger';
  * schema draws the winner (the first team in the data; `winnerAlign` RIGHT or BOTTOM puts it last).
  *
  * A team cell has `playersPerSide.max` player dropdowns stacked (no add button: every slot is there). A dropdown is a
- * plain native `<select>` (a popover would misbehave inside the session modal): it lists the session's joined players
+ * `PlayerSelect` (a popover would misbehave inside the session modal): it lists who can be named
  * that are not already in this record, plus the one it holds, and its first option adds or clears the slot. A score
  * cell stacks one number input per score slot, top to bottom, the slot's title as its placeholder. A field with a
  * problem gets a red border; the dialog writes the messages under the row.
@@ -57,6 +62,7 @@ export function RecordEditorCells({
   schema,
   data,
   playerIds,
+  joinedIds = playerIds,
   names,
   locale,
   problems,
@@ -127,6 +133,7 @@ export function RecordEditorCells({
               id,
               name: names.get(id)?.name ?? text.formerPlayer,
               avatarUrl: names.get(id)?.avatarUrl ?? null,
+              other: !joinedIds.includes(id),
             });
             const edited = rowEdited;
             return (
@@ -143,6 +150,9 @@ export function RecordEditorCells({
                 placeholder={hasInput ? '' : text.addPlayer}
                 clearLabel={text.clearPlayer}
                 ariaLabel={text.slotLabel(labelOf(team), index + 1)}
+                otherLabel={text.otherMembers}
+                filterLabel={text.filterPlayers}
+                noMatchLabel={text.noMatch}
                 onChange={(id) => setSlot(team, slotIndex, id)}
               />
             );

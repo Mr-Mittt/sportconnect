@@ -48,8 +48,8 @@ public final class StatisticsSchema {
      * {@code record.scoreboard.config.sessions = {when: ["joined", "atLeast1Game"], combine: "AND"|"OR"}}: {@code joined} (the
      * player was a joined participant when the session was counted), {@code atLeast1Game} (the player had a counted game in it), or
      * both, met together ({@code AND}) or either ({@code OR}). <b>Default {@code joined}</b>; two conditions with no {@code combine}
-     * mean {@code OR}. A counted game needs a joined player, so {@code AND} is {@code atLeast1Game} and {@code OR} is
-     * {@code joined} today; the form is kept for conditions that are not implied (an at-least-one-ranking-game, say). An unknown
+     * mean {@code OR}. Since SESSION-94 a group member can have a counted game without having joined, so {@code AND}
+     * (joined and played) and {@code OR} (either) differ. An unknown
      * entry is dropped and nothing usable is the default, never an error.
      */
     public record SessionsRule(boolean joined, boolean atLeast1Game, boolean and) {

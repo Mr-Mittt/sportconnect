@@ -32,9 +32,9 @@ const commands = {
     { command: 'del' as const, template: ':del <id>', parts: [] },
   ],
   mentions: [
-    { id: 'a', token: 'Alice Nguyen', name: 'Alice Nguyen', avatarUrl: null, isCurrentUser: false },
-    { id: 'b', token: 'Bob Tran', name: 'Bob Tran', avatarUrl: null, isCurrentUser: false },
-    { id: 'c', token: 'Carol Le', name: 'Carol Le', avatarUrl: null, isCurrentUser: false },
+    { id: 'a', token: 'Alice Nguyen', name: 'Alice Nguyen', avatarUrl: null, isCurrentUser: false, joined: true },
+    { id: 'b', token: 'Bob Tran', name: 'Bob Tran', avatarUrl: null, isCurrentUser: false, joined: true },
+    { id: 'c', token: 'Carol Le', name: 'Carol Le', avatarUrl: null, isCurrentUser: false, joined: true },
   ],
   run: () => ({ handled: true, accepted: true }),
   isRunning: false,

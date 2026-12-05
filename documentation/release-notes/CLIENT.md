@@ -7,14 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Group session results (CLIENT-SESSION-75): a group member who did not join can enter, change and delete normal games (Update button and chat commands) in an ongoing or completed session, and can confirm a ranked game that names them. Any group member can be picked as a player ("Other members", with a name filter on long lists). Preparing and proposing ranked games stay with joined players.
 
 ### Applied automatically
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous client works with the new server; it shows a non-joined player as a former player.
 
 ### Depends on
+- server >= 0.4.0
 
 ## 0.2.0 — 2026-12-05
 

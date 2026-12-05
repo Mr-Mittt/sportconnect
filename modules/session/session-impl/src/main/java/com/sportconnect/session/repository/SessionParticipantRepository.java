@@ -25,6 +25,10 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
 
     List<SessionParticipant> findBySessionIdAndStatusIn(Long sessionId, List<ParticipantStatus> statuses);
 
+    /** SESSION-94: the ids of the session's participants holding {@code status}, in the order their rows were made (ids only). */
+    @Query("SELECT p.userId FROM SessionParticipant p WHERE p.sessionId = :sessionId AND p.status = :status ORDER BY p.createdAt, p.id")
+    List<UUID> findUserIdsBySessionIdAndStatus(@Param("sessionId") Long sessionId, @Param("status") ParticipantStatus status);
+
     /** SESSION-50: which of the given users hold {@code status} in the session — one query for every
      * player named in a result change set, instead of one lookup per player. */
     List<SessionParticipant> findBySessionIdAndStatusAndUserIdIn(

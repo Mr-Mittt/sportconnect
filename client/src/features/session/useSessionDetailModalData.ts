@@ -254,7 +254,7 @@ export function useSessionDetailModalData(sessionId: number | null, closeDetail?
 
   // CLIENT-GL-38: the Result section (the sport's record schema, who may edit, the saved records).
   const participantRows = hasLostAccess ? undefined : participantsQuery.data?.content;
-  const result = useSessionResultData(sessionData, sessionId, useMemo(() => participantRows ?? [], [participantRows]));
+  const result = useSessionResultData(sessionData, sessionId);
 
   // CLIENT-GL-39: record commands typed in the comment box (only for someone who can log results).
   const recordCommands = useRecordCommands(sessionId, result);

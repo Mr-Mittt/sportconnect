@@ -32,6 +32,10 @@ interface SessionResultSectionProps {
   locale: 'en' | 'vi';
   /** A JOINED participant inside the 24-hour window: the Update button shows. */
   canEdit: boolean;
+  /** CLIENT-SESSION-75: may propose a ranked game; defaults to `canEdit`. */
+  canRank?: boolean;
+  /** CLIENT-SESSION-75: may confirm a game naming them; defaults to `canEdit`. */
+  canConfirm?: boolean;
   /** The 24 hours after `scheduledEndAt` have passed: a line explains why nothing can change. */
   windowClosed: boolean;
   /** The caller, for the "my results" switch and the highlighted scoreboard row. */
@@ -62,6 +66,8 @@ export function SessionResultSection({
   names,
   locale,
   canEdit,
+  canRank = canEdit,
+  canConfirm = canEdit,
   windowClosed,
   currentUserId,
   playerIds,
@@ -125,7 +131,7 @@ export function SessionResultSection({
         names={youNames}
         locale={locale}
         currentUserId={currentUserId}
-        canEdit={canEdit}
+        canEdit={canRank}
         copy={copyButton(record)}
       />
     ) : rankingEnabled && isRankedGame(record) ? (
@@ -136,7 +142,7 @@ export function SessionResultSection({
         schema={schema}
         names={youNames}
         currentUserId={currentUserId}
-        canEdit={canEdit}
+        canConfirm={canConfirm}
         copy={copyButton(record)}
       />
     ) : (

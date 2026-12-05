@@ -5,6 +5,7 @@ import com.sportconnect.common.exception.BadRequestException
 import com.sportconnect.common.exception.ConflictException
 import com.sportconnect.common.exception.ForbiddenException
 import com.sportconnect.common.exception.ResourceNotFoundException
+import com.sportconnect.group.api.service.GroupService
 import com.sportconnect.session.api.dto.ParticipantStatus
 import com.sportconnect.session.api.dto.RankingStatus
 import com.sportconnect.session.api.dto.RecordAddOperation
@@ -50,6 +51,7 @@ class SessionRecordRankingSpec extends Specification {
     SessionRepository sessionRepository = Mock()
     SessionRecordRepository recordRepository = Mock()
     SessionParticipantRepository participantRepository = Mock()
+    GroupService groupService = Mock()
     SessionRecordGate gate = Mock()
     SportService sportService = Mock()
     CommentService commentService = Mock()
@@ -74,8 +76,8 @@ class SessionRecordRankingSpec extends Specification {
 
     @Subject
     SessionRecordServiceImpl service = new SessionRecordServiceImpl(sessionRepository, recordRepository,
-            participantRepository, gate, sportService, new ObjectMapper(), commentService, userService, sessionOutboxWriter,
-            verificationRepository, readers, rankingSupport)
+            participantRepository, gate, groupService, sportService, new ObjectMapper(), commentService, userService, sessionOutboxWriter,
+            verificationRepository, readers, rankingSupport, new SessionPlayerEligibility(groupService, userService))
 
     def setup() {
         service.clock = Clock.fixed(NOW, ZoneOffset.UTC)
@@ -139,6 +141,34 @@ class SessionRecordRankingSpec extends Specification {
 
     private void confirmed(UUID user, Integer revision = 1) {
         confirmations << new SessionRecordVerification(recordId: RECORD_ID, userId: user, revision: revision, verifiedAt: NOW.minusSeconds(5))
+    }
+
+    def "SESSION-94: a named player who has not joined cannot propose, a member of the group included"() {
+        given:
+        current.groupId = 9L
+        joined = [p2, p3, p4] as Set
+        groupService.getMemberUserIds(9L) >> [proposer, p2, p3, p4]
+
+        when:
+        service.requestRanking(SESSION_ID, RECORD_ID, proposer, req(game([proposer, p2], [p3, p4], 21, 18)))
+
+        then:
+        def e = thrown(ForbiddenException)
+        e.errorCode == "SESSION_RECORD_RANKING_PROPOSER_NOT_JOINED"
+        stored.rankingStatus == RankingStatus.NORMAL
+    }
+
+    def "SESSION-94: a joined player proposes a group game that names a member who has not joined"() {
+        given:
+        current.groupId = 9L
+        joined = [proposer, p2, p3] as Set
+        groupService.getMemberUserIds(9L) >> [proposer, p2, p3, p4]
+
+        when:
+        service.requestRanking(SESSION_ID, RECORD_ID, proposer, req(game([proposer, p2], [p3, p4], 21, 18)))
+
+        then:
+        stored.rankingStatus == RankingStatus.PROPOSED
     }
 
     // --- propose a normal game ---
