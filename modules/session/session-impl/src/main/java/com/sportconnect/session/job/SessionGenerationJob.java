@@ -6,8 +6,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Cadence is intentionally coarse — closing past sessions is status-only cosmetics (nothing
- * downstream depends on sub-hour accuracy yet). No distributed lock — fine for the current
+ * SESSION-95: a session is started within about a minute of its start time (people watch for it), and closed or
+ * auto-cancelled within about five. Each schedule is a property with that default; {@code "-"} switches one off (the test
+ * profile does, so a tick cannot change a test's rows). No distributed lock — fine for the current
  * single-instance deployment.
  *
  * <p><b>SESSION-GROUP-5:</b> no job generates sessions. Regular group sessions are generated from a queue
@@ -22,17 +23,17 @@ public class SessionGenerationJob {
 
     private final SessionGenerationService sessionGenerationService;
 
-    @Scheduled(cron = "0 */15 * * * *") // every 15 minutes
+    @Scheduled(cron = "${app.session.lifecycle.start-cron:0 * * * * *}") // every minute
     public void startOngoingSessions() {
         sessionGenerationService.startOngoingSessions();
     }
 
-    @Scheduled(cron = "0 */15 * * * *") // every 15 minutes
+    @Scheduled(cron = "${app.session.lifecycle.close-cron:0 */5 * * * *}") // every 5 minutes
     public void closePastSessions() {
         sessionGenerationService.closePastSessions();
     }
 
-    @Scheduled(cron = "0 */15 * * * *") // every 15 minutes
+    @Scheduled(cron = "${app.session.lifecycle.cancel-cron:0 */5 * * * *}") // every 5 minutes
     public void cancelUnpreparedSessions() {
         sessionGenerationService.cancelUnpreparedSessions();
     }
