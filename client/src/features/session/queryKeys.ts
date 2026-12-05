@@ -65,4 +65,6 @@ export const sessionKeys = {
     [...sessionKeys.all, 'threadPeople', sessionId, query] as const,
   /** CLIENT-GL-38: the session's result records (SESSION-50), `GET /sessions/{id}/records`. */
   records: (sessionId: number) => [...sessionKeys.all, 'records', sessionId] as const,
+  /** CLIENT-SESSION-75: `GET /sessions/{id}/records/players` (SESSION-94). */
+  recordPlayers: (sessionId: number) => [...sessionKeys.all, 'recordPlayers', sessionId] as const,
 };

@@ -6,8 +6,15 @@ export type ResultAccess =
   | { visible: false }
   | {
       visible: true;
-      /** A JOINED participant inside the window: the Update button is available. */
+      /**
+       * Normal games can be entered (Update button, chat commands): inside the window, a JOINED participant or, in a group
+       * session, any member viewing it (CLIENT-SESSION-75). Before the start: JOINED only.
+       */
       canEdit: boolean;
+      /** A JOINED participant inside the window: may prepare and propose a ranked game. */
+      canRank: boolean;
+      /** May confirm a game that names them (the named check is `canConfirmGame`): inside the window, joined or not in a group session. */
+      canConfirm: boolean;
       /** `scheduledEndAt + 24h` has passed (the server refuses changes too: `SESSION_RECORD_WINDOW_CLOSED`). */
       windowClosed: boolean;
       /**
@@ -29,22 +36,27 @@ export function recordWindowEnd(session: Pick<Session, 'scheduledEndAt'>): Date 
  *
  * - Shown for an ONGOING or COMPLETED session whose sport has a result schema (`hasSchema`), and (CLIENT-SESSION-54, SESSION-88) for a
  *   SCHEDULED one when the sport has ranking on (`rankingEnabled`): before the start a ranked game can be prepared, a normal one cannot.
- * - Editable only by a `JOINED` participant (a group member who has not joined sees it read-only) and only
+ * - CLIENT-SESSION-75 (SESSION-94): normal games are entered by a `JOINED` participant or any viewer of a group session (the records
+ *   are readable by group members only; a 403 hides the section); ranked games stay with `JOINED`. All only
  *   until `scheduledEndAt + 24h` on the client's own clock; the server stays the source of truth and the
  *   dialog still shows its `SESSION_RECORD_WINDOW_CLOSED` if it disagrees.
  */
 export function getResultAccess(
-  session: Pick<Session, 'status' | 'scheduledEndAt' | 'callerParticipation'>,
+  session: Pick<Session, 'status' | 'scheduledEndAt' | 'callerParticipation'> & Partial<Pick<Session, 'groupId'>>,
   hasSchema: boolean,
   now: Date,
   rankingEnabled = false,
 ): ResultAccess {
   if (!hasSchema) return { visible: false };
+  const isJoined = session.callerParticipation?.status === 'JOINED';
+  const isGroupSession = session.groupId != null;
   if (session.status === 'SCHEDULED') {
     if (!rankingEnabled) return { visible: false };
     return {
       visible: true,
-      canEdit: session.callerParticipation?.status === 'JOINED',
+      canEdit: isJoined,
+      canRank: isJoined,
+      canConfirm: isJoined || isGroupSession,
       windowClosed: false,
       rankedOnly: true,
     };
@@ -52,6 +64,6 @@ export function getResultAccess(
   if (session.status !== 'ONGOING' && session.status !== 'COMPLETED') return { visible: false };
   const end = recordWindowEnd(session);
   const windowClosed = end !== null && now.getTime() > end.getTime();
-  const isJoined = session.callerParticipation?.status === 'JOINED';
-  return { visible: true, canEdit: isJoined && !windowClosed, windowClosed };
+  const mayEnter = (isJoined || isGroupSession) && !windowClosed;
+  return { visible: true, canEdit: mayEnter, canRank: isJoined && !windowClosed, canConfirm: mayEnter, windowClosed };
 }

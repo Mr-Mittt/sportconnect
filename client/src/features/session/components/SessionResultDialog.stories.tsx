@@ -134,3 +134,16 @@ export const RankedReadOnlyForNonPlayer: Story = {
 export const BeforeTheStart: Story = {
   args: { records: [], currentUserId: 'a', rankedOnly: true, rankingEnabled: true },
 };
+
+const members = ['Emma Vo', 'Finn Do', 'Gia Han', 'Hai Dang', 'Ivy Ngo', 'Jin Bui'];
+
+/** CLIENT-SESSION-75: a group member who has not joined: other members to pick (with a name filter), no Ranked game checkbox. */
+export const GroupMembersWhoDidNotJoin: Story = {
+  args: {
+    records: [],
+    canRank: false,
+    rankingEnabled: true,
+    pickerIds: ['a', 'b', 'c', 'd', ...members],
+    names: new Map([...names, ...members.map((name) => [name, { name, avatarUrl: null }] as const)]),
+  },
+};

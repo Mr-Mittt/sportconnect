@@ -52,7 +52,7 @@ function renderActions(props: Partial<React.ComponentProps<typeof RankedRowActio
         schema={schema}
         names={names}
         currentUserId="b"
-        canEdit
+        canConfirm
         copy={<span>copy</span>}
         {...props}
       />
@@ -79,7 +79,7 @@ describe('RankedRowActions', () => {
     it.each([
       ['has already confirmed', { currentUserId: 'a' }],
       ['is not named in the game', { currentUserId: 'z' }],
-      ['cannot edit (not joined, or the window is closed)', { canEdit: false }],
+      ['cannot edit (not joined, or the window is closed)', { canConfirm: false }],
       ['is anonymous', { currentUserId: undefined }],
       ['sees a verified game (nobody left to confirm)', { record: rankedGame('VERIFIED', ['a']) }],
     ])('nobody who %s', (_label, props) => {
@@ -94,7 +94,7 @@ describe('RankedRowActions', () => {
   });
 
   it('keeps the details button and the copy button for everyone', () => {
-    renderActions({ currentUserId: 'z', canEdit: false });
+    renderActions({ currentUserId: 'z', canConfirm: false });
     expect(screen.getByRole('button', { name: 'Game details' })).toBeInTheDocument();
     expect(screen.getByText('copy')).toBeInTheDocument();
   });

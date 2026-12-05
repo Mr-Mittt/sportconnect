@@ -45,7 +45,7 @@ const meta = {
     schema,
     names,
     currentUserId: 'b',
-    canEdit: true,
+    canConfirm: true,
   },
   decorators: [
     (Story) => (

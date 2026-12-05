@@ -48,7 +48,7 @@ const schema = parseRecordSchema(badminton) as RecordSchema;
 function resultData(overrides: Partial<SessionResultData> = {}): SessionResultData {
   return {
     schema,
-    access: { visible: true, canEdit: true, windowClosed: false },
+    access: { visible: true, canEdit: true, canRank: true, canConfirm: true, windowClosed: false },
     records: [{ id: 7, data: {}, createdBy: 'u-bao', createdAt: '', updatedBy: null, updatedAt: '' }],
     isLoading: false,
     isError: false,
@@ -60,6 +60,7 @@ function resultData(overrides: Partial<SessionResultData> = {}): SessionResultDa
       ['u-binh', { name: 'Bình', avatarUrl: null }],
     ]),
     playerIds: ['u-bao', 'u-an', 'u-binh'],
+    pickerIds: ['u-bao', 'u-an', 'u-binh'],
     locale: 'en',
     ...overrides,
   };
@@ -86,14 +87,25 @@ afterEach(() => {
 });
 
 describe('useRecordCommands', () => {
+  it('lists all joined players before the others, even when the caller has not joined', () => {
+    useAuthStore.setState({ user: { id: 'u-bao' } as never });
+    const { result } = renderHook(() => useRecordCommands(9, resultData({ playerIds: ['u-an', 'u-binh'] })), { wrapper });
+    expect(result.current?.mentions.map((mention) => mention.id)).toEqual(['u-an', 'u-binh', 'u-bao']);
+  });
+
+  it('offers who can be named, not only the joined players (CLIENT-SESSION-75)', () => {
+    const { result } = renderHook(() => useRecordCommands(9, resultData({ playerIds: ['u-bao'] })), { wrapper });
+    expect(result.current?.mentions.map((mention) => mention.id).sort()).toEqual(['u-an', 'u-bao', 'u-binh']);
+  });
+
   it('is unavailable to someone who cannot edit, on a hidden section, or without a schema', () => {
     const cannotEdit = renderHook(
-      () => useRecordCommands(9, resultData({ access: { visible: true, canEdit: false, windowClosed: false } })),
+      () => useRecordCommands(9, resultData({ access: { visible: true, canEdit: false, canRank: false, canConfirm: false, windowClosed: false } })),
       { wrapper },
     );
     expect(cannotEdit.result.current).toBeUndefined();
     const rankedOnly = renderHook(
-      () => useRecordCommands(9, resultData({ access: { visible: true, canEdit: true, windowClosed: false, rankedOnly: true } })),
+      () => useRecordCommands(9, resultData({ access: { visible: true, canEdit: true, canRank: true, canConfirm: true, windowClosed: false, rankedOnly: true } })),
       { wrapper },
     );
     expect(rankedOnly.result.current).toBeUndefined();

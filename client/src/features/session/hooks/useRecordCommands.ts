@@ -30,6 +30,8 @@ export interface RecordCommandNotice {
 export interface MentionOption extends MentionPlayer {
   avatarUrl: string | null;
   isCurrentUser: boolean;
+  /** A JOINED player of the session: listed before the other group members, and never cut from the list. */
+  joined: boolean;
 }
 
 export interface RecordCommandsData {
@@ -47,7 +49,7 @@ export interface RecordCommandsData {
 
 /**
  * CLIENT-GL-39: record commands typed in the session thread (`:add`, `:upd`, `:del`). Available only to someone who
- * can log results (JOINED, inside the 24-hour window) on a sport with a supported record schema; for anyone else the
+ * can log results (`access.canEdit`) on a sport with a supported record schema; for anyone else the
  * text is a normal comment. A command is validated with the record dialog's own checks and sent as the same one-item
  * change set; nothing is posted to the thread. Errors, local or from the server, become notices visible to the caller
  * only; a successful command shows nothing (the Result section refreshes from the response).
@@ -72,7 +74,7 @@ export function useRecordCommands(
     setInvalidStreak(0);
   }
 
-  const { schema, access, names, playerIds, records } = result;
+  const { schema, access, names, playerIds, pickerIds, records } = result;
   // Before the start (SCHEDULED) only a ranked game can be logged, and a command adds a normal one: the commands are off.
   const available =
     sessionId !== null &&
@@ -84,25 +86,25 @@ export function useRecordCommands(
   const players = useMemo(
     () =>
       mentionPlayers(
-        playerIds.flatMap((id) => {
+        pickerIds.flatMap((id) => {
           const name = names.get(id)?.name;
           return name === undefined || name === '' ? [] : [{ id, name }];
         }),
       ),
-    [playerIds, names],
+    [pickerIds, names],
   );
-  // The caller, when a player, is always first.
+  // All joined players first, then the other members; in each group the caller is first.
   const mentions = useMemo<MentionOption[]>(() => {
     const options = players.map((player) => ({
       ...player,
       avatarUrl: names.get(player.id)?.avatarUrl ?? null,
       isCurrentUser: player.id === currentUserId,
+      joined: playerIds.includes(player.id),
     }));
-    return [
-      ...options.filter((option) => option.isCurrentUser),
-      ...options.filter((option) => !option.isCurrentUser),
-    ];
-  }, [players, names, currentUserId]);
+    const rank = (option: MentionOption) => (option.joined ? 0 : 2) + (option.isCurrentUser ? 0 : 1);
+    // a stable sort: join order, then name order, is kept inside each rank
+    return options.sort((a, b) => rank(a) - rank(b));
+  }, [players, names, currentUserId, playerIds]);
   const hints = useMemo(
     () =>
       schema === null

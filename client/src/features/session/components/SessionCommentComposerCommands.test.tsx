@@ -16,9 +16,9 @@ const hints = [
 ];
 
 const mentions: MentionOption[] = [
-  { id: 'u-bao', token: 'Bao', name: 'Bao', avatarUrl: null, isCurrentUser: false },
-  { id: 'u-an', token: 'An', name: 'An', avatarUrl: null, isCurrentUser: false },
-  { id: 'u-anh', token: 'Anh Tuấn', name: 'Anh Tuấn', avatarUrl: null, isCurrentUser: false },
+  { id: 'u-bao', token: 'Bao', name: 'Bao', avatarUrl: null, isCurrentUser: false, joined: true },
+  { id: 'u-an', token: 'An', name: 'An', avatarUrl: null, isCurrentUser: false, joined: true },
+  { id: 'u-anh', token: 'Anh Tuấn', name: 'Anh Tuấn', avatarUrl: null, isCurrentUser: false, joined: true },
 ];
 
 const realHints = buildCommandHints(parseRecordSchema(badminton) as RecordSchema, {
@@ -48,6 +48,34 @@ function setup(
 }
 
 describe('SessionCommentComposer record commands', () => {
+  it('shows every joined player even past 20, and then no other member (CLIENT-SESSION-75)', async () => {
+    const many: MentionOption[] = Array.from({ length: 30 }, (_, index) => ({
+      id: `u-${index}`,
+      token: `Player${index}`,
+      name: `Player${index}`,
+      avatarUrl: null,
+      isCurrentUser: false,
+      joined: index < 25,
+    }));
+    const { user, input } = setup(undefined, many);
+    await user.type(input, ':add @');
+    expect(screen.getAllByRole('option')).toHaveLength(25);
+  });
+
+  it('shows at most 20 players in a command (CLIENT-SESSION-75)', async () => {
+    const many: MentionOption[] = Array.from({ length: 25 }, (_, index) => ({
+      id: `u-${index}`,
+      token: `Player${index}`,
+      name: `Player${index}`,
+      avatarUrl: null,
+      isCurrentUser: false,
+      joined: false,
+    }));
+    const { user, input } = setup(undefined, many);
+    await user.type(input, ':add @');
+    expect(screen.getAllByRole('option')).toHaveLength(20);
+  });
+
   it('shows every command template for ":" and only the matching one as it is typed', async () => {
     const { user, input } = setup();
     await user.type(input, ':');
@@ -149,8 +177,8 @@ describe('SessionCommentComposer record commands', () => {
 
   it('marks the caller with (you) in the player list, in the order the list was given (the caller first)', async () => {
     const { user, input } = setup(undefined, [
-      { id: 'u-an', token: 'An', name: 'An', avatarUrl: null, isCurrentUser: true },
-      { id: 'u-bao', token: 'Bao', name: 'Bao', avatarUrl: null, isCurrentUser: false },
+      { id: 'u-an', token: 'An', name: 'An', avatarUrl: null, isCurrentUser: true, joined: true },
+      { id: 'u-bao', token: 'Bao', name: 'Bao', avatarUrl: null, isCurrentUser: false, joined: true },
     ]);
     await user.type(input, ':add @');
     const names = within(screen.getByRole('listbox', { name: 'Players' }))
@@ -161,8 +189,8 @@ describe('SessionCommentComposer record commands', () => {
 
   it('writes two players with the same name the same way: no (1), (2)', async () => {
     const { user, input } = setup(undefined, [
-      { id: 'u-nam1', token: 'Nam', name: 'Nam', avatarUrl: null, isCurrentUser: false },
-      { id: 'u-nam2', token: 'Nam', name: 'Nam', avatarUrl: null, isCurrentUser: false },
+      { id: 'u-nam1', token: 'Nam', name: 'Nam', avatarUrl: null, isCurrentUser: false, joined: true },
+      { id: 'u-nam2', token: 'Nam', name: 'Nam', avatarUrl: null, isCurrentUser: false, joined: true },
     ]);
     await user.type(input, ':add @');
     const names = within(screen.getByRole('listbox', { name: 'Players' }))

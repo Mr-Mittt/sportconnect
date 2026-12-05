@@ -181,7 +181,7 @@ describe('SessionResultDialog', () => {
       const winnerSlot = within(rows()[2]).getByLabelText('Winner, player 1');
       await user.click(winnerSlot);
       const list = screen.getByRole('listbox');
-      expect(list).toHaveClass('rounded-md');
+      expect(list.parentElement).toHaveClass('rounded-md');
       const option = within(list).getByRole('option', { name: /Carol Le/ });
       expect(within(option).getByText('CL')).toBeInTheDocument();
       expect(option).not.toHaveClass('flex-row-reverse');

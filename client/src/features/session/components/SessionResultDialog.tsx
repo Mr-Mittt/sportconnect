@@ -44,8 +44,12 @@ interface SessionResultDialogProps {
   schema: RecordSchema;
   /** The saved records the dialog opens with; read once per open. */
   records: SessionRecord[];
-  /** The session's JOINED participants: who can be picked, in roster order. */
+  /** The JOINED players, in join order. */
   playerIds: string[];
+  /** CLIENT-SESSION-75: who can be picked; defaults to `playerIds`. */
+  pickerIds?: string[];
+  /** CLIENT-SESSION-75: may prepare and propose ranked games (a JOINED caller); defaults to true. */
+  canRank?: boolean;
   names: PlayerNames;
   locale: 'en' | 'vi';
   /** The caller: their scoreboard row is highlighted. */
@@ -141,6 +145,8 @@ function ResultDialogBody({
   schema,
   records,
   playerIds,
+  pickerIds = playerIds,
+  canRank = true,
   names,
   locale,
   currentUserId,
@@ -338,7 +344,8 @@ function ResultDialogBody({
             initialData={row.initial}
             deleted={status === 'deleted'}
             disabled={lockedForCaller(row)}
-            playerIds={playerIds}
+            playerIds={pickerIds}
+            joinedIds={playerIds}
             names={youNames}
             locale={locale}
             problems={shown}
@@ -355,6 +362,9 @@ function ResultDialogBody({
               addPlayer: t('result.picker.addPlayer'),
               clearPlayer: t('result.picker.clear'),
               formerPlayer: t('result.formerPlayer'),
+              otherMembers: t('result.picker.otherMembers'),
+              filterPlayers: t('result.picker.filter'),
+              noMatch: t('result.picker.noMatch'),
               slotLabel: (team, n) => t('result.picker.slotLabel', { team, n }),
               scoreLabel: (team, slot) => t('result.score.label', { team, slot }),
             }}
@@ -396,6 +406,7 @@ function ResultDialogBody({
         {row.id !== null &&
           !row.isRanked &&
           rankingEnabled &&
+          canRank &&
           !rankedOnly &&
           status === 'unchanged' &&
           initial.some((record) => record.id === row.id) && (
@@ -417,7 +428,7 @@ function ResultDialogBody({
               </td>
             </tr>
           )}
-        {row.id === null && (
+        {row.id === null && canRank && (
           <tr data-row-ranked-toggle>
             <td />
             <td colSpan={5} className="pb-1">

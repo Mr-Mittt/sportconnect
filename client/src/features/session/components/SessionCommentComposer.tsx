@@ -12,6 +12,9 @@ import { useOverridableText } from '@/shared/lib/useOverridableText';
 import type { RecordCommandsData } from '../hooks/useRecordCommands';
 import { coveredHintParts, matchingHints, type CommandHint } from '../recordCommandHints';
 
+/** CLIENT-SESSION-75: a large group can name hundreds; a command's `@` list shows this many matches, or every joined match when there are more. */
+const MAX_COMMAND_OPTIONS = 20;
+
 /** What the composer needs to understand record commands (CLIENT-GL-39); absent = every text is a normal comment. */
 export type ComposerCommands = Pick<RecordCommandsData, 'hints' | 'mentions' | 'run' | 'isRunning'>;
 
@@ -72,7 +75,7 @@ function HintText({ hint, covered }: { hint: CommandHint; covered: number[] }) {
  * button in the tab order. An invalid command keeps its text so it can be fixed; a command that was sent clears the box.
  *
  * CLIENT-GL-50: the box is a chip composer (`MentionInput`). A person picked with `@` is a chip that carries their id.
- * In a record command the list is the players who can be named (JOINED), filtered here; in a normal comment it is
+ * In a record command the list is the players who can be named, filtered here; in a normal comment it is
  * `mentionSource` (everyone who can see the thread), and the comment is posted with each tag written as
  * `@[Full Name](userId)`. A command reads its players from the chips' ids.
  */
@@ -114,8 +117,10 @@ export function SessionCommentComposer({
     if (query === null) return [];
     const tagged = new Set(draft.segments.flatMap((segment) => (segment.kind === 'mention' ? [segment.userId] : [])));
     if (commandMode && commands !== undefined) {
-      return commands.mentions
-        .filter((player) => !tagged.has(player.id) && matchesName(player.name, query))
+      const matches = commands.mentions.filter((player) => !tagged.has(player.id) && matchesName(player.name, query));
+      // `mentions` holds the joined players first, so the cut never drops one of them.
+      return matches
+        .slice(0, Math.max(MAX_COMMAND_OPTIONS, matches.filter((player) => player.joined).length))
         .map((player) => ({
           id: player.id,
           name: player.name,

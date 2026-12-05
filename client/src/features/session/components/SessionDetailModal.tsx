@@ -1005,6 +1005,8 @@ export function SessionDetailModal({
                     names={result.names}
                     locale={result.locale}
                     canEdit={result.access.canEdit}
+                    canRank={result.access.canRank}
+                    canConfirm={result.access.canConfirm}
                     windowClosed={result.access.windowClosed}
                     currentUserId={currentUserId}
                     playerIds={result.playerIds}
@@ -1250,6 +1252,8 @@ export function SessionDetailModal({
             schema={result.schema}
             records={result.records ?? []}
             playerIds={result.playerIds}
+            pickerIds={result.pickerIds}
+            canRank={result.access.visible && result.access.canRank}
             names={result.names}
             locale={result.locale}
             currentUserId={currentUserId}
