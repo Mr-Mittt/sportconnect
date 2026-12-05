@@ -183,6 +183,7 @@
     "SESSION_RECORD_INVALID": "This result isn't valid. Check the players and the winner.",
     "SESSION_RECORD_TOO_LARGE": "This result is too large to save.",
     "SESSION_RECORD_PLAYER_NOT_JOINED": "A player in this result hasn't joined the session.",
+    "SESSION_RECORD_PLAYER_NOT_MEMBER": "A player in this result isn't an active member of the group.",
     "SESSION_RECORD_LIMIT_REACHED": "This session has reached its limit of {{maxRecords}} results.",
     "SESSION_RECORD_NOT_LOGGABLE": "Results can only be logged while a session is scheduled, ongoing or completed.",
     "SESSION_RECORD_WINDOW_CLOSED": "The 24 hours for changing this session's results have passed.",

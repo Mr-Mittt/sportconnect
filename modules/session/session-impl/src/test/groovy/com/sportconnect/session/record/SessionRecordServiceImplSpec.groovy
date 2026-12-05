@@ -6,6 +6,7 @@ import com.sportconnect.common.exception.ConflictException
 import com.sportconnect.common.exception.ForbiddenException
 import com.sportconnect.common.exception.NotFoundException
 import com.sportconnect.common.exception.ResourceNotFoundException
+import com.sportconnect.group.api.service.GroupService
 import com.sportconnect.session.api.dto.ParticipantStatus
 import com.sportconnect.session.api.dto.RankingStatus
 import com.sportconnect.session.api.dto.RecordAddOperation
@@ -45,6 +46,7 @@ class SessionRecordServiceImplSpec extends Specification {
     SessionRepository sessionRepository = Mock()
     SessionRecordRepository recordRepository = Mock()
     SessionParticipantRepository participantRepository = Mock()
+    GroupService groupService = Mock()
     SessionRecordGate gate = Mock()
     SportService sportService = Mock()
     CommentService commentService = Mock()
@@ -69,8 +71,8 @@ class SessionRecordServiceImplSpec extends Specification {
 
     @Subject
     SessionRecordServiceImpl service = new SessionRecordServiceImpl(sessionRepository, recordRepository,
-            participantRepository, gate, sportService, new ObjectMapper(), commentService, userService, sessionOutboxWriter,
-            verificationRepository, readers, rankingSupport)
+            participantRepository, gate, groupService, sportService, new ObjectMapper(), commentService, userService, sessionOutboxWriter,
+            verificationRepository, readers, rankingSupport, new SessionPlayerEligibility(groupService, userService))
 
     def setup() {
         service.clock = Clock.fixed(NOW, ZoneOffset.UTC)
@@ -117,8 +119,8 @@ class SessionRecordServiceImplSpec extends Specification {
         given:
         def failing = Mock(SessionRecordGate)
         def other = new SessionRecordServiceImpl(sessionRepository, recordRepository,
-                participantRepository, failing, sportService, new ObjectMapper(), commentService, userService, sessionOutboxWriter,
-                verificationRepository, readers, rankingSupport)
+                participantRepository, failing, groupService, sportService, new ObjectMapper(), commentService, userService, sessionOutboxWriter,
+                verificationRepository, readers, rankingSupport, new SessionPlayerEligibility(groupService, userService))
         failing.require(_, _, _, _, _, _) >> { throw new ForbiddenException("SESSION_RECORD_NOT_ALLOWED", "no", null) }
 
         when:
@@ -134,8 +136,8 @@ class SessionRecordServiceImplSpec extends Specification {
         given:
         def failing = Mock(SessionRecordGate)
         def other = new SessionRecordServiceImpl(sessionRepository, recordRepository,
-                participantRepository, failing, sportService, new ObjectMapper(), commentService, userService, sessionOutboxWriter,
-                verificationRepository, readers, rankingSupport)
+                participantRepository, failing, groupService, sportService, new ObjectMapper(), commentService, userService, sessionOutboxWriter,
+                verificationRepository, readers, rankingSupport, new SessionPlayerEligibility(groupService, userService))
         sessionRepository.findById(99L) >> Optional.empty()
         failing.require(_, _, _, _, _, _) >> { throw new NotFoundException("SESSION_NOT_FOUND", "no", null) }
 
@@ -680,4 +682,52 @@ class SessionRecordServiceImplSpec extends Specification {
         service.getNormalRecords(SESSION_ID, caller)*.id == [1L, 2L]
         service.getRankedRecords(SESSION_ID, caller)*.id == [3L]
     }
+
+    // --- SESSION-94: who a group session's game can name ---
+
+    def "SESSION-94: a group session's game with a player who has not joined: member #member, active #active gives #code"() {
+        given:
+        current.groupId = 9L
+        joined = [p1] as Set
+        groupService.getMemberUserIds(9L) >> (member ? [p1, p2] : [p1])
+        userService.getActiveUserIds(_) >> { args -> active ? args[0].toSet() : [] as Set }
+
+        when:
+        def response = service.applyChanges(SESSION_ID, caller, request(add: [add()]))
+
+        then:
+        response.results[0].errorCode == code
+
+        where:
+        member | active || code
+        true   | true   || null
+        true   | false  || "SESSION_RECORD_PLAYER_NOT_MEMBER"
+        false  | true   || "SESSION_RECORD_PLAYER_NOT_MEMBER"
+    }
+
+    def "SESSION-94: joined players need no member or active lookup, a deactivated joined one included"() {
+        given:
+        current.groupId = 9L
+
+        when:
+        def response = service.applyChanges(SESSION_ID, caller, request(add: [add()]))
+
+        then:
+        response.results[0].status == RecordOperationStatus.CREATED
+        0 * groupService.getMemberUserIds(_)
+        0 * userService.getActiveUserIds(_)
+    }
+
+    def "SESSION-94: a standalone session still takes joined players only"() {
+        given:
+        joined = [p1] as Set
+
+        when:
+        def response = service.applyChanges(SESSION_ID, caller, request(add: [add()]))
+
+        then:
+        response.results[0].errorCode == "SESSION_RECORD_PLAYER_NOT_JOINED"
+        0 * groupService.getMemberUserIds(_)
+    }
+
 }

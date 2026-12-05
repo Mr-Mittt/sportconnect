@@ -234,14 +234,13 @@ public class SeasonStatsCounter {
                 list.forEach(value -> sessionPlayers.add(UUID.fromString(String.valueOf(value))));
             }
             Session session = sessionRepository.findById(sessionId).orElse(null);
-            Reading reading = session == null ? null : reading(session);
+            Reading reading = session == null ? null : reading(session, sessionRecords);
             if (reading == null) {
                 // cannot read the session any more: the counted numbers cannot be taken off, so say so loudly and keep the ledger entry
                 log.error("Season {}: session {} cannot be read, its counted games were not taken out", season.getId(), sessionId);
                 continue;
             }
-            List<SessionGames.Game> games = reading.read().games().stream()
-                    .filter(game -> sessionRecords.contains(game.record().getId())).toList();
+            List<SessionGames.Game> games = reading.read().games();
             if (games.size() != sessionRecords.size()) {
                 log.warn("Season {}: session {} has {} of its {} counted records left to subtract", season.getId(), sessionId,
                         games.size(), sessionRecords.size());
@@ -326,20 +325,14 @@ public class SeasonStatsCounter {
         }
     }
 
-    /** Who gets +1 in the {@code sessions} stat by the season's own rule (joined players; a player with a game counts as having one). */
+    /** Who gets +1 in the {@code sessions} stat by the season's own rule. */
     private static Set<UUID> sessionPlayers(StatisticsSchema view, Set<UUID> joined, List<SessionGames.Game> games) {
-        Set<UUID> result = new TreeSet<>(Comparator.comparing(UUID::toString));
         if (!view.collectsSessions()) {
-            return result;
+            return new TreeSet<>(Comparator.comparing(UUID::toString));
         }
         Set<UUID> gamePlayers = new HashSet<>();
         games.forEach(game -> gamePlayers.addAll(game.facts().players()));
-        for (UUID player : joined) {
-            if (view.sessionsRule().counts(true, gamePlayers.contains(player))) {
-                result.add(player);
-            }
-        }
-        return result;
+        return GameCounting.sessionPlayers(view.sessionsRule(), joined, gamePlayers);
     }
 
     private static Set<UUID> playersOf(List<SessionGames.Game> games, Collection<UUID> sessionPlayers) {
@@ -353,6 +346,11 @@ public class SeasonStatsCounter {
 
     /** The session's games through its sport's reader, or {@code null} when the sport has statistics off or no reader for its schema. */
     private Reading reading(Session session) {
+        return reading(session, null);
+    }
+
+    /** With {@code countedRecordIds}, reads those records only and does not re-check their players (SESSION-94, a removal). */
+    private Reading reading(Session session, Set<Long> countedRecordIds) {
         if (session.getSportId() == null || !sportService.isStatisticsEnabled(session.getSportId())) {
             return null;
         }
@@ -367,7 +365,12 @@ public class SeasonStatsCounter {
             return null;
         }
         StatisticsSchema stats = StatisticsSchema.of(schema);
-        return stats.collects() ? new Reading(session, stats, sessionGames.read(session, schema, reader)) : null;
+        if (!stats.collects()) {
+            return null;
+        }
+        return new Reading(session, stats, countedRecordIds == null
+                ? sessionGames.read(session, schema, reader)
+                : sessionGames.readCounted(session, schema, reader, countedRecordIds));
     }
 
     /** Creates the missing member rows (in this transaction: the season's row lock serialises every writer) and locks them all in one ordered statement. */

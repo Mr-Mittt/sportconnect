@@ -193,7 +193,7 @@ public class SessionStatsProcessor {
         }
         List<Game> games = read.games();
         List<Ignored> ignored = new ArrayList<>(read.ignored());
-        // SESSION-82: who gets +1 in the `sessions` stat, by the sport's rule (joined players only: a counted game needs one)
+        // SESSION-82: who gets +1 in the `sessions` stat, by the sport's rule (joined players and, SESSION-94, game players)
         Set<UUID> gamePlayers = new HashSet<>();
         Set<UUID> rankingPlayers = new HashSet<>();
         for (Game game : games) {
@@ -204,14 +204,12 @@ public class SessionStatsProcessor {
         }
         Set<UUID> sessionPlayers = new TreeSet<>(Comparator.comparing(UUID::toString));
         Set<UUID> groupSessionPlayers = new TreeSet<>(Comparator.comparing(UUID::toString));
-        if ((stats.collectsSessions() || groupCollectsSessions) && priorSessions == 0) {
-            for (UUID player : joined) {
-                if (stats.collectsSessions() && stats.sessionsRule().counts(true, gamePlayers.contains(player))) {
-                    sessionPlayers.add(player);
-                }
-                if (groupCollectsSessions && groupRule.counts(true, gamePlayers.contains(player))) {
-                    groupSessionPlayers.add(player);
-                }
+        if (priorSessions == 0) {
+            if (stats.collectsSessions()) {
+                sessionPlayers.addAll(GameCounting.sessionPlayers(stats.sessionsRule(), joined, gamePlayers));
+            }
+            if (groupCollectsSessions) {
+                groupSessionPlayers.addAll(GameCounting.sessionPlayers(groupRule, joined, gamePlayers));
             }
         }
         if (games.isEmpty() && sessionPlayers.isEmpty() && groupSessionPlayers.isEmpty()) {

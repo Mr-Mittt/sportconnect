@@ -7,14 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Group session games can name any active group member, joined or not (SESSION-94). Such games count in statistics; the member is not joined and takes no slot. A refused player in a group session is `SESSION_RECORD_PLAYER_NOT_MEMBER` (standalone: `SESSION_RECORD_PLAYER_NOT_JOINED`, unchanged). The statistics job ignores a game naming a non-joined player who has left the group (`PLAYER_NOT_MEMBER`), and the `sessions` stat rule is asked about game players too. Proposing a ranked game still needs a joined player. New read `GET /api/sessions/{sessionId}/records/players`. A client older than CLIENT-SESSION-75 shows a non-joined player as a former player.
 
 ### Applied automatically
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous release still works (no migration). It would ignore games naming a non-joined player that it has not counted yet.
 
 ### Depends on
+- none
 
 ## 0.3.0 — 2026-12-05
 

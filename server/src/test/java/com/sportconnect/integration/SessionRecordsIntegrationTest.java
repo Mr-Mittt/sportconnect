@@ -361,15 +361,87 @@ class SessionRecordsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void groupMemberWhoNeverJoined_cannotBeNamedAsAPlayer() throws Exception {
+    void groupMemberWhoNeverJoined_canBeNamedAsAPlayer_andStaysNotJoined() throws Exception {
         Long sessionId = ongoingGroup();
         authenticateAs(aliceId);
 
         send(sessionId, addChange(aliceId, carolId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.results[0].status").value("REJECTED"))
-                .andExpect(jsonPath("$.data.results[0].errorCode").value("SESSION_RECORD_PLAYER_NOT_JOINED"));
+                .andExpect(jsonPath("$.data.results[0].status").value("CREATED"));
+        assertThat(participantRepository.findBySessionIdAndUserId(sessionId, carolId)).isEmpty();
+    }
+
+    @Test
+    void deactivatedMemberWhoNeverJoined_andANonMember_cannotBeNamed() throws Exception {
+        Long sessionId = ongoingGroup();
+        User carol = userRepository.findById(carolId).orElseThrow();
+        carol.setIsActive(false);
+        userRepository.save(carol);
+        authenticateAs(aliceId);
+
+        for (UUID player : List.of(carolId, outsiderId)) {
+            send(sessionId, addChange(aliceId, player))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.results[0].status").value("REJECTED"))
+                    .andExpect(jsonPath("$.data.results[0].errorCode").value("SESSION_RECORD_PLAYER_NOT_MEMBER"));
+        }
         assertThat(recordRepository.count()).isZero();
+    }
+
+    @Test
+    void standaloneSession_stillRefusesAPlayerWhoHasNotJoined() throws Exception {
+        Long sessionId = ongoingStandalone();
+        authenticateAs(aliceId);
+
+        send(sessionId, addChange(aliceId, carolId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.results[0].errorCode").value("SESSION_RECORD_PLAYER_NOT_JOINED"));
+    }
+
+    @Test
+    void recordPlayers_ofAGroupSession_listsJoinedFirstThenTheOtherMembers_deactivatedNotSelectable() throws Exception {
+        Long sessionId = ongoingGroup();
+        UUID goneId = createUser("gone");
+        addGroupMember(goneId, ROLE_MEMBER);
+        User gone = userRepository.findById(goneId).orElseThrow();
+        gone.setIsActive(false);
+        userRepository.save(gone);
+        authenticateAs(carolId);
+
+        JsonNode data = json(mockMvc.perform(get("/api/sessions/{id}/records/players", sessionId))
+                .andExpect(status().isOk()).andReturn()).get("data");
+
+        Map<String, String> flags = new java.util.LinkedHashMap<>();
+        data.forEach(p -> flags.put(p.get("userId").asText(), p.get("joined").asBoolean() + "/" + p.get("selectable").asBoolean()));
+        assertThat(flags).hasSize(5);
+        assertThat(flags.keySet()).startsWith(hostId.toString(), aliceId.toString(), bobId.toString());
+        assertThat(flags.get(hostId.toString())).isEqualTo("true/true");
+        assertThat(flags.get(carolId.toString())).isEqualTo("false/true");
+        assertThat(flags.get(goneId.toString())).isEqualTo("false/false");
+        assertThat(data.get(0).get("fullName").asText()).isEqualTo("host User");
+    }
+
+    @Test
+    void recordPlayers_ofAStandaloneSession_listsJoinedOnly_andAMissingSessionIs404() throws Exception {
+        Long sessionId = ongoingStandalone();
+        authenticateAs(aliceId);
+        mockMvc.perform(get("/api/sessions/{id}/records/players", sessionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(3));
+
+        mockMvc.perform(get("/api/sessions/{id}/records/players", 999999L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_NOT_FOUND"));
+    }
+
+    @Test
+    void recordPlayers_isForbiddenToARequestedParticipant() throws Exception {
+        Long sessionId = ongoingStandalone();
+        authenticateAs(requestedId);
+
+        mockMvc.perform(get("/api/sessions/{id}/records/players", sessionId))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("SESSION_RECORD_NOT_ALLOWED"));
     }
 
     @Test

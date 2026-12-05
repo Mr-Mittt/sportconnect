@@ -579,6 +579,43 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(jobRepository.findById(sessionId).orElseThrow().getStatus()).isEqualTo(SessionStatsJob.Status.SKIPPED);
     }
 
+    // ---- SESSION-94: group members who did not join -------------------------------------------------------------------------
+
+    @Test
+    void aGroupMemberWhoDidNotJoinHasTheGameCountedAndTheSessionsStatFollowsTheRule() {
+        Map<List<String>, Double> expected = new LinkedHashMap<>();     // [combine, conditions...] -> dan's sessions stat
+        expected.put(List.of("OR", "joined"), null);
+        expected.put(List.of("OR", "atLeast1Game"), 1.0);
+        expected.put(List.of("AND", "joined", "atLeast1Game"), null);
+        expected.put(List.of("OR", "joined", "atLeast1Game"), 1.0);
+        for (Map.Entry<List<String>, Double> rule : expected.entrySet()) {
+            sportId = newSport(sessionsSchema(Map.of("when", rule.getKey().subList(1, rule.getKey().size()),
+                    "combine", rule.getKey().get(0))), true);
+            Long session = completedSession(groupId, venueId, 2);
+            participantRepository.delete(participantRepository.findBySessionIdAndUserId(session, danId).orElseThrow());
+            game(session, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+
+            runner.processDue();
+
+            assertThat(player(danId).personal().all().value("games")).as("%s", rule.getKey()).isEqualTo(1.0);
+            assertThat(player(danId).personal().all().value("sessions")).as("%s", rule.getKey()).isEqualTo(rule.getValue());
+        }
+    }
+
+    @Test
+    void aGameNamingANonJoinedPlayerWhoLeftTheGroupIsIgnored() {
+        Long sessionId = completedSession(groupId, venueId, 2);
+        participantRepository.delete(participantRepository.findBySessionIdAndUserId(sessionId, danId).orElseThrow());
+        Long game = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        groupMemberRepository.deleteAll(groupMemberRepository.findAll().stream()
+                .filter(m -> danId.equals(m.getUserId())).toList());
+
+        runner.processDue();
+
+        assertThat(ignoredReasons(jobRepository.findById(sessionId).orElseThrow())).containsEntry(game, "PLAYER_NOT_MEMBER");
+        assertThat(player(aliceId).personal().all().value("games")).isNull();
+    }
+
     // ---- SESSION-82: the sessions stat -------------------------------------------------------------------------------------
 
     private static Map<String, Object> sessionsSchema(Map<String, Object> sessionsConfig) {
@@ -624,7 +661,7 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(player(hostId).personal().all().value("sessions")).as("the host played nothing").isNull();
         assertThat(member(aliceId).counters().value("sessions")).isEqualTo(1.0);
 
-        // joined AND atLeast1Game: the same people as atLeast1Game (a counted game needs a joined player)
+        // joined AND atLeast1Game: the same people as atLeast1Game while every player joined
         sportId = newSport(sessionsSchema(Map.of("when", List.of("joined", "atLeast1Game"), "combine", "AND")), true);
         Long both = completedSession(groupId, venueId, 2);
         game(both, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
@@ -632,7 +669,7 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(player(aliceId).personal().all().value("sessions")).isEqualTo(1.0);
         assertThat(player(hostId).personal().all().value("sessions")).isNull();
 
-        // joined OR atLeast1Game: the same people as joined
+        // joined OR atLeast1Game: the same people as joined while every player joined
         sportId = newSport(sessionsSchema(Map.of("when", List.of("joined", "atLeast1Game"), "combine", "OR")), true);
         Long either = completedSession(groupId, venueId, 2);
         game(either, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
