@@ -222,6 +222,13 @@ When someone proposes a record as a ranking game, every other player named in it
 
 The two players named in a `:h2h @A @B` card (and the player of a `:stats @P` card) should be told. The difficulty: a chat message is sent straight to the chat service, which cannot tell the monolith back (one-way sync), and the monolith only learns that a card was *issued*, not that the message was *sent*. Options in CHAT-24: the monolith creates the message (notification natural), a signed snapshot with no notification in the first version, or a "message sent" event from chat to the monolith (reverses a direction the chat service rules forbid).
 
+### NOTIF-18 · A group member who didn't join is named in a game
+**Date added:** 2026-12-05
+**Status:** `OPEN` (owner: not in the first version)
+**Source:** `/feature` "group session: allow add game for all members, not only joined" (SESSION-94).
+
+A group member who did not join a session can be named in one of its games, which counts in their statistics. Should they be told when the game is saved? The owner chose to add nothing for now. A ranked game already asks every named player to confirm (NOTIF-16), so the gap is normal games.
+
 ## SESSION-55 (group seasons, 2026-11-28): candidate triggers, none built
 There is no notification feature yet; a season writes only `GROUP_SYSTEM` posts in the group feed (created, started, finalised, cancelled). Candidate notifications for the day it exists:
 - a season **started** (to the group's members), and **finalised** (the final board is ready: to the members who played in it);
