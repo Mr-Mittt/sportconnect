@@ -21,6 +21,9 @@
 |---|---|---|---|
 | 1 | [B7](MVP/B7_NOTIFICATION_OUTBOX_WIRING.md) | Notification outbox wiring — post liked/commented/replied, thread-participant fan-out | `TODO` |
 | 2 | [A19](MVP/A19_REDIS_OUTAGE_DEGRADATION.md) | Redis outage must degrade, not fail — post/comment counters and preview cache fall back to the DB with a WARN | `TODO` |
+| 3 | [C11](MVP/C11_MIGRATE_POST_IDS_TO_SNOWFLAKE_IDS.md) | Migrate Post ids to Snowflake IDs (posts only; moved from V1, comments and hashtags are V1 C13) — first step of the feed chain C11, B8, B9 | `TODO` |
+| 4 | [B8](MVP/B8_HOME_FEED_BY_CREATION_ORDER_WITH_A_NEWEST_AND_OLDER_CURSOR.md) | Home feed by creation order with a newest/older cursor (+ fixes friends' non-public posts showing in the feed) | `TODO` |
+| 5 | [B9](MVP/B9_PUBLIC_POSTS_AIMED_AT_A_COUNTRY_OR_REGION.md) | Public posts aimed at a country or region (**review gate**: data model) | `TODO` |
 
 ---
 
