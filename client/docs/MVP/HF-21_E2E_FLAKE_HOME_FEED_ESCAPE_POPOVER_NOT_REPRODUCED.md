@@ -23,3 +23,7 @@
 **Tests / docs:** e2e spec only; update `client/docs/E2E_OVERVIEW.md` if the test list changes.
 
 **i18n / enums / account lifecycle:** none.
+
+## Seen again (2026-12-06, client-ci of the B8 + FEED-15 PR)
+
+The test failed once in `client-ci` (line 390: after the Escape that closes the Location popover, the "Discover today session" dialog was gone, the same signature as CLIENT-SESSION-27's bug). It passed in the same branch's full local run (287 passed). Local repeats at 3 to 4 workers, `--repeat-each` 10, 12 and 20: **2 failures in 42 runs on the FEED-15 branch** (the 2 were in the first batch of 10; the later 32 passed, and no trace was kept for those 2), against **0 in 10 on `master`** at the same load. That is too small a difference to say FEED-15 made it worse: FEED-15 makes the sport pill click start a feed fetch for that sport (it did not before), which adds load at the moment the test opens the dialog, so it can only move the rate, and the cause is still unknown. Not fixed there (FEED-15 does not touch the dialog or Radix). Next time, keep the failing run's `error-context.md` and trace as scope step 1 says.

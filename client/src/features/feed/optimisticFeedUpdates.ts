@@ -1,8 +1,11 @@
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
 import { feedKeys } from './queryKeys';
-import type { PageResponse, Post } from './types';
+import type { Post } from './types';
 
-type FeedInfiniteData = InfiniteData<PageResponse<Post>>;
+// A page of any post feed: the classic Spring page (group, hashtag and profile feeds, which carry
+// `numberOfElements` / `totalElements`) or the home feed's cursor page (FEED-15, which does not).
+type FeedPageShape = { content: Post[]; numberOfElements?: number; totalElements?: number };
+type FeedInfiniteData = InfiniteData<FeedPageShape>;
 
 // The second segment of every feedKeys.* key that actually holds Post-shaped
 // InfiniteData (personalFeed/groupFeed/hashtagPosts, plus profile's
@@ -33,6 +36,12 @@ function isPostFeedQueryKey(queryKey: QueryKey): boolean {
  */
 function isPost(item: { id: number | string }): item is Post {
   return 'postType' in item;
+}
+
+/** A page without the post; keeps `numberOfElements` right on a page that carries it (a cursor page has none). */
+function withoutPost(page: FeedPageShape, postId: string): FeedPageShape {
+  const content = page.content.filter((post) => !(post.id === postId && isPost(post)));
+  return page.numberOfElements === undefined ? { ...page, content } : { ...page, content, numberOfElements: content.length };
 }
 
 /**
@@ -113,9 +122,7 @@ export function removePostFromFeedCaches(queryClient: QueryClient, postId: strin
         ...data,
         pages: data.pages.map((page) => ({
           ...page,
-          content: page.content.filter((post) => !(post.id === postId && isPost(post))),
-          numberOfElements: page.content.filter((post) => !(post.id === postId && isPost(post)))
-            .length,
+          ...withoutPost(page, postId),
         })),
       };
     },
@@ -123,7 +130,8 @@ export function removePostFromFeedCaches(queryClient: QueryClient, postId: strin
 }
 
 /**
- * Prepends `post` to the first cached page of one specific feed-shaped query
+ * Prepends `post` to the first cached page of the feed query (or, given a key prefix such as
+ * `feedKeys.personalFeeds()`, of every query under it: FEED-15 keeps one personal feed per sport pill)
  * (unlike updatePostInFeedCaches/removePostFromFeedCaches, which touch every
  * mounted feed query — a newly created post belongs to exactly one feed:
  * personalFeed for a USER_FEED post, groupFeed(groupId) for a GROUP_POST).
@@ -138,22 +146,26 @@ export function prependPostToFeedCache(
   queryKey: readonly unknown[],
   post: Post,
 ): void {
-  queryClient.setQueryData<FeedInfiniteData>(queryKey, (data) => {
-    if (!data) return data;
-    const [firstPage, ...restPages] = data.pages;
-    return {
-      ...data,
-      pages: [
-        {
-          ...firstPage,
-          content: [post, ...firstPage.content],
-          numberOfElements: firstPage.numberOfElements + 1,
-          totalElements: firstPage.totalElements + 1,
-        },
-        ...restPages,
-      ],
-    };
-  });
+  queryClient.setQueriesData<FeedInfiniteData>({ queryKey }, (data) => prependedTo(data, post));
+}
+
+/** `data` with `post` first on its first page, counters bumped on a page that has them. */
+function prependedTo(data: FeedInfiniteData | undefined, post: Post): FeedInfiniteData | undefined {
+  if (!data) return data;
+  const [firstPage, ...restPages] = data.pages;
+  if (!firstPage) return data;
+  return {
+    ...data,
+    pages: [
+      {
+        ...firstPage,
+        content: [post, ...firstPage.content],
+        ...(firstPage.numberOfElements !== undefined ? { numberOfElements: firstPage.numberOfElements + 1 } : {}),
+        ...(firstPage.totalElements !== undefined ? { totalElements: firstPage.totalElements + 1 } : {}),
+      },
+      ...restPages,
+    ],
+  };
 }
 
 /** Snapshot of every feed-shaped query's cached data, for rollback on mutation error. */

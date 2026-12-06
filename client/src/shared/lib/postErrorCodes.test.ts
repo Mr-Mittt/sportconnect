@@ -76,6 +76,16 @@ describe('post error codes', () => {
     },
   );
 
+  it('B8: POST_FEED_CURSOR_INVALID has en and vi copy', async () => {
+    const en = getErrorMessage(coded(400, 'POST_FEED_CURSOR_INVALID'));
+    expect(en).not.toBe('English server prose');
+    expect(en).not.toMatch(/^errors:|^codes\./);
+    await i18next.changeLanguage('vi');
+    const vi = getErrorMessage(coded(400, 'POST_FEED_CURSOR_INVALID'));
+    expect(vi).not.toBe(en);
+    expect(vi).not.toBe('English server prose');
+  });
+
   it('an unknown POST_ code falls back to category copy, and getCodedErrorMessage stays undefined', () => {
     expect(getCodedErrorMessage(coded(404, 'POST_NOT_A_REAL_CODE'))).toBeUndefined();
     expect(getErrorMessage(coded(404, 'POST_NOT_A_REAL_CODE'))).not.toBe('English server prose');

@@ -87,6 +87,8 @@ export function HomeFeedPage() {
   // CLIENT-SESSION-42: no "All" pill; the first held sport until the user picks one. `'all'` below only means "this caller has no sport profile".
   const resolvedSport = useResolvedActiveSport(storedSport, setActiveSport);
   const activeSport: SportKey | 'all' = resolvedSport ?? 'all';
+  // FEED-15: the pill goes to the server (posts of that sport, plus posts with no sport) and into the feed's query key.
+  const activeSportId = activeSport === 'all' ? undefined : sportIdForKey(activeSport);
   // Only used to hand off to the Groups page's own state below (`goToGroup`)
   // — Home Feed never reads the Groups page's selection/sport itself.
   const selectGroupOnGroupsPage = useGroupsPageStore((state) => state.selectGroup);
@@ -147,7 +149,7 @@ export function HomeFeedPage() {
     isLoadMorePostsError,
     retryPosts,
     isSportsReady,
-  } = useHomeFeedData();
+  } = useHomeFeedData(activeSportId);
   const commentsData = useCommentsData(activeCommentsPostId ?? '', activeCommentsPostId !== null);
   const activeCommentsPostQuery = usePost(
     activeCommentsPostId ?? '',
@@ -219,7 +221,6 @@ export function HomeFeedPage() {
   // Groups/Friends/Matches (create) and its own self-contained Discover modal instance (each
   // rail-hosting page gets one, scoped to that page's own active sport pill).
   const createSessionModalData = useCreateSessionModalData();
-  const activeSportId = activeSport === 'all' ? undefined : sportIdForKey(activeSport);
   // CLIENT-SESSION-29 revision (2026-09-23) — the modal now pre-fills its own sport dropdown from
   // this seed, falling back to the caller's first held sport when the pill is 'all' (no single
   // sport to seed from).

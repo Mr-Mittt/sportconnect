@@ -111,11 +111,15 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByRole('article').first()).toContainText(
       'Great match, see everyone next week!',
     );
-    // CLIENT-SESSION-42: the Badminton view shows the new post (no sport) and every Badminton post. The settled count is 21 (the new post and the
-    // 20 Badminton posts; the Pickleball post stays filtered out). Step 1 loaded page 1, so the invalidation after the create refetches both pages:
-    // page 0 now holds the new post and 19 Badminton posts, page 1 the 20th Badminton post and the Pickleball one. A count of 20 is only the
-    // moment after page 0 has refetched and page 1 has not: asserting it passed on a fast machine and failed in CI, where that moment is missed.
-    await expect(page.getByRole('article')).toHaveCount(21);
+    // FEED-15: the Badminton feed is read from the server 20 posts at a time. The create prepends the new post at once (21 on screen for a
+    // moment), then the refetch of page 0 settles it at the newest 20 (the new post and 19 Badminton posts) with "Load more" offering the 20th
+    // Badminton post. The Pickleball post is never in this feed. The settled count is therefore 21 only after that last page is loaded, by
+    // "Load more" or by the scroll sentinel, whichever gets there first: click the button when it is there and retry until 21 stays.
+    await expect(async () => {
+      const loadMore = page.getByRole('button', { name: 'Load more' });
+      if (await loadMore.isVisible()) await loadMore.click({ timeout: 1000 });
+      await expect(page.getByRole('article')).toHaveCount(21, { timeout: 1500 });
+    }).toPass({ timeout: 15000 });
   });
 
   await test.step('5. switch to a group\'s feed via the group switcher — content changes to that group\'s posts', async () => {
@@ -211,7 +215,13 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByText('Pickup game this weekend', { exact: false })).toBeVisible();
 
     await page.getByRole('button', { name: 'Badminton', exact: true }).click();
-    await expect(page.getByRole('article')).toHaveCount(21);
+    // FEED-15: the sport goes to the server, so Badminton is its own feed: its first page is the newest 20 (the post created in step 4 and 19
+    // seeded ones) and the last seeded post is on the next page, loaded by "Load more" or the scroll sentinel, whichever gets there first.
+    await expect(async () => {
+      const loadMore = page.getByRole('button', { name: 'Load more' });
+      if (await loadMore.isVisible()) await loadMore.click({ timeout: 1000 });
+      await expect(page.getByRole('article')).toHaveCount(21, { timeout: 1500 });
+    }).toPass({ timeout: 15000 });
   });
 });
 

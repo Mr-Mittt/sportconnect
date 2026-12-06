@@ -46,7 +46,12 @@ function post(overrides: Partial<Post>): Post {
   };
 }
 
-function page(posts: Post[], overrides: Partial<PageResponse<Post>> = {}): PageResponse<Post> {
+// FEED-15: /posts/feed answers a cursor page (`hasMore`, markers); the Spring page fields stay so the same
+// helper still builds the other list endpoints this file mocks. `{ last: false }` means "more to load".
+function page(
+  posts: Post[],
+  overrides: Partial<PageResponse<Post>> = {},
+): PageResponse<Post> & { topId: string | null; bottomId: string | null; hasMore: boolean } {
   return {
     content: posts,
     totalPages: 1,
@@ -57,6 +62,9 @@ function page(posts: Post[], overrides: Partial<PageResponse<Post>> = {}): PageR
     last: true,
     numberOfElements: posts.length,
     empty: posts.length === 0,
+    topId: posts.length ? posts[0].id : null,
+    bottomId: posts.length ? posts[posts.length - 1].id : null,
+    hasMore: overrides.last === false,
     ...overrides,
   };
 }
@@ -320,6 +328,22 @@ describe('useHomeFeedData', () => {
     await waitFor(() => expect(result.current.data.posts).toHaveLength(2));
     expect(result.current.data.posts[0]).toEqual(created);
     expect(result.current.isCreatingPost).toBe(false);
+  });
+
+  it('FEED-15: the active sport goes to the server as sportId; no sport sends none', async () => {
+    const spy = mockFeedAndSportProfiles(page([post({ id: '1' })]));
+
+    const { result, rerender } = renderHook(({ sportId }) => useHomeFeedData(sportId), {
+      wrapper,
+      initialProps: { sportId: 5 as number | undefined },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(spy).toHaveBeenCalledWith('/posts/feed', { params: { size: 20, sportId: 5 } });
+
+    rerender({ sportId: undefined });
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith('/posts/feed', { params: { size: 20 } }),
+    );
   });
 
   it('exposes pagination state from the underlying infinite query', async () => {

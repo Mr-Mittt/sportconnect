@@ -148,6 +148,46 @@ function pagedFeedResponse(all: Post[], page: number) {
   };
 }
 
+// B8/FEED-15: GET /api/posts/feed is read by id cursor and ordered by post id, newest first, like the
+// real server: no cursor = the newest `size`; with `topId`/`bottomId` the posts newer than the top come
+// first (closest to it first, listed newest first), then older ones; `sportId` keeps that sport and
+// sportless posts. Ids are compared as BigInt, never as numbers (Snowflake ids).
+function cursorFeedResponse(all: Post[], params: URLSearchParams) {
+  const size = Math.max(1, Math.min(Number(params.get('size') ?? FEED_PAGE_SIZE), 50));
+  const sportParam = params.get('sportId');
+  const bySport =
+    sportParam === null
+      ? all
+      : all.filter((post) => post.sportId === null || post.sportId === Number(sportParam));
+  const newestFirst = [...bySport].sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
+  const topId = params.get('topId');
+  const bottomId = params.get('bottomId');
+  let content: Post[];
+  let hasMore: boolean;
+  if (topId === null || bottomId === null) {
+    content = newestFirst.slice(0, size);
+    hasMore = newestFirst.length > size;
+  } else {
+    const newer = newestFirst.filter((post) => BigInt(post.id) > BigInt(topId)).reverse(); // closest to the top first
+    const older = newestFirst.filter((post) => BigInt(post.id) < BigInt(bottomId));
+    if (newer.length >= size) {
+      content = newer.slice(0, size).reverse();
+      hasMore = newer.length > size || older.length > 0;
+    } else {
+      const remaining = size - newer.length;
+      content = [...newer.reverse(), ...older.slice(0, remaining)];
+      hasMore = older.length > remaining;
+    }
+  }
+  let nextTop = topId;
+  let nextBottom = bottomId;
+  for (const post of content) {
+    if (nextTop === null || BigInt(post.id) > BigInt(nextTop)) nextTop = post.id;
+    if (nextBottom === null || BigInt(post.id) < BigInt(nextBottom)) nextBottom = post.id;
+  }
+  return { content, topId: nextTop, bottomId: nextBottom, hasMore };
+}
+
 export const feedHandlers: HttpHandler[] = [
   http.get('/api/posts/feed', ({ request }) => {
     const unauthorized = requireAuth(request);
@@ -159,9 +199,10 @@ export const feedHandlers: HttpHandler[] = [
     if (getOverrides(sessionId).feedError) {
       return HttpResponse.json(apiError('Simulated feed failure'), { status: 500 });
     }
-    const page = Number(new URL(request.url).searchParams.get('page') ?? 0);
     const posts = getOverrides(sessionId).feedEmpty ? [] : feedSessions.get(sessionId).postsState;
-    return HttpResponse.json(apiResponse(pagedFeedResponse(posts, page), 'Feed retrieved successfully'));
+    return HttpResponse.json(
+      apiResponse(cursorFeedResponse(posts, new URL(request.url).searchParams), 'Feed retrieved successfully'),
+    );
   }),
 
   http.get('/api/posts/group/:groupId', ({ request, params }) => {

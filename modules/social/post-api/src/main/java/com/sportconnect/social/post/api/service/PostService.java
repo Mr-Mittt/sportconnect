@@ -1,5 +1,6 @@
 package com.sportconnect.social.post.api.service;
 
+import com.sportconnect.common.dto.CursorPage;
 import com.sportconnect.social.post.api.dto.CreatePostRequest;
 import com.sportconnect.social.post.api.dto.PostLikeInfoResponse;
 import com.sportconnect.social.post.api.dto.PostResponse;
@@ -66,7 +67,30 @@ public interface PostService {
     
     Page<PostResponse> getUserPosts(UUID userId, UUID currentUserId, Pageable pageable);
     
-    Page<PostResponse> getPersonalizedFeed(UUID callerId, Pageable pageable);
+    /**
+     * The caller's home feed, newest created first, read by id cursor (B8).
+     *
+     * <p>Sources: the caller's own {@code USER_FEED} posts (any visibility), friends' {@code USER_FEED}
+     * posts that are {@code public} or {@code friends}, and {@code GROUP_POST}s of the caller's groups
+     * that match one of their sport profiles. The order is the post id (a Snowflake id), so it is
+     * creation order; {@code last_interaction_at} is no longer read.
+     *
+     * <p>With no cursor the newest {@code size} posts are returned. With a cursor ({@code topId} and
+     * {@code bottomId} together: the largest and smallest ids the caller already holds) the posts
+     * newer than {@code topId} come first (the ones closest to {@code topId}, listed newest first),
+     * then, if the page is not full, posts older than {@code bottomId}, newest first. Sending back the
+     * markers of what was loaded repeats and skips nothing.
+     *
+     * @param callerId the signed-in user
+     * @param topId the largest id held, or null for the first load
+     * @param bottomId the smallest id held; null exactly when {@code topId} is null
+     * @param sportId when set, only posts of this sport and posts with no sport
+     * @param size the page size; clamped to 1..50
+     * @return the page and the markers to send next
+     * @throws com.sportconnect.common.exception.BadRequestException {@code POST_FEED_CURSOR_INVALID}
+     *         when only one marker is given or {@code topId < bottomId}
+     */
+    CursorPage<PostResponse> getPersonalizedFeed(UUID callerId, Long topId, Long bottomId, Long sportId, int size);
     
     Page<PostResponse> getGroupPosts(Long groupId, UUID currentUserId, Pageable pageable);
     

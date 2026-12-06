@@ -27,7 +27,8 @@ export function useCreatePost() {
       return response.data.data;
     },
     onSuccess: (post) => {
-      const targetKey = post.groupId != null ? feedKeys.groupFeed(post.groupId) : feedKeys.personalFeed();
+      // FEED-15: one personal feed is cached per sport pill, so a new personal post goes into every one of them.
+      const targetKey = post.groupId != null ? feedKeys.groupFeed(post.groupId) : feedKeys.personalFeeds();
       prependPostToFeedCache(queryClient, targetKey, post);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: feedKeys.all }),

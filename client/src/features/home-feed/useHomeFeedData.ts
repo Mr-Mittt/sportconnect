@@ -4,6 +4,7 @@ import { useCreatePost } from '@/features/feed/hooks/useCreatePost';
 import { useDeletePost } from '@/features/feed/hooks/useDeletePost';
 import { useLikePost } from '@/features/feed/hooks/useLikePost';
 import { usePersonalFeed } from '@/features/feed/hooks/usePersonalFeed';
+import { flattenFeedPages } from '@/features/feed/pagination';
 import { useUnlikePost } from '@/features/feed/hooks/useUnlikePost';
 import { useUserGroups } from '@/features/feed/hooks/useUserGroups';
 import type { GroupRef, Post } from '@/features/feed/types';
@@ -53,7 +54,7 @@ export interface HomeFeedData {
  * `CreatePostForm` (the composer already clears its content on submit, so
  * this is a visibility fix, not a content-preserving retry).
  */
-export function useHomeFeedData(): {
+export function useHomeFeedData(activeSportId?: number): {
   data: HomeFeedData;
   isLoading: boolean;
   isError: boolean;
@@ -77,7 +78,7 @@ export function useHomeFeedData(): {
     new URLSearchParams(window.location.search).get('visual-state') === 'empty';
 
   const currentUserId = useAuthStore((state) => state.user?.id);
-  const feedQuery = usePersonalFeed();
+  const feedQuery = usePersonalFeed(activeSportId ?? null);
   const sportProfilesQuery = useSportProfiles();
   const upcomingMatchesQuery = useUpcomingMatches();
   const groupsQuery = useUserGroups(currentUserId);
@@ -87,7 +88,7 @@ export function useHomeFeedData(): {
   const createMutation = useCreatePost();
 
   const posts = useMemo(
-    () => feedQuery.data?.pages.flatMap((page) => page.content) ?? [],
+    () => flattenFeedPages(feedQuery.data?.pages),
     [feedQuery.data],
   );
 

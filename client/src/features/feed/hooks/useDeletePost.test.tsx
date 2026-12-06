@@ -104,6 +104,30 @@ describe('useDeletePost', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
+  it('FEED-15: removes the post from a cursor page without inventing counters', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    queryClient.setQueryData(feedKeys.personalFeed(null), {
+      pages: [{ content: [fixturePost, { ...fixturePost, id: '8' }], topId: '8', bottomId: '7', hasMore: false }],
+      pageParams: [null],
+    });
+    function wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    }
+    vi.spyOn(apiClient, 'delete').mockResolvedValueOnce({
+      data: { success: true, message: '', data: null, timestamp: '' },
+    });
+
+    const { result } = renderHook(() => useDeletePost(), { wrapper });
+    act(() => {
+      result.current.mutate('7');
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const cached = queryClient.getQueryData<{ pages: Array<Record<string, unknown>> }>(feedKeys.personalFeed(null));
+    expect((cached?.pages[0].content as Post[]).map((p) => p.id)).toEqual(['8']);
+    expect(cached?.pages[0]).not.toHaveProperty('numberOfElements');
+  });
+
   it('restores the post if the request fails', async () => {
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     seedPersonalFeedCache(queryClient, fixturePost);
