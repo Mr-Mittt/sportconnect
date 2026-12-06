@@ -13,8 +13,8 @@ export function useUnlikePost() {
   const queryClient = useQueryClient();
   return useMutation({
     meta: { errorDisplay: 'silent' },
-    mutationFn: (postId: number) => apiClient.delete(`/posts/${postId}/like`),
-    onMutate: async (postId: number) => {
+    mutationFn: (postId: string) => apiClient.delete(`/posts/${postId}/like`),
+    onMutate: async (postId: string) => {
       await queryClient.cancelQueries({ queryKey: feedKeys.all });
       const previous = snapshotFeedCaches(queryClient);
       updatePostInFeedCaches(queryClient, postId, (post) => ({

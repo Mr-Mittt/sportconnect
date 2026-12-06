@@ -16,7 +16,7 @@ function httpError(status: number, errorCode?: string): AxiosError {
 }
 
 const fixturePost: Post = {
-  id: 7,
+  id: '7',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
   userAvatarUrl: null,
@@ -49,13 +49,28 @@ function wrapperFor(queryClient: QueryClient) {
 describe('usePost', () => {
   beforeEach(() => vi.restoreAllMocks());
 
+  it('FEED-14: asks for an 18-digit Snowflake id exactly, never through a number', async () => {
+    const bigId = '123000481382400001';
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: { success: true, message: '', data: { ...fixturePost, id: bigId }, timestamp: '' },
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const { result } = renderHook(() => usePost(bigId), { wrapper: wrapperFor(queryClient) });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(getSpy).toHaveBeenCalledWith('/posts/123000481382400001');
+    expect(Number(bigId)).toBe(Number('123000481382400000')); // why a number would be wrong: the ids collapse
+    expect(queryClient.getQueryData(feedKeys.post(bigId))).toMatchObject({ id: bigId });
+  });
+
   it('fetches GET /posts/{postId} when not present in any mounted feed cache', async () => {
     const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
       data: { success: true, message: '', data: fixturePost, timestamp: '' },
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-    const { result } = renderHook(() => usePost(7), { wrapper: wrapperFor(queryClient) });
+    const { result } = renderHook(() => usePost('7'), { wrapper: wrapperFor(queryClient) });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(getSpy).toHaveBeenCalledWith('/posts/7');
@@ -83,7 +98,7 @@ describe('usePost', () => {
       pageParams: [0],
     });
 
-    const { result } = renderHook(() => usePost(7), { wrapper: wrapperFor(queryClient) });
+    const { result } = renderHook(() => usePost('7'), { wrapper: wrapperFor(queryClient) });
 
     expect(result.current.data).toEqual(fixturePost);
     expect(getSpy).not.toHaveBeenCalled();
@@ -92,7 +107,7 @@ describe('usePost', () => {
   it('does not fetch when disabled', () => {
     const getSpy = vi.spyOn(apiClient, 'get');
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    renderHook(() => usePost(7, false), { wrapper: wrapperFor(queryClient) });
+    renderHook(() => usePost('7', false), { wrapper: wrapperFor(queryClient) });
     expect(getSpy).not.toHaveBeenCalled();
   });
 
@@ -102,7 +117,7 @@ describe('usePost', () => {
     const getSpy = vi.spyOn(apiClient, 'get').mockRejectedValue(httpError(404, 'POST_NOT_FOUND'));
     const queryClient = createAppQueryClient();
 
-    const { result } = renderHook(() => usePost(999), { wrapper: wrapperFor(queryClient) });
+    const { result } = renderHook(() => usePost('999'), { wrapper: wrapperFor(queryClient) });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(getSpy).toHaveBeenCalledTimes(1);
@@ -115,7 +130,7 @@ describe('usePost', () => {
     });
     const getSpy = vi.spyOn(apiClient, 'get').mockRejectedValue(httpError(500));
 
-    const { result } = renderHook(() => usePost(999), { wrapper: wrapperFor(queryClient) });
+    const { result } = renderHook(() => usePost('999'), { wrapper: wrapperFor(queryClient) });
 
     await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 5000 });
     // The app default keeps the usual 3 retries for a 5xx: 1 initial attempt + 3 retries = 4 calls.

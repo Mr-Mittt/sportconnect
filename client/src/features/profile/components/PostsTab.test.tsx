@@ -92,8 +92,8 @@ const sportProfileFixtures = [
 
 function myPosts(): Post[] {
   return [
-    post({ id: 1, sportId: 5, content: 'Football post #fridayrun', hashtags: ['fridayrun'] }),
-    post({ id: 2, sportId: 6, content: 'Basketball post' }),
+    post({ id: '1', sportId: 5, content: 'Football post #fridayrun', hashtags: ['fridayrun'] }),
+    post({ id: '2', sportId: 6, content: 'Basketball post' }),
   ];
 }
 
@@ -109,7 +109,7 @@ function mockGet(posts: Post[]) {
       return { data: { success: true, message: '', data: page([]), timestamp: '' } };
     }
     if (/^\/posts\/\d+$/.test(url)) {
-      const postId = Number(url.split('/')[2]);
+      const postId = url.split('/')[2];
       const found = posts.find((p) => p.id === postId);
       return { data: { success: true, message: '', data: found, timestamp: '' } };
     }
@@ -184,7 +184,7 @@ describe('PostsTab', () => {
     vi.spyOn(apiClient, 'post').mockImplementation(async (url: string, body?: unknown) => {
       if (url === '/posts') {
         return {
-          data: { success: true, message: '', data: post({ id: 99, sportId: 6, ...(body as object) }), timestamp: '' },
+          data: { success: true, message: '', data: post({ id: '99', sportId: 6, ...(body as object) }), timestamp: '' },
         };
       }
       throw new Error(`unexpected POST ${url}`);
@@ -213,7 +213,7 @@ describe('PostsTab', () => {
     });
     vi.spyOn(apiClient, 'post').mockImplementation(async (url: string, body?: unknown) => {
       if (url === '/posts') {
-        return { data: { success: true, message: '', data: post({ id: 99, sportId: 5, ...(body as object) }), timestamp: '' } };
+        return { data: { success: true, message: '', data: post({ id: '99', sportId: 5, ...(body as object) }), timestamp: '' } };
       }
       throw new Error(`unexpected POST ${url}`);
     });

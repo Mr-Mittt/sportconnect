@@ -60,7 +60,7 @@ interface CommentSectionProps {
    * FEED-6's follow-up work — the repeated post content had no like
    * affordance at all, unlike PostCard in the feed). Same
    * `onToggleLike(postId)` convention as PostCard/Feed. */
-  onTogglePostLike: (postId: number) => void;
+  onTogglePostLike: (postId: string) => void;
   /** CLIENT-GL-50 part 2: who an `@` in a comment or a reply can tag, the same people as the post itself (a user post:
    * the caller's friends, a group post: the group's members). Absent = nobody can be tagged. */
   mentionSource?: MentionSource;

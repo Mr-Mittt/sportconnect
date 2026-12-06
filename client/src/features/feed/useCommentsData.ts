@@ -18,7 +18,7 @@ import type { Comment } from '@/features/feed/types';
  * (needed to pick like vs. unlike) already live on it, so there's no reason
  * to make the caller re-derive or re-pass them separately.
  */
-export function useCommentsData(postId: number, isOpen: boolean) {
+export function useCommentsData(postId: string, isOpen: boolean) {
   const commentsQuery = useComments(postId, isOpen);
   const createMutation = useCreateComment();
   const deleteMutation = useDeleteComment();

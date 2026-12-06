@@ -1,5 +1,6 @@
 package com.sportconnect.social.post.entity;
 
+import com.sportconnect.common.id.SnowflakeId;
 import com.sportconnect.social.post.api.dto.PostType;
 import com.sportconnect.social.post.api.dto.SystemCode;
 import jakarta.persistence.CascadeType;
@@ -7,8 +8,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
@@ -38,8 +37,9 @@ import java.util.UUID;
 @Builder
 public class Post {
 
+    /** C11: a Snowflake id assigned by the application before the insert (rows before C11 keep their sequential ids). */
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @SnowflakeId
     private Long id;
 
     @Column(name = "user_id", nullable = false)

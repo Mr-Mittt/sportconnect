@@ -12,7 +12,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 const fixturePost: Post = {
-  id: 1,
+  id: '1',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
   userAvatarUrl: null,

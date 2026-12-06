@@ -8,7 +8,7 @@ import type { PageResponse, Post } from '../types';
 import { useUnlikePost } from './useUnlikePost';
 
 const fixturePost: Post = {
-  id: 7,
+  id: '7',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
   userAvatarUrl: null,
@@ -64,7 +64,7 @@ describe('useUnlikePost', () => {
     const { result } = renderHook(() => useUnlikePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -90,7 +90,7 @@ describe('useUnlikePost', () => {
     const { result } = renderHook(() => useUnlikePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => {
@@ -119,7 +119,7 @@ describe('useUnlikePost', () => {
     const { result } = renderHook(() => useUnlikePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));

@@ -13,12 +13,12 @@ interface HashtagPostsModalProps {
   posts: Post[];
   sportsByKey: Record<SportKey, SportProfile>;
   currentUserId: string | undefined;
-  onToggleLike: (postId: number) => void;
+  onToggleLike: (postId: string) => void;
   /** Clicking a different hashtag inside a result post re-targets this same
    * modal to that tag, rather than opening a second one. */
   onHashtagClick: (tag: string) => void;
-  onDeletePost: (postId: number) => void;
-  onOpenComments: (postId: number) => void;
+  onDeletePost: (postId: string) => void;
+  onOpenComments: (postId: string) => void;
   hasMorePosts: boolean;
   isFetchingMorePosts: boolean;
   onLoadMore: () => void;

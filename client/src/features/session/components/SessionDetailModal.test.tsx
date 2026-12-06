@@ -635,7 +635,7 @@ describe('SessionDetailModal', () => {
     const onAddComment = vi.fn();
     const comment: Comment = {
       id: 1,
-      postId: 1,
+      postId: '1',
       commentType: 'USER',
       userId: 'user-1',
       userFullName: 'Priya Shah',
@@ -660,7 +660,7 @@ describe('SessionDetailModal', () => {
   describe('closing over an unsent comment or reply (owner, 2026-11-16)', () => {
     const comment: Comment = {
       id: 1,
-      postId: 1,
+      postId: '1',
       commentType: 'USER',
       userId: 'user-1',
       userFullName: 'Priya Shah',

@@ -7,6 +7,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Post ids are strings (FEED-14): `Post.id`, the `postId` of comments and seasons, the route `/posts/:id`, query keys and the cache updaters use the post id as text, so a Snowflake id keeps all its digits. Needs the server that sends post ids as strings.
 - Group session results (CLIENT-SESSION-75): a group member who did not join can enter, change and delete normal games (Update button and chat commands) in an ongoing or completed session, and can confirm a ranked game that names them. Any group member can be picked as a player ("Other members", with a name filter on long lists). Preparing and proposing ranked games stay with joined players.
 
 ### Applied automatically
@@ -15,7 +16,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - none
 
 ### Rollback
-- The previous client works with the new server; it shows a non-joined player as a former player.
+- The previous client works with the new server for session results (it shows a non-joined player as a former player), but not for posts: it reads a post id as a number and loses the last digits of a Snowflake id, so likes, comments and deep links on new posts fail. Roll back server and client together.
 
 ### Depends on
 - server >= 0.4.0

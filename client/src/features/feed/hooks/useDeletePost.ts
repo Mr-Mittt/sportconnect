@@ -17,8 +17,8 @@ export function useDeletePost() {
   const queryClient = useQueryClient();
   return useMutation({
     meta: { errorDisplay: 'silent' },
-    mutationFn: (postId: number) => apiClient.delete(`/posts/${postId}`),
-    onMutate: async (postId: number) => {
+    mutationFn: (postId: string) => apiClient.delete(`/posts/${postId}`),
+    onMutate: async (postId: string) => {
       await queryClient.cancelQueries({ queryKey: feedKeys.all });
       const previous = snapshotFeedCaches(queryClient);
       removePostFromFeedCaches(queryClient, postId);

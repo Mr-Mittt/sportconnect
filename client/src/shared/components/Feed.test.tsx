@@ -22,7 +22,7 @@ class FakeIntersectionObserver {
   unobserve = vi.fn();
 }
 
-const makePost = (id: number, sportId: number | null, userFullName: string): Post => ({
+const makePost = (id: string, sportId: number | null, userFullName: string): Post => ({
   id,
   userId: 'someone-else',
   userFullName,
@@ -48,9 +48,9 @@ const makePost = (id: number, sportId: number | null, userFullName: string): Pos
 });
 
 const posts = [
-  makePost(1, 5, 'Marcus'), // football (Soccer, id 5)
-  makePost(2, 6, 'Priya'), // basketball
-  makePost(3, 5, 'Hana'), // football
+  makePost('1', 5, 'Marcus'), // football (Soccer, id 5)
+  makePost('2', 6, 'Priya'), // basketball
+  makePost('3', 5, 'Hana'), // football
 ];
 
 const noop = () => {};
@@ -107,7 +107,7 @@ describe('Feed', () => {
   });
 
   it('a post with no sport shows under a sport pill only when showSportless is set', () => {
-    const withNone = [...posts, makePost(9, null, 'Casey')];
+    const withNone = [...posts, makePost('9', null, 'Casey')];
     const { rerender } = render(<Feed {...baseProps} posts={withNone} activeSport="basketball" />);
     expect(screen.getAllByRole('article')).toHaveLength(1);
     rerender(<Feed {...baseProps} posts={withNone} activeSport="basketball" showSportless />);

@@ -1,5 +1,8 @@
 package com.sportconnect.social.post.api.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -17,6 +20,8 @@ import java.util.UUID;
 public class CommentResponse {
     
     private Long id;
+    @JsonSerialize(using = ToStringSerializer.class)
+    @Schema(type = "string", description = "The id of the post the comment belongs to. A Snowflake id: a string on the wire, because it is above JavaScript's safe integer range (C11).")
     private Long postId;
     private UUID userId;
     private String userFullName;

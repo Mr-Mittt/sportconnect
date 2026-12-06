@@ -31,7 +31,7 @@ function isPostFeedQueryKey(queryKey: QueryKey): boolean {
  * so a future re-broadening of that predicate degrades to a no-op skip
  * instead of silently mistransforming a same-numbered comment again.
  */
-function isPost(item: { id: number }): item is Post {
+function isPost(item: { id: number | string }): item is Post {
   return 'postType' in item;
 }
 
@@ -51,7 +51,7 @@ function isPost(item: { id: number }): item is Post {
  */
 export function updatePostInFeedCaches(
   queryClient: QueryClient,
-  postId: number,
+  postId: string,
   transformPost: (post: Post) => Post,
 ): void {
   queryClient.setQueriesData<FeedInfiniteData>(
@@ -82,7 +82,7 @@ export function updatePostInFeedCaches(
  * re-fetching — only a post outside every mounted cache (paginated further
  * than scrolled, or a cold direct `/posts/:id` load) triggers a real fetch.
  */
-export function findPostInFeedCaches(queryClient: QueryClient, postId: number): Post | undefined {
+export function findPostInFeedCaches(queryClient: QueryClient, postId: string): Post | undefined {
   const queries = queryClient.getQueriesData<FeedInfiniteData>({
     predicate: (query) => isPostFeedQueryKey(query.queryKey),
   });
@@ -104,7 +104,7 @@ export function findPostInFeedCaches(queryClient: QueryClient, postId: number): 
  * Post-feed-only scoping as updatePostInFeedCaches above, and for the same
  * reason.
  */
-export function removePostFromFeedCaches(queryClient: QueryClient, postId: number): void {
+export function removePostFromFeedCaches(queryClient: QueryClient, postId: string): void {
   queryClient.setQueriesData<FeedInfiniteData>(
     { predicate: (query) => isPostFeedQueryKey(query.queryKey) },
     (data) => {

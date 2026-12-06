@@ -44,7 +44,7 @@ function post(overrides: Partial<Post> & Pick<Post, 'id' | 'userFullName'>): Pos
 
 const posts: Post[] = [
   post({
-    id: 1,
+    id: '1',
     userFullName: 'Marcus Lee',
     sportId: 5,
     content: 'Great 5-a-side session tonight, 3 wins in a row for the squad. #5aside #fridayrun',
@@ -53,7 +53,7 @@ const posts: Post[] = [
     commentCount: 3,
   }),
   post({
-    id: 2,
+    id: '2',
     userFullName: 'Priya Shah',
     sportId: 6,
     content: 'Looking for 2 more players for Sunday pickup at Riverside courts. #pickup #riverside',

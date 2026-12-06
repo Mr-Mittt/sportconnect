@@ -132,7 +132,7 @@ export function GroupsPage() {
   // selected-group state) since that route renders HomeFeedPage, not this
   // one. Still benefits from usePost below (avoids the fragile feed-cache
   // lookup this used to do), just without the URL/deep-link piece.
-  const [activeCommentsPostId, setActiveCommentsPostId] = useState<number | null>(null);
+  const [activeCommentsPostId, setActiveCommentsPostId] = useState<string | null>(null);
   // Which hashtag's results modal is open — same page-local UI-state
   // reasoning as activeCommentsPostId (FEED-6). Split into two pieces
   // deliberately: `activeHashtag` also drives useHashtagResultsData's query
@@ -340,9 +340,9 @@ export function GroupsPage() {
   };
   const guardedSelectGroupAndShowPosts = (groupId: number | null, groupSportId?: number | null) =>
     settingsGuard.guard(() => selectGroupAndShowPosts(groupId, groupSportId));
-  const commentsData = useCommentsData(activeCommentsPostId ?? -1, activeCommentsPostId !== null);
+  const commentsData = useCommentsData(activeCommentsPostId ?? '', activeCommentsPostId !== null);
   const activeCommentsPostQuery = usePost(
-    activeCommentsPostId ?? -1,
+    activeCommentsPostId ?? '',
     activeCommentsPostId !== null,
   );
   const { hideComments } = usePostErrorGuard(

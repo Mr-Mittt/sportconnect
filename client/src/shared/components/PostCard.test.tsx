@@ -13,7 +13,7 @@ const football: SportProfile = {
 };
 
 const post: Post = {
-  id: 1,
+  id: '1',
   userId: 'user-marcus',
   userFullName: 'Marcus Lee',
   userAvatarUrl: null,
@@ -182,7 +182,7 @@ describe('PostCard', () => {
     expect(likeButton).toHaveAttribute('aria-pressed', 'false');
     expect(likeButton).toHaveTextContent('14');
     await user.click(likeButton);
-    expect(onToggleLike).toHaveBeenCalledWith(1);
+    expect(onToggleLike).toHaveBeenCalledWith('1');
 
     // Controlled: the liked rendering follows props (parent owns the state)
     rerender(
@@ -257,7 +257,7 @@ describe('PostCard', () => {
     );
     expect(screen.getByRole('button', { name: 'View comments' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Like' }));
-    expect(onToggleLike).toHaveBeenCalledWith(1);
+    expect(onToggleLike).toHaveBeenCalledWith('1');
   });
 
   it('comment button reports the post id (FEED-2 opens the comment dialog)', async () => {
@@ -278,7 +278,7 @@ describe('PostCard', () => {
     const commentButton = screen.getByRole('button', { name: 'View comments' });
     expect(commentButton).toHaveTextContent('3');
     await user.click(commentButton);
-    expect(onOpenComments).toHaveBeenCalledWith(1);
+    expect(onOpenComments).toHaveBeenCalledWith('1');
   });
 
   it('shows no delete menu for another user’s post', () => {
@@ -318,7 +318,7 @@ describe('PostCard', () => {
 
     const deleteItem = await screen.findByText('Delete post');
     await user.click(deleteItem);
-    expect(onDeletePost).toHaveBeenCalledWith(1);
+    expect(onDeletePost).toHaveBeenCalledWith('1');
   });
 
   it('shows no delete menu when currentUserId is undefined (session not yet resolved)', () => {

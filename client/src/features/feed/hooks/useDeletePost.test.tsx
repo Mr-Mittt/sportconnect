@@ -8,7 +8,7 @@ import type { PageResponse, Post } from '../types';
 import { useDeletePost } from './useDeletePost';
 
 const fixturePost: Post = {
-  id: 7,
+  id: '7',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
   userAvatarUrl: null,
@@ -64,7 +64,7 @@ describe('useDeletePost', () => {
     const { result } = renderHook(() => useDeletePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -90,7 +90,7 @@ describe('useDeletePost', () => {
     const { result } = renderHook(() => useDeletePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => {
@@ -116,7 +116,7 @@ describe('useDeletePost', () => {
     const { result } = renderHook(() => useDeletePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));

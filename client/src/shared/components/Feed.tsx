@@ -12,10 +12,10 @@ interface FeedProps {
   activeSport: SportKey | 'all';
   sportsByKey: Record<SportKey, SportProfile>;
   currentUserId: string | undefined;
-  onToggleLike: (postId: number) => void;
+  onToggleLike: (postId: string) => void;
   onHashtagClick: (tag: string) => void;
-  onDeletePost: (postId: number) => void;
-  onOpenComments: (postId: number) => void;
+  onDeletePost: (postId: string) => void;
+  onOpenComments: (postId: string) => void;
   hasMorePosts: boolean;
   isFetchingMorePosts: boolean;
   onLoadMore: () => void;

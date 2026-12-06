@@ -9,7 +9,7 @@ import { reportPostMutationError } from '../postErrors';
 import { feedKeys } from '../queryKeys';
 
 interface UnlikeCommentVariables {
-  postId: number;
+  postId: string;
   commentId: number;
 }
 

@@ -381,7 +381,7 @@ function defaultSessionsSession(): SessionsSession {
       [mockSession.id]: [
         {
           id: 1,
-          postId: mockSession.id,
+          postId: String(mockSession.id),
           commentType: 'USER',
           userId: mockFriend.id,
           userFullName: mockFriend.fullName,
@@ -402,7 +402,7 @@ function defaultSessionsSession(): SessionsSession {
         // not render as that person speaking.
         {
           id: 2,
-          postId: mockSession.id,
+          postId: String(mockSession.id),
           commentType: 'SESSION_SYSTEM',
           userId: mockUser.id,
           userFullName: `${mockUser.firstName} ${mockUser.lastName}`,
@@ -1595,7 +1595,7 @@ export const sessionHandlers: HttpHandler[] = [
     const session = sessionsSessions.get(sessionIdFromRequest(request));
     const created: Comment = {
       id: session.nextCommentId++,
-      postId: sessionId,
+      postId: String(sessionId),
       commentType: 'USER',
       userId: mockUser.id,
       userFullName: `${mockUser.firstName} ${mockUser.lastName}`,

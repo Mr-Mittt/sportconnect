@@ -8,7 +8,7 @@ import type { PageResponse, Post } from '../types';
 import { useCreateComment } from './useCreateComment';
 
 const fixturePost: Post = {
-  id: 7,
+  id: '7',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
   userAvatarUrl: null,
@@ -73,7 +73,7 @@ describe('useCreateComment', () => {
     const { result } = renderHook(() => useCreateComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, payload: { content: 'Nice!' } });
+      result.current.mutate({ postId: '7', payload: { content: 'Nice!' } });
     });
 
     await waitFor(() => expect(readCommentCount(queryClient)).toBe(4));
@@ -97,7 +97,7 @@ describe('useCreateComment', () => {
     const { result } = renderHook(() => useCreateComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, payload: { content: 'Reply!', parentCommentId: 1 } });
+      result.current.mutate({ postId: '7', payload: { content: 'Reply!', parentCommentId: 1 } });
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -131,7 +131,7 @@ describe('useCreateComment', () => {
     const { result } = renderHook(() => useCreateComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, payload: { content: 'Nice!' } });
+      result.current.mutate({ postId: '7', payload: { content: 'Nice!' } });
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -150,7 +150,7 @@ describe('useCreateComment', () => {
     const { result } = renderHook(() => useCreateComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, payload: { content: 'Nice!' } });
+      result.current.mutate({ postId: '7', payload: { content: 'Nice!' } });
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));

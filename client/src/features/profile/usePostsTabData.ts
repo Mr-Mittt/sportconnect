@@ -35,9 +35,9 @@ export function usePostsTabData(): {
   activeSport: SportKey | undefined;
   isLoading: boolean;
   isError: boolean;
-  toggleLike: (postId: number) => void;
+  toggleLike: (postId: string) => void;
   toggleLikeForPost: (post: Post) => void;
-  deletePost: (postId: number) => void;
+  deletePost: (postId: string) => void;
   createPost: (content: string) => void;
   isCreatingPost: boolean;
   isCreatePostError: boolean;
@@ -74,7 +74,7 @@ export function usePostsTabData(): {
   );
 
   const toggleLike = useCallback(
-    (postId: number) => {
+    (postId: string) => {
       const post = posts.find((candidate) => candidate.id === postId);
       if (!post) return;
       if (post.isLikedByCurrentUser) {
@@ -98,7 +98,7 @@ export function usePostsTabData(): {
   );
 
   const deletePost = useCallback(
-    (postId: number) => deleteMutation.mutate(postId),
+    (postId: string) => deleteMutation.mutate(postId),
     [deleteMutation],
   );
 

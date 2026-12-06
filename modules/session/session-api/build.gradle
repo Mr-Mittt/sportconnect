@@ -18,6 +18,9 @@ dependencies {
     // Spring Data (for Page and Pageable)
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
+    // C11: @Schema on the post id fields (a string on the wire)
+    compileOnly 'io.swagger.core.v3:swagger-annotations-jakarta:2.2.19'
+
     // Lombok
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'

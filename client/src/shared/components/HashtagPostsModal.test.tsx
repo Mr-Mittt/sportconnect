@@ -22,7 +22,7 @@ class FakeIntersectionObserver {
   unobserve = vi.fn();
 }
 
-const makePost = (id: number, userFullName: string): Post => ({
+const makePost = (id: string, userFullName: string): Post => ({
   id,
   userId: 'someone-else',
   userFullName,
@@ -47,7 +47,7 @@ const makePost = (id: number, userFullName: string): Post => ({
   broadcastEndTime: null,
 });
 
-const posts = [makePost(1, 'Marcus'), makePost(2, 'Priya')];
+const posts = [makePost('1', 'Marcus'), makePost('2', 'Priya')];
 
 const noop = () => {};
 const baseProps = {
@@ -113,9 +113,9 @@ describe('HashtagPostsModal', () => {
     );
 
     await user.click(screen.getAllByRole('button', { name: 'Like' })[0]);
-    expect(onToggleLike).toHaveBeenCalledWith(1);
+    expect(onToggleLike).toHaveBeenCalledWith('1');
 
     await user.click(screen.getAllByRole('button', { name: /comment/i })[0]);
-    expect(onOpenComments).toHaveBeenCalledWith(1);
+    expect(onOpenComments).toHaveBeenCalledWith('1');
   });
 });

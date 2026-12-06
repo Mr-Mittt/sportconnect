@@ -7,7 +7,7 @@ import { CommentItem } from './CommentItem';
 function makeComment(overrides: Partial<Comment> = {}): Comment {
   return {
     id: 1,
-    postId: 1,
+    postId: '1',
     commentType: 'USER',
     userId: 'user-marcus',
     userFullName: 'Marcus Lee',

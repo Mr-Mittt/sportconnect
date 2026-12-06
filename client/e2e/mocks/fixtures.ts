@@ -356,7 +356,7 @@ export const mockGroupInvitation: GroupInvitation = {
 };
 
 export const mockPost: Post = {
-  id: 1,
+  id: '1',
   userId: mockUser.id,
   userFullName: `${mockUser.firstName} ${mockUser.lastName}`,
   userAvatarUrl: null,
@@ -386,7 +386,7 @@ export const mockPost: Post = {
 
 export const mockGroupPost: Post = {
   ...mockPost,
-  id: 2,
+  id: '2',
   postType: 'GROUP_POST',
   groupId: mockGroup.id,
   content: 'Who is in for Friday? #fridayrun',
@@ -401,7 +401,7 @@ export const mockGroupPost: Post = {
 // (display copy is unrelated to the real sportId) — only sportId changed.
 export const mockBasketballPost: Post = {
   ...mockPost,
-  id: 4,
+  id: '4',
   userId: '22222222-2222-4222-8222-222222222222',
   userFullName: 'Priya Shah',
   content: 'Looking for 2 more players for Sunday pickup at Riverside courts. #pickup',
@@ -415,7 +415,7 @@ export const mockBasketballPost: Post = {
 
 export const mockBroadcastPost: Post = {
   ...mockPost,
-  id: 3,
+  id: '3',
   postType: 'GROUP_BROADCAST',
   groupId: mockGroup.id,
   content: 'Pitch is booked for 7pm — see you all there!',
@@ -437,7 +437,7 @@ export const mockBroadcastPost: Post = {
 // put it in the array."
 export const mockExpiredBroadcastPost: Post = {
   ...mockPost,
-  id: 5,
+  id: '5',
   postType: 'GROUP_BROADCAST',
   groupId: mockGroup.id,
   content: 'Last week: pitch was booked for 7pm.',

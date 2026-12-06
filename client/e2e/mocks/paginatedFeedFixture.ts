@@ -23,7 +23,7 @@ export function buildPaginatedFeed(): Post[] {
     const isPickleball = index === 20;
     return {
       ...mockPost,
-      id: 1000 + index,
+      id: String(1000 + index),
       content: isPickleball
         ? 'Pickup game this weekend #paginationcheck'
         : isGroupPost

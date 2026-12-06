@@ -11,7 +11,7 @@ const football: SportProfile = {
 };
 
 const basePost: Post = {
-  id: 1,
+  id: '1',
   userId: 'user-marcus',
   userFullName: 'Marcus Lee',
   userAvatarUrl: null,

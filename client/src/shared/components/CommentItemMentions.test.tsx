@@ -12,7 +12,7 @@ const ID = '123e4567-e89b-12d3-a456-426614174000';
 function makeComment(overrides: Partial<Comment> = {}): Comment {
   return {
     id: 1,
-    postId: 1,
+    postId: '1',
     commentType: 'USER',
     userId: 'user-marcus',
     userFullName: 'Marcus Lee',

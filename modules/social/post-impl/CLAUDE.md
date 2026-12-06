@@ -66,6 +66,7 @@ DELETE /api/posts/comments/{commentId}/like
 
 ## Gotchas
 
+- **`Post.id` is a Snowflake id (C11, 2026-12-06), assigned by the app (`@SnowflakeId`, `common/id/SnowflakeIds`), not by the database.** It is above JS's safe integer range, so every DTO field that carries a post id (`PostResponse.id`, `CommentResponse.postId`, and the `postId` of sessions, seasons and pins) is written as a JSON string (`ToStringSerializer`); a new DTO carrying a post id must do the same. Comment, hashtag and group ids are still BIGSERIAL (C13, group A1).
 - Double-like is blocked by both a unique DB constraint AND a `BadRequestException` in the service — keep both.
 - `PostMedia.thumbnailUrl` is only set when the URL string contains `"video"` — all other media gets a null thumbnail.
 - Location uses the same JTS pattern as user-impl: `longitude=X, latitude=Y`, SRID 4326.

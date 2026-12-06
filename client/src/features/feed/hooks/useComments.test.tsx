@@ -8,7 +8,7 @@ import { useComments } from './useComments';
 
 const fixtureComment: Comment = {
   id: 1,
-  postId: 7,
+  postId: '7',
   commentType: 'USER',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
@@ -50,7 +50,7 @@ describe('useComments', () => {
       data: { success: true, message: '', data: page([fixtureComment]), timestamp: '' },
     });
 
-    const { result } = renderHook(() => useComments(7, true), { wrapper });
+    const { result } = renderHook(() => useComments('7', true), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(getSpy).toHaveBeenCalledWith('/posts/7/comments', { params: { page: 0, size: 20 } });
@@ -59,7 +59,7 @@ describe('useComments', () => {
 
   it('does not fetch when disabled', () => {
     const getSpy = vi.spyOn(apiClient, 'get');
-    renderHook(() => useComments(7, false), { wrapper });
+    renderHook(() => useComments('7', false), { wrapper });
     expect(getSpy).not.toHaveBeenCalled();
   });
 });

@@ -84,9 +84,9 @@ export function useGroupsPageData(): {
   selectGroup: (groupId: number | null, groupSportId?: number | null) => void;
   isLoading: boolean;
   isError: boolean;
-  toggleLike: (postId: number) => void;
+  toggleLike: (postId: string) => void;
   toggleLikeForPost: (post: Post) => void;
-  deletePost: (postId: number) => void;
+  deletePost: (postId: string) => void;
   createPost: (content: string, options?: { asBroadcast: boolean }) => void;
   isCreatingPost: boolean;
   isCreatePostError: boolean;
@@ -185,7 +185,7 @@ export function useGroupsPageData(): {
   const updateMutation = useUpdatePost();
 
   const toggleLike = useCallback(
-    (postId: number) => {
+    (postId: string) => {
       const post = posts.find((candidate) => candidate.id === postId);
       if (!post) return;
       if (post.isLikedByCurrentUser) {
@@ -212,7 +212,7 @@ export function useGroupsPageData(): {
   );
 
   const deletePost = useCallback(
-    (postId: number) => deleteMutation.mutate(postId),
+    (postId: string) => deleteMutation.mutate(postId),
     [deleteMutation],
   );
 

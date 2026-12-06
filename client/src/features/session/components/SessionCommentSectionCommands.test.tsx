@@ -8,7 +8,7 @@ import { SessionCommentSection } from './SessionCommentSection';
 
 const comment: Comment = {
   id: 1,
-  postId: 1,
+  postId: '1',
   commentType: 'USER',
   userId: 'user-other',
   userFullName: 'Marcus Lee',

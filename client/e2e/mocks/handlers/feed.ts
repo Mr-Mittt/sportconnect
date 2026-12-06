@@ -79,7 +79,7 @@ function requireAuth(request: Request): Response | null {
   return null;
 }
 
-function bumpPostCommentCount(session: FeedSession, postId: number, delta: number): void {
+function bumpPostCommentCount(session: FeedSession, postId: string, delta: number): void {
   session.postsState = session.postsState.map((post) =>
     post.id === postId ? { ...post, commentCount: Math.max(0, post.commentCount + delta) } : post,
   );
@@ -89,12 +89,12 @@ function bumpPostCommentCount(session: FeedSession, postId: number, delta: numbe
 function locateComment(
   session: FeedSession,
   commentId: number,
-): { postId: number; parentCommentId: number | null } | null {
+): { postId: string; parentCommentId: number | null } | null {
   for (const [postIdKey, comments] of Object.entries(session.commentsState)) {
     for (const comment of comments) {
-      if (comment.id === commentId) return { postId: Number(postIdKey), parentCommentId: null };
+      if (comment.id === commentId) return { postId: postIdKey, parentCommentId: null };
       if (comment.replies.some((reply) => reply.id === commentId)) {
-        return { postId: Number(postIdKey), parentCommentId: comment.id };
+        return { postId: postIdKey, parentCommentId: comment.id };
       }
     }
   }
@@ -103,7 +103,7 @@ function locateComment(
 
 function transformComment(
   session: FeedSession,
-  postId: number,
+  postId: string,
   commentId: number,
   transform: (comment: Comment) => Comment,
 ): void {
@@ -234,7 +234,7 @@ export const feedHandlers: HttpHandler[] = [
   http.get('/api/posts/:postId', ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
-    const postId = Number(params.postId);
+    const postId = String(params.postId);
     const post = feedSessions.get(sessionIdFromRequest(request)).postsState.find(
       (candidate) => candidate.id === postId,
     );
@@ -245,7 +245,7 @@ export const feedHandlers: HttpHandler[] = [
   http.post('/api/posts/:postId/like', ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
-    const postId = Number(params.postId);
+    const postId = String(params.postId);
     const session = feedSessions.get(sessionIdFromRequest(request));
     // A18: the real backend answers a repeat like with 409 POST_ALREADY_LIKED (was 400).
     if (session.postsState.some((post) => post.id === postId && post.isLikedByCurrentUser)) {
@@ -262,7 +262,7 @@ export const feedHandlers: HttpHandler[] = [
   http.delete('/api/posts/:postId/like', ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
-    const postId = Number(params.postId);
+    const postId = String(params.postId);
     const session = feedSessions.get(sessionIdFromRequest(request));
     if (session.postsState.some((post) => post.id === postId && !post.isLikedByCurrentUser)) {
       return HttpResponse.json(apiError("Not currently liked", "POST_NOT_LIKED"), { status: 409 });
@@ -278,7 +278,7 @@ export const feedHandlers: HttpHandler[] = [
   http.delete('/api/posts/:postId', ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
-    const postId = Number(params.postId);
+    const postId = String(params.postId);
     const session = feedSessions.get(sessionIdFromRequest(request));
     session.postsState = session.postsState.filter((post) => post.id !== postId);
     return HttpResponse.json(apiResponse(null, 'Post deleted successfully'));
@@ -312,7 +312,7 @@ export const feedHandlers: HttpHandler[] = [
     }
     const created: Post = {
       ...mockPost,
-      id: Date.now(),
+      id: `${Date.now()}000000`,
       content: body.content,
       // C13: like the real server, a created post is made now, and the time is an instant (with a Z), never the fixture's date.
       createdAt: new Date().toISOString(),
@@ -344,7 +344,7 @@ export const feedHandlers: HttpHandler[] = [
   http.get('/api/posts/:postId/comments', ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
-    const postId = Number(params.postId);
+    const postId = String(params.postId);
     const session = feedSessions.get(sessionIdFromRequest(request));
     return HttpResponse.json(
       apiResponse(mockPageResponse(session.commentsState[postId] ?? []), 'Comments retrieved successfully'),
@@ -354,7 +354,7 @@ export const feedHandlers: HttpHandler[] = [
   http.post('/api/posts/:postId/comments', async ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
-    const postId = Number(params.postId);
+    const postId = String(params.postId);
     const body = (await request.json()) as CreateCommentPayload;
     if (!body.content) {
       return HttpResponse.json(apiError('Validation failed'), { status: 400 });

@@ -211,7 +211,7 @@ describe('ProfilePage', () => {
 
   it('renders Posts by default and switches to Memories/Settings content on tab click', async () => {
     const user = userEvent.setup();
-    mockProfileGet([post({ id: 1, content: 'Football post', sportId: 5 })]);
+    mockProfileGet([post({ id: '1', content: 'Football post', sportId: 5 })]);
     render(<ProfilePage />, { wrapper });
 
     await waitFor(() => expect(screen.getByText('Football post')).toBeInTheDocument());
@@ -269,8 +269,8 @@ describe('ProfilePage', () => {
   it('propagates a SportSwitcher change to both Posts and Settings', async () => {
     const user = userEvent.setup();
     mockProfileGet([
-      post({ id: 1, content: 'Football post', sportId: 5 }),
-      post({ id: 2, content: 'Basketball post', sportId: 6 }),
+      post({ id: '1', content: 'Football post', sportId: 5 }),
+      post({ id: '2', content: 'Basketball post', sportId: 6 }),
     ]);
     render(<ProfilePage />, { wrapper });
 
@@ -330,7 +330,7 @@ describe('ProfilePage', () => {
   });
 
   it('does not open the Add sport modal when the caller already has a sport profile', async () => {
-    mockProfileGet([post({ id: 1, content: 'Football post', sportId: 5 })]);
+    mockProfileGet([post({ id: '1', content: 'Football post', sportId: 5 })]);
     render(<ProfilePage />, { wrapper });
 
     await waitFor(() => expect(screen.getByText('Football post')).toBeInTheDocument());
@@ -422,7 +422,7 @@ describe('ProfilePage', () => {
 
     it('blocks switching away from Settings via ProfileTabs while dirty, and Discard proceeds', async () => {
       const user = userEvent.setup();
-      mockProfileGet([post({ id: 1, content: 'Football post', sportId: 5 })]);
+      mockProfileGet([post({ id: '1', content: 'Football post', sportId: 5 })]);
       render(<ProfilePage />, { wrapper });
       await waitFor(() => expect(screen.getByText('Football post')).toBeInTheDocument());
       await openSettingsAndEdit(user);
@@ -442,7 +442,7 @@ describe('ProfilePage', () => {
 
     it('blocks switching the SportSwitcher pill while Settings is dirty, and Save proceeds once it succeeds', async () => {
       const user = userEvent.setup();
-      mockProfileGet([post({ id: 1, content: 'Football post', sportId: 5 })]);
+      mockProfileGet([post({ id: '1', content: 'Football post', sportId: 5 })]);
       const putSpy = vi.spyOn(apiClient, 'put').mockResolvedValueOnce({
         data: {
           success: true,
@@ -476,7 +476,7 @@ describe('ProfilePage', () => {
 
     it('cancelling the dialog leaves the draft intact and stays on Settings', async () => {
       const user = userEvent.setup();
-      mockProfileGet([post({ id: 1, content: 'Football post', sportId: 5 })]);
+      mockProfileGet([post({ id: '1', content: 'Football post', sportId: 5 })]);
       render(<ProfilePage />, { wrapper });
       await waitFor(() => expect(screen.getByText('Football post')).toBeInTheDocument());
       await openSettingsAndEdit(user);
@@ -491,7 +491,7 @@ describe('ProfilePage', () => {
 
     it('does not block switching tabs/pills when Settings has no unsaved changes', async () => {
       const user = userEvent.setup();
-      mockProfileGet([post({ id: 1, content: 'Football post', sportId: 5 })]);
+      mockProfileGet([post({ id: '1', content: 'Football post', sportId: 5 })]);
       render(<ProfilePage />, { wrapper });
       await waitFor(() => expect(screen.getByText('Football post')).toBeInTheDocument());
 

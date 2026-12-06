@@ -7,6 +7,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Post ids are Snowflake ids (post-impl C11): a new post gets a time-ordered id, far larger than the old sequential ones (old posts keep theirs and sort below). Every response that carries a post id (`PostResponse.id`, and the `postId` of comments, sessions, seasons and pins) now writes it as a JSON string, because the id is above JavaScript's safe integer range; requests still accept it as a string or a number. **Release together with the client that has FEED-14**: an older client treats the id as a number and loses its last digits. Comment and hashtag ids are unchanged.
 - Group session games can name any active group member, joined or not (SESSION-94). Such games count in statistics; the member is not joined and takes no slot. A refused player in a group session is `SESSION_RECORD_PLAYER_NOT_MEMBER` (standalone: `SESSION_RECORD_PLAYER_NOT_JOINED`, unchanged). The statistics job ignores a game naming a non-joined player who has left the group (`PLAYER_NOT_MEMBER`), and the `sessions` stat rule is asked about game players too. Proposing a ranked game still needs a joined player. New read `GET /api/sessions/{sessionId}/records/players`. A client older than CLIENT-SESSION-75 shows a non-joined player as a former player.
 - Session statuses follow the clock more closely (SESSION-95): a session starts within about a minute (was up to 15), and is completed or auto-cancelled within about 5 minutes. The schedules are `app.session.lifecycle.start-cron`, `close-cron`, `cancel-cron`; nothing needs to be set.
 
@@ -16,10 +17,10 @@ writes a fresh template and uses the section as the release PR description. Vers
 - none
 
 ### Rollback
-- The previous release still works (no migration in either change). It would ignore games naming a non-joined player that it has not counted yet.
+- The previous release still works (no migration in any change). It would ignore games naming a non-joined player that it has not counted yet. Rolling back after posts were created with Snowflake ids is safe for the database (plain BIGINT), but the older server would send those ids as numbers, which only the older client reads correctly, so roll back server and client together.
 
 ### Depends on
-- none
+- client >= 0.3.0
 
 ## 0.3.0 — 2026-12-05
 

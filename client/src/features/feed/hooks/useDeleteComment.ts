@@ -6,7 +6,7 @@ import { reportPostMutationError } from '../postErrors';
 import { feedKeys } from '../queryKeys';
 
 interface DeleteCommentVariables {
-  postId: number;
+  postId: string;
   commentId: number;
   /** null/undefined for a root comment — mirrors CommentResponse.parentCommentId. */
   parentCommentId: number | null | undefined;

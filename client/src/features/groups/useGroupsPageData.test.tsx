@@ -45,7 +45,7 @@ function group(overrides: Partial<Group>): Group {
 
 function post(overrides: Partial<Post>): Post {
   return {
-    id: 1,
+    id: '1',
     userId: 'someone-else',
     userFullName: 'Marcus Lee',
     userAvatarUrl: null,
@@ -180,8 +180,8 @@ describe('useGroupsPageData', () => {
 
   it('on "All", posts come from the personal feed narrowed to GROUP_POST entries', async () => {
     const posts = [
-      post({ id: 1, postType: 'GROUP_POST', groupId: 1, sportId: 5 }),
-      post({ id: 2, postType: 'USER_FEED', groupId: null }),
+      post({ id: '1', postType: 'GROUP_POST', groupId: 1, sportId: 5 }),
+      post({ id: '2', postType: 'USER_FEED', groupId: null }),
     ];
     mockGet({ '/groups/user/user-1': page([]), '/posts/feed': page(posts) });
 
@@ -189,18 +189,18 @@ describe('useGroupsPageData', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.data.posts).toHaveLength(1);
-    expect(result.current.data.posts[0].id).toBe(1);
+    expect(result.current.data.posts[0].id).toBe('1');
   });
 
   it('selecting a group switches the feed source to GET /posts/group/{id}', async () => {
     useGroupsPageStore.setState({ activeSport: 'all', selectedGroupId: 7 });
-    const groupPosts = [post({ id: 9, postType: 'GROUP_POST', groupId: 7 })];
+    const groupPosts = [post({ id: '9', postType: 'GROUP_POST', groupId: 7 })];
     const getSpy = mockGet({ '/groups/user/user-1': page([]), '/posts/group/7': page(groupPosts) });
 
     const { result } = renderHook(() => useGroupsPageData(), { wrapper });
 
     await waitFor(() => expect(result.current.data.posts).toHaveLength(1));
-    expect(result.current.data.posts[0].id).toBe(9);
+    expect(result.current.data.posts[0].id).toBe('9');
     expect(getSpy).toHaveBeenCalledWith('/posts/group/7', expect.anything());
     expect(getSpy).not.toHaveBeenCalledWith('/posts/feed', expect.anything());
   });
@@ -229,7 +229,7 @@ describe('useGroupsPageData', () => {
     });
     const postSpy = vi
       .spyOn(apiClient, 'post')
-      .mockResolvedValueOnce(apiResponse(post({ id: 99, groupId: 7, sportId: 6 })));
+      .mockResolvedValueOnce(apiResponse(post({ id: '99', groupId: 7, sportId: 6 })));
 
     const { result } = renderHook(() => useGroupsPageData(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -254,7 +254,7 @@ describe('useGroupsPageData', () => {
     });
     const postSpy = vi
       .spyOn(apiClient, 'post')
-      .mockResolvedValueOnce(apiResponse(post({ id: 99, groupId: 7, sportId: 6, postType: 'GROUP_BROADCAST' })));
+      .mockResolvedValueOnce(apiResponse(post({ id: '99', groupId: 7, sportId: 6, postType: 'GROUP_BROADCAST' })));
 
     const { result } = renderHook(() => useGroupsPageData(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -297,7 +297,7 @@ describe('useGroupsPageData', () => {
   it('activeBroadcastForSelectedGroup finds the raw active broadcast Post for the selected group', async () => {
     useGroupsPageStore.setState({ activeSport: 'all', selectedGroupId: 7 });
     const activeBroadcast = post({
-      id: 30,
+      id: '30',
       postType: 'GROUP_BROADCAST',
       groupId: 7,
       content: 'Court booked for Sunday',
@@ -311,14 +311,14 @@ describe('useGroupsPageData', () => {
     const { result } = renderHook(() => useGroupsPageData(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     await waitFor(() =>
-      expect(result.current.activeBroadcastForSelectedGroup?.id).toBe(30),
+      expect(result.current.activeBroadcastForSelectedGroup?.id).toBe('30'),
     );
   });
 
   it('updateBroadcast PUTs the existing broadcast, echoing back its locationName/sportId/visibility', async () => {
     useGroupsPageStore.setState({ activeSport: 'all', selectedGroupId: 7 });
     const activeBroadcast = post({
-      id: 30,
+      id: '30',
       postType: 'GROUP_BROADCAST',
       groupId: 7,
       content: 'Old message',
@@ -335,7 +335,7 @@ describe('useGroupsPageData', () => {
 
     const { result } = renderHook(() => useGroupsPageData(), { wrapper });
     await waitFor(() =>
-      expect(result.current.activeBroadcastForSelectedGroup?.id).toBe(30),
+      expect(result.current.activeBroadcastForSelectedGroup?.id).toBe('30'),
     );
 
     act(() => result.current.updateBroadcast('New message'));
@@ -384,7 +384,7 @@ describe('useGroupsPageData', () => {
       if (url === '/posts/group/7') {
         groupFeedCallCount += 1;
         if (groupFeedCallCount === 1) {
-          return apiResponse(page([post({ id: 9, groupId: 7 })], { last: false }));
+          return apiResponse(page([post({ id: '9', groupId: 7 })], { last: false }));
         }
         throw new Error('simulated load-more failure');
       }
@@ -412,7 +412,7 @@ describe('useGroupsPageData', () => {
   it('resetBroadcastUpdate clears a failed broadcast update', async () => {
     useGroupsPageStore.setState({ activeSport: 'all', selectedGroupId: 7 });
     const activeBroadcast = post({
-      id: 30,
+      id: '30',
       postType: 'GROUP_BROADCAST',
       groupId: 7,
       content: 'Old message',
@@ -426,7 +426,7 @@ describe('useGroupsPageData', () => {
     vi.spyOn(apiClient, 'put').mockRejectedValue(new Error('update failed'));
 
     const { result } = renderHook(() => useGroupsPageData(), { wrapper });
-    await waitFor(() => expect(result.current.activeBroadcastForSelectedGroup?.id).toBe(30));
+    await waitFor(() => expect(result.current.activeBroadcastForSelectedGroup?.id).toBe('30'));
 
     act(() => result.current.updateBroadcast('New message'));
     await waitFor(() => expect(result.current.isBroadcastUpdateError).toBe(true));

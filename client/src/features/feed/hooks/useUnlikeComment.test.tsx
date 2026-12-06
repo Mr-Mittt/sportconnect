@@ -9,7 +9,7 @@ import { useUnlikeComment } from './useUnlikeComment';
 
 const fixtureComment: Comment = {
   id: 1,
-  postId: 7,
+  postId: '7',
   commentType: 'USER',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
@@ -36,11 +36,11 @@ function seedCommentsCache(queryClient: QueryClient, comment: Comment) {
     numberOfElements: 1,
     empty: false,
   };
-  queryClient.setQueryData(feedKeys.comments(7), { pages: [page], pageParams: [0] });
+  queryClient.setQueryData(feedKeys.comments('7'), { pages: [page], pageParams: [0] });
 }
 
 function readComment(queryClient: QueryClient): Comment | undefined {
-  const cached = queryClient.getQueryData<{ pages: PageResponse<Comment>[] }>(feedKeys.comments(7));
+  const cached = queryClient.getQueryData<{ pages: PageResponse<Comment>[] }>(feedKeys.comments('7'));
   return cached?.pages[0].content[0];
 }
 
@@ -65,7 +65,7 @@ describe('useUnlikeComment', () => {
     const { result } = renderHook(() => useUnlikeComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, commentId: 1 });
+      result.current.mutate({ postId: '7', commentId: 1 });
     });
 
     await waitFor(() =>
@@ -88,7 +88,7 @@ describe('useUnlikeComment', () => {
     const { result } = renderHook(() => useUnlikeComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, commentId: 1 });
+      result.current.mutate({ postId: '7', commentId: 1 });
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
