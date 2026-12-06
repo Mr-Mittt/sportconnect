@@ -36,17 +36,52 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("SELECT p FROM Post p WHERE p.userId IN :userIds AND p.isActive = true ORDER BY p.createdAt DESC")
     Page<Post> findByUserIds(@Param("userIds") List<UUID> userIds, Pageable pageable);
 
-    @Query("""
+    /**
+     * What the home feed may show (B8): the caller's own {@code USER_FEED} posts (any visibility),
+     * friends' {@code USER_FEED} posts that are {@code public} or {@code friends} (a friend's
+     * {@code private} post never appears), and {@code GROUP_POST}s of the given groups. The optional
+     * sport filter keeps posts of that sport and posts with no sport. No sport filter is
+     * {@code :filterBySport = false} (with any {@code :sportId}), so no null is ever bound.
+     */
+    String FEED_SOURCES = """
             SELECT p FROM Post p WHERE p.isActive = true AND (
                 (p.userId = :callerId AND p.postType = com.sportconnect.social.post.api.dto.PostType.USER_FEED)
-                OR (p.userId IN :friendIds AND p.postType = com.sportconnect.social.post.api.dto.PostType.USER_FEED)
+                OR (p.userId IN :friendIds AND p.postType = com.sportconnect.social.post.api.dto.PostType.USER_FEED
+                    AND p.visibility IN ('public', 'friends'))
                 OR (p.groupId IN :groupIds AND p.postType = com.sportconnect.social.post.api.dto.PostType.GROUP_POST)
-            ) ORDER BY p.lastInteractionAt DESC
-            """)
-    Page<Post> findPersonalizedFeed(
+            ) AND (:filterBySport = false OR p.sportId IS NULL OR p.sportId = :sportId)
+            """;
+
+    /** The newest feed posts, newest first (first load, no cursor). Pass {@code PageRequest.of(0, n)}. */
+    @Query(FEED_SOURCES + " ORDER BY p.id DESC")
+    List<Post> findFeedNewest(
             @Param("callerId") UUID callerId,
             @Param("friendIds") List<UUID> friendIds,
             @Param("groupIds") List<Long> groupIds,
+            @Param("filterBySport") boolean filterBySport,
+            @Param("sportId") long sportId,
+            Pageable pageable);
+
+    /** Feed posts newer than {@code topId}, <b>oldest first</b>, so the page takes those closest to the top. */
+    @Query(FEED_SOURCES + " AND p.id > :topId ORDER BY p.id ASC")
+    List<Post> findFeedNewerThan(
+            @Param("callerId") UUID callerId,
+            @Param("friendIds") List<UUID> friendIds,
+            @Param("groupIds") List<Long> groupIds,
+            @Param("filterBySport") boolean filterBySport,
+            @Param("sportId") long sportId,
+            @Param("topId") long topId,
+            Pageable pageable);
+
+    /** Feed posts older than {@code bottomId}, newest first. */
+    @Query(FEED_SOURCES + " AND p.id < :bottomId ORDER BY p.id DESC")
+    List<Post> findFeedOlderThan(
+            @Param("callerId") UUID callerId,
+            @Param("friendIds") List<UUID> friendIds,
+            @Param("groupIds") List<Long> groupIds,
+            @Param("filterBySport") boolean filterBySport,
+            @Param("sportId") long sportId,
+            @Param("bottomId") long bottomId,
             Pageable pageable);
 
     @Modifying

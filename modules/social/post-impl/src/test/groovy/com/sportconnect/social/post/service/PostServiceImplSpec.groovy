@@ -587,80 +587,207 @@ class PostServiceImplSpec extends Specification {
         }, pageable) >> new PageImpl<>([])
     }
 
-    // ── getPersonalizedFeed ───────────────────────────────────────────────────
+    // ── getPersonalizedFeed (B8: by id cursor) ────────────────────────────────
 
-    def "getPersonalizedFeed returns caller's own USER_FEED posts"() {
-        given:
-        def pageable = PageRequest.of(0, 20)
-        def page = new PageImpl<>([savedPost(PostType.USER_FEED)])
-
-        when:
-        def result = postService.getPersonalizedFeed(userId, pageable)
-
-        then:
-        1 * userFriendService.getAcceptedFriendIds(userId) >> []
-        1 * groupService.getGroupIdsBySportProfiles(userId) >> []
-        1 * postRepository.findPersonalizedFeed(userId, [new UUID(0, 0)], [-1L], pageable) >> page
-        stubCounts()
-        result.content.size() == 1
-        result.content[0].postType == PostType.USER_FEED
+    private Post feedPost(long id, UUID author = userId, PostType type = PostType.USER_FEED, Long gId = null) {
+        Post.builder()
+                .id(id).userId(author).groupId(gId).postType(type)
+                .content("post " + id).visibility("public")
+                .media([]).hashtags([]).createdAt(Instant.now()).updatedAt(Instant.now()).build()
     }
 
-    def "getPersonalizedFeed includes friends' USER_FEED posts"() {
+    private void stubFeedSources(List<UUID> friends = [], List<Long> groups = []) {
+        userFriendService.getAcceptedFriendIds(userId) >> friends
+        groupService.getGroupIdsBySportProfiles(userId) >> groups
+        postLikeRepository.countByPostId(_) >> 0L
+        commentRepository.countByPostIdAndIsActiveTrue(_) >> 0L
+        postLikeRepository.existsByPostIdAndUserId(_, _) >> false
+    }
+
+    def "feed with no cursor returns the newest page and its markers"() {
+        given:
+        stubFeedSources()
+
+        when:
+        def result = postService.getPersonalizedFeed(userId, null, null, null, 2)
+
+        then:
+        1 * postRepository.findFeedNewest(userId, [new UUID(0, 0)], [-1L], false, 0L, PageRequest.of(0, 3)) >>
+                [feedPost(30), feedPost(20), feedPost(10)]
+        0 * postRepository.findFeedNewerThan(*_)
+        0 * postRepository.findFeedOlderThan(*_)
+        result.content*.id == [30L, 20L]
+        result.hasMore
+        result.topId == 30L
+        result.bottomId == 20L
+    }
+
+    def "feed with no cursor and fewer posts than a page has no more"() {
+        given:
+        stubFeedSources()
+
+        when:
+        def result = postService.getPersonalizedFeed(userId, null, null, null, 20)
+
+        then:
+        1 * postRepository.findFeedNewest(*_) >> [feedPost(5)]
+        !result.hasMore
+        result.content*.id == [5L]
+    }
+
+    def "feed with no cursor and no posts has no markers"() {
+        given:
+        stubFeedSources()
+
+        when:
+        def result = postService.getPersonalizedFeed(userId, null, null, null, 20)
+
+        then:
+        1 * postRepository.findFeedNewest(*_) >> []
+        result.content.isEmpty()
+        !result.hasMore
+        result.topId == null
+        result.bottomId == null
+    }
+
+    def "feed with a cursor and no new posts continues with older ones"() {
+        given:
+        stubFeedSources()
+
+        when:
+        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, 2)
+
+        then:
+        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, 100L, PageRequest.of(0, 3)) >> []
+        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, 80L, PageRequest.of(0, 3)) >>
+                [feedPost(70), feedPost(60), feedPost(50)]
+        result.content*.id == [70L, 60L]
+        result.hasMore
+        result.topId == 100L
+        result.bottomId == 60L
+    }
+
+    def "feed with 10 new posts returns them first, then fills the page with older ones"() {
+        given: "page size 20, the reader holds 100..80 and 10 posts (101..110) were created meanwhile"
+        stubFeedSources()
+        def newer = (101L..110L).collect { feedPost(it) }          // oldest first, as the query returns them
+        def older = (79L..60L).collect { feedPost(it) }            // newest first; 20 rows = remaining(10) + 10 extra
+
+        when:
+        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, 20)
+
+        then:
+        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, 100L, PageRequest.of(0, 21)) >> newer
+        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, 80L, PageRequest.of(0, 11)) >> older.take(11)
+        result.content*.id == [110L, 109L, 108L, 107L, 106L, 105L, 104L, 103L, 102L, 101L,
+                               79L, 78L, 77L, 76L, 75L, 74L, 73L, 72L, 71L, 70L]
+        result.hasMore
+        result.topId == 110L
+        result.bottomId == 70L
+    }
+
+    def "feed with 30 new posts returns the 20 closest to the top and leaves the rest for the next call"() {
+        given:
+        stubFeedSources()
+        def newer = (101L..121L).collect { feedPost(it) }          // 21 rows: size + 1, oldest first
+
+        when:
+        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, 20)
+
+        then:
+        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, 100L, PageRequest.of(0, 21)) >> newer
+        0 * postRepository.findFeedOlderThan(*_)
+        result.content*.id == (120L..101L).toList()
+        result.hasMore
+        result.topId == 120L
+        result.bottomId == 80L
+    }
+
+    def "feed whose page is exactly full of new posts checks whether older ones remain"() {
+        given:
+        stubFeedSources()
+
+        when:
+        def none = postService.getPersonalizedFeed(userId, 100L, 80L, null, 2)
+
+        then:
+        1 * postRepository.findFeedNewerThan(*_) >> [feedPost(101), feedPost(102)]
+        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, 80L, PageRequest.of(0, 1)) >> []
+        none.content*.id == [102L, 101L]
+        !none.hasMore
+    }
+
+    def "feed with a cursor and nothing older or newer has no more"() {
+        given:
+        stubFeedSources()
+
+        when:
+        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, 20)
+
+        then:
+        1 * postRepository.findFeedNewerThan(*_) >> [feedPost(101)]
+        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, 80L, PageRequest.of(0, 20)) >> [feedPost(70)]
+        result.content*.id == [101L, 70L]
+        !result.hasMore
+        result.topId == 101L
+        result.bottomId == 70L
+    }
+
+    def "feed passes the sport filter to the query"() {
+        given:
+        stubFeedSources()
+
+        when:
+        postService.getPersonalizedFeed(userId, null, null, 5L, 20)
+
+        then:
+        1 * postRepository.findFeedNewest(userId, _, _, true, 5L, _) >> []
+    }
+
+    def "feed passes friends and sport-matched groups to the query"() {
         given:
         def friendId = UUID.randomUUID()
-        def pageable = PageRequest.of(0, 20)
-        def friendPost = Post.builder()
-                .id(2L).userId(friendId).postType(PostType.USER_FEED)
-                .content("friend post").visibility("public")
-                .media([]).hashtags([]).createdAt(Instant.now()).updatedAt(Instant.now()).build()
-        def page = new PageImpl<>([friendPost])
+        stubFeedSources([friendId], [groupId])
 
         when:
-        def result = postService.getPersonalizedFeed(userId, pageable)
+        postService.getPersonalizedFeed(userId, null, null, null, 20)
 
         then:
-        1 * userFriendService.getAcceptedFriendIds(userId) >> [friendId]
-        1 * groupService.getGroupIdsBySportProfiles(userId) >> []
-        1 * postRepository.findPersonalizedFeed(userId, [friendId], [-1L], pageable) >> page
-        postLikeRepository.countByPostId(2L) >> 0L
-        commentRepository.countByPostIdAndIsActiveTrue(2L) >> 0L
-        postLikeRepository.existsByPostIdAndUserId(2L, userId) >> false
-        result.content.size() == 1
-        result.content[0].userId == friendId
+        1 * postRepository.findFeedNewest(userId, [friendId], [groupId], false, 0L, _) >> []
     }
 
-    def "getPersonalizedFeed includes GROUP_POSTs from sport-matched groups"() {
+    def "feed clamps the page size to 1..50"() {
         given:
-        def pageable = PageRequest.of(0, 20)
-        def groupPost = savedPost(PostType.GROUP_POST, groupId)
-        def page = new PageImpl<>([groupPost])
+        stubFeedSources()
 
         when:
-        def result = postService.getPersonalizedFeed(userId, pageable)
+        postService.getPersonalizedFeed(userId, null, null, null, requested)
 
         then:
-        1 * userFriendService.getAcceptedFriendIds(userId) >> []
-        1 * groupService.getGroupIdsBySportProfiles(userId) >> [groupId]
-        1 * postRepository.findPersonalizedFeed(userId, [new UUID(0, 0)], [groupId], pageable) >> page
-        stubCounts()
-        result.content.size() == 1
-        result.content[0].postType == PostType.GROUP_POST
+        1 * postRepository.findFeedNewest(_, _, _, _, _, PageRequest.of(0, fetched)) >> []
+
+        where:
+        requested | fetched
+        0         | 2
+        -5        | 2
+        20        | 21
+        500       | 51
     }
 
-    def "getPersonalizedFeed returns empty page when user has no friends or groups"() {
-        given:
-        def pageable = PageRequest.of(0, 20)
-        def page = new PageImpl<>([])
-
+    def "feed refuses a cursor with only one marker or a top below the bottom"() {
         when:
-        def result = postService.getPersonalizedFeed(userId, pageable)
+        postService.getPersonalizedFeed(userId, top, bottom, null, 20)
 
         then:
-        1 * userFriendService.getAcceptedFriendIds(userId) >> []
-        1 * groupService.getGroupIdsBySportProfiles(userId) >> []
-        1 * postRepository.findPersonalizedFeed(userId, [new UUID(0, 0)], [-1L], pageable) >> page
-        result.content.isEmpty()
+        def ex = thrown(BadRequestException)
+        ex.errorCode == "POST_FEED_CURSOR_INVALID"
+        0 * postRepository._
+
+        where:
+        top  | bottom
+        100L | null
+        null | 80L
+        50L  | 80L
     }
 
     // ── getGroupPosts ─────────────────────────────────────────────────────────

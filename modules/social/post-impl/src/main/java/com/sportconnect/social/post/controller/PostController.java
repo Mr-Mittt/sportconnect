@@ -2,6 +2,7 @@ package com.sportconnect.social.post.controller;
 
 import com.sportconnect.common.auth.SecurityUtils;
 import com.sportconnect.common.dto.ApiResponse;
+import com.sportconnect.common.dto.CursorPage;
 import com.sportconnect.social.post.api.dto.CommentResponse;
 import com.sportconnect.social.post.api.dto.CreateCommentRequest;
 import com.sportconnect.social.post.api.dto.CreatePostRequest;
@@ -90,17 +91,27 @@ public class PostController {
         return ResponseEntity.ok(ApiResponse.success("User posts retrieved successfully", response));
     }
 
-    @Operation(summary = "Get the caller's personalized feed", description = "Own posts + friends' USER_FEED posts + GROUP_POSTs from sport-matched groups, ordered by last interaction.")
+    @Operation(summary = "Get the caller's home feed, newest created first, by id cursor",
+            description = "Own posts + friends' public/friends USER_FEED posts + GROUP_POSTs from sport-matched groups, "
+                    + "ordered by creation (id). No cursor: the newest `size`. With `topId` and `bottomId` (the largest and "
+                    + "smallest ids the client holds, sent together): the posts newer than `topId` first (those closest to it), "
+                    + "then older than `bottomId`. `sportId` keeps posts of that sport and posts with no sport. "
+                    + "The response carries the markers to send next.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Feed page"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "POST_FEED_CURSOR_INVALID: only one marker, or topId below bottomId"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated")
     })
     @GetMapping("/feed")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<ApiResponse<Page<PostResponse>>> getPersonalizedFeed(
+    public ResponseEntity<ApiResponse<CursorPage<PostResponse>>> getPersonalizedFeed(
             @AuthenticationPrincipal String userIdStr,
-            @PageableDefault(size = 20, sort = "lastInteractionAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        Page<PostResponse> response = postService.getPersonalizedFeed(UUID.fromString(userIdStr), pageable);
+            @RequestParam(required = false) Long topId,
+            @RequestParam(required = false) Long bottomId,
+            @RequestParam(required = false) Long sportId,
+            @RequestParam(defaultValue = "20") int size) {
+        CursorPage<PostResponse> response = postService.getPersonalizedFeed(
+                UUID.fromString(userIdStr), topId, bottomId, sportId, size);
         return ResponseEntity.ok(ApiResponse.success("Feed retrieved successfully", response));
     }
 

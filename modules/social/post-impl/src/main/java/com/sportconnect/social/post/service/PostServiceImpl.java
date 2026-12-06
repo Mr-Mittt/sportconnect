@@ -2,6 +2,7 @@ package com.sportconnect.social.post.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sportconnect.common.dto.CursorPage;
 import com.sportconnect.common.exception.BadRequestException;
 import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.ForbiddenException;
@@ -39,6 +40,7 @@ import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +62,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class PostServiceImpl implements PostService {
+
+    /** Largest page the home feed returns, whatever the caller asks for (B8). */
+    private static final int MAX_FEED_PAGE_SIZE = 50;
 
     private static final RedisScript<Long> INCR_IF_EXISTS = RedisScript.of(
             "if redis.call('exists', KEYS[1]) == 1 then return redis.call('incr', KEYS[1]) end return nil",
@@ -253,19 +258,68 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<PostResponse> getPersonalizedFeed(UUID callerId, Pageable pageable) {
+    public CursorPage<PostResponse> getPersonalizedFeed(UUID callerId, Long topId, Long bottomId, Long sportId, int size) {
+        if ((topId == null) != (bottomId == null) || (topId != null && topId < bottomId)) {
+            throw new BadRequestException("POST_FEED_CURSOR_INVALID",
+                    "topId and bottomId must be sent together, with topId not below bottomId",
+                    Map.of("topId", String.valueOf(topId), "bottomId", String.valueOf(bottomId)));
+        }
+        int pageSize = Math.max(1, Math.min(size, MAX_FEED_PAGE_SIZE));
+
         List<UUID> friendIds = userFriendService.getAcceptedFriendIds(callerId);
         List<Long> groupIds = groupService.getGroupIdsBySportProfiles(callerId);
 
         // JPQL IN() with empty collections is invalid — use sentinel values that match nothing
         List<UUID> safeFriendIds = friendIds.isEmpty() ? List.of(new UUID(0, 0)) : friendIds;
         List<Long> safeGroupIds = groupIds.isEmpty() ? List.of(-1L) : groupIds;
+        boolean filterBySport = sportId != null;
+        long sport = filterBySport ? sportId : 0L;
 
-        Page<Post> postsPage = postRepository.findPersonalizedFeed(callerId, safeFriendIds, safeGroupIds, pageable);
-        Map<Long, List<String>> hashtagsByPostId = getHashtagsForPosts(postsPage.getContent());
-        Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(postsPage.getContent());
-        return postsPage.map(post -> mapToResponse(post, callerId,
-                hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById));
+        List<Post> pagePosts;
+        boolean hasMore;
+        if (topId == null) {
+            List<Post> rows = postRepository.findFeedNewest(callerId, safeFriendIds, safeGroupIds,
+                    filterBySport, sport, PageRequest.of(0, pageSize + 1));
+            hasMore = rows.size() > pageSize;
+            pagePosts = hasMore ? rows.subList(0, pageSize) : rows;
+        } else {
+            // Posts newer than the top come first, the ones closest to the top (oldest of them) first.
+            List<Post> newer = postRepository.findFeedNewerThan(callerId, safeFriendIds, safeGroupIds,
+                    filterBySport, sport, topId, PageRequest.of(0, pageSize + 1));
+            if (newer.size() >= pageSize) {
+                List<Post> taken = new ArrayList<>(newer.subList(0, pageSize));
+                Collections.reverse(taken);
+                pagePosts = taken;
+                hasMore = newer.size() > pageSize || !postRepository.findFeedOlderThan(callerId, safeFriendIds,
+                        safeGroupIds, filterBySport, sport, bottomId, PageRequest.of(0, 1)).isEmpty();
+            } else {
+                int remaining = pageSize - newer.size();
+                List<Post> older = postRepository.findFeedOlderThan(callerId, safeFriendIds, safeGroupIds,
+                        filterBySport, sport, bottomId, PageRequest.of(0, remaining + 1));
+                hasMore = older.size() > remaining;
+                List<Post> merged = new ArrayList<>(pageSize);
+                for (int i = newer.size() - 1; i >= 0; i--) {
+                    merged.add(newer.get(i));
+                }
+                merged.addAll(hasMore ? older.subList(0, remaining) : older);
+                pagePosts = merged;
+            }
+        }
+
+        Map<Long, List<String>> hashtagsByPostId = getHashtagsForPosts(pagePosts);
+        Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(pagePosts);
+        List<PostResponse> content = pagePosts.stream()
+                .map(post -> mapToResponse(post, callerId,
+                        hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById))
+                .toList();
+
+        Long nextTop = topId;
+        Long nextBottom = bottomId;
+        for (Post post : pagePosts) {
+            nextTop = nextTop == null ? post.getId() : Math.max(nextTop, post.getId());
+            nextBottom = nextBottom == null ? post.getId() : Math.min(nextBottom, post.getId());
+        }
+        return new CursorPage<>(content, nextTop, nextBottom, hasMore);
     }
 
     @Override

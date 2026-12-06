@@ -188,6 +188,7 @@ A18 moved statuses the same way A11 did: permission failures 400 → 403, "alrea
 | `POST_TYPE_NOT_CREATABLE` | 400 | `{postType}` | Creating a `GROUP_SYSTEM` or `SESSION_POST` post directly. Diagnostic: the client never offers these. |
 | `POST_TYPE_NOT_EDITABLE` | 400 | `{postType}` | Editing a `GROUP_SYSTEM` or `SESSION_POST` post. Diagnostic. |
 | `POST_TYPE_NOT_DELETABLE` | 400 | `{postType}` | Deleting a `GROUP_SYSTEM` or `SESSION_POST` post. Diagnostic. |
+| `POST_FEED_CURSOR_INVALID` | 400 | `{topId, bottomId}` | `GET /api/posts/feed` with only one of `topId` / `bottomId`, or `topId` below `bottomId` (B8). Diagnostic: the client sends the markers the server returned, so it never produces this. |
 | `POST_GROUP_NOT_ALLOWED` | 400 | none | Creating a `USER_FEED` post with a `groupId`. |
 | `POST_GROUP_ID_REQUIRED` | 400 | none | Creating a `GROUP_POST` or `GROUP_BROADCAST` without a `groupId`. |
 | `POST_BROADCAST_ALREADY_ACTIVE` | 409 | none | Creating a broadcast while the group already has an active one (moved from 400 by A18). |
