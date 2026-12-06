@@ -12,6 +12,7 @@ import { CommentSection } from '@/shared/components/CommentSection';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { HashtagPostsModal } from '@/shared/components/HashtagPostsModal';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
+import { usePostComposerTarget } from '@/shared/hooks/usePostComposerTarget';
 import { usePostsTabData } from '../usePostsTabData';
 
 /**
@@ -45,6 +46,8 @@ export function PostsTab({ i18nOverridePrefix }: { i18nOverridePrefix?: string }
     isLoadMorePostsError,
     retryPosts,
   } = usePostsTabData();
+  // FEED-13 / FEED-16: the post's sport (the profile's sport pill) and place, as on Home Feed.
+  const composerTarget = usePostComposerTarget(activeSport ?? 'all', Object.values(data.sportsByKey));
 
   const [activeCommentsPostId, setActiveCommentsPostId] = useState<string | null>(null);
   const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
@@ -88,7 +91,12 @@ export function PostsTab({ i18nOverridePrefix }: { i18nOverridePrefix?: string }
           fullName: `${user.firstName} ${user.lastName}`,
           avatarUrl: user.avatarUrl,
         }}
-        onSubmit={(content) => createPost(content)}
+        onSubmit={(content) => {
+          createPost(content, composerTarget.buildTarget());
+          composerTarget.reset();
+        }}
+        sportPicker={composerTarget.sportPicker}
+        communityPicker={composerTarget.communityPicker}
         isSubmitting={isCreatingPost}
         onPhotoClick={() => {}}
         onLocationClick={() => {}}

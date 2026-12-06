@@ -51,6 +51,7 @@
     "photo": "Ảnh",
     "location": "Vị trí",
     "tagSport": "Gắn thẻ môn thể thao",
+    "locationNeedsSport": "Hãy chọn môn thể thao trước: bài viết chỉ nhắm tới một cộng đồng khi có môn thể thao",
     "broadcast": "Thông báo",
     "post": "Đăng",
     "error": "Không thể đăng bài. Vui lòng thử lại.",

@@ -4,8 +4,7 @@ import { useDeletePost } from '@/features/feed/hooks/useDeletePost';
 import { useLikePost } from '@/features/feed/hooks/useLikePost';
 import { useUnlikePost } from '@/features/feed/hooks/useUnlikePost';
 import { useCreatePost } from '@/features/feed/hooks/useCreatePost';
-import { sportIdForKey } from '@/features/feed/sportIdMap';
-import type { Post } from '@/features/feed/types';
+import type { Post, PostTarget } from '@/features/feed/types';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { useMyPosts } from './useMyPosts';
@@ -38,7 +37,7 @@ export function usePostsTabData(): {
   toggleLike: (postId: string) => void;
   toggleLikeForPost: (post: Post) => void;
   deletePost: (postId: string) => void;
-  createPost: (content: string) => void;
+  createPost: (content: string, target?: PostTarget) => void;
   isCreatingPost: boolean;
   isCreatePostError: boolean;
   /** CLIENT-ERR-6: the raw failure, for the form's code-specific line (null while none). */
@@ -103,11 +102,8 @@ export function usePostsTabData(): {
   );
 
   const createPost = useCallback(
-    (content: string) => {
-      const sportId = activeSport !== undefined ? sportIdForKey(activeSport) : undefined;
-      createMutation.mutate({ content, sportId });
-    },
-    [createMutation, activeSport],
+    (content: string, target?: PostTarget) => createMutation.mutate({ content, ...target }),
+    [createMutation],
   );
 
   const data = useMemo<PostsTabData>(() => ({ posts, sportsByKey }), [posts, sportsByKey]);

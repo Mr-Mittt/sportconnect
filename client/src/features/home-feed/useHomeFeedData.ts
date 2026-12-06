@@ -7,9 +7,10 @@ import { usePersonalFeed } from '@/features/feed/hooks/usePersonalFeed';
 import { flattenFeedPages } from '@/features/feed/pagination';
 import { useUnlikePost } from '@/features/feed/hooks/useUnlikePost';
 import { useUserGroups } from '@/features/feed/hooks/useUserGroups';
-import type { GroupRef, Post } from '@/features/feed/types';
+import type { GroupRef, Post, PostTarget } from '@/features/feed/types';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
 import { useUpcomingMatches } from '@/shared/hooks/useUpcomingMatches';
+import type { CommunityValue } from '@/shared/lib/community';
 import type { SportProfile, UpcomingMatch } from './types';
 
 export interface HomeFeedData {
@@ -54,14 +55,14 @@ export interface HomeFeedData {
  * `CreatePostForm` (the composer already clears its content on submit, so
  * this is a visibility fix, not a content-preserving retry).
  */
-export function useHomeFeedData(activeSportId?: number): {
+export function useHomeFeedData(activeSportId?: number, community: CommunityValue | null = null): {
   data: HomeFeedData;
   isLoading: boolean;
   isError: boolean;
   toggleLike: (postId: string) => void;
   toggleLikeForPost: (post: Post) => void;
   deletePost: (postId: string) => void;
-  createPost: (content: string) => void;
+  createPost: (content: string, target?: PostTarget) => void;
   isCreatingPost: boolean;
   isCreatePostError: boolean;
   /** CLIENT-ERR-6: the raw failure, for the form's code-specific line (null while none). */
@@ -78,7 +79,7 @@ export function useHomeFeedData(activeSportId?: number): {
     new URLSearchParams(window.location.search).get('visual-state') === 'empty';
 
   const currentUserId = useAuthStore((state) => state.user?.id);
-  const feedQuery = usePersonalFeed(activeSportId ?? null);
+  const feedQuery = usePersonalFeed(activeSportId ?? null, true, community);
   const sportProfilesQuery = useSportProfiles();
   const upcomingMatchesQuery = useUpcomingMatches();
   const groupsQuery = useUserGroups(currentUserId);
@@ -140,7 +141,7 @@ export function useHomeFeedData(activeSportId?: number): {
   );
 
   const createPost = useCallback(
-    (content: string) => createMutation.mutate({ content }),
+    (content: string, target?: PostTarget) => createMutation.mutate({ content, ...target }),
     [createMutation],
   );
 

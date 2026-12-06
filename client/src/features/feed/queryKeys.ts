@@ -11,7 +11,9 @@ export const feedKeys = {
   /** Every personal-feed query, whatever its sport (FEED-15: the Home pill is part of the key). */
   personalFeeds: () => [...feedKeys.all, 'personal'] as const,
   /** The caller's feed for one sport, or every sport when `sportId` is null (the Groups page "All" view). */
-  personalFeed: (sportId: number | null = null) => [...feedKeys.personalFeeds(), sportId ?? 'all'] as const,
+  /** B9: and the community (a country, or a country and a region) the Home feed adds; none means no community posts at all. */
+  personalFeed: (sportId: number | null = null, countryId: number | null = null, regionId: number | null = null) =>
+    [...feedKeys.personalFeeds(), sportId ?? 'all', countryId ?? 'none', regionId ?? 'none'] as const,
   groupFeed: (groupId: number) => [...feedKeys.all, 'group', groupId] as const,
   hashtagPosts: (tag: string) => [...feedKeys.all, 'hashtag', tag] as const,
   broadcasts: () => [...feedKeys.all, 'broadcasts'] as const,

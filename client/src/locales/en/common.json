@@ -35,5 +35,22 @@
   },
   "close": "Close",
   "editProfile": "Edit profile",
-  "addEmoji": "Add emoji"
+  "addEmoji": "Add emoji",
+  "communityPicker": {
+    "location": "Location",
+    "choose": "Choose a location",
+    "chosen": "Location: {{place}}. Change",
+    "clear": "Clear location",
+    "countries": "Countries",
+    "regions": "Regions",
+    "searchCountry": "Search a country",
+    "others": "Other regions",
+    "wholeCountry": "Whole country"
+  },
+  "postSportPicker": {
+    "chosen": "Sport: {{sport}}. Change",
+    "clear": "Clear sport",
+    "options": "Your sports",
+    "none": "You have no active sport yet"
+  }
 }

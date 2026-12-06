@@ -133,6 +133,8 @@
     "POST_TYPE_NOT_CREATABLE": "Không thể tạo loại bài viết này.",
     "POST_TYPE_NOT_EDITABLE": "Không thể sửa loại bài viết này.",
     "POST_FEED_CURSOR_INVALID": "Không thể tải bảng tin từ vị trí đó. Hãy làm mới.",
+    "POST_SPORT_PROFILE_REQUIRED": "Hãy thêm môn thể thao này vào hồ sơ trước khi đăng bài về nó.",
+    "POST_TARGET_NOT_ALLOWED": "Chỉ bài viết công khai có môn thể thao mới có thể nhắm tới một quốc gia hoặc khu vực.",
     "POST_TYPE_NOT_DELETABLE": "Không thể xóa loại bài viết này.",
     "POST_GROUP_NOT_ALLOWED": "Không thể thêm bài viết này vào nhóm.",
     "POST_GROUP_ID_REQUIRED": "Hãy chọn một nhóm cho bài viết này.",

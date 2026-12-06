@@ -51,6 +51,7 @@
     "photo": "Photo",
     "location": "Location",
     "tagSport": "Tag sport",
+    "locationNeedsSport": "Pick a sport first: a post is aimed at a community only with a sport",
     "broadcast": "Broadcast",
     "post": "Post",
     "error": "Couldn't create post. Try again.",

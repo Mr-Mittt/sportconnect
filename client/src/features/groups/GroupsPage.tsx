@@ -918,6 +918,7 @@ export function GroupsPage() {
                         onLocationClick={noop}
                         onTagSportClick={noop}
                         canBroadcast={canBroadcast}
+                        showSportAndLocation={false}
                         mentionSource={composerMentionSource}
                       />
                       {renderSessionShortcut(selectedGroup)}
