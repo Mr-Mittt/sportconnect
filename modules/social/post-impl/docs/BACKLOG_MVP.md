@@ -21,8 +21,8 @@
 |---|---|---|---|
 | 1 | [B7](MVP/B7_NOTIFICATION_OUTBOX_WIRING.md) | Notification outbox wiring — post liked/commented/replied, thread-participant fan-out | `TODO` |
 | 2 | [A19](MVP/A19_REDIS_OUTAGE_DEGRADATION.md) | Redis outage must degrade, not fail — post/comment counters and preview cache fall back to the DB with a WARN | `TODO` |
-| 3 | [B9](MVP/B9_PUBLIC_POSTS_AIMED_AT_A_COUNTRY_OR_REGION.md) | Public posts aimed at a country or region (**review gate**: data model) | `TODO` |
-| 4 | [A20](MVP/A20_HOME_FEED_QUERY_PLAN_CHECK_AND_INDEX.md) | Home feed query plan check and index on realistic data (B8 left it unproven) | `TODO` |
+| 3 | [A20](MVP/A20_HOME_FEED_QUERY_PLAN_CHECK_AND_INDEX.md) | Home feed query plan check and index on realistic data (B8 left it unproven) | `TODO` |
+| 4 | [B10](MVP/B10_GROUP_POSTS_AND_PROFILE_POSTS_BY_A_NEWEST_AND_OLDER_CURSOR.md) | Group posts and a user's posts by a newest/older cursor (like the home feed, B8) — client counterpart FEED-17 | `TODO` |
 
 ---
 
@@ -30,7 +30,8 @@
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | [B8](MVP/B8_HOME_FEED_BY_CREATION_ORDER_WITH_A_NEWEST_AND_OLDER_CURSOR.md) | Home feed by creation order with a newest/older cursor (id cursor, `sportId` filter, friends' private posts no longer shown) — done 2026-12-06 with client FEED-15, one release | `DONE` |
+| 1 | [B9](MVP/B9_PUBLIC_POSTS_AIMED_AT_A_COUNTRY_OR_REGION.md) | Public posts aimed at a country or region (two columns, sport-profile rule, community source in the home feed) — done 2026-12-06, server only; client FEED-13 / FEED-16 after the owner's review | `DONE` |
+| 2 | [B8](MVP/B8_HOME_FEED_BY_CREATION_ORDER_WITH_A_NEWEST_AND_OLDER_CURSOR.md) | Home feed by creation order with a newest/older cursor (id cursor, `sportId` filter, friends' private posts no longer shown) — done 2026-12-06 with client FEED-15, one release | `DONE` |
 | 2 | [C11](MVP/C11_MIGRATE_POST_IDS_TO_SNOWFLAKE_IDS.md) | Migrate Post ids to Snowflake IDs (posts only; comments and hashtags are V1 C13) — done 2026-12-06 with client FEED-14, one release | `DONE` |
 | 3 | [A18](MVP/A18_ERROR_CODE_AUDIT.md) | **[Error handling · Phase B]** Error code audit for the post module — 22 `POST_*`/`COMMENT_*` codes, gate 404/403 coded, 400 → 403/409 status moves (2026-10-06) | `DONE` |
 | 4 | [A14](MVP/A14_POST_RESOURCE_GATE.md) | Enforce post visibility/group-membership on single-item paths (getPostById, comments, likes) — not just list endpoints | `DONE` |

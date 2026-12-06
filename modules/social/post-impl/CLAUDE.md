@@ -45,7 +45,7 @@ bidirectional version of this design was reverted same-day.
 POST   /api/posts                              ROLE_USER
 GET    /api/posts/{postId}
 GET    /api/posts/user/{userId}                paginated
-GET    /api/posts/feed                         home feed by id cursor (B8): topId, bottomId, sportId, size; own + friends' + sport-matched groups' posts, newest created first
+GET    /api/posts/feed                         home feed by id cursor (B8): topId, bottomId, sportId, size, countryId, regionId (B9: community posts only when a country is sent); own + friends' + sport-matched groups' posts, newest created first
 GET    /api/posts/group/{groupId}
 PUT    /api/posts/{postId}                     owner only
 DELETE /api/posts/{postId}                     owner only

@@ -76,7 +76,6 @@ class PostControllerIntegrationTest extends RedisBaseIT {
                 .latitude(37.7749)
                 .longitude(-122.4194)
                 .locationName("San Francisco")
-                .sportId(1L)
                 .visibility("public")
                 .build();
 
@@ -104,7 +103,6 @@ class PostControllerIntegrationTest extends RedisBaseIT {
                 .latitude(37.7749)
                 .longitude(-122.4194)
                 .locationName("San Francisco")
-                .sportId(1L)
                 .visibility("public")
                 .build();
 

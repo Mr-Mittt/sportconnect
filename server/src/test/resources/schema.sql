@@ -246,6 +246,8 @@ CREATE TABLE IF NOT EXISTS posts (
     location GEOMETRY(Point, 4326),
     location_name VARCHAR(255),
     sport_id BIGINT,
+    target_country_id BIGINT,
+    target_region_id BIGINT,
     visibility VARCHAR(20) DEFAULT 'public',
     is_active BOOLEAN DEFAULT TRUE,
     post_type VARCHAR(20) NOT NULL DEFAULT 'USER_FEED',

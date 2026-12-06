@@ -31,6 +31,12 @@ public class CreatePostRequest {
 
     private Long groupId;
 
+    @Schema(description = "Optional (B9): aim this post at a country. Allowed only on a public USER_FEED post that has a sport; a region needs its country.")
+    private Long targetCountryId;
+
+    @Schema(description = "Optional (B9): aim this post at a region of targetCountryId; omit to aim at the whole country.")
+    private Long targetRegionId;
+
     private PostType postType;
 
     @Schema(description = "public, friends, or private")

@@ -6,6 +6,8 @@ import com.sportconnect.common.exception.ConflictException
 import com.sportconnect.common.exception.ForbiddenException
 import com.sportconnect.common.exception.NotFoundException
 import com.sportconnect.group.api.service.GroupService
+import com.sportconnect.reference.api.service.ReferenceService
+import com.sportconnect.sport.api.service.UserSportProfileService
 import com.sportconnect.social.post.access.PostGate
 import com.sportconnect.social.post.api.dto.CreatePostRequest
 import com.sportconnect.social.post.api.dto.SystemCode
@@ -49,9 +51,11 @@ class PostServiceImplSpec extends Specification {
     ZSetOperations<String, String> zSetOps = Mock()
     ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules()
     PostGate postGate = Mock()
+    ReferenceService referenceService = Mock()
+    UserSportProfileService userSportProfileService = Mock()
 
     @Subject
-    PostServiceImpl postService = new PostServiceImpl(postRepository, postLikeRepository, commentRepository, postHashtagRepository, groupService, userFriendService, userService, hashtagService, stringRedisTemplate, objectMapper, postGate)
+    PostServiceImpl postService = new PostServiceImpl(postRepository, postLikeRepository, commentRepository, postHashtagRepository, groupService, userFriendService, userService, hashtagService, stringRedisTemplate, objectMapper, postGate, referenceService, userSportProfileService)
 
     def setup() {
         stringRedisTemplate.opsForValue() >> valueOps
@@ -127,6 +131,152 @@ class PostServiceImplSpec extends Specification {
         stubCounts()
         result != null
         result.postType == PostType.USER_FEED
+    }
+
+    // ── B9: the sport and the community target of a new post ─────────────────
+
+    private CreatePostRequest.CreatePostRequestBuilder targeted(Map overrides = [:]) {
+        def b = CreatePostRequest.builder().content("Open court tonight").postType(PostType.USER_FEED)
+                .visibility("public").sportId(1L).targetCountryId(10L).targetRegionId(3L)
+        if (overrides.containsKey('visibility')) b.visibility(overrides.visibility as String)
+        if (overrides.containsKey('sportId')) b.sportId(overrides.sportId as Long)
+        if (overrides.containsKey('country')) b.targetCountryId(overrides.country as Long)
+        if (overrides.containsKey('region')) b.targetRegionId(overrides.region as Long)
+        if (overrides.containsKey('postType')) b.postType(overrides.postType as PostType)
+        if (overrides.containsKey('groupId')) b.groupId(overrides.groupId as Long)
+        return b
+    }
+
+    def "B9 a USER_FEED post that names a sport the author has no active profile for is refused"() {
+        given:
+        def request = CreatePostRequest.builder().content("x").sportId(7L).build()
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 7L) >> false
+        def e = thrown(BadRequestException)
+        e.errorCode == 'POST_SPORT_PROFILE_REQUIRED'
+        0 * postRepository.save(_)
+    }
+
+    def "B9 a sportless USER_FEED post needs no profile and is not checked"() {
+        when:
+        postService.createPost(userId, CreatePostRequest.builder().content("x").build())
+
+        then:
+        0 * userSportProfileService.hasActiveProfileForActiveSport(*_)
+        0 * referenceService.requireValidSelection(*_)
+        1 * postRepository.save(_ as Post) >> savedPost()
+        stubCounts()
+    }
+
+    def "B9 a public sport-tagged post is stored with its country and region after the pair is validated"() {
+        when:
+        postService.createPost(userId, targeted().build())
+
+        then:
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 1L) >> true
+        1 * referenceService.requireValidSelection(10L, 3L)
+        1 * postRepository.save({ Post p -> p.targetCountryId == 10L && p.targetRegionId == 3L }) >> savedPost()
+        stubCounts()
+    }
+
+    def "B9 a country alone is allowed (aimed at the whole country)"() {
+        when:
+        postService.createPost(userId, targeted(region: null).build())
+
+        then:
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 1L) >> true
+        1 * referenceService.requireValidSelection(10L, null)
+        1 * postRepository.save({ Post p -> p.targetCountryId == 10L && p.targetRegionId == null }) >> savedPost()
+        stubCounts()
+    }
+
+    def "B9 a post with no target is stored with none (the server never fills one)"() {
+        when:
+        postService.createPost(userId, targeted(country: null, region: null).build())
+
+        then:
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 1L) >> true
+        0 * referenceService.requireValidSelection(*_)
+        1 * postRepository.save({ Post p -> p.targetCountryId == null && p.targetRegionId == null }) >> savedPost()
+        stubCounts()
+    }
+
+    def "B9 a target is refused on a #why post"() {
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        _ * userSportProfileService.hasActiveProfileForActiveSport(*_) >> true
+        _ * groupService.isGroupMember(*_) >> true
+        def e = thrown(BadRequestException)
+        e.errorCode == 'POST_TARGET_NOT_ALLOWED'
+        0 * referenceService.requireValidSelection(*_)
+        0 * postRepository.save(_)
+
+        where:
+        why                | request
+        'friends-only'     | targeted(visibility: 'friends').build()
+        'private'          | targeted(visibility: 'private').build()
+        'sportless'        | targeted(sportId: null).build()
+        'GROUP_POST'       | targeted(postType: PostType.GROUP_POST, groupId: 5L).build()
+    }
+
+    def "B9 an invalid country/region pair is refused by the reference domain and nothing is saved"() {
+        when:
+        postService.createPost(userId, targeted().build())
+
+        then:
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 1L) >> true
+        1 * referenceService.requireValidSelection(10L, 3L) >> { throw new BadRequestException('REGION_UNKNOWN', 'bad', null) }
+        def e = thrown(BadRequestException)
+        e.errorCode == 'REGION_UNKNOWN'
+        0 * postRepository.save(_)
+    }
+
+    def "B9 a region without its country is passed to the reference check, which refuses it"() {
+        when:
+        postService.createPost(userId, targeted(country: null).build())
+
+        then:
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 1L) >> true
+        1 * referenceService.requireValidSelection(null, 3L) >> { throw new BadRequestException('REGION_COUNTRY_REQUIRED', 'bad', null) }
+        thrown(BadRequestException)
+        0 * postRepository.save(_)
+    }
+
+    def "B9 updatePost checks the profile only when the sport changes"() {
+        given:
+        def post = Post.builder().id(postId).userId(userId).content("x").postType(PostType.USER_FEED).sportId(1L)
+                .visibility("public").media([]).hashtags([]).createdAt(Instant.now()).updatedAt(Instant.now()).build()
+
+        when: 'the sport is unchanged'
+        postService.updatePost(postId, userId, CreatePostRequest.builder().content("y").sportId(1L).build())
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        0 * userSportProfileService.hasActiveProfileForActiveSport(*_)
+        1 * postRepository.save(_ as Post) >> post
+        stubCounts()
+    }
+
+    def "B9 updatePost refuses a new sport the author has no profile for"() {
+        given:
+        def post = Post.builder().id(postId).userId(userId).content("x").postType(PostType.USER_FEED).sportId(1L)
+                .visibility("public").media([]).hashtags([]).createdAt(Instant.now()).updatedAt(Instant.now()).build()
+
+        when:
+        postService.updatePost(postId, userId, CreatePostRequest.builder().content("y").sportId(9L).build())
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 9L) >> false
+        def e = thrown(BadRequestException)
+        e.errorCode == 'POST_SPORT_PROFILE_REQUIRED'
+        0 * postRepository.save(_)
     }
 
     // ── A9: userFullName/userAvatarUrl/shareCount ──────────────────────────────
@@ -609,10 +759,10 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources()
 
         when:
-        def result = postService.getPersonalizedFeed(userId, null, null, null, 2)
+        def result = postService.getPersonalizedFeed(userId, null, null, null, null, null, 2)
 
         then:
-        1 * postRepository.findFeedNewest(userId, [new UUID(0, 0)], [-1L], false, 0L, PageRequest.of(0, 3)) >>
+        1 * postRepository.findFeedNewest(userId, [new UUID(0, 0)], [-1L], false, 0L, false, 0L, 0L, PageRequest.of(0, 3)) >>
                 [feedPost(30), feedPost(20), feedPost(10)]
         0 * postRepository.findFeedNewerThan(*_)
         0 * postRepository.findFeedOlderThan(*_)
@@ -627,7 +777,7 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources()
 
         when:
-        def result = postService.getPersonalizedFeed(userId, null, null, null, 20)
+        def result = postService.getPersonalizedFeed(userId, null, null, null, null, null, 20)
 
         then:
         1 * postRepository.findFeedNewest(*_) >> [feedPost(5)]
@@ -640,7 +790,7 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources()
 
         when:
-        def result = postService.getPersonalizedFeed(userId, null, null, null, 20)
+        def result = postService.getPersonalizedFeed(userId, null, null, null, null, null, 20)
 
         then:
         1 * postRepository.findFeedNewest(*_) >> []
@@ -655,11 +805,11 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources()
 
         when:
-        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, 2)
+        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, null, null, 2)
 
         then:
-        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, 100L, PageRequest.of(0, 3)) >> []
-        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, 80L, PageRequest.of(0, 3)) >>
+        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, false, 0L, 0L, 100L, PageRequest.of(0, 3)) >> []
+        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, false, 0L, 0L, 80L, PageRequest.of(0, 3)) >>
                 [feedPost(70), feedPost(60), feedPost(50)]
         result.content*.id == [70L, 60L]
         result.hasMore
@@ -674,11 +824,11 @@ class PostServiceImplSpec extends Specification {
         def older = (79L..60L).collect { feedPost(it) }            // newest first; 20 rows = remaining(10) + 10 extra
 
         when:
-        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, 20)
+        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, null, null, 20)
 
         then:
-        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, 100L, PageRequest.of(0, 21)) >> newer
-        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, 80L, PageRequest.of(0, 11)) >> older.take(11)
+        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, false, 0L, 0L, 100L, PageRequest.of(0, 21)) >> newer
+        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, false, 0L, 0L, 80L, PageRequest.of(0, 11)) >> older.take(11)
         result.content*.id == [110L, 109L, 108L, 107L, 106L, 105L, 104L, 103L, 102L, 101L,
                                79L, 78L, 77L, 76L, 75L, 74L, 73L, 72L, 71L, 70L]
         result.hasMore
@@ -692,10 +842,10 @@ class PostServiceImplSpec extends Specification {
         def newer = (101L..121L).collect { feedPost(it) }          // 21 rows: size + 1, oldest first
 
         when:
-        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, 20)
+        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, null, null, 20)
 
         then:
-        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, 100L, PageRequest.of(0, 21)) >> newer
+        1 * postRepository.findFeedNewerThan(userId, _, _, false, 0L, false, 0L, 0L, 100L, PageRequest.of(0, 21)) >> newer
         0 * postRepository.findFeedOlderThan(*_)
         result.content*.id == (120L..101L).toList()
         result.hasMore
@@ -708,11 +858,11 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources()
 
         when:
-        def none = postService.getPersonalizedFeed(userId, 100L, 80L, null, 2)
+        def none = postService.getPersonalizedFeed(userId, 100L, 80L, null, null, null, 2)
 
         then:
         1 * postRepository.findFeedNewerThan(*_) >> [feedPost(101), feedPost(102)]
-        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, 80L, PageRequest.of(0, 1)) >> []
+        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, false, 0L, 0L, 80L, PageRequest.of(0, 1)) >> []
         none.content*.id == [102L, 101L]
         !none.hasMore
     }
@@ -722,11 +872,11 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources()
 
         when:
-        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, 20)
+        def result = postService.getPersonalizedFeed(userId, 100L, 80L, null, null, null, 20)
 
         then:
         1 * postRepository.findFeedNewerThan(*_) >> [feedPost(101)]
-        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, 80L, PageRequest.of(0, 20)) >> [feedPost(70)]
+        1 * postRepository.findFeedOlderThan(userId, _, _, false, 0L, false, 0L, 0L, 80L, PageRequest.of(0, 20)) >> [feedPost(70)]
         result.content*.id == [101L, 70L]
         !result.hasMore
         result.topId == 101L
@@ -738,10 +888,10 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources()
 
         when:
-        postService.getPersonalizedFeed(userId, null, null, 5L, 20)
+        postService.getPersonalizedFeed(userId, null, null, 5L, null, null, 20)
 
         then:
-        1 * postRepository.findFeedNewest(userId, _, _, true, 5L, _) >> []
+        1 * postRepository.findFeedNewest(userId, _, _, true, 5L, false, 0L, 0L, _) >> []
     }
 
     def "feed passes friends and sport-matched groups to the query"() {
@@ -750,10 +900,10 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources([friendId], [groupId])
 
         when:
-        postService.getPersonalizedFeed(userId, null, null, null, 20)
+        postService.getPersonalizedFeed(userId, null, null, null, null, null, 20)
 
         then:
-        1 * postRepository.findFeedNewest(userId, [friendId], [groupId], false, 0L, _) >> []
+        1 * postRepository.findFeedNewest(userId, [friendId], [groupId], false, 0L, false, 0L, 0L, _) >> []
     }
 
     def "feed clamps the page size to 1..50"() {
@@ -761,10 +911,10 @@ class PostServiceImplSpec extends Specification {
         stubFeedSources()
 
         when:
-        postService.getPersonalizedFeed(userId, null, null, null, requested)
+        postService.getPersonalizedFeed(userId, null, null, null, null, null, requested)
 
         then:
-        1 * postRepository.findFeedNewest(_, _, _, _, _, PageRequest.of(0, fetched)) >> []
+        1 * postRepository.findFeedNewest(_, _, _, _, _, _, _, _, PageRequest.of(0, fetched)) >> []
 
         where:
         requested | fetched
@@ -774,9 +924,27 @@ class PostServiceImplSpec extends Specification {
         500       | 51
     }
 
+    def "B9 feed with a country or a region turns the community source on; neither means none"() {
+        given:
+        stubFeedSources()
+
+        when:
+        postService.getPersonalizedFeed(userId, null, null, null, country, region, 20)
+
+        then:
+        1 * postRepository.findFeedNewest(userId, _, _, false, 0L, communityOn, countryArg, regionArg, PageRequest.of(0, 21)) >> []
+
+        where:
+        country | region | communityOn | countryArg | regionArg
+        null    | null   | false       | 0L         | 0L
+        null    | 3L     | true        | 0L         | 3L
+        10L     | null   | true        | 10L        | 0L
+        10L     | 3L     | true        | 10L        | 3L
+    }
+
     def "feed refuses a cursor with only one marker or a top below the bottom"() {
         when:
-        postService.getPersonalizedFeed(userId, top, bottom, null, 20)
+        postService.getPersonalizedFeed(userId, top, bottom, null, null, null, 20)
 
         then:
         def ex = thrown(BadRequestException)

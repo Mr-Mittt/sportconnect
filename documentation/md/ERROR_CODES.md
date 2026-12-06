@@ -189,6 +189,8 @@ A18 moved statuses the same way A11 did: permission failures 400 → 403, "alrea
 | `POST_TYPE_NOT_EDITABLE` | 400 | `{postType}` | Editing a `GROUP_SYSTEM` or `SESSION_POST` post. Diagnostic. |
 | `POST_TYPE_NOT_DELETABLE` | 400 | `{postType}` | Deleting a `GROUP_SYSTEM` or `SESSION_POST` post. Diagnostic. |
 | `POST_FEED_CURSOR_INVALID` | 400 | `{topId, bottomId}` | `GET /api/posts/feed` with only one of `topId` / `bottomId`, or `topId` below `bottomId` (B8). Diagnostic: the client sends the markers the server returned, so it never produces this. |
+| `POST_SPORT_PROFILE_REQUIRED` | 400 | `{sportId}` | `POST /api/posts` (and an edit that changes the sport) on a `USER_FEED` post that names a sport the author has no active profile for, or whose sport is inactive (B9; same rule as `GROUP_SPORT_PROFILE_REQUIRED`). |
+| `POST_TARGET_NOT_ALLOWED` | 400 | `{postType}` or none | `POST /api/posts` with `targetCountryId` / `targetRegionId` on a post that is not a public `USER_FEED` post with a sport (B9). A bad country/region pair itself is the reference domain's `REGION_COUNTRY_REQUIRED`, `COUNTRY_UNKNOWN` or `REGION_UNKNOWN`. |
 | `POST_GROUP_NOT_ALLOWED` | 400 | none | Creating a `USER_FEED` post with a `groupId`. |
 | `POST_GROUP_ID_REQUIRED` | 400 | none | Creating a `GROUP_POST` or `GROUP_BROADCAST` without a `groupId`. |
 | `POST_BROADCAST_ALREADY_ACTIVE` | 409 | none | Creating a broadcast while the group already has an active one (moved from 400 by A18). |

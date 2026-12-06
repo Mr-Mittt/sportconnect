@@ -49,6 +49,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
                 OR (p.userId IN :friendIds AND p.postType = com.sportconnect.social.post.api.dto.PostType.USER_FEED
                     AND p.visibility IN ('public', 'friends'))
                 OR (p.groupId IN :groupIds AND p.postType = com.sportconnect.social.post.api.dto.PostType.GROUP_POST)
+                OR (:filterCommunity = true AND p.postType = com.sportconnect.social.post.api.dto.PostType.USER_FEED
+                    AND p.visibility = 'public' AND p.sportId IS NOT NULL
+                    AND (:communityCountryId = 0L OR p.targetCountryId = :communityCountryId)
+                    AND (p.targetRegionId = :communityRegionId OR (:communityCountryId <> 0L AND p.targetRegionId IS NULL)))
             ) AND (:filterBySport = false OR p.sportId IS NULL OR p.sportId = :sportId)
             """;
 
@@ -60,6 +64,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             @Param("groupIds") List<Long> groupIds,
             @Param("filterBySport") boolean filterBySport,
             @Param("sportId") long sportId,
+            @Param("filterCommunity") boolean filterCommunity,
+            @Param("communityCountryId") long communityCountryId,
+            @Param("communityRegionId") long communityRegionId,
             Pageable pageable);
 
     /** Feed posts newer than {@code topId}, <b>oldest first</b>, so the page takes those closest to the top. */
@@ -70,6 +77,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             @Param("groupIds") List<Long> groupIds,
             @Param("filterBySport") boolean filterBySport,
             @Param("sportId") long sportId,
+            @Param("filterCommunity") boolean filterCommunity,
+            @Param("communityCountryId") long communityCountryId,
+            @Param("communityRegionId") long communityRegionId,
             @Param("topId") long topId,
             Pageable pageable);
 
@@ -81,6 +91,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             @Param("groupIds") List<Long> groupIds,
             @Param("filterBySport") boolean filterBySport,
             @Param("sportId") long sportId,
+            @Param("filterCommunity") boolean filterCommunity,
+            @Param("communityCountryId") long communityCountryId,
+            @Param("communityRegionId") long communityRegionId,
             @Param("bottomId") long bottomId,
             Pageable pageable);
 

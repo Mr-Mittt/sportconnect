@@ -8,6 +8,7 @@ import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.ForbiddenException;
 import com.sportconnect.common.exception.NotFoundException;
 import com.sportconnect.group.api.service.GroupService;
+import com.sportconnect.reference.api.service.ReferenceService;
 import com.sportconnect.social.post.access.PostGate;
 import com.sportconnect.social.post.api.dto.CommentResponse;
 import com.sportconnect.social.post.api.dto.CreatePostRequest;
@@ -28,6 +29,7 @@ import com.sportconnect.social.post.repository.ActiveBroadcastContent;
 import com.sportconnect.social.post.repository.PostHashtagRepository;
 import com.sportconnect.social.post.repository.PostLikeRepository;
 import com.sportconnect.social.post.repository.PostRepository;
+import com.sportconnect.sport.api.service.UserSportProfileService;
 import com.sportconnect.user.api.dto.UserSummaryResponse;
 import com.sportconnect.user.api.service.UserFriendService;
 import com.sportconnect.user.api.service.UserService;
@@ -91,6 +93,8 @@ public class PostServiceImpl implements PostService {
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
     private final PostGate postGate;
+    private final ReferenceService referenceService;
+    private final UserSportProfileService userSportProfileService;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
     @Override
@@ -118,6 +122,8 @@ public class PostServiceImpl implements PostService {
             throw new ForbiddenException("POST_BROADCAST_ADMIN_REQUIRED", "Only group owners and admins can create broadcast posts", null);
         }
 
+        requireValidSportAndTarget(userId, postType, request);
+
         Instant broadcastEndTime = null;
         if (postType == PostType.GROUP_BROADCAST) {
             if (postRepository.existsActiveGroupBroadcast(groupId)) {
@@ -139,6 +145,8 @@ public class PostServiceImpl implements PostService {
                 .content(request.getContent())
                 .locationName(request.getLocationName())
                 .sportId(request.getSportId())
+                .targetCountryId(request.getTargetCountryId())
+                .targetRegionId(request.getTargetRegionId())
                 .visibility(request.getVisibility() != null ? request.getVisibility() : "public")
                 .broadcastEndTime(broadcastEndTime)
                 .build();
@@ -258,7 +266,8 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public CursorPage<PostResponse> getPersonalizedFeed(UUID callerId, Long topId, Long bottomId, Long sportId, int size) {
+    public CursorPage<PostResponse> getPersonalizedFeed(UUID callerId, Long topId, Long bottomId, Long sportId,
+            Long countryId, Long regionId, int size) {
         if ((topId == null) != (bottomId == null) || (topId != null && topId < bottomId)) {
             throw new BadRequestException("POST_FEED_CURSOR_INVALID",
                     "topId and bottomId must be sent together, with topId not below bottomId",
@@ -274,28 +283,33 @@ public class PostServiceImpl implements PostService {
         List<Long> safeGroupIds = groupIds.isEmpty() ? List.of(-1L) : groupIds;
         boolean filterBySport = sportId != null;
         long sport = filterBySport ? sportId : 0L;
+        // B9: the community source is on when a country or a region is sent. Country 0 means no country condition (a region on
+        // its own); region 0 matches no region, so a country on its own gets only the posts aimed at the whole country.
+        boolean filterCommunity = countryId != null || regionId != null;
+        long community = countryId != null ? countryId : 0L;
+        long region = regionId != null ? regionId : 0L;
 
         List<Post> pagePosts;
         boolean hasMore;
         if (topId == null) {
             List<Post> rows = postRepository.findFeedNewest(callerId, safeFriendIds, safeGroupIds,
-                    filterBySport, sport, PageRequest.of(0, pageSize + 1));
+                    filterBySport, sport, filterCommunity, community, region, PageRequest.of(0, pageSize + 1));
             hasMore = rows.size() > pageSize;
             pagePosts = hasMore ? rows.subList(0, pageSize) : rows;
         } else {
             // Posts newer than the top come first, the ones closest to the top (oldest of them) first.
             List<Post> newer = postRepository.findFeedNewerThan(callerId, safeFriendIds, safeGroupIds,
-                    filterBySport, sport, topId, PageRequest.of(0, pageSize + 1));
+                    filterBySport, sport, filterCommunity, community, region, topId, PageRequest.of(0, pageSize + 1));
             if (newer.size() >= pageSize) {
                 List<Post> taken = new ArrayList<>(newer.subList(0, pageSize));
                 Collections.reverse(taken);
                 pagePosts = taken;
                 hasMore = newer.size() > pageSize || !postRepository.findFeedOlderThan(callerId, safeFriendIds,
-                        safeGroupIds, filterBySport, sport, bottomId, PageRequest.of(0, 1)).isEmpty();
+                        safeGroupIds, filterBySport, sport, filterCommunity, community, region, bottomId, PageRequest.of(0, 1)).isEmpty();
             } else {
                 int remaining = pageSize - newer.size();
                 List<Post> older = postRepository.findFeedOlderThan(callerId, safeFriendIds, safeGroupIds,
-                        filterBySport, sport, bottomId, PageRequest.of(0, remaining + 1));
+                        filterBySport, sport, filterCommunity, community, region, bottomId, PageRequest.of(0, remaining + 1));
                 hasMore = older.size() > remaining;
                 List<Post> merged = new ArrayList<>(pageSize);
                 for (int i = newer.size() - 1; i >= 0; i--) {
@@ -335,6 +349,48 @@ public class PostServiceImpl implements PostService {
                 hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById));
     }
 
+    /**
+     * B9: the sport and community-target rules of a new post, run before anything is written.
+     *
+     * <p>Flow, for a {@code USER_FEED} post: (1) a post that names a sport needs the author to hold an active profile for that
+     * active sport ({@code POST_SPORT_PROFILE_REQUIRED}, the same rule {@code GroupServiceImpl.createGroup} applies); (2) a
+     * community target (a country, or a country and a region) is allowed only on a public post that has a sport
+     * ({@code POST_TARGET_NOT_ALLOWED}), because the feed shows community posts only when public and sport-tagged; (3) the pair is
+     * then checked by {@link ReferenceService#requireValidSelection} (its own coded 400s: region without country, unknown country,
+     * region not in that country). For every other post type a target is refused ({@code POST_TARGET_NOT_ALLOWED}) and the sport is
+     * not checked here (group posts keep their existing behaviour).
+     *
+     * <p>The server stores exactly what is sent and never fills a target itself, so a target the client cleared stays cleared.
+     */
+    private void requireValidSportAndTarget(UUID userId, PostType postType, CreatePostRequest request) {
+        boolean hasTarget = request.getTargetCountryId() != null || request.getTargetRegionId() != null;
+        if (postType != PostType.USER_FEED) {
+            if (hasTarget) {
+                throw new BadRequestException("POST_TARGET_NOT_ALLOWED",
+                        "Only a public post on your own feed can be aimed at a country or region", Map.of("postType", postType.name()));
+            }
+            return;
+        }
+        requireActiveSportProfile(userId, request.getSportId());
+        if (!hasTarget) {
+            return;
+        }
+        String visibility = request.getVisibility() != null ? request.getVisibility() : "public";
+        if (!"public".equals(visibility) || request.getSportId() == null) {
+            throw new BadRequestException("POST_TARGET_NOT_ALLOWED",
+                    "A post can be aimed at a country or region only when it is public and has a sport", null);
+        }
+        referenceService.requireValidSelection(request.getTargetCountryId(), request.getTargetRegionId());
+    }
+
+    /** B9: a post that names a sport needs the author's active profile for that (active) sport; a sportless post needs nothing. */
+    private void requireActiveSportProfile(UUID userId, Long sportId) {
+        if (sportId != null && !userSportProfileService.hasActiveProfileForActiveSport(userId, sportId)) {
+            throw new BadRequestException("POST_SPORT_PROFILE_REQUIRED",
+                    "You need an active profile for this sport to post about it", Map.of("sportId", sportId));
+        }
+    }
+
     @Override
     @Transactional
     public PostResponse updatePost(Long postId, UUID userId, CreatePostRequest request) {
@@ -357,6 +413,10 @@ public class PostServiceImpl implements PostService {
             throw new ForbiddenException("POST_EDIT_FORBIDDEN", "You can only update your own posts", null);
         }
 
+        if (post.getPostType() == PostType.USER_FEED && request.getSportId() != null
+                && !request.getSportId().equals(post.getSportId())) {
+            requireActiveSportProfile(userId, request.getSportId());
+        }
         post.setContent(request.getContent());
         post.setLocationName(request.getLocationName());
         post.setSportId(request.getSportId());
@@ -658,6 +718,8 @@ public class PostServiceImpl implements PostService {
                 .longitude(longitude)
                 .locationName(post.getLocationName())
                 .sportId(post.getSportId())
+                .targetCountryId(post.getTargetCountryId())
+                .targetRegionId(post.getTargetRegionId())
                 .visibility(post.getVisibility())
                 .media(mediaResponses)
                 .hashtags(hashtags)
