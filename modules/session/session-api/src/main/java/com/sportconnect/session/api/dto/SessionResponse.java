@@ -1,6 +1,9 @@
 package com.sportconnect.session.api.dto;
 
 import com.sportconnect.location.api.dto.LocationResponse;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,6 +27,8 @@ public class SessionResponse {
      * /api/posts/**}. The client never uses this id directly — comments/likes go through this
      * module's own session-scoped endpoints ({@code /api/sessions/{sessionId}/comments...},
      * {@code /api/sessions/{sessionId}/like}), which resolve it internally. */
+    @JsonSerialize(using = ToStringSerializer.class)
+    @Schema(type = "string", description = "The id of the session's companion post. A Snowflake id: a string on the wire, because it is above JavaScript's safe integer range (C11).")
     private Long postId;
 
     private Long groupId;

@@ -1,5 +1,8 @@
 package com.sportconnect.session.api.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -42,6 +45,8 @@ public class SeasonResponse {
     /** The season's own ranking rule per kind ({@code SINGLE}, {@code PARTNER}: {@code sort}, {@code require}); never null, may be empty. */
     private Map<String, Object> rankingRule;
     /** The id of the season's {@code SEASON_POST} anchor; the client uses the season endpoints, never this id directly. */
+    @JsonSerialize(using = ToStringSerializer.class)
+    @Schema(type = "string", description = "The id of the season's anchor post. A Snowflake id: a string on the wire, because it is above JavaScript's safe integer range (C11).")
     private Long postId;
     private UUID createdBy;
     private Instant createdAt;

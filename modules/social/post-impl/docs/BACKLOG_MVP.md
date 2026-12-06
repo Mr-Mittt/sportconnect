@@ -21,9 +21,8 @@
 |---|---|---|---|
 | 1 | [B7](MVP/B7_NOTIFICATION_OUTBOX_WIRING.md) | Notification outbox wiring — post liked/commented/replied, thread-participant fan-out | `TODO` |
 | 2 | [A19](MVP/A19_REDIS_OUTAGE_DEGRADATION.md) | Redis outage must degrade, not fail — post/comment counters and preview cache fall back to the DB with a WARN | `TODO` |
-| 3 | [C11](MVP/C11_MIGRATE_POST_IDS_TO_SNOWFLAKE_IDS.md) | Migrate Post ids to Snowflake IDs (posts only; moved from V1, comments and hashtags are V1 C13) — first step of the feed chain C11, B8, B9 | `TODO` |
-| 4 | [B8](MVP/B8_HOME_FEED_BY_CREATION_ORDER_WITH_A_NEWEST_AND_OLDER_CURSOR.md) | Home feed by creation order with a newest/older cursor (+ fixes friends' non-public posts showing in the feed) | `TODO` |
-| 5 | [B9](MVP/B9_PUBLIC_POSTS_AIMED_AT_A_COUNTRY_OR_REGION.md) | Public posts aimed at a country or region (**review gate**: data model) | `TODO` |
+| 3 | [B8](MVP/B8_HOME_FEED_BY_CREATION_ORDER_WITH_A_NEWEST_AND_OLDER_CURSOR.md) | Home feed by creation order with a newest/older cursor (+ fixes friends' non-public posts showing in the feed) | `TODO` |
+| 4 | [B9](MVP/B9_PUBLIC_POSTS_AIMED_AT_A_COUNTRY_OR_REGION.md) | Public posts aimed at a country or region (**review gate**: data model) | `TODO` |
 
 ---
 
@@ -31,29 +30,30 @@
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | [A18](MVP/A18_ERROR_CODE_AUDIT.md) | **[Error handling · Phase B]** Error code audit for the post module — 22 `POST_*`/`COMMENT_*` codes, gate 404/403 coded, 400 → 403/409 status moves (2026-10-06) | `DONE` |
-| 2 | [A14](MVP/A14_POST_RESOURCE_GATE.md) | Enforce post visibility/group-membership on single-item paths (getPostById, comments, likes) — not just list endpoints | `DONE` |
-| 3 | [A16](MVP/A16_CONSUME_GROUP_IMPL_S_CANMANAGEPOSTS_INSTEAD_OF_COMPOSING.md) | Consume `group-impl`'s new `canManagePosts` instead of composing `isGroupOwner`/`isGroupAdmin` | `DONE` |
-| 4 | [A17](MVP/A17_SESSION_POST.md) | `SESSION_POST` — post-impl side of SESSION-10's comment-thread reuse (`PostType`, `createSessionPost`, `PostGate` delegation to session-api) | `DONE` |
-| 5 | [A15](MVP/A15_DROP_POST_CROSS_DOMAIN_FKS.md) | Drop DB-level FKs on post-impl tables' cross-domain columns (user_id chain, posts.group_id, and posts.sport_id — absorbs A13) | `DONE` |
-| 6 | [A11](MVP/A11_BROADCAST_TIMEZONE_INVESTIGATION.md) | Broadcast-expiry timezone mismatch — investigated 2026-08-10, not reproducible, no code change | `DONE` |
-| 7 | [A12](MVP/A12_REMOVE_POSTRESPONSE_SPORTNAME.md) | Revisit A9's `sportName` join — sports are static reference data, client may not need it server-resolved | `DONE` |
-| 8 | [A10](MVP/A10_FIX_HASHTAG_ENDPOINT_500.md) | Fix `GET /api/posts/hashtag/{tag}` — always 500s (conflicting `ORDER BY`) | `DONE` |
-| 9 | [A9](MVP/A9_POSTRESPONSE_MISSING_FIELDS.md) | Fix `PostResponse` never populating `userFullName`/`sportName`/`shareCount` | `DONE` |
-| 10 | [A8](MVP/A8_SERVER_TEST_REDIS_TESTCONTAINERS.md) | `server:test` needs Redis — `PostControllerIntegrationTest.shouldCreatePost` fails without it | `DONE` |
-| 11 | [A6](MVP/A6_FIX_N1_HASHTAG_LOOKUP.md) | Fix N+1 hashtag lookup in feed mappers | `DONE` |
-| 12 | [A7](MVP/A7_FIX_N1_COMMENT_MAPPER.md) | Fix N+1 in CommentServiceImpl.getPostComments (cross-domain user lookup + per-comment replies query) | `DONE` |
-| 13 | [A5](MVP/A5_FIX_CROSS_DOMAIN_VIOLATION.md) | Fix cross-domain violation in CommentServiceImpl (UserRepository/User → UserService) | `DONE` |
-| 14 | [A3](MVP/A3_GROUP_POSTS_MEMBERSHIP_GATE.md) | Group posts membership gate | `DONE` |
-| 15 | [A4](MVP/A4_COMMENT_FIXES.md) | Comment fixes (depth + post-active check) | `DONE` |
-| 16 | [B2](MVP/B2_PERSONALIZED_FEED.md) | Personalized main feed | `DONE` |
-| 17 | [B3](MVP/B3_REDIS_COUNTERS.md) | Redis like counters | `DONE` |
-| 18 | [B6](MVP/B6_GROUP_BROADCAST_MANAGEMENT.md) | GROUP_BROADCAST management | `DONE` |
-| 19 | [A1](MVP/A1_JWT_BASED_IDENTITY.md) | JWT-based identity | `DONE` |
-| 20 | [A2](MVP/A2_FIX_POST_DELETE_PERMISSION.md) | Fix post delete permission (group owner/admin) | `DONE` |
-| 21 | [B1](MVP/B1_FRIENDSHIP_SYSTEM.md) | Friendship system | `DONE` |
-| 22 | [B4](MVP/B4_REDIS_COMMENT_PREVIEW_CACHE.md) | Redis comment preview cache | `DONE` |
-| 23 | [B5](MVP/B5_HASHTAG_SERVICE.md) | Hashtag service | `DONE` |
+| 1 | [C11](MVP/C11_MIGRATE_POST_IDS_TO_SNOWFLAKE_IDS.md) | Migrate Post ids to Snowflake IDs (posts only; comments and hashtags are V1 C13) — done 2026-12-06 with client FEED-14, one release | `DONE` |
+| 2 | [A18](MVP/A18_ERROR_CODE_AUDIT.md) | **[Error handling · Phase B]** Error code audit for the post module — 22 `POST_*`/`COMMENT_*` codes, gate 404/403 coded, 400 → 403/409 status moves (2026-10-06) | `DONE` |
+| 3 | [A14](MVP/A14_POST_RESOURCE_GATE.md) | Enforce post visibility/group-membership on single-item paths (getPostById, comments, likes) — not just list endpoints | `DONE` |
+| 4 | [A16](MVP/A16_CONSUME_GROUP_IMPL_S_CANMANAGEPOSTS_INSTEAD_OF_COMPOSING.md) | Consume `group-impl`'s new `canManagePosts` instead of composing `isGroupOwner`/`isGroupAdmin` | `DONE` |
+| 5 | [A17](MVP/A17_SESSION_POST.md) | `SESSION_POST` — post-impl side of SESSION-10's comment-thread reuse (`PostType`, `createSessionPost`, `PostGate` delegation to session-api) | `DONE` |
+| 6 | [A15](MVP/A15_DROP_POST_CROSS_DOMAIN_FKS.md) | Drop DB-level FKs on post-impl tables' cross-domain columns (user_id chain, posts.group_id, and posts.sport_id — absorbs A13) | `DONE` |
+| 7 | [A11](MVP/A11_BROADCAST_TIMEZONE_INVESTIGATION.md) | Broadcast-expiry timezone mismatch — investigated 2026-08-10, not reproducible, no code change | `DONE` |
+| 8 | [A12](MVP/A12_REMOVE_POSTRESPONSE_SPORTNAME.md) | Revisit A9's `sportName` join — sports are static reference data, client may not need it server-resolved | `DONE` |
+| 9 | [A10](MVP/A10_FIX_HASHTAG_ENDPOINT_500.md) | Fix `GET /api/posts/hashtag/{tag}` — always 500s (conflicting `ORDER BY`) | `DONE` |
+| 10 | [A9](MVP/A9_POSTRESPONSE_MISSING_FIELDS.md) | Fix `PostResponse` never populating `userFullName`/`sportName`/`shareCount` | `DONE` |
+| 11 | [A8](MVP/A8_SERVER_TEST_REDIS_TESTCONTAINERS.md) | `server:test` needs Redis — `PostControllerIntegrationTest.shouldCreatePost` fails without it | `DONE` |
+| 12 | [A6](MVP/A6_FIX_N1_HASHTAG_LOOKUP.md) | Fix N+1 hashtag lookup in feed mappers | `DONE` |
+| 13 | [A7](MVP/A7_FIX_N1_COMMENT_MAPPER.md) | Fix N+1 in CommentServiceImpl.getPostComments (cross-domain user lookup + per-comment replies query) | `DONE` |
+| 14 | [A5](MVP/A5_FIX_CROSS_DOMAIN_VIOLATION.md) | Fix cross-domain violation in CommentServiceImpl (UserRepository/User → UserService) | `DONE` |
+| 15 | [A3](MVP/A3_GROUP_POSTS_MEMBERSHIP_GATE.md) | Group posts membership gate | `DONE` |
+| 16 | [A4](MVP/A4_COMMENT_FIXES.md) | Comment fixes (depth + post-active check) | `DONE` |
+| 17 | [B2](MVP/B2_PERSONALIZED_FEED.md) | Personalized main feed | `DONE` |
+| 18 | [B3](MVP/B3_REDIS_COUNTERS.md) | Redis like counters | `DONE` |
+| 19 | [B6](MVP/B6_GROUP_BROADCAST_MANAGEMENT.md) | GROUP_BROADCAST management | `DONE` |
+| 20 | [A1](MVP/A1_JWT_BASED_IDENTITY.md) | JWT-based identity | `DONE` |
+| 21 | [A2](MVP/A2_FIX_POST_DELETE_PERMISSION.md) | Fix post delete permission (group owner/admin) | `DONE` |
+| 22 | [B1](MVP/B1_FRIENDSHIP_SYSTEM.md) | Friendship system | `DONE` |
+| 23 | [B4](MVP/B4_REDIS_COMMENT_PREVIEW_CACHE.md) | Redis comment preview cache | `DONE` |
+| 24 | [B5](MVP/B5_HASHTAG_SERVICE.md) | Hashtag service | `DONE` |
 
 ---
 

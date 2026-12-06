@@ -1,5 +1,5 @@
 # C11 · Migrate Post ids to Snowflake IDs
-**Status:** `TODO` · **Type:** Enhancement (Architecture) · **Filed:** 2026-07-13, during client ticket FEED-0 (moved from the V1 backlog into MVP on 2026-12-06)
+**Status:** `DONE` (2026-12-06) · **Type:** Enhancement (Architecture) · **Filed:** 2026-07-13, during client ticket FEED-0 (moved from the V1 backlog into MVP on 2026-12-06)
 **Companion ticket:** `modules/social/group-impl/docs/BACKLOG_V1.md` · A1 (Group/GroupMember — same generator, separate module)
 
 > **Scope change (owner, 2026-12-06, `/feature` "feed region and country"):** this ticket now covers **`Post` only**,
@@ -104,3 +104,14 @@ version's backlog, if MVP is closed by then) when this one is scheduled, don't f
 - Confirm `PostResponse`/`CommentResponse`/`HashtagResponse` serialize `id` fields as JSON strings
   (integration test hitting a real controller, checking the raw JSON body — not just the
   deserialized Java object, which would hide a missing `@JsonSerialize` annotation).
+
+#### Implementation summary (2026-12-06)
+
+Built for `Post` only (scope change above); the client counterpart is FEED-14, released together.
+
+- **Generator:** `common/id/SnowflakeIds` (epoch 2026-01-01Z, `ms << 22 | worker << 12 | sequence`, worker 0, synchronized; the clock never goes back, and an exhausted millisecond borrows the next one), `@SnowflakeId` (a Hibernate `@IdGeneratorType`) and `SnowflakeIdGenerator`. `Post.id` uses it; no column or FK changed (all BIGINT, checked in the census), so old rows keep their ids and sort below the new ones.
+- **Wire:** the id is above `Number.MAX_SAFE_INTEGER`, so `PostResponse.id`, `CommentResponse.postId`, `SessionResponse.postId`, `SeasonResponse.postId` and `PinnedPostResponse.postId` write a JSON string (`ToStringSerializer`, `@Schema(type = "string")`). `PinPostRequest.postId` still reads a string or a number (Jackson coerces). `post-api` gains `jackson-databind`; `session-api` and `group-api` get `swagger-annotations` (`compileOnly`).
+- **Census:** no event, notification or chat payload carries a post id today; Redis keys `post:{id}:likes/comments` already use text; the client side is FEED-14.
+- **Tests:** `SnowflakeIdsSpec` (10: unique, increasing, clock step back, sequence rollover, layout, before-epoch refusal); `PostSnowflakeIdsIntegrationTest` (5, real context and DB: new post id is a string above the safe range with worker 0 and the current time, later post is bigger, read by string id, every DTO writes a string, pin request accepts both). Mutation check: restoring `IDENTITY` and removing the serializer each fail the integration tests. Full `:server:test` green.
+- **Not proven here:** PostgreSQL itself (H2 in the tests), two JVMs at once (the primary key would reject a duplicate).
+- **Notes:** `documentation/release-notes/SERVER.md` (release with the client FEED-14); `modules/social/post-impl/CLAUDE.md` has the id rule. Next in the chain: B8 (feed cursor).
