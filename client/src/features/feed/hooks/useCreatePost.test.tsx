@@ -9,7 +9,7 @@ import { useCreatePost } from './useCreatePost';
 
 function makePost(overrides: Partial<Post> = {}): Post {
   return {
-    id: 99,
+    id: '99',
     userId: 'user-1',
     userFullName: 'Jordan Lee',
     userAvatarUrl: null,
@@ -81,12 +81,12 @@ describe('useCreatePost', () => {
 
   it('prepends the created post to the personal feed cache without a groupId', async () => {
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-    seedFeedCache(queryClient, feedKeys.personalFeed(), [makePost({ id: 1, content: 'existing' })]);
+    seedFeedCache(queryClient, feedKeys.personalFeed(), [makePost({ id: '1', content: 'existing' })]);
     function wrapper({ children }: { children: ReactNode }) {
       return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
     }
 
-    const created = makePost({ id: 2, content: 'new post' });
+    const created = makePost({ id: '2', content: 'new post' });
     vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
       data: { success: true, message: '', data: created, timestamp: '' },
     });
@@ -99,7 +99,7 @@ describe('useCreatePost', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const cache = readFeedCache(queryClient, feedKeys.personalFeed());
-    expect(cache?.pages[0].content).toEqual([created, makePost({ id: 1, content: 'existing' })]);
+    expect(cache?.pages[0].content).toEqual([created, makePost({ id: '1', content: 'existing' })]);
     expect(cache?.pages[0].numberOfElements).toBe(2);
     expect(cache?.pages[0].totalElements).toBe(2);
   });
@@ -112,7 +112,7 @@ describe('useCreatePost', () => {
       return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
     }
 
-    const created = makePost({ id: 3, postType: 'GROUP_POST', groupId: 5 });
+    const created = makePost({ id: '3', postType: 'GROUP_POST', groupId: 5 });
     vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
       data: { success: true, message: '', data: created, timestamp: '' },
     });

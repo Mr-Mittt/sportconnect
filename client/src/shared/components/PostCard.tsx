@@ -42,10 +42,10 @@ interface PostCardProps {
    * for a caller (e.g. HashtagPostsModal) with no group-scoped destination
    * to send the user to. */
   onGroupClick?: () => void;
-  onToggleLike: (postId: number) => void;
+  onToggleLike: (postId: string) => void;
   onHashtagClick: (tag: string) => void;
-  onDeletePost: (postId: number) => void;
-  onOpenComments: (postId: number) => void;
+  onDeletePost: (postId: string) => void;
+  onOpenComments: (postId: string) => void;
   /** CLIENT-I18N-4: i18next `"namespace:key.path"` prefix overriding this component's default
    * copy (`sharedComponents.postCard.*`) for a specific caller. No current caller passes this. */
   i18nOverridePrefix?: string;

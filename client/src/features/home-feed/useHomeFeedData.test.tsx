@@ -20,7 +20,7 @@ const testUser = {
 
 function post(overrides: Partial<Post>): Post {
   return {
-    id: 1,
+    id: '1',
     userId: 'someone-else',
     userFullName: 'Marcus Lee',
     userAvatarUrl: null,
@@ -132,7 +132,7 @@ const userGroupsPage = {
   empty: false,
 };
 const broadcastsPage = {
-  content: [post({ id: 50, postType: 'GROUP_BROADCAST', groupId: fixtureGroup.id })],
+  content: [post({ id: '50', postType: 'GROUP_BROADCAST', groupId: fixtureGroup.id })],
   totalPages: 1,
   totalElements: 1,
   number: 0,
@@ -236,7 +236,7 @@ describe('useHomeFeedData', () => {
   });
 
   it('returns the convention shape with all datasets populated, and the real current user id', async () => {
-    mockFeedAndSportProfiles(page([post({ id: 1 })]));
+    mockFeedAndSportProfiles(page([post({ id: '1' })]));
 
     const { result } = renderHook(() => useHomeFeedData(), { wrapper });
 
@@ -249,7 +249,7 @@ describe('useHomeFeedData', () => {
   });
 
   it('toggleLike calls the like mutation when the post is not yet liked', async () => {
-    mockFeedAndSportProfiles(page([post({ id: 1, isLikedByCurrentUser: false })]));
+    mockFeedAndSportProfiles(page([post({ id: '1', isLikedByCurrentUser: false })]));
     const postSpy = vi
       .spyOn(apiClient, 'post')
       .mockResolvedValueOnce({ data: { success: true, message: '', data: null, timestamp: '' } });
@@ -257,12 +257,12 @@ describe('useHomeFeedData', () => {
     const { result } = renderHook(() => useHomeFeedData(), { wrapper });
     await waitFor(() => expect(result.current.data.posts).toHaveLength(1));
 
-    act(() => result.current.toggleLike(1));
+    act(() => result.current.toggleLike('1'));
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/posts/1/like'));
   });
 
   it('toggleLike calls the unlike mutation when the post is already liked', async () => {
-    mockFeedAndSportProfiles(page([post({ id: 1, isLikedByCurrentUser: true })]));
+    mockFeedAndSportProfiles(page([post({ id: '1', isLikedByCurrentUser: true })]));
     const deleteSpy = vi
       .spyOn(apiClient, 'delete')
       .mockResolvedValueOnce({ data: { success: true, message: '', data: null, timestamp: '' } });
@@ -270,7 +270,7 @@ describe('useHomeFeedData', () => {
     const { result } = renderHook(() => useHomeFeedData(), { wrapper });
     await waitFor(() => expect(result.current.data.posts).toHaveLength(1));
 
-    act(() => result.current.toggleLike(1));
+    act(() => result.current.toggleLike('1'));
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/posts/1/like'));
   });
 
@@ -286,13 +286,13 @@ describe('useHomeFeedData', () => {
     const { result } = renderHook(() => useHomeFeedData(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    const notInFeed = post({ id: 99, isLikedByCurrentUser: false });
+    const notInFeed = post({ id: '99', isLikedByCurrentUser: false });
     act(() => result.current.toggleLikeForPost(notInFeed));
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/posts/99/like'));
   });
 
   it('deletePost calls DELETE /posts/{postId}', async () => {
-    mockFeedAndSportProfiles(page([post({ id: 5 })]));
+    mockFeedAndSportProfiles(page([post({ id: '5' })]));
     const deleteSpy = vi
       .spyOn(apiClient, 'delete')
       .mockResolvedValueOnce({ data: { success: true, message: '', data: null, timestamp: '' } });
@@ -300,13 +300,13 @@ describe('useHomeFeedData', () => {
     const { result } = renderHook(() => useHomeFeedData(), { wrapper });
     await waitFor(() => expect(result.current.data.posts).toHaveLength(1));
 
-    act(() => result.current.deletePost(5));
+    act(() => result.current.deletePost('5'));
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/posts/5'));
   });
 
   it('createPost calls POST /posts with just the content and prepends the result', async () => {
-    mockFeedAndSportProfiles(page([post({ id: 1 })]));
-    const created = post({ id: 2, content: 'New post!', userId: 'user-1' });
+    mockFeedAndSportProfiles(page([post({ id: '1' })]));
+    const created = post({ id: '2', content: 'New post!', userId: 'user-1' });
     const postSpy = vi
       .spyOn(apiClient, 'post')
       .mockResolvedValueOnce({ data: { success: true, message: '', data: created, timestamp: '' } });
@@ -323,7 +323,7 @@ describe('useHomeFeedData', () => {
   });
 
   it('exposes pagination state from the underlying infinite query', async () => {
-    mockFeedAndSportProfiles(page([post({ id: 1 })], { last: false }));
+    mockFeedAndSportProfiles(page([post({ id: '1' })], { last: false }));
 
     const { result } = renderHook(() => useHomeFeedData(), { wrapper });
     await waitFor(() => expect(result.current.hasMorePosts).toBe(true));
@@ -336,7 +336,7 @@ describe('useHomeFeedData', () => {
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       if (url === '/posts/feed') {
         feedCallCount += 1;
-        if (feedCallCount === 1) return apiResponse(page([post({ id: 1 })], { last: false }));
+        if (feedCallCount === 1) return apiResponse(page([post({ id: '1' })], { last: false }));
         throw new Error('simulated load-more failure');
       }
       if (url === '/sports/profiles') return apiResponse(sportProfiles);
@@ -361,7 +361,7 @@ describe('useHomeFeedData', () => {
     const originalLocation = window.location.href;
     window.history.pushState({}, '', '/?visual-state=empty');
 
-    mockFeedAndSportProfiles(page([post({ id: 1 })]));
+    mockFeedAndSportProfiles(page([post({ id: '1' })]));
 
     const { result } = renderHook(() => useHomeFeedData(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));

@@ -41,7 +41,7 @@ export interface Season {
   inheritRanks: boolean;
   statsConfig: GroupStatsConfig;
   rankingRule: SeasonRankingRule;
-  postId: number | null;
+  postId: string | null;
   createdBy: string;
   createdAt: string;
   cancelledAt: string | null;

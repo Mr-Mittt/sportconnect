@@ -3,16 +3,15 @@
 // epic doc's illustrative sketch, which predates a few corrections (see
 // FEED-0's implementation summary).
 //
-// Id types deliberately mirror the backend's actual generation strategy:
-// Post/Comment/Group/GroupMember/Hashtag use a JPA `Long`/Postgres
-// `BIGSERIAL` id today, so `number` is correct here. This is a value
-// judgment, not an oversight — a filed backend ticket
-// (modules/social/post-impl/docs/BACKLOG_V1.md · C11,
-// modules/social/group-impl/docs/BACKLOG_V1.md · A1) would migrate these to
-// Snowflake ids, which requires flipping these fields to `string` (a real
-// Snowflake value can exceed JS's Number.MAX_SAFE_INTEGER). Don't "fix" this
-// preemptively — wait for that migration to actually ship, then do the
-// `number` -> `string` flip as its own follow-up ticket.
+// Id types mirror the backend's id strategy:
+// - A post id (`Post.id`, `Comment.postId`, and the `postId` of a season) is a
+//   Snowflake id since post-impl C11 (FEED-14), above JS's
+//   Number.MAX_SAFE_INTEGER, so it is a `string` on the wire and here. Never
+//   convert it to a number: the last digits would be lost. Compare ids with
+//   `===`; to order them use `BigInt` (FEED-15 does).
+// - Comment/Group/GroupMember/Hashtag still use a Postgres `BIGSERIAL` id, so
+//   `number` is correct for them; their own migrations are post-impl C13 and
+//   group-impl A1 (each with its own client change).
 import type { ApiResponse } from '@/shared/types/api';
 
 /** `SEASON_POST` (SESSION-55) anchors a season's thread: it is in no feed (a feed never receives one) and is never shown as a post; mirrored so an unknown value cannot slip through. */
@@ -44,7 +43,7 @@ export type CommentType = 'USER' | 'SESSION_SYSTEM';
 
 export interface Comment {
   id: number;
-  postId: number;
+  postId: string;
   commentType: CommentType;
   userId: string;
   userFullName: string;
@@ -64,7 +63,8 @@ export interface Comment {
 }
 
 export interface Post {
-  id: number;
+  /** A Snowflake id, a string (see the note at the top of this file). */
+  id: string;
   userId: string;
   // Nullable, verified against a live backend (2026-07-13): PostServiceImpl
   // .mapToResponse() never populated userFullName or shareCount — no builder

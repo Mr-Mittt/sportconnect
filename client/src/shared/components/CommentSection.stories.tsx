@@ -8,7 +8,7 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOS
 function makeComment(overrides: Partial<Comment> = {}): Comment {
   return {
     id: 1,
-    postId: 1,
+    postId: '1',
     commentType: 'USER',
     userId: 'user-marcus',
     userFullName: 'Marcus Lee',
@@ -26,7 +26,7 @@ function makeComment(overrides: Partial<Comment> = {}): Comment {
 }
 
 const post: Post = {
-  id: 1,
+  id: '1',
   userId: 'user-marcus',
   userFullName: 'Marcus Lee',
   userAvatarUrl: null,

@@ -84,7 +84,7 @@ describe('useHashtagResultsData', () => {
   });
 
   it('fetches posts for the tag once open, stripping the leading #', async () => {
-    vi.spyOn(apiClient, 'get').mockResolvedValueOnce(apiResponse(page([post({ id: 1 })])));
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce(apiResponse(page([post({ id: '1' })])));
 
     const { result } = renderHook(() => useHashtagResultsData('#fridayrun', true), { wrapper });
 
@@ -99,7 +99,7 @@ describe('useHashtagResultsData', () => {
 
   it('toggleLike calls the like mutation when the post is not yet liked', async () => {
     vi.spyOn(apiClient, 'get').mockResolvedValueOnce(
-      apiResponse(page([post({ id: 1, isLikedByCurrentUser: false })])),
+      apiResponse(page([post({ id: '1', isLikedByCurrentUser: false })])),
     );
     const postSpy = vi
       .spyOn(apiClient, 'post')
@@ -108,12 +108,12 @@ describe('useHashtagResultsData', () => {
     const { result } = renderHook(() => useHashtagResultsData('#fridayrun', true), { wrapper });
     await waitFor(() => expect(result.current.data.posts).toHaveLength(1));
 
-    act(() => result.current.toggleLike(1));
+    act(() => result.current.toggleLike('1'));
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/posts/1/like'));
   });
 
   it('deletePost calls the delete mutation', async () => {
-    vi.spyOn(apiClient, 'get').mockResolvedValueOnce(apiResponse(page([post({ id: 1 })])));
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce(apiResponse(page([post({ id: '1' })])));
     const deleteSpy = vi
       .spyOn(apiClient, 'delete')
       .mockResolvedValueOnce({ data: { success: true, message: '', data: null, timestamp: '' } });
@@ -121,7 +121,7 @@ describe('useHashtagResultsData', () => {
     const { result } = renderHook(() => useHashtagResultsData('#fridayrun', true), { wrapper });
     await waitFor(() => expect(result.current.data.posts).toHaveLength(1));
 
-    act(() => result.current.deletePost(1));
+    act(() => result.current.deletePost('1'));
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/posts/1'));
   });
 
@@ -139,7 +139,7 @@ describe('useHashtagResultsData', () => {
     vi.spyOn(apiClient, 'get').mockImplementation(async () => {
       callCount += 1;
       if (callCount === 1) {
-        return apiResponse({ ...page([post({ id: 1 })]), last: false });
+        return apiResponse({ ...page([post({ id: '1' })]), last: false });
       }
       throw new Error('simulated load-more failure');
     });

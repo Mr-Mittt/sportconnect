@@ -6,7 +6,7 @@ import type { ApiResponse } from '@/shared/types/api';
 import type { CreatePostPayload, Post } from '../types';
 
 interface UpdatePostVariables {
-  postId: number;
+  postId: string;
   payload: CreatePostPayload;
 }
 

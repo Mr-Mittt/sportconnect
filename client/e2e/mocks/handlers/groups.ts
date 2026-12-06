@@ -207,7 +207,7 @@ function seedSeason(
     inheritRanks,
     statsConfig: SEASON_STATS,
     rankingRule: SEASON_RULE,
-    postId: id + 5000,
+    postId: String(id + 5000),
     createdBy: mockUser.id,
     createdAt: new Date().toISOString(),
     cancelledAt: status === 'CANCELLED' ? new Date().toISOString() : null,

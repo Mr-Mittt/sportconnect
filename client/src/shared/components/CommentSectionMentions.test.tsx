@@ -13,7 +13,7 @@ const PRIYA = '123e4567-e89b-12d3-a456-426614174000';
 function comment(overrides: Partial<Comment> = {}): Comment {
   return {
     id: 1,
-    postId: 1,
+    postId: '1',
     commentType: 'USER',
     userId: 'user-marcus',
     userFullName: 'Marcus Lee',
@@ -31,7 +31,7 @@ function comment(overrides: Partial<Comment> = {}): Comment {
 }
 
 const post: Post = {
-  id: 1,
+  id: '1',
   userId: 'user-marcus',
   userFullName: 'Marcus Lee',
   userAvatarUrl: null,

@@ -8,7 +8,7 @@ import { useCommentsData } from './useCommentsData';
 
 const fixtureComment: Comment = {
   id: 1,
-  postId: 7,
+  postId: '7',
   commentType: 'USER',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
@@ -47,7 +47,7 @@ describe('useCommentsData', () => {
 
   it('flattens pages into data, and is disabled (no fetch) until isOpen', () => {
     const getSpy = vi.spyOn(apiClient, 'get');
-    renderHook(() => useCommentsData(7, false), { wrapper });
+    renderHook(() => useCommentsData('7', false), { wrapper });
     expect(getSpy).not.toHaveBeenCalled();
   });
 
@@ -55,7 +55,7 @@ describe('useCommentsData', () => {
     vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
       data: { success: true, message: '', data: page([fixtureComment]), timestamp: '' },
     });
-    const { result } = renderHook(() => useCommentsData(7, true), { wrapper });
+    const { result } = renderHook(() => useCommentsData('7', true), { wrapper });
     await waitFor(() => expect(result.current.data).toEqual([fixtureComment]));
     expect(result.current.isLoading).toBe(false);
     expect(result.current.hasMore).toBe(false);
@@ -68,7 +68,7 @@ describe('useCommentsData', () => {
     const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
       data: { success: true, message: '', data: fixtureComment, timestamp: '' },
     });
-    const { result } = renderHook(() => useCommentsData(7, true), { wrapper });
+    const { result } = renderHook(() => useCommentsData('7', true), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     act(() => result.current.addComment('hello'));
@@ -84,7 +84,7 @@ describe('useCommentsData', () => {
     const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
       data: { success: true, message: '', data: fixtureComment, timestamp: '' },
     });
-    const { result } = renderHook(() => useCommentsData(7, true), { wrapper });
+    const { result } = renderHook(() => useCommentsData('7', true), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     act(() => result.current.addReply(1, 'a reply'));
@@ -103,7 +103,7 @@ describe('useCommentsData', () => {
     const deleteSpy = vi.spyOn(apiClient, 'delete').mockResolvedValue({
       data: { success: true, message: '', data: null, timestamp: '' },
     });
-    const { result } = renderHook(() => useCommentsData(7, true), { wrapper });
+    const { result } = renderHook(() => useCommentsData('7', true), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     act(() => result.current.deleteComment(fixtureComment));
@@ -120,7 +120,7 @@ describe('useCommentsData', () => {
     const deleteSpy = vi.spyOn(apiClient, 'delete').mockResolvedValue({
       data: { success: true, message: '', data: null, timestamp: '' },
     });
-    const { result } = renderHook(() => useCommentsData(7, true), { wrapper });
+    const { result } = renderHook(() => useCommentsData('7', true), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     act(() => result.current.toggleCommentLike(fixtureComment));

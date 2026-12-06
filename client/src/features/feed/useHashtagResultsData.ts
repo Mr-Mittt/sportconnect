@@ -30,8 +30,8 @@ export function useHashtagResultsData(
   data: { posts: Post[] };
   isLoading: boolean;
   isError: boolean;
-  toggleLike: (postId: number) => void;
-  deletePost: (postId: number) => void;
+  toggleLike: (postId: string) => void;
+  deletePost: (postId: string) => void;
   currentUserId: string | undefined;
   hasMorePosts: boolean;
   isFetchingMorePosts: boolean;
@@ -51,7 +51,7 @@ export function useHashtagResultsData(
   );
 
   const toggleLike = useCallback(
-    (postId: number) => {
+    (postId: string) => {
       const post = posts.find((candidate) => candidate.id === postId);
       if (!post) return;
       if (post.isLikedByCurrentUser) {
@@ -64,7 +64,7 @@ export function useHashtagResultsData(
   );
 
   const deletePost = useCallback(
-    (postId: number) => deleteMutation.mutate(postId),
+    (postId: string) => deleteMutation.mutate(postId),
     [deleteMutation],
   );
 

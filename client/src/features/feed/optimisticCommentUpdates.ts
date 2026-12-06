@@ -13,7 +13,7 @@ type CommentsInfiniteData = InfiniteData<PageResponse<Comment>>;
  */
 export function updateCommentInCommentsCache(
   queryClient: QueryClient,
-  postId: number,
+  postId: string,
   commentId: number,
   transformComment: (comment: Comment) => Comment,
 ): void {
@@ -48,7 +48,7 @@ export function updateCommentInCommentsCache(
  */
 export function removeCommentFromCommentsCache(
   queryClient: QueryClient,
-  postId: number,
+  postId: string,
   commentId: number,
 ): void {
   queryClient.setQueryData<CommentsInfiniteData>(feedKeys.comments(postId), (data) => {
@@ -71,7 +71,7 @@ export function removeCommentFromCommentsCache(
 /** Snapshot of postId's cached comment thread, for rollback on mutation error. */
 export function snapshotCommentsCache(
   queryClient: QueryClient,
-  postId: number,
+  postId: string,
 ): CommentsInfiniteData | undefined {
   return queryClient.getQueryData<CommentsInfiniteData>(feedKeys.comments(postId));
 }
@@ -79,7 +79,7 @@ export function snapshotCommentsCache(
 /** Restores a snapshot taken by snapshotCommentsCache — used in onError. */
 export function restoreCommentsCache(
   queryClient: QueryClient,
-  postId: number,
+  postId: string,
   snapshot: CommentsInfiniteData | undefined,
 ): void {
   queryClient.setQueryData(feedKeys.comments(postId), snapshot);

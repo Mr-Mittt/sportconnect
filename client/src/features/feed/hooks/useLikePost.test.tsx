@@ -11,7 +11,7 @@ import type { PageResponse, Post } from '../types';
 import { useLikePost } from './useLikePost';
 
 const fixturePost: Post = {
-  id: 7,
+  id: '7',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
   userAvatarUrl: null,
@@ -53,6 +53,43 @@ function seedPersonalFeedCache(queryClient: QueryClient, post: Post) {
 describe('useLikePost', () => {
   beforeEach(() => vi.restoreAllMocks());
 
+  it('FEED-14: two Snowflake ids that differ only in the last digit are told apart', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const first = { ...fixturePost, id: '123000481382400000' };
+    const second = { ...fixturePost, id: '123000481382400001' };
+    const page: PageResponse<Post> = {
+      content: [second, first],
+      totalPages: 1,
+      totalElements: 2,
+      number: 0,
+      size: 20,
+      first: true,
+      last: true,
+      numberOfElements: 2,
+      empty: false,
+    };
+    queryClient.setQueryData(feedKeys.personalFeed(), { pages: [page], pageParams: [0] });
+    function wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    }
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { success: true, message: '', data: null, timestamp: '' },
+    });
+
+    const { result } = renderHook(() => useLikePost(), { wrapper });
+    act(() => {
+      result.current.mutate('123000481382400001');
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(apiClient.post).toHaveBeenCalledWith('/posts/123000481382400001/like');
+    const cached = queryClient.getQueryData<{ pages: PageResponse<Post>[] }>(feedKeys.personalFeed());
+    expect(cached?.pages[0].content.map((post) => [post.id, post.isLikedByCurrentUser])).toEqual([
+      ['123000481382400001', true],
+      ['123000481382400000', false],
+    ]);
+  });
+
   it('calls POST /posts/{postId}/like and invalidates feed queries on success', async () => {
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
@@ -67,7 +104,7 @@ describe('useLikePost', () => {
     const { result } = renderHook(() => useLikePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -93,7 +130,7 @@ describe('useLikePost', () => {
     const { result } = renderHook(() => useLikePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => {
@@ -137,7 +174,7 @@ describe('useLikePost', () => {
     const { result } = renderHook(() => useLikePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -173,7 +210,7 @@ describe('useLikePost', () => {
       numberOfElements: 1,
       empty: false,
     };
-    queryClient.setQueryData(feedKeys.comments(99), { pages: [commentsPage], pageParams: [0] });
+    queryClient.setQueryData(feedKeys.comments('99'), { pages: [commentsPage], pageParams: [0] });
     function wrapper({ children }: { children: ReactNode }) {
       return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
     }
@@ -185,13 +222,13 @@ describe('useLikePost', () => {
     const { result } = renderHook(() => useLikePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     const cachedComments = queryClient.getQueryData<{ pages: (typeof commentsPage)[] }>(
-      feedKeys.comments(99),
+      feedKeys.comments('99'),
     );
     expect(cachedComments?.pages[0].content[0]).toMatchObject({
       isLikedByCurrentUser: false,
@@ -211,7 +248,7 @@ describe('useLikePost', () => {
     const { result } = renderHook(() => useLikePost(), { wrapper });
 
     act(() => {
-      result.current.mutate(7);
+      result.current.mutate('7');
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
@@ -240,7 +277,7 @@ describe('useLikePost', () => {
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
       );
       const { result } = renderHook(() => useLikePost(), { wrapper });
-      act(() => result.current.mutate(7));
+      act(() => result.current.mutate('7'));
       await waitFor(() => expect(result.current.isError).toBe(true));
     }
 

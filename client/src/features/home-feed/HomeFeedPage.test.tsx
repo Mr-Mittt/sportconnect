@@ -56,10 +56,10 @@ function post(overrides: Partial<Post> & Pick<Post, 'id' | 'userFullName' | 'spo
 }
 
 const feedPosts: Post[] = [
-  post({ id: 1, userFullName: 'Marcus Lee', sportId: 5, likeCount: 14, hashtags: ['fridayrun'] }),
-  post({ id: 2, userFullName: 'Priya Shah', sportId: 6, likeCount: 9 }),
-  post({ id: 3, userFullName: 'Diego Alvarez', sportId: 2, likeCount: 21 }),
-  post({ id: 4, userFullName: 'Hana Kim', sportId: 5, likeCount: 32 }),
+  post({ id: '1', userFullName: 'Marcus Lee', sportId: 5, likeCount: 14, hashtags: ['fridayrun'] }),
+  post({ id: '2', userFullName: 'Priya Shah', sportId: 6, likeCount: 9 }),
+  post({ id: '3', userFullName: 'Diego Alvarez', sportId: 2, likeCount: 21 }),
+  post({ id: '4', userFullName: 'Hana Kim', sportId: 5, likeCount: 32 }),
 ];
 
 // CLIENT-SESSION-71: the hashtag is a post's own inline tag (the rail no longer lists trending ones), and a post's tags are read from its text
@@ -173,7 +173,7 @@ const fixtureGroup = {
 
 function fixtureBroadcastPost(overrides: Partial<Post> = {}): Post {
   return post({
-    id: 50,
+    id: '50',
     userFullName: 'Jordan Lee',
     userId: 'user-1',
     sportId: null,
@@ -403,7 +403,7 @@ describe('HomeFeedPage', () => {
     const user = userEvent.setup();
     mockFeedGet([
       ...feedPosts,
-      post({ id: 77, userFullName: 'Casey Personal', sportId: null, content: 'No sport here' }),
+      post({ id: '77', userFullName: 'Casey Personal', sportId: null, content: 'No sport here' }),
     ]);
     render(<HomeFeedPage />, { wrapper });
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(3));
@@ -432,14 +432,14 @@ describe('HomeFeedPage', () => {
       throw new Error(`unexpected GET ${url}`);
     });
     vi.spyOn(apiClient, 'post').mockImplementation(async (url: string) => {
-      const postId = Number(url.match(/\/posts\/(\d+)\/like/)?.[1]);
+      const postId = url.match(/\/posts\/(\d+)\/like/)?.[1];
       currentPosts = currentPosts.map((p) =>
         p.id === postId ? { ...p, isLikedByCurrentUser: true, likeCount: p.likeCount + 1 } : p,
       );
       return { data: { success: true, message: '', data: null, timestamp: '' } };
     });
     vi.spyOn(apiClient, 'delete').mockImplementation(async (url: string) => {
-      const postId = Number(url.match(/\/posts\/(\d+)\/like/)?.[1]);
+      const postId = url.match(/\/posts\/(\d+)\/like/)?.[1];
       currentPosts = currentPosts.map((p) =>
         p.id === postId ? { ...p, isLikedByCurrentUser: false, likeCount: p.likeCount - 1 } : p,
       );
@@ -481,7 +481,7 @@ describe('HomeFeedPage', () => {
     vi.spyOn(apiClient, 'post').mockImplementation(async (_url: string, body?: unknown) => {
       const { content } = body as { content: string };
       const created = post({
-        id: 99,
+        id: '99',
         userFullName: 'Jordan Lee',
         userId: 'user-1',
         sportId: null,
@@ -650,7 +650,7 @@ describe('HomeFeedPage', () => {
     // dialog works from a cold load with no prior feed fetch at all, not
     // just for a post the feed happened to already have.
     const sharedPost = post({
-      id: 500,
+      id: '500',
       userFullName: 'Someone Else',
       sportId: 5,
       content: 'Shared post content',
@@ -689,9 +689,37 @@ describe('HomeFeedPage', () => {
     expect(document.body.textContent).toContain("Marcus Lee's post");
   });
 
+  it('FEED-14: a direct link to a Snowflake id loads exactly that post (the id never becomes a number)', async () => {
+    const bigId = '123000481382400001';
+    const sharedPost = post({ id: bigId, userFullName: 'Someone Else', sportId: 5, content: 'Big id post' });
+    const requested: string[] = [];
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      requested.push(url);
+      const staticResponse = staticGetResponse(url);
+      if (staticResponse) return staticResponse;
+      if (url === '/posts/feed') {
+        return { data: { success: true, message: '', data: feedPage(feedPosts), timestamp: '' } };
+      }
+      if (url === `/posts/${bigId}`) {
+        return { data: { success: true, message: '', data: sharedPost, timestamp: '' } };
+      }
+      if (url === `/posts/${bigId}/comments`) {
+        return { data: { success: true, message: '', data: feedPage([]), timestamp: '' } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    render(<HomeFeedPage />, { wrapper: wrapperFor(`/posts/${bigId}`) });
+
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Big id post')).toBeInTheDocument();
+    expect(requested).toContain('/posts/123000481382400001');
+    expect(requested).toContain('/posts/123000481382400001/comments');
+  });
+
   it('FEED-12: closing a dialog opened via direct URL returns to a sane page state, not a bare backdrop', async () => {
     const sharedPost = post({
-      id: 500,
+      id: '500',
       userFullName: 'Someone Else',
       sportId: 5,
       content: 'Shared post content',

@@ -46,13 +46,13 @@ export function PostsTab({ i18nOverridePrefix }: { i18nOverridePrefix?: string }
     retryPosts,
   } = usePostsTabData();
 
-  const [activeCommentsPostId, setActiveCommentsPostId] = useState<number | null>(null);
+  const [activeCommentsPostId, setActiveCommentsPostId] = useState<string | null>(null);
   const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
   const [isHashtagModalOpen, setIsHashtagModalOpen] = useState(false);
 
-  const commentsData = useCommentsData(activeCommentsPostId ?? -1, activeCommentsPostId !== null);
+  const commentsData = useCommentsData(activeCommentsPostId ?? '', activeCommentsPostId !== null);
   const activeCommentsPostQuery = usePost(
-    activeCommentsPostId ?? -1,
+    activeCommentsPostId ?? '',
     activeCommentsPostId !== null,
   );
   const { hideComments } = usePostErrorGuard(
@@ -72,7 +72,7 @@ export function PostsTab({ i18nOverridePrefix }: { i18nOverridePrefix?: string }
       ? (data.sportsByKey[activeCommentsPostSportKey] ?? null)
       : null;
 
-  const openComments = (postId: number) => setActiveCommentsPostId(postId);
+  const openComments = (postId: string) => setActiveCommentsPostId(postId);
   const closeComments = () => setActiveCommentsPostId(null);
 
   const openHashtag = (tag: string) => {

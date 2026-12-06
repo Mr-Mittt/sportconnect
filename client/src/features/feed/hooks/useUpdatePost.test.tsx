@@ -8,7 +8,7 @@ import type { PageResponse, Post } from '../types';
 import { useUpdatePost } from './useUpdatePost';
 
 const fixtureBroadcast: Post = {
-  id: 7,
+  id: '7',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
   userAvatarUrl: null,
@@ -71,7 +71,7 @@ describe('useUpdatePost', () => {
 
     act(() => {
       result.current.mutate({
-        postId: 7,
+        postId: '7',
         payload: { content: 'Updated message', locationName: undefined, sportId: undefined },
       });
     });

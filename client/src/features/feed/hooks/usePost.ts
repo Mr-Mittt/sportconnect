@@ -21,7 +21,7 @@ import type { Post } from '../types';
  * No per-query `retry`: the app default (`shouldRetry`) already skips a 404 or 403 — the post is
  * gone or hidden, not a transient failure — and keeps the usual retries for network/5xx.
  */
-export function usePost(postId: number, enabled = true) {
+export function usePost(postId: string, enabled = true) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: feedKeys.post(postId),

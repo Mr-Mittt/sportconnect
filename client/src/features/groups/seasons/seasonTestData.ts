@@ -25,7 +25,7 @@ export function makeSeason(overrides: Partial<Season> = {}): Season {
         require: [{ key: 'games', op: '>=', value: 3 }],
       },
     },
-    postId: 5001,
+    postId: '5001',
     createdBy: 'user-1',
     createdAt: '2026-12-01T00:00:00Z',
     cancelledAt: null,

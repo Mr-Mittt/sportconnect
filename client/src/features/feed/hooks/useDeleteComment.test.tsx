@@ -8,7 +8,7 @@ import type { Comment, PageResponse, Post } from '../types';
 import { useDeleteComment } from './useDeleteComment';
 
 const fixturePost: Post = {
-  id: 7,
+  id: '7',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
   userAvatarUrl: null,
@@ -34,7 +34,7 @@ const fixturePost: Post = {
 
 const rootComment: Comment = {
   id: 1,
-  postId: 7,
+  postId: '7',
   commentType: 'USER',
   userId: 'user-1',
   userFullName: 'Jordan Lee',
@@ -47,7 +47,7 @@ const rootComment: Comment = {
   replies: [
     {
       id: 2,
-      postId: 7,
+      postId: '7',
       commentType: 'USER',
       userId: 'user-1',
       userFullName: 'Jordan Lee',
@@ -91,7 +91,7 @@ function seedCaches(queryClient: QueryClient) {
     numberOfElements: 1,
     empty: false,
   };
-  queryClient.setQueryData(feedKeys.comments(7), { pages: [commentsPage], pageParams: [0] });
+  queryClient.setQueryData(feedKeys.comments('7'), { pages: [commentsPage], pageParams: [0] });
 }
 
 function readCommentCount(queryClient: QueryClient): number | undefined {
@@ -100,7 +100,7 @@ function readCommentCount(queryClient: QueryClient): number | undefined {
 }
 
 function readCommentsContent(queryClient: QueryClient): Comment[] | undefined {
-  const cached = queryClient.getQueryData<{ pages: PageResponse<Comment>[] }>(feedKeys.comments(7));
+  const cached = queryClient.getQueryData<{ pages: PageResponse<Comment>[] }>(feedKeys.comments('7'));
   return cached?.pages[0].content;
 }
 
@@ -120,7 +120,7 @@ describe('useDeleteComment', () => {
     const { result } = renderHook(() => useDeleteComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, commentId: 1, parentCommentId: null });
+      result.current.mutate({ postId: '7', commentId: 1, parentCommentId: null });
     });
 
     await waitFor(() => expect(readCommentsContent(queryClient)).toEqual([]));
@@ -142,7 +142,7 @@ describe('useDeleteComment', () => {
     const { result } = renderHook(() => useDeleteComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, commentId: 2, parentCommentId: 1 });
+      result.current.mutate({ postId: '7', commentId: 2, parentCommentId: 1 });
     });
 
     await waitFor(() => expect(readCommentsContent(queryClient)?.[0].replies).toEqual([]));
@@ -161,7 +161,7 @@ describe('useDeleteComment', () => {
     const { result } = renderHook(() => useDeleteComment(), { wrapper });
 
     act(() => {
-      result.current.mutate({ postId: 7, commentId: 1, parentCommentId: null });
+      result.current.mutate({ postId: '7', commentId: 1, parentCommentId: null });
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));

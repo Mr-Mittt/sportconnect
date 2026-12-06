@@ -9,7 +9,7 @@ import { PostCard } from './PostCard';
 const PRIYA = '123e4567-e89b-12d3-a456-426614174000';
 
 const post: Post = {
-  id: 1,
+  id: '1',
   userId: 'user-marcus',
   userFullName: 'Marcus Lee',
   userAvatarUrl: null,

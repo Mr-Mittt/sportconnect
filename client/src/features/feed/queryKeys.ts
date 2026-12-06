@@ -13,8 +13,8 @@ export const feedKeys = {
   hashtagPosts: (tag: string) => [...feedKeys.all, 'hashtag', tag] as const,
   broadcasts: () => [...feedKeys.all, 'broadcasts'] as const,
   userGroups: (userId: string) => [...feedKeys.all, 'user-groups', userId] as const,
-  comments: (postId: number) => [...feedKeys.all, 'comments', postId] as const,
-  post: (postId: number) => [...feedKeys.all, 'post', postId] as const,
+  comments: (postId: string) => [...feedKeys.all, 'comments', postId] as const,
+  post: (postId: string) => [...feedKeys.all, 'post', postId] as const,
   /** B26: "Groups you may want to join" and the Join Group dialog's search: one key per filter set, under `all`, so a join request (which invalidates `feedKeys.all`) refreshes every list. */
   suggestedGroups: (filters: SuggestedGroupsFilters) =>
     [...feedKeys.all, 'suggested-groups', filters.keyword ?? '', filters.sportIds ?? 'any', filters.countryId ?? 'any', filters.regionId ?? 'any'] as const,

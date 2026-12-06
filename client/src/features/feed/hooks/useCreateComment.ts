@@ -6,7 +6,7 @@ import { feedKeys } from '../queryKeys';
 import type { CreateCommentPayload } from '../types';
 
 interface CreateCommentVariables {
-  postId: number;
+  postId: string;
   payload: CreateCommentPayload;
 }
 

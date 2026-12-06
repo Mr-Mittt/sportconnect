@@ -8,7 +8,7 @@ import { CommentSection } from './CommentSection';
 function makeComment(overrides: Partial<Comment> = {}): Comment {
   return {
     id: 1,
-    postId: 1,
+    postId: '1',
     commentType: 'USER',
     userId: 'user-marcus',
     userFullName: 'Marcus Lee',
@@ -26,7 +26,7 @@ function makeComment(overrides: Partial<Comment> = {}): Comment {
 }
 
 const post: Post = {
-  id: 1,
+  id: '1',
   userId: 'user-marcus',
   userFullName: 'Marcus Lee',
   userAvatarUrl: null,
@@ -241,7 +241,7 @@ describe('CommentSection', () => {
     const likeButton = screen.getByRole('button', { name: 'Like' });
     expect(likeButton).toHaveTextContent('2');
     await user.click(likeButton);
-    expect(onTogglePostLike).toHaveBeenCalledWith(1);
+    expect(onTogglePostLike).toHaveBeenCalledWith('1');
 
     // Controlled: rendering follows props, same convention as PostCard.
     rerender(

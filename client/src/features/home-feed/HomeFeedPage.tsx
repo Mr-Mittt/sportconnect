@@ -96,8 +96,8 @@ export function HomeFeedPage() {
   // stays in sync with in-app navigation, browser Back/Forward, and a cold
   // direct load alike.
   const { postId: postIdParam } = useParams<{ postId: string }>();
-  const activeCommentsPostId = postIdParam !== undefined ? Number(postIdParam) : null;
-  const openComments = (postId: number) => navigate(`/posts/${postId}`);
+  const activeCommentsPostId = postIdParam !== undefined ? postIdParam : null;
+  const openComments = (postId: string) => navigate(`/posts/${postId}`);
   const closeComments = () => navigate('/', { replace: true });
   // Clicking a group post's "> groupname" link — tells the Groups page which
   // group to show (its own `selectGroup` already derives that page's sport
@@ -148,9 +148,9 @@ export function HomeFeedPage() {
     retryPosts,
     isSportsReady,
   } = useHomeFeedData();
-  const commentsData = useCommentsData(activeCommentsPostId ?? -1, activeCommentsPostId !== null);
+  const commentsData = useCommentsData(activeCommentsPostId ?? '', activeCommentsPostId !== null);
   const activeCommentsPostQuery = usePost(
-    activeCommentsPostId ?? -1,
+    activeCommentsPostId ?? '',
     activeCommentsPostId !== null,
   );
   const { hideComments } = usePostErrorGuard(

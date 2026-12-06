@@ -15,7 +15,7 @@ const PAGE_SIZE = 20;
  *
  * No per-query `retry`: the app default (`shouldRetry`) already skips a 404 or 403.
  */
-export function useComments(postId: number, enabled: boolean) {
+export function useComments(postId: string, enabled: boolean) {
   return useInfiniteQuery({
     queryKey: feedKeys.comments(postId),
     queryFn: async ({ pageParam }) => {
