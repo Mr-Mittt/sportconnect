@@ -132,6 +132,7 @@
     "POST_DELETE_FORBIDDEN": "Bạn không thể xóa bài viết này.",
     "POST_TYPE_NOT_CREATABLE": "Không thể tạo loại bài viết này.",
     "POST_TYPE_NOT_EDITABLE": "Không thể sửa loại bài viết này.",
+    "POST_FEED_CURSOR_INVALID": "Không thể tải bảng tin từ vị trí đó. Hãy làm mới.",
     "POST_TYPE_NOT_DELETABLE": "Không thể xóa loại bài viết này.",
     "POST_GROUP_NOT_ALLOWED": "Không thể thêm bài viết này vào nhóm.",
     "POST_GROUP_ID_REQUIRED": "Hãy chọn một nhóm cho bài viết này.",

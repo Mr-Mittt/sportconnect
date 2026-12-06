@@ -132,6 +132,7 @@
     "POST_DELETE_FORBIDDEN": "You can’t delete this post.",
     "POST_TYPE_NOT_CREATABLE": "This kind of post can’t be created.",
     "POST_TYPE_NOT_EDITABLE": "This kind of post can’t be edited.",
+    "POST_FEED_CURSOR_INVALID": "The feed could not be loaded from that point. Pull to refresh.",
     "POST_TYPE_NOT_DELETABLE": "This kind of post can’t be deleted.",
     "POST_GROUP_NOT_ALLOWED": "This post can’t be added to a group.",
     "POST_GROUP_ID_REQUIRED": "Choose a group for this post.",

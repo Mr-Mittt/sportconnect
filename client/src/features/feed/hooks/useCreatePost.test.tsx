@@ -104,6 +104,35 @@ describe('useCreatePost', () => {
     expect(cache?.pages[0].totalElements).toBe(2);
   });
 
+  it('FEED-15: prepends the created post to every sport personal feed, on a cursor page (no counters)', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const cursorPage = (id: string) => ({
+      pages: [{ content: [makePost({ id })], topId: id, bottomId: id, hasMore: false }],
+      pageParams: [null],
+    });
+    queryClient.setQueryData(feedKeys.personalFeed(null), cursorPage('1'));
+    queryClient.setQueryData(feedKeys.personalFeed(5), cursorPage('1'));
+    function wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    }
+    const created = makePost({ id: '123000481382400001', content: 'new post' });
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { success: true, message: '', data: created, timestamp: '' },
+    });
+
+    const { result } = renderHook(() => useCreatePost(), { wrapper });
+    act(() => {
+      result.current.mutate({ content: 'new post' });
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    for (const key of [feedKeys.personalFeed(null), feedKeys.personalFeed(5)]) {
+      const cache = queryClient.getQueryData<{ pages: Array<Record<string, unknown>> }>(key);
+      expect((cache?.pages[0].content as Post[]).map((p) => p.id)).toEqual(['123000481382400001', '1']);
+      expect(cache?.pages[0]).not.toHaveProperty('numberOfElements');
+    }
+  });
+
   it('prepends a GROUP_POST to that group feed cache, not personalFeed', async () => {
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     seedFeedCache(queryClient, feedKeys.groupFeed(5), []);

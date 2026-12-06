@@ -430,6 +430,21 @@ export interface PageResponse<T> {
 
 export type PagedApiResponse<T> = ApiResponse<PageResponse<T>>;
 
+/**
+ * B8/FEED-15: `GET /api/posts/feed` is read by id cursor, not by page number. `topId` and `bottomId`
+ * are the largest and smallest post ids the caller holds once this page is added (Snowflake ids, so
+ * strings; null while it holds nothing); `hasMore` covers both sides (newer than the top, older than
+ * the bottom). Typed 1:1 against the server's `CursorPage`.
+ */
+export interface CursorPage<T> {
+  content: T[];
+  topId: string | null;
+  bottomId: string | null;
+  hasMore: boolean;
+}
+
+export type CursorApiResponse<T> = ApiResponse<CursorPage<T>>;
+
 /** CLIENT-GL-50 part 2 — one member of `GET /groups/{groupId}/members/search` (B23). Typed 1:1 against
  * `GroupMemberSearchResultResponse`; nothing else is ever sent (no role, email or status). */
 export interface GroupMemberSearchResult {

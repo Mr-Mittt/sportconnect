@@ -23,7 +23,7 @@ export function buildPaginatedFeed(): Post[] {
     const isPickleball = index === 20;
     return {
       ...mockPost,
-      id: String(1000 + index),
+      id: String(2000 - index), // FEED-15: the feed is ordered by id, newest first, so ids fall as index (age) rises
       content: isPickleball
         ? 'Pickup game this weekend #paginationcheck'
         : isGroupPost

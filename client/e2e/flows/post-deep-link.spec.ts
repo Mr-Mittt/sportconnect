@@ -8,7 +8,7 @@ import { expect, test } from '../mocks/test.ts';
  * fresh tab with no prior feed fetch at all).
  *
  * Uses the same 21-post paginated fixture FEED-10 already established
- * (seedPaginatedFeedOnNextLoad) — post id 1020 (index 20) is only reachable
+ * (seedPaginatedFeedOnNextLoad) — post id 1980 (index 20; ids fall with age since FEED-15) is only reachable
  * via "Load more" on the feed's own page 0, so loading it directly proves
  * the dialog doesn't depend on the feed having been paginated into first.
  */
@@ -22,7 +22,7 @@ test("loading a shared post link directly renders the post + comments, even outs
   // redirected to /login, then bounced back to the exact post after
   // authenticating — same mechanism any other protected deep link uses
   // (AUTH-8's step 7), not something FEED-12 had to build itself.
-  await seedAuthenticatedSession(page, '/posts/1020');
+  await seedAuthenticatedSession(page, '/posts/1980');
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();

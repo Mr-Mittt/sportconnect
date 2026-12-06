@@ -211,6 +211,13 @@ test('Feed/groups journey', async ({ page, mockSessionId }) => {
     await expect(page.getByText('Pickup game this weekend', { exact: false })).toBeVisible();
 
     await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    // FEED-15: the sport goes to the server, so Badminton is its own feed: its first page is the newest 20 (the post
+    // created in step 4 and 19 seeded ones), and the last seeded post is on the next page, loaded by "Load more" or the scroll sentinel.
+    await expect(page.getByRole('article')).toHaveCount(20);
+    const badmintonLoadMore = page.getByRole('button', { name: 'Load more' });
+    if (await badmintonLoadMore.isVisible().catch(() => false)) {
+      await badmintonLoadMore.click().catch(() => {});
+    }
     await expect(page.getByRole('article')).toHaveCount(21);
   });
 });

@@ -7,6 +7,7 @@ import { useDeletePost } from '@/features/feed/hooks/useDeletePost';
 import { useGroupFeed } from '@/features/feed/hooks/useGroupFeed';
 import { useLikePost } from '@/features/feed/hooks/useLikePost';
 import { usePersonalFeed } from '@/features/feed/hooks/usePersonalFeed';
+import { flattenFeedPages } from '@/features/feed/pagination';
 import { useUnlikePost } from '@/features/feed/hooks/useUnlikePost';
 import { useUpdatePost } from '@/features/feed/hooks/useUpdatePost';
 import { useUserGroups } from '@/features/feed/hooks/useUserGroups';
@@ -166,11 +167,11 @@ export function useGroupsPageData(): {
   }, [activeBroadcastsQuery.data, selectedGroupId]);
 
   const groupFeedQuery = useGroupFeed(selectedGroupId ?? undefined);
-  const personalFeedQuery = usePersonalFeed(selectedGroupId === null);
+  const personalFeedQuery = usePersonalFeed(null, selectedGroupId === null);
   const activeFeedQuery = selectedGroupId !== null ? groupFeedQuery : personalFeedQuery;
 
   const posts = useMemo(() => {
-    const allPosts = activeFeedQuery.data?.pages.flatMap((page) => page.content) ?? [];
+    const allPosts: Post[] = flattenFeedPages(activeFeedQuery.data?.pages);
     if (selectedGroupId !== null) return allPosts;
     return allPosts.filter((post) => {
       if (post.postType !== 'GROUP_POST') return false;
