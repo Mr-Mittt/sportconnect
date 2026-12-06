@@ -29,7 +29,7 @@
 
 ### A1 · Migrate Group/GroupMember ids to Snowflake IDs
 **Status:** `TODO` · **Type:** Enhancement (Architecture) · **Filed:** 2026-07-13, during client ticket FEED-0
-**Companion ticket:** `modules/social/post-impl/docs/BACKLOG_V1.md` · C11 (Post/Comment/Hashtag — same generator, separate module). **Depends on C11 shipping first** — this ticket reuses C11's shared generator rather than building a second one.
+**Companion ticket:** `modules/social/post-impl/docs/BACKLOG_V1.md` · C11 (Post only since 2026-12-06, now in the post-impl MVP backlog; comments and hashtags are C13 — same generator, separate module). **Depends on C11 shipping first** — this ticket reuses C11's shared generator rather than building a second one.
 
 #### Motivation
 
