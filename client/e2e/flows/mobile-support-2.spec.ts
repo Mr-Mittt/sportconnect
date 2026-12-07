@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedEmptyUpcomingMatchesOnNextLoad } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -42,4 +42,16 @@ test('Friends — one picker holds the rail, picking a friend shows profile and 
   await expect(composer).toBeVisible();
   const box = await composer.boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(800);
+});
+
+test('Home — a dialog opened from an anchored page is centered in the viewport', async ({ page, mockSessionId }) => {
+  await seedEmptyUpcomingMatchesOnNextLoad(mockSessionId);
+  await seedAuthenticatedSession(page, '/');
+
+  await page.getByRole('button', { name: 'Join a match' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Discover today session' });
+  await expect(dialog).toBeVisible();
+  const box = await dialog.boundingBox();
+  expect(Math.abs(box!.y + box!.height / 2 - 400)).toBeLessThanOrEqual(2); // viewport height 800
+  expect(Math.abs(box!.x + box!.width / 2 - 187.5)).toBeLessThanOrEqual(2); // viewport width 375
 });

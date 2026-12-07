@@ -55,6 +55,19 @@ describe('DialogContent anchored positioning', () => {
     expect(dialog.className).toContain('top-1/2');
   });
 
+  it('is centered in the viewport below md, even with an in-viewport anchor (CLIENT-MOBILE-SUPPORT-2)', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: !query.includes('min-width'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderAnchoredDialog(120);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.style.top).toBe('');
+    expect(dialog.className).toContain('top-1/2');
+    expect(dialog.className).toContain('-translate-y-1/2');
+  });
+
   it('stays centered when `centered` is set, even with an in-viewport anchor', () => {
     render(
       <ModalAnchorProvider value={120}>

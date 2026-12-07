@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession, seedResultsRecordsOnNextLoad } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedResultsRecordsOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -24,7 +24,7 @@ async function openDetail(page: import('@playwright/test').Page, mockSessionId: 
   await page.setViewportSize({ width, height: 900 });
   await seedResultsRecordsOnNextLoad(mockSessionId);
   await seedAuthenticatedSession(page, '/matches');
-  await page.getByRole('button', { name: 'Pickleball' }).click();
+  await pickSportPill(page, 'Pickleball');
   await page.getByRole('button', { name: /Sunday pickup run — View details/ }).click();
   const detail = page.getByRole('dialog', { name: 'Sunday pickup run' });
   await detail.getByRole('button', { name: /Results \(2\)/ }).click();

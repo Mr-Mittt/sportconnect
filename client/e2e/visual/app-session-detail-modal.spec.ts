@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { seedAuthenticatedSession } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -117,7 +117,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page, '/matches');
 
-    await page.getByRole('button', { name: 'Pickleball' }).click();
+    await pickSportPill(page, 'Pickleball');
     await page.getByRole('button', { name: /Ladder night — View details/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Ladder night' });
     await expect(dialog.getByRole('region', { name: 'Waiting for approval' })).toBeVisible();
@@ -134,7 +134,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page, '/matches');
 
-    await page.getByRole('button', { name: 'Pickleball' }).click();
+    await pickSportPill(page, 'Pickleball');
     await page.getByRole('button', { name: /Sunday pickup run — View details/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Sunday pickup run' });
     await expect(dialog.getByRole('region', { name: 'Discussion' })).toBeVisible();
@@ -154,7 +154,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page, '/matches');
 
-    await page.getByRole('button', { name: 'Pickleball' }).click();
+    await pickSportPill(page, 'Pickleball');
     await page.getByRole('region', { name: 'History' }).getByRole('button', { name: 'Expand Aug 7, 2026 (1)' }).click();
     await page.getByRole('button', { name: /Monday night run — View details/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Monday night run' });

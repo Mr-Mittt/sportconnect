@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession, seedEmptyUpcomingMatchesOnNextLoad } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedEmptyUpcomingMatchesOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 import { clipAround, settle } from './discoverClip.ts';
 
@@ -37,7 +37,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page);
 
-    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    await pickSportPill(page, 'Badminton');
     await page.getByRole('button', { name: 'Join a match' }).click();
     const dialog = page.getByRole('dialog', { name: 'Discover today session' });
     await expect(dialog.getByText('Weekend 5-a-side')).toBeVisible();
@@ -53,7 +53,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page);
 
-    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    await pickSportPill(page, 'Badminton');
     await page.getByRole('button', { name: 'Join a match' }).click();
     const dialog = page.getByRole('dialog', { name: 'Discover today session' });
     await dialog.getByRole('textbox', { name: 'Search sessions' }).fill('zzz-no-match');
@@ -71,7 +71,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page);
 
-    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    await pickSportPill(page, 'Badminton');
     await page.getByRole('button', { name: 'Join a match' }).click();
     const dialog = page.getByRole('dialog', { name: 'Discover today session' });
     await expect(dialog.getByText('Weekend 5-a-side')).toBeVisible();
@@ -92,7 +92,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page);
 
-    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    await pickSportPill(page, 'Badminton');
     await page.getByRole('button', { name: 'Join a match' }).click();
     const dialog = page.getByRole('dialog', { name: 'Discover today session' });
     await expect(dialog.getByText('Weekend 5-a-side')).toBeVisible();

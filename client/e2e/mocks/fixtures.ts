@@ -1453,6 +1453,13 @@ export const mockResultSchemas: Record<number, Record<string, unknown>> = {
  * group or post of another sport is reached by picking its sport pill first. Clicks that pill in the page's "Sport filter" group.
  */
 export async function pickSportPill(page: Page, name: string): Promise<void> {
+  // CLIENT-MOBILE-SUPPORT-2: below 768px the pill row is hidden and the choice is the TopBar dropdown ("Choose sport", one
+  // checkable item per sport); from 768px up it is the pill. A spec that runs at 375px picks a sport through this helper.
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    await page.getByRole('button', { name: 'Choose sport' }).click();
+    await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+    return;
+  }
   await page
     .getByRole('group', { name: 'Sport filter' })
     .getByRole('button', { name, exact: true })
