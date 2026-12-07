@@ -7,20 +7,30 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.3.0 — 2026-12-08
+
+### Changes
 - Renamed to **YourSport** (CLIENT-BRAND-1): the name in the top bar, the login and register pages, the browser tab title and the en/vi texts, and in the Keycloak login pages (title, subtitle, "New to YourSport?"). From 1 December to 6 January a small Santa hat sits on the name in the top bar (not on the login pages; by the reader's local date; the plain name is shown the rest of the year). The browser tab icon is now an earth, and on Home and Groups it becomes the active sport's icon (the browser tab only; Safari may keep the earth). The emails still say SportConnect until INFRA-29 and A39 are released.
 - A group's Sessions tab: the "Other sessions" section is now **Next sessions** ("Các buổi chơi tiếp theo") and opens by default (it was collapsed).
 - A group's Posts tab (and Chat tab): when no session is on today, the "Today's session" shortcut shows the group's **next session** (the first scheduled or preparing one from tomorrow on) under the title "Next session"; with none, it keeps "No session today. Create one".
 - On a small screen (below 768px) every dialog and modal opens centered in the viewport; it no longer sits below the page's sport or group pill row (Home, Groups, Profile, Friends). From 768px up nothing changes. Popovers and menus still open next to what opened them.
 - Mobile (CLIENT-MOBILE-SUPPORT-2), below 768px: on Home, Groups, Profile and Matches the sport pill row becomes an icon-only dropdown beside the app name in the top bar (the same sports, deactivated sports and "Add sport"); the Friends page shows one picker (with the search box and all sections) in place of the friend list, hides Achievements, Upcoming matches and the Leaderboard card, and keeps the chat box at the bottom of the screen. Safari no longer zooms in when an input gets focus, which also turns pinch-zoom off on every page (`maximum-scale=1`; revisit with 16px inputs if this is a problem).
-- Notification text for likes and comments (CLIENT-NOTIF-8): the bell shows who liked your post or comment ("Alice and 4 others liked your post"), who commented on or replied in a post you are part of, and who liked your session or your comment in a session, in English and Vietnamese. Clicking a post notification opens the post (`/posts/<id>`, CLIENT-NOTIF-9).
+- Notification text for likes and comments (CLIENT-NOTIF-8): the bell shows who liked your post or comment ("Alice and 4 others liked your post"), who commented on or replied in a post you are part of, and who liked your session or your comment in a session, in English and Vietnamese. Clicking a post notification opens the post (`/posts/:id`, CLIENT-NOTIF-9).
 - Sport and location chips on Home (FEED-13, FEED-16): the post box's "Tag sport" and "Location" become chips (the sport's icon and name, and "{country}-{region}"), each with a red cross to clear it and a list of options on click (your sports; the regions of your country, or the countries first when your profile has none). The profile's post box has the same chips. They start from the sport pill and your profile's place; the location lists your own country's regions (your country and your region first). A post with a sport and a place is sent as a community post; the location is off while there is no sport. The Home feed asks the server for the posts of your profile's country and region (no selector on Home). The group post box no longer has Location and Tag sport. Needs the server with B9.
 - New en/vi text for the post errors of B9 (`POST_SPORT_PROFILE_REQUIRED`, `POST_TARGET_NOT_ALLOWED`).
 - Home feed loads by id cursor (FEED-15): the Home feed and the Groups page "All" view send the largest and smallest loaded post id with each "load more", so posts created while reading come first (closest to the top first), then older ones, with nothing repeated or skipped; the Home sport pill is sent to the server and each sport keeps its own loaded pages; a post you create appears in every sport's feed. New en/vi text for the `POST_FEED_CURSOR_INVALID` error. Needs the server that answers by cursor.
 - Post ids are strings (FEED-14): `Post.id`, the `postId` of comments and seasons, the route `/posts/:id`, query keys and the cache updaters use the post id as text, so a Snowflake id keeps all its digits. Needs the server that sends post ids as strings.
 - The Groups page feed of one group and the Profile Posts tab load more by the same newest/older id cursor as the Home feed (FEED-17): load more sends `topId` and `bottomId`, so a post made meanwhile is not skipped or repeated. Needs the server that sends cursor pages for these lists (B10).
 - Group session results (CLIENT-SESSION-75): a group member who did not join can enter, change and delete normal games (Update button and chat commands) in an ongoing or completed session, and can confirm a ranked game that names them. Any group member can be picked as a player ("Other members", with a name filter on long lists). Preparing and proposing ranked games stay with joined players.
-
-### Applied automatically
 
 ### Manual actions on the box
 - box: the Keycloak login pages (the YourSport texts) come from the theme JAR built into the **box image**: release the box image too (`/release box`), then on the box `sportconnect-setup`, which installs the new theme JAR and prints the `docker compose … restart` command for Keycloak; run it (a short login outage). Until then the login pages keep saying SportHub while the rest of the app says YourSport.

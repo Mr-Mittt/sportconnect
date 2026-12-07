@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-2 · Update the visual baselines for the next release
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-08)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-04, at the close of [BASELINE-UPDATE-1](BASELINE-UPDATE-1_VISUAL_BASELINES_FOR_THIS_RELEASE.md).
 
@@ -35,7 +35,9 @@ CLIENT-MOBILE-SUPPORT-2 hid the sport pill row below 768px (it is the TopBar dro
 - **Expected but byte-identical (5):** `auth-theme-login-vi-375`, `auth-theme-register-375`, `auth-theme-register-vi-375`, `auth-theme-register-with-errors-375`, `auth-theme-register-zone-unavailable-375` (no product name is drawn at 375).
 - **Human check:** `auth-theme-otp-768`, `notification-bell-populated-768`, `session-detail-preparing-768` (old against new), `auth-theme-login-375` and `auth-theme-login-vi-375` looked at: the intended brand change is visible and nothing unrelated moved.
 - **First diff run: 2 failures, `discover panel — multi-date` at 375 and 768 (372 pixels each).** Cause, from the report's images: the step closes the Date popover with Escape, Radix returns focus to the "Date (2)" button (a focus ring), and the spec blurred the button right away, so the blur raced with the focus return. The baseline run kept the ring at 768 and not at 375; the diff run was the opposite at both. Fix in `app-discover-panel.spec.ts`: wait for the focus to land, then blur (no ring in any frame). The 375 and 1280 baselines were already ring-free; `discover-panel-multi-date-768.png` goes back to its pre-artifact image, which is byte-identical to the Linux render the diff run produced, so no new dispatch is needed. The net change is therefore 143 baselines, not 144.
-- **Still to do:** a clean `client-visual` run (no `update-baselines`) on the merged result; if `session-detail-preparing-768` fails on its 1px scroll, set the scroll position in the spec.
+- **Closed (2026-12-08):** the `client-visual` diff run on `master` after the merge of PR #506 (BASELINE-UPDATE-2 branch, `f2453d1`) is green (owner's word). The multi-date fix held, and `session-detail-preparing-768` did not need a scroll fix. `BASELINE-UPDATE-3` is filed.
+- **E2E:** the ticket changes visual specs, two e2e helpers and one dialog rule; checked with the visual dry run (264 specs passed), `mobile-support-2.spec.ts` and the dialog unit test. The full e2e was not run here.
+- **Visual-regression expectation:** none open; the baselines on `master` are the regenerated set (net 143 files changed versus before the artifact).
 
 ## Learned in BASELINE-UPDATE-1
 
