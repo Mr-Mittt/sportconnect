@@ -14,6 +14,11 @@ import com.sportconnect.social.post.api.dto.CreateCommentRequest;
 import com.sportconnect.social.post.api.dto.PostType;
 import com.sportconnect.social.post.api.dto.SystemCode;
 import com.sportconnect.social.post.api.dto.SystemSessionCommentRequest;
+import com.sportconnect.social.post.api.event.PostCommentCreatedEvent;
+import com.sportconnect.social.post.api.event.PostCommentLikeRemovedEvent;
+import com.sportconnect.social.post.api.event.PostCommentLikedEvent;
+import com.sportconnect.social.post.api.event.PostCommentRepliedEvent;
+import com.sportconnect.social.post.api.event.PostEventTypes;
 import com.sportconnect.social.post.api.service.CommentService;
 import com.sportconnect.social.post.entity.Comment;
 import com.sportconnect.social.post.entity.CommentLike;
@@ -36,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,28 +68,36 @@ public class CommentServiceImpl implements CommentService {
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
     private final PostGate postGate;
+    private final PostOutboxWriter postOutboxWriter;
 
     @Override
     @Transactional
     public CommentResponse createComment(Long postId, UUID userId, CreateCommentRequest request) {
-        postGate.require(postRepository.findById(postId).orElse(null), userId,
+        Post post = postGate.require(postRepository.findById(postId).orElse(null), userId,
                 "POST_NOT_FOUND", "Post not found",
                 "POST_FORBIDDEN", "You don't have access to this post");
-        return doCreateComment(postId, userId, request);
+        CreatedComment created = doCreateComment(postId, userId, request);
+        recordCommentEvents(post, created, userId);
+        return created.response();
     }
 
     @Override
     @Transactional
     public CommentResponse createSessionComment(Long postId, UUID userId, CreateCommentRequest request) {
         requireSessionPost(postId);
-        return doCreateComment(postId, userId, request);
+        return doCreateComment(postId, userId, request).response();
     }
 
-    private CommentResponse doCreateComment(Long postId, UUID userId, CreateCommentRequest request) {
+    /** The comment just written, its parent when it is a reply (already loaded for the reply guard), and the response; B7 reads the first two. */
+    private record CreatedComment(Comment comment, Comment parent, CommentResponse response) {
+    }
+
+    private CreatedComment doCreateComment(Long postId, UUID userId, CreateCommentRequest request) {
+        Comment parent = null;
         if (request.getParentCommentId() != null) {
             // SESSION-21: fetches the parent rather than the cheaper existsById it replaced,
             // because the reply guard below needs its commentType. Still one query either way.
-            Comment parent = commentRepository.findById(request.getParentCommentId())
+            parent = commentRepository.findById(request.getParentCommentId())
                     .orElseThrow(() -> new NotFoundException("COMMENT_PARENT_NOT_FOUND", "Parent comment not found", null));
             if (parent.getCommentType() != CommentType.USER) {
                 throw new BadRequestException("COMMENT_SYSTEM_READONLY", "System comments cannot be replied to",
@@ -109,7 +123,54 @@ public class CommentServiceImpl implements CommentService {
         }
         log.info("Created comment {} on post {}", comment.getId(), postId);
 
-        return mapToResponse(comment, userId, userService.getUserSummariesByIds(List.of(userId)), Map.of());
+        return new CreatedComment(comment, parent,
+                mapToResponse(comment, userId, userService.getUserSummariesByIds(List.of(userId)), Map.of()));
+    }
+
+    /**
+     * B7: writes the notification outbox row of a new comment, in the caller's transaction. Only the public {@link #createComment}
+     * calls it (the session bypass shares {@code doCreateComment} but already notifies through {@code session.comment.created}).
+     * A root comment writes {@code post.comment.created}, whose audience the consumer resolves; a reply writes only
+     * {@code post.comment.replied}, to the parent comment's author and the post owner (minus the commenter, no repeats; nothing when
+     * that leaves nobody). Nothing for a {@code GROUP_SYSTEM} post.
+     */
+    private void recordCommentEvents(Post post, CreatedComment created, UUID actorId) {
+        if (post.getPostType() == PostType.GROUP_SYSTEM) {
+            return;
+        }
+        Comment comment = created.comment();
+        if (created.parent() == null) {
+            postOutboxWriter.record(PostEventTypes.POST_COMMENT_CREATED, PostCommentCreatedEvent.builder()
+                    .postId(post.getId()).commentId(comment.getId()).actorId(actorId).postOwnerId(post.getUserId()).build());
+            return;
+        }
+        LinkedHashSet<UUID> recipients = new LinkedHashSet<>();
+        recipients.add(created.parent().getUserId());
+        recipients.add(post.getUserId());
+        recipients.remove(actorId);
+        if (recipients.isEmpty()) {
+            return;
+        }
+        postOutboxWriter.record(PostEventTypes.POST_COMMENT_REPLIED, PostCommentRepliedEvent.builder()
+                .postId(post.getId()).commentId(comment.getId()).parentCommentId(created.parent().getId())
+                .actorId(actorId).recipientUserIds(List.copyOf(recipients)).build());
+    }
+
+    /**
+     * B7: writes the outbox row of a comment like (or of taking it back), only from the public like methods. Nothing for a like of
+     * one's own comment, nor under a {@code GROUP_SYSTEM} post. The session and season bypass likes stay silent here.
+     */
+    private void recordCommentLikeEvent(Post post, Comment comment, UUID actorId, boolean created) {
+        if (comment.getUserId().equals(actorId) || post.getPostType() == PostType.GROUP_SYSTEM) {
+            return;
+        }
+        if (created) {
+            postOutboxWriter.record(PostEventTypes.POST_COMMENT_LIKE_CREATED, PostCommentLikedEvent.builder()
+                    .postId(post.getId()).commentId(comment.getId()).actorId(actorId).recipientUserId(comment.getUserId()).build());
+        } else {
+            postOutboxWriter.record(PostEventTypes.POST_COMMENT_LIKE_REMOVED, PostCommentLikeRemovedEvent.builder()
+                    .postId(post.getId()).commentId(comment.getId()).actorId(actorId).recipientUserId(comment.getUserId()).build());
+        }
     }
 
     /** SESSION-10/A17 bypass precheck — existence/active AND {@code postType == SESSION_POST}, no
@@ -303,10 +364,11 @@ public class CommentServiceImpl implements CommentService {
     public void likeComment(Long commentId, UUID userId) {
         Comment comment = commentRepository.findByIdAndIsActiveTrue(commentId)
                 .orElseThrow(() -> new NotFoundException("COMMENT_NOT_FOUND", "Comment not found", null));
-        postGate.require(postRepository.findById(comment.getPostId()).orElse(null), userId,
+        Post post = postGate.require(postRepository.findById(comment.getPostId()).orElse(null), userId,
                 "POST_NOT_FOUND", "Post not found",
                 "POST_FORBIDDEN", "You don't have access to this post");
         doLikeComment(comment, userId);
+        recordCommentLikeEvent(post, comment, userId, true);
     }
 
     @Override
@@ -348,10 +410,11 @@ public class CommentServiceImpl implements CommentService {
     public void unlikeComment(Long commentId, UUID userId) {
         Comment comment = commentRepository.findByIdAndIsActiveTrue(commentId)
                 .orElseThrow(() -> new NotFoundException("COMMENT_NOT_FOUND", "Comment not found", null));
-        postGate.require(postRepository.findById(comment.getPostId()).orElse(null), userId,
+        Post post = postGate.require(postRepository.findById(comment.getPostId()).orElse(null), userId,
                 "POST_NOT_FOUND", "Post not found",
                 "POST_FORBIDDEN", "You don't have access to this post");
         doUnlikeComment(comment, userId);
+        recordCommentLikeEvent(post, comment, userId, false);
     }
 
     @Override

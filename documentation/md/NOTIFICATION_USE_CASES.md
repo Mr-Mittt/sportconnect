@@ -235,3 +235,17 @@ There is no notification feature yet; a season writes only `GROUP_SYSTEM` posts 
 - a season **cancelled** (to the members, with the reason);
 - a session **linked to** or **removed from** a MANUAL season (to the players of that session, whose counters change);
 - a comment on a season's thread (to those who commented before it), like a session's thread.
+
+## post-impl B7 (2026-12-07): likes, comments, replies and comment likes on a post
+**Status:** `IN PROGRESS` (producer side in B7; the consumer is NTF-9, the session likes SESSION-96, the client text CLIENT-NOTIF-8)
+**Source:** `/workon post mvp b7`, owner decisions at pickup.
+
+Who is told, and what the notification does:
+- **A post is liked** (`post.like.created`): the post owner, never for one's own like, never for a `GROUP_SYSTEM` post. Aggregated per post: a new like puts the liker first and adds one to the count; taking a like back (`post.like.removed`) takes one off the count without changing the actors or moving the notification, and deletes it at 0. A like notification that was already read becomes unread again and moves to the top.
+- **A root comment is written** (`post.comment.created`): the post owner and every earlier commenter on the post (roots and replies, system entries excluded), minus the commenter. The audience is resolved when the notification module consumes the event (`PostService.getDistinctCommenterIds`).
+- **A reply is written** (`post.comment.replied`): the parent comment's author and the post owner, minus the replier, not the whole thread. A reply is not also a `post.comment.created`.
+- **A comment is liked** (`post.comment_like.created` / `post.comment_like.removed`): the comment's author, same like rules as a post like.
+- Comment and reply notifications aggregate like the session ones: reading one closes the group and the next event starts a new row.
+- A deactivated recipient is not notified (a notification reaches the person: CLAUDE.md § Account lifecycle).
+- **A session is liked** (`session.like.created` / `session.like.removed`, SESSION-96): the session's creator, same like rules as a post like (one notification per session, the count goes up and down, a read one is reopened); not the creator's own like. **A session comment is liked** (`session.comment_like.created` / `.removed`): the comment's author. Both are written by session-impl.
+- Not notified: a like or comment on a season thread; a like or comment on a session thread through post-impl (the session side writes its own events: SESSION-96, `session.comment.created` already exists for comments); a comment or post that is deleted afterwards does not recall a notification already sent.

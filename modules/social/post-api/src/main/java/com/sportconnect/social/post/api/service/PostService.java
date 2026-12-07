@@ -192,4 +192,17 @@ public interface PostService {
     Map<Long, Instant> getActiveBroadcastCreatedAt(List<Long> groupIds);
 
     PostResponse updateBroadcastEndTime(Long postId, UUID callerId, Instant newEndTime);
+
+    /**
+     * B7: every distinct user who has written an active comment or reply on the post, in one batched query and as ids only (system
+     * entries are not counted). Used by {@code notification-impl} to build the audience of a new comment, {post owner} plus these ids
+     * minus the commenter, without one call per comment.
+     *
+     * <p><b>Leaves {@code PostGate} on purpose</b>: it takes no caller and returns ids, like {@link #getActiveBroadcastContents}; it is
+     * not wired to any controller of this module. A post that does not exist or has no comments gives an empty list.
+     *
+     * @param postId the post
+     * @return the distinct commenter ids, never null
+     */
+    List<UUID> getDistinctCommenterIds(Long postId);
 }

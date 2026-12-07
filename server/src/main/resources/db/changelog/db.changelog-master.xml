@@ -331,4 +331,7 @@
     <!-- B9: a public post can be aimed at a country or region (two nullable columns on posts and a partial index for the community feed) -->
     <include file="db/changelog/changes/V123__posts_community_target.sql" relativeToChangelogFile="false"/>
 
+    <!-- B7: post-impl's own outbox table for the notification events (likes, comments, replies, comment likes) -->
+    <include file="db/changelog/changes/V124__create_post_outbox_events.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>
