@@ -154,9 +154,9 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | [FEED-17](MVP/FEED-17_GROUP_POSTS_AND_PROFILE_POSTS_LOAD_BY_A_NEWEST_AND_OLDER_CURSOR.md) | Group posts and the profile Posts tab load by a newest/older cursor (counterpart of post-impl B10), done 2026-12-07 with B10, one release | `DONE` |
-| 1 | [FEED-16](MVP/FEED-16_AIM_A_POST_AT_A_COMMUNITY_AND_CHOOSE_THE_COMMUNITY_FEED.md) | Aim a post at a community (country or region) and choose the community feed (counterpart of post-impl B9) — done 2026-12-06 with post-impl B9 | `DONE` |
-| 1 | [FEED-13](MVP/FEED-13_POSTS_WITH_NO_SPORT_AND_THE_SPORT_PILL.md) | Posts with no sport and the sport pill: a stub filed at the pickup of CLIENT-SESSION-42 (the "All" pill is gone, no-sport posts stay visible on Home Feed); the owner fills in the requirements — done 2026-12-06 with FEED-16 and post-impl B9 | `DONE` |
+| 74 | [FEED-17](MVP/FEED-17_GROUP_POSTS_AND_PROFILE_POSTS_LOAD_BY_A_NEWEST_AND_OLDER_CURSOR.md) | Group posts and the profile Posts tab load by a newest/older cursor (counterpart of post-impl B10), done 2026-12-07 with B10, one release | `DONE` |
+| 73 | [FEED-16](MVP/FEED-16_AIM_A_POST_AT_A_COMMUNITY_AND_CHOOSE_THE_COMMUNITY_FEED.md) | Aim a post at a community (country or region) and choose the community feed (counterpart of post-impl B9) — done 2026-12-06 with post-impl B9 | `DONE` |
+| 72 | [FEED-13](MVP/FEED-13_POSTS_WITH_NO_SPORT_AND_THE_SPORT_PILL.md) | Posts with no sport and the sport pill: a stub filed at the pickup of CLIENT-SESSION-42 (the "All" pill is gone, no-sport posts stay visible on Home Feed); the owner fills in the requirements — done 2026-12-06 with FEED-16 and post-impl B9 | `DONE` |
 | 71 | [FEED-15](MVP/FEED-15_HOME_FEED_LOADS_BY_A_NEWEST_AND_OLDER_CURSOR.md) | Home feed loads by a newest/older cursor (counterpart of post-impl B8): cursor markers by `BigInt`, the Home pill sent as `sportId`, one cached feed per sport, cache updaters for both page shapes; baselines pending in `BASELINE-UPDATE-2` | `DONE` (2026-12-06) |
 | 70 | [FEED-14](MVP/FEED-14_POST_IDS_ARE_STRINGS.md) | Post ids are strings: the client counterpart of post-impl C11 (Snowflake ids), same release | `DONE` |
 | 69 | [CLIENT-SESSION-75](MVP/CLIENT-SESSION-75_RESULTS_FOR_GROUP_MEMBERS_WHO_DID_NOT_JOIN.md) | Group sessions: members who did not join can enter games; pick any member as a player (depends on SESSION-94) | `DONE` (2026-12-05) |
