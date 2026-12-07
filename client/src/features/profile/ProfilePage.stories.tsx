@@ -137,7 +137,7 @@ function mockGet(url: string): { data: unknown } {
   if (url === '/reference/countries') return apiResponse([]);
   if (url === '/sports/profiles') return apiResponse([footballProfile]);
   if (url === '/sports') return apiResponse([{ id: 5, name: 'Football', iconUrl: null }]);
-  if (url === '/posts/mine') return apiResponse({ ...emptyPage().data.data, content: [footballPost] });
+  if (url === '/posts/mine') return apiResponse({ content: [footballPost], topId: null, bottomId: null, hasMore: false });
   if (url === '/hashtags/trending') return emptyPage();
   if (url === '/posts/broadcast') return emptyPage();
   if (url === '/groups/user/user-1') return emptyPage();

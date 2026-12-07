@@ -187,7 +187,7 @@ function mockProfileGet(
   return vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
     const staticResponse = staticGetResponse(url, sportProfiles);
     if (staticResponse) return staticResponse;
-    if (url === '/posts/mine') return apiResponse({ ...emptyPage().data.data, content: posts });
+    if (url === '/posts/mine') return apiResponse({ content: posts, topId: null, bottomId: null, hasMore: false });
     throw new Error(`unexpected GET ${url}`);
   });
 }
@@ -235,7 +235,7 @@ describe('ProfilePage', () => {
         if (url === '/users/me') return usersMe() as never;
         const staticResponse = staticGetResponse(url, [footballProfile, basketballProfile]);
         if (staticResponse) return staticResponse;
-        if (url === '/posts/mine') return apiResponse({ ...emptyPage().data.data, content: [] });
+        if (url === '/posts/mine') return apiResponse({ content: [], topId: null, bottomId: null, hasMore: false });
         throw new Error(`unexpected GET ${url}`);
       });
     }
@@ -300,7 +300,7 @@ describe('ProfilePage', () => {
       if (url === '/sports/profiles') return new Promise(() => {}) as never;
       const staticResponse = staticGetResponse(url, [footballProfile]);
       if (staticResponse) return staticResponse;
-      if (url === '/posts/mine') return apiResponse({ ...emptyPage().data.data, content: [] });
+      if (url === '/posts/mine') return apiResponse({ content: [], topId: null, bottomId: null, hasMore: false });
       throw new Error(`unexpected GET ${url}`);
     });
     render(<ProfilePage />, { wrapper });
@@ -317,7 +317,7 @@ describe('ProfilePage', () => {
       if (url === '/sports/profiles') throw new Error('boom');
       const staticResponse = staticGetResponse(url, [footballProfile]);
       if (staticResponse) return staticResponse;
-      if (url === '/posts/mine') return apiResponse({ ...emptyPage().data.data, content: [] });
+      if (url === '/posts/mine') return apiResponse({ content: [], topId: null, bottomId: null, hasMore: false });
       throw new Error(`unexpected GET ${url}`);
     });
     render(<ProfilePage />, { wrapper });
@@ -368,7 +368,7 @@ describe('ProfilePage', () => {
         if (url === '/sports/2/attribute-schema') return apiResponse(null);
         const staticResponse = staticGetResponse(url, [footballProfile, basketballProfile]);
         if (staticResponse) return staticResponse;
-        if (url === '/posts/mine') return apiResponse({ ...emptyPage().data.data, content: [] });
+        if (url === '/posts/mine') return apiResponse({ content: [], topId: null, bottomId: null, hasMore: false });
         throw new Error(`unexpected GET ${url}`);
       },
     );

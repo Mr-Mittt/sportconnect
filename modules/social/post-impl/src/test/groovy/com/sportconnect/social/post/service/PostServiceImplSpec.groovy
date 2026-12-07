@@ -703,38 +703,88 @@ class PostServiceImplSpec extends Specification {
         thrown(ForbiddenException)
     }
 
-    // ── getUserPosts ──────────────────────────────────────────────────────────
+    // ── getMyPosts (B10: by id cursor) ────────────────────────────────────────
 
-    def "getUserPosts returns user's posts"() {
+    def "getMyPosts with no cursor returns the newest page and its markers, scoped to USER_FEED"() {
         given:
-        def pageable = PageRequest.of(0, 20)
-        def page = new PageImpl<>([savedPost()])
+        stubAnyCounts()
 
         when:
-        def result = postService.getUserPosts(userId, userId, pageable)
+        def result = postService.getMyPosts(userId, null, null, 2)
 
         then:
-        1 * postRepository.findByUserIdAndPostTypeInAndIsActiveTrue(
-                userId, [PostType.USER_FEED], pageable) >> page
-        stubCounts()
-        result.content.size() == 1
+        1 * postRepository.findOwnNewest(userId, [PostType.USER_FEED], PageRequest.of(0, 3)) >>
+                [feedPost(30), feedPost(20), feedPost(10)]
+        0 * postRepository.findOwnNewerThan(*_)
+        0 * postRepository.findOwnOlderThan(*_)
+        result.content*.id == [30L, 20L]
+        result.hasMore
+        result.topId == 30L
+        result.bottomId == 20L
     }
 
     // GROUP_SYSTEM/SESSION_POST are internal anchors, never meant to be reachable via
-    // /api/posts/** — this asserts the repository call itself is scoped to the 3 real post
-    // types, so a future broadening back to findByUserIdAndIsActiveTrue (which has no type
-    // filter at all) would fail this test rather than silently reintroducing the leak.
-    def "getUserPosts never queries GROUP_SYSTEM or SESSION_POST types"() {
-        given:
-        def pageable = PageRequest.of(0, 20)
-
+    // /api/posts/** — this asserts the repository call itself is scoped to USER_FEED, so a future
+    // broadening of the type list would fail this test rather than silently reintroducing the leak.
+    def "getMyPosts never queries GROUP_SYSTEM or SESSION_POST types, on any of the three reads"() {
         when:
-        postService.getUserPosts(userId, userId, pageable)
+        postService.getMyPosts(userId, 100L, 80L, 2)
 
         then:
-        1 * postRepository.findByUserIdAndPostTypeInAndIsActiveTrue(userId, { List types ->
+        1 * postRepository.findOwnNewerThan(userId, { List types ->
             !types.contains(PostType.GROUP_SYSTEM) && !types.contains(PostType.SESSION_POST)
-        }, pageable) >> new PageImpl<>([])
+        }, 100L, _) >> []
+        1 * postRepository.findOwnOlderThan(userId, { List types ->
+            !types.contains(PostType.GROUP_SYSTEM) && !types.contains(PostType.SESSION_POST)
+        }, 80L, _) >> []
+    }
+
+    def "getMyPosts with 10 new posts returns them first, then fills the page with older ones"() {
+        given:
+        stubAnyCounts()
+        def newer = (101L..110L).collect { feedPost(it) }
+        def older = (79L..60L).collect { feedPost(it) }
+
+        when:
+        def result = postService.getMyPosts(userId, 100L, 80L, 20)
+
+        then:
+        1 * postRepository.findOwnNewerThan(userId, _, 100L, PageRequest.of(0, 21)) >> newer
+        1 * postRepository.findOwnOlderThan(userId, _, 80L, PageRequest.of(0, 11)) >> older.take(11)
+        result.content*.id == [110L, 109L, 108L, 107L, 106L, 105L, 104L, 103L, 102L, 101L,
+                               79L, 78L, 77L, 76L, 75L, 74L, 73L, 72L, 71L, 70L]
+        result.hasMore
+        result.topId == 110L
+        result.bottomId == 70L
+    }
+
+    def "getMyPosts clamps the page size to 1..50 and refuses a bad cursor"() {
+        when:
+        postService.getMyPosts(userId, null, null, requested)
+
+        then:
+        1 * postRepository.findOwnNewest(userId, _, PageRequest.of(0, fetched)) >> []
+
+        where:
+        requested | fetched
+        0         | 2
+        500       | 51
+    }
+
+    def "getMyPosts refuses a cursor with only one marker or a top below the bottom"() {
+        when:
+        postService.getMyPosts(userId, top, bottom, 20)
+
+        then:
+        def ex = thrown(BadRequestException)
+        ex.errorCode == "POST_FEED_CURSOR_INVALID"
+        0 * postRepository._
+
+        where:
+        top  | bottom
+        100L | null
+        null | 80L
+        50L  | 80L
     }
 
     // ── getPersonalizedFeed (B8: by id cursor) ────────────────────────────────
@@ -744,6 +794,12 @@ class PostServiceImplSpec extends Specification {
                 .id(id).userId(author).groupId(gId).postType(type)
                 .content("post " + id).visibility("public")
                 .media([]).hashtags([]).createdAt(Instant.now()).updatedAt(Instant.now()).build()
+    }
+
+    private void stubAnyCounts() {
+        postLikeRepository.countByPostId(_) >> 0L
+        commentRepository.countByPostIdAndIsActiveTrue(_) >> 0L
+        postLikeRepository.existsByPostIdAndUserId(_, _) >> false
     }
 
     private void stubFeedSources(List<UUID> friends = [], List<Long> groups = []) {
@@ -958,49 +1014,76 @@ class PostServiceImplSpec extends Specification {
         50L  | 80L
     }
 
-    // ── getGroupPosts ─────────────────────────────────────────────────────────
+    // ── getGroupPosts (B10: by id cursor) ─────────────────────────────────────
 
-    def "getGroupPosts returns posts for group member"() {
+    def "getGroupPosts with no cursor returns a member the newest page and its markers"() {
         given:
-        def pageable = PageRequest.of(0, 20)
-        def page = new PageImpl<>([savedPost(PostType.GROUP_POST, groupId)])
+        stubAnyCounts()
 
         when:
-        def result = postService.getGroupPosts(groupId, userId, pageable)
+        def result = postService.getGroupPosts(groupId, userId, null, null, 2)
 
         then:
         1 * groupService.isGroupMember(groupId, userId) >> true
-        1 * postRepository.findByGroupIdAndIsActiveTrue(groupId, pageable) >> page
-        stubCounts()
-        result.content.size() == 1
+        1 * postRepository.findGroupNewest(groupId, PageRequest.of(0, 3)) >>
+                [feedPost(30, userId, PostType.GROUP_POST, groupId), feedPost(20, userId, PostType.GROUP_POST, groupId), feedPost(10, userId, PostType.GROUP_POST, groupId)]
+        result.content*.id == [30L, 20L]
         result.content[0].groupId == groupId
+        result.hasMore
+        result.topId == 30L
+        result.bottomId == 20L
+    }
+
+    def "getGroupPosts with a cursor returns the newer posts first, then older ones"() {
+        given:
+        stubAnyCounts()
+
+        when:
+        def result = postService.getGroupPosts(groupId, userId, 100L, 80L, 3)
+
+        then:
+        1 * groupService.isGroupMember(groupId, userId) >> true
+        1 * postRepository.findGroupNewerThan(groupId, 100L, PageRequest.of(0, 4)) >> [feedPost(101)]
+        1 * postRepository.findGroupOlderThan(groupId, 80L, PageRequest.of(0, 3)) >> [feedPost(70), feedPost(60)]
+        result.content*.id == [101L, 70L, 60L]
+        !result.hasMore
+        result.topId == 101L
+        result.bottomId == 60L
     }
 
     def "getGroupPosts throws ForbiddenException for non-member"() {
         given:
         def nonMember = UUID.randomUUID()
-        def pageable = PageRequest.of(0, 20)
 
         when:
-        postService.getGroupPosts(groupId, nonMember, pageable)
+        postService.getGroupPosts(groupId, nonMember, null, null, 20)
 
         then:
         1 * groupService.isGroupMember(groupId, nonMember) >> false
+        0 * postRepository._
         def e = thrown(ForbiddenException)
         e.errorCode == 'POST_GROUP_MEMBER_REQUIRED'
     }
 
     def "getGroupPosts throws ForbiddenException for unauthenticated caller"() {
-        given:
-        def pageable = PageRequest.of(0, 20)
-
         when:
-        postService.getGroupPosts(groupId, null, pageable)
+        postService.getGroupPosts(groupId, null, null, null, 20)
 
         then:
         0 * groupService.isGroupMember(_, _)
         def e = thrown(ForbiddenException)
         e.errorCode == 'POST_GROUP_MEMBER_REQUIRED'
+    }
+
+    def "getGroupPosts refuses a bad cursor from a member"() {
+        when:
+        postService.getGroupPosts(groupId, userId, 50L, 80L, 20)
+
+        then:
+        1 * groupService.isGroupMember(groupId, userId) >> true
+        0 * postRepository._
+        def ex = thrown(BadRequestException)
+        ex.errorCode == "POST_FEED_CURSOR_INVALID"
     }
 
     // ── updatePost ────────────────────────────────────────────────────────────

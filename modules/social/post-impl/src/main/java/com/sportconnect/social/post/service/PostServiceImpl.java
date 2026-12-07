@@ -57,6 +57,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
@@ -76,7 +78,7 @@ public class PostServiceImpl implements PostService {
             "if redis.call('exists', KEYS[1]) == 1 then return redis.call('decr', KEYS[1]) end return nil",
             Long.class);
 
-    // getUserPosts ("my posts") is scoped to USER_FEED only — GROUP_POST/GROUP_BROADCAST belong to
+    // getMyPosts ("my posts") is scoped to USER_FEED only — GROUP_POST/GROUP_BROADCAST belong to
     // a specific group's own feed, not a personal post history, and GROUP_SYSTEM/SESSION_POST are
     // internal anchors, never meant to be reachable via /api/posts/** as a real "post" at all (see
     // SESSION_POST's own doc comment in post-impl/CLAUDE.md).
@@ -255,25 +257,18 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<PostResponse> getUserPosts(UUID userId, UUID currentUserId, Pageable pageable) {
-        Page<Post> postsPage = postRepository.findByUserIdAndPostTypeInAndIsActiveTrue(
-                userId, USER_VISIBLE_POST_TYPES, pageable);
-        Map<Long, List<String>> hashtagsByPostId = getHashtagsForPosts(postsPage.getContent());
-        Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(postsPage.getContent());
-        return postsPage.map(post -> mapToResponse(post, currentUserId,
-                hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById));
+    public CursorPage<PostResponse> getMyPosts(UUID userId, Long topId, Long bottomId, int size) {
+        return loadCursorPage(userId, topId, bottomId, size,
+                page -> postRepository.findOwnNewest(userId, USER_VISIBLE_POST_TYPES, page),
+                (top, page) -> postRepository.findOwnNewerThan(userId, USER_VISIBLE_POST_TYPES, top, page),
+                (bottom, page) -> postRepository.findOwnOlderThan(userId, USER_VISIBLE_POST_TYPES, bottom, page));
     }
 
     @Override
     @Transactional(readOnly = true)
     public CursorPage<PostResponse> getPersonalizedFeed(UUID callerId, Long topId, Long bottomId, Long sportId,
             Long countryId, Long regionId, int size) {
-        if ((topId == null) != (bottomId == null) || (topId != null && topId < bottomId)) {
-            throw new BadRequestException("POST_FEED_CURSOR_INVALID",
-                    "topId and bottomId must be sent together, with topId not below bottomId",
-                    Map.of("topId", String.valueOf(topId), "bottomId", String.valueOf(bottomId)));
-        }
-        int pageSize = Math.max(1, Math.min(size, MAX_FEED_PAGE_SIZE));
+        requireValidCursor(topId, bottomId);
 
         List<UUID> friendIds = userFriendService.getAcceptedFriendIds(callerId);
         List<Long> groupIds = groupService.getGroupIdsBySportProfiles(callerId);
@@ -289,27 +284,70 @@ public class PostServiceImpl implements PostService {
         long community = countryId != null ? countryId : 0L;
         long region = regionId != null ? regionId : 0L;
 
+        return loadCursorPage(callerId, topId, bottomId, size,
+                page -> postRepository.findFeedNewest(callerId, safeFriendIds, safeGroupIds,
+                        filterBySport, sport, filterCommunity, community, region, page),
+                (top, page) -> postRepository.findFeedNewerThan(callerId, safeFriendIds, safeGroupIds,
+                        filterBySport, sport, filterCommunity, community, region, top, page),
+                (bottom, page) -> postRepository.findFeedOlderThan(callerId, safeFriendIds, safeGroupIds,
+                        filterBySport, sport, filterCommunity, community, region, bottom, page));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CursorPage<PostResponse> getGroupPosts(Long groupId, UUID currentUserId, Long topId, Long bottomId, int size) {
+        if (currentUserId == null || !groupService.isGroupMember(groupId, currentUserId)) {
+            throw new ForbiddenException("POST_GROUP_MEMBER_REQUIRED", "You must be a group member to view posts", null);
+        }
+        return loadCursorPage(currentUserId, topId, bottomId, size,
+                page -> postRepository.findGroupNewest(groupId, page),
+                (top, page) -> postRepository.findGroupNewerThan(groupId, top, page),
+                (bottom, page) -> postRepository.findGroupOlderThan(groupId, bottom, page));
+    }
+
+    /** B8/B10: a cursor is both markers or none, and the top is not below the bottom. */
+    private static void requireValidCursor(Long topId, Long bottomId) {
+        if ((topId == null) != (bottomId == null) || (topId != null && topId < bottomId)) {
+            throw new BadRequestException("POST_FEED_CURSOR_INVALID",
+                    "topId and bottomId must be sent together, with topId not below bottomId",
+                    Map.of("topId", String.valueOf(topId), "bottomId", String.valueOf(bottomId)));
+        }
+    }
+
+    /**
+     * B8/B10: the one place a newest/older id cursor is read, shared by the home feed, a group's posts and the caller's own posts, so
+     * they cannot drift apart. Each reader passes three fetchers over its own sources, each given a {@code PageRequest} of one row more
+     * than it needs (to learn {@code hasMore}): the newest posts, the posts newer than a top id (oldest first), and the posts older than
+     * a bottom id (newest first).
+     *
+     * <p>No cursor: the newest {@code size} posts. With a cursor, the posts newer than {@code topId} come first (the ones closest to it
+     * listed newest first), and when they fill the page the rest waits; otherwise the page is topped up from the posts older than
+     * {@code bottomId}. The response carries the largest and smallest id the client then holds.
+     */
+    private CursorPage<PostResponse> loadCursorPage(UUID callerId, Long topId, Long bottomId, int size,
+            Function<Pageable, List<Post>> newest,
+            BiFunction<Long, Pageable, List<Post>> newerThan,
+            BiFunction<Long, Pageable, List<Post>> olderThan) {
+        requireValidCursor(topId, bottomId);
+        int pageSize = Math.max(1, Math.min(size, MAX_FEED_PAGE_SIZE));
+
         List<Post> pagePosts;
         boolean hasMore;
         if (topId == null) {
-            List<Post> rows = postRepository.findFeedNewest(callerId, safeFriendIds, safeGroupIds,
-                    filterBySport, sport, filterCommunity, community, region, PageRequest.of(0, pageSize + 1));
+            List<Post> rows = newest.apply(PageRequest.of(0, pageSize + 1));
             hasMore = rows.size() > pageSize;
             pagePosts = hasMore ? rows.subList(0, pageSize) : rows;
         } else {
             // Posts newer than the top come first, the ones closest to the top (oldest of them) first.
-            List<Post> newer = postRepository.findFeedNewerThan(callerId, safeFriendIds, safeGroupIds,
-                    filterBySport, sport, filterCommunity, community, region, topId, PageRequest.of(0, pageSize + 1));
+            List<Post> newer = newerThan.apply(topId, PageRequest.of(0, pageSize + 1));
             if (newer.size() >= pageSize) {
                 List<Post> taken = new ArrayList<>(newer.subList(0, pageSize));
                 Collections.reverse(taken);
                 pagePosts = taken;
-                hasMore = newer.size() > pageSize || !postRepository.findFeedOlderThan(callerId, safeFriendIds,
-                        safeGroupIds, filterBySport, sport, filterCommunity, community, region, bottomId, PageRequest.of(0, 1)).isEmpty();
+                hasMore = newer.size() > pageSize || !olderThan.apply(bottomId, PageRequest.of(0, 1)).isEmpty();
             } else {
                 int remaining = pageSize - newer.size();
-                List<Post> older = postRepository.findFeedOlderThan(callerId, safeFriendIds, safeGroupIds,
-                        filterBySport, sport, filterCommunity, community, region, bottomId, PageRequest.of(0, remaining + 1));
+                List<Post> older = olderThan.apply(bottomId, PageRequest.of(0, remaining + 1));
                 hasMore = older.size() > remaining;
                 List<Post> merged = new ArrayList<>(pageSize);
                 for (int i = newer.size() - 1; i >= 0; i--) {
@@ -334,19 +372,6 @@ public class PostServiceImpl implements PostService {
             nextBottom = nextBottom == null ? post.getId() : Math.min(nextBottom, post.getId());
         }
         return new CursorPage<>(content, nextTop, nextBottom, hasMore);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<PostResponse> getGroupPosts(Long groupId, UUID currentUserId, Pageable pageable) {
-        if (currentUserId == null || !groupService.isGroupMember(groupId, currentUserId)) {
-            throw new ForbiddenException("POST_GROUP_MEMBER_REQUIRED", "You must be a group member to view posts", null);
-        }
-        Page<Post> postsPage = postRepository.findByGroupIdAndIsActiveTrue(groupId, pageable);
-        Map<Long, List<String>> hashtagsByPostId = getHashtagsForPosts(postsPage.getContent());
-        Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(postsPage.getContent());
-        return postsPage.map(post -> mapToResponse(post, currentUserId,
-                hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById));
     }
 
     /**

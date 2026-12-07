@@ -18,7 +18,7 @@ import {
   seedZeroSportProfilesState,
 } from './handlers/sport.ts';
 import { mockJoinRequest } from './fixtures.ts';
-import { buildPaginatedFeed } from './paginatedFeedFixture.ts';
+import { buildPaginatedFeed, buildPaginatedGroupFeed } from './paginatedFeedFixture.ts';
 import { buildPaginatedNotifications } from './paginatedNotificationsFixture.ts';
 import { resetOverrides, setOverride, type SessionOverrides } from './overrides.ts';
 import { MOCK_SERVER_PORT } from './mockServerConfig.ts';
@@ -222,6 +222,12 @@ async function handleAdminRoute(
 
   if (action === 'seed-paginated-feed' && req.method === 'POST') {
     seedPostsState(sessionId, buildPaginatedFeed());
+    sendJson(res, 200, { seeded: true });
+    return;
+  }
+
+  if (action === 'seed-paginated-group-feed' && req.method === 'POST') {
+    seedPostsState(sessionId, buildPaginatedGroupFeed());
     sendJson(res, 200, { seeded: true });
     return;
   }

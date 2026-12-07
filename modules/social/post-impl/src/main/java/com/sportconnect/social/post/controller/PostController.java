@@ -76,18 +76,21 @@ public class PostController {
         return ResponseEntity.ok(ApiResponse.success("Post retrieved successfully", response));
     }
 
-    @Operation(summary = "List the caller's own posts (paginated)")
+    @Operation(summary = "List the caller's own posts, newest created first, by id cursor",
+            description = "USER_FEED posts of the caller. Same cursor as the home feed: none is the newest `size`; `topId` and `bottomId` (sent together) bring the posts newer than `topId` first, then older than `bottomId`.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The caller's posts"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "POST_FEED_CURSOR_INVALID: only one marker, or topId below bottomId"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated")
     })
     @GetMapping("/mine")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<ApiResponse<Page<PostResponse>>> getMyPosts(
+    public ResponseEntity<ApiResponse<CursorPage<PostResponse>>> getMyPosts(
             @AuthenticationPrincipal String userIdStr,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        UUID userId = UUID.fromString(userIdStr);
-        Page<PostResponse> response = postService.getUserPosts(userId, userId, pageable);
+            @RequestParam(required = false) Long topId,
+            @RequestParam(required = false) Long bottomId,
+            @RequestParam(defaultValue = "20") int size) {
+        CursorPage<PostResponse> response = postService.getMyPosts(UUID.fromString(userIdStr), topId, bottomId, size);
         return ResponseEntity.ok(ApiResponse.success("User posts retrieved successfully", response));
     }
 
@@ -132,18 +135,21 @@ public class PostController {
         return ResponseEntity.ok(ApiResponse.success("Active broadcasts retrieved successfully", response));
     }
 
-    @Operation(summary = "List a group's posts", description = "Membership-gated — the caller must belong to the group.")
+    @Operation(summary = "List a group's posts, newest created first, by id cursor", description = "Membership-gated — the caller must belong to the group. Same cursor as the home feed.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Group posts"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "POST_FEED_CURSOR_INVALID: only one marker, or topId below bottomId"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not a member of this group")
     })
     @GetMapping("/group/{groupId}")
-    public ResponseEntity<ApiResponse<Page<PostResponse>>> getGroupPosts(
+    public ResponseEntity<ApiResponse<CursorPage<PostResponse>>> getGroupPosts(
             @PathVariable Long groupId,
             Authentication authentication,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        Page<PostResponse> response = postService.getGroupPosts(groupId, SecurityUtils.extractUserId(authentication), pageable);
+            @RequestParam(required = false) Long topId,
+            @RequestParam(required = false) Long bottomId,
+            @RequestParam(defaultValue = "20") int size) {
+        CursorPage<PostResponse> response = postService.getGroupPosts(groupId, SecurityUtils.extractUserId(authentication), topId, bottomId, size);
         return ResponseEntity.ok(ApiResponse.success("Group posts retrieved successfully", response));
     }
 

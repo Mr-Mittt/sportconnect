@@ -148,6 +148,31 @@ run_reader() {
   } | psql_ -q
 }
 
+# The exact shape the application sends after the region-only change (PostRepository.FEED_SOURCES, first page, no sport filter):
+# a prepared statement with bind parameters, community country 0 meaning "no country condition" and region 0 matching no region.
+# Hibernate/pgjdbc prepare server-side after a few executions and PostgreSQL then may pick a generic plan (the parameters unknown),
+# which cannot use `$7 = 0` to skip the country: so each case runs with a custom plan and with a forced generic plan.
+# $1 caller, $2 friends, $3 groups, $4 label
+run_prepared() {
+  local caller="$1" friends="$2" groups="$3" label="$4"
+  local f="ARRAY['$(echo "$friends" | sed "s/,/','/g")']::uuid[]"
+  local g="ARRAY[$groups]::bigint[]"
+  local q="PREPARE feedq(uuid, uuid[], bigint[], boolean, bigint, boolean, bigint, bigint) AS SELECT p.id FROM posts p WHERE p.is_active AND ((p.user_id = \$1 AND p.post_type = 'USER_FEED') OR (p.user_id = ANY(\$2) AND p.post_type = 'USER_FEED' AND p.visibility IN ('public','friends')) OR (p.group_id = ANY(\$3) AND p.post_type = 'GROUP_POST') OR (\$6 = true AND p.post_type = 'USER_FEED' AND p.visibility = 'public' AND p.sport_id IS NOT NULL AND (\$7 = 0 OR p.target_country_id = \$7) AND (p.target_region_id = \$8 OR (\$7 <> 0 AND p.target_region_id IS NULL)))) AND (\$4 = false OR p.sport_id IS NULL OR p.sport_id = \$5) ORDER BY p.id DESC LIMIT 21;"
+  {
+    echo "$q"
+    for mode in force_custom_plan force_generic_plan; do
+      echo "SET plan_cache_mode = $mode;"
+      # country + region (1, 7), the country alone (1, 0), a region alone: mid-sized (0, 7), small (0, 29) and with no post at all (0, 999), no community (filterCommunity false)
+      for combo in "true 1 7 country+region" "true 1 0 country-only" "true 0 7 region-only" "true 0 29 region-only-small" "true 0 999 region-only-empty" "false 0 0 no-community"; do
+        set -- $combo
+        echo "\echo #### $label prepared $mode $4"
+        echo "EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) EXECUTE feedq('$caller', $f, $g, false, 0, $1, $2, $3);"
+      done
+    done
+    echo "DEALLOCATE feedq;"
+  } | psql_ -q
+}
+
 variant() {
   local name="$1"
   echo "== variant: $name"
@@ -162,6 +187,9 @@ variant() {
     CC=99; CR=1; run_reader "$LIGHT" "$LIGHT_FRIENDS" "$LIGHT_GROUPS" "light+empty-community" yes
     CC=5; CR=29; run_reader "$HEAVY" "$HEAVY_FRIENDS" "$HEAVY_GROUPS" "heavy+small-community" yes
     CC=1; CR=7
+    run_prepared "$HEAVY" "$HEAVY_FRIENDS" "$HEAVY_GROUPS" "heavy"
+    run_prepared "$MED" "$MED_FRIENDS" "$MED_GROUPS" "medium"
+    run_prepared "$LIGHT" "$LIGHT_FRIENDS" "$LIGHT_GROUPS" "light"
   } > "$OUT/plan-$name.txt" 2>&1
   awk '/^####/{label=$0} /Execution Time/{print label " => " $3 " ms"}' "$OUT/plan-$name.txt" | sed 's/^#### //' | tee "$OUT/summary-$name.txt"
 }

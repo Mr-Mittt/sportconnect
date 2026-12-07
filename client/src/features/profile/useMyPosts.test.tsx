@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
-import type { PageResponse, Post } from '@/features/feed/types';
+import type { CursorPage, Post } from '@/features/feed/types';
 import { useMyPosts } from './useMyPosts';
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -36,34 +36,48 @@ const fixturePost: Post = {
   broadcastEndTime: null,
 };
 
-function page(overrides: Partial<PageResponse<Post>>): PageResponse<Post> {
+function cursor(posts: Post[], hasMore: boolean): CursorPage<Post> {
   return {
-    content: [fixturePost],
-    totalPages: 1,
-    totalElements: 1,
-    number: 0,
-    size: 20,
-    first: true,
-    last: true,
-    numberOfElements: 1,
-    empty: false,
-    ...overrides,
+    content: posts,
+    topId: posts.length ? posts[0].id : null,
+    bottomId: posts.length ? posts[posts.length - 1].id : null,
+    hasMore,
   };
 }
+
+const respond = (data: CursorPage<Post>) => ({
+  data: { success: true, message: '', data, timestamp: '' },
+});
 
 describe('useMyPosts', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('fetches page 0 of /posts/mine and returns it in the native infinite-query shape', async () => {
-    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
-      data: { success: true, message: '', data: page({}), timestamp: '' },
-    });
+  it('fetches the newest page of /posts/mine with no cursor and returns it in the native infinite-query shape (B10/FEED-17)', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce(respond(cursor([fixturePost], false)));
 
     const { result } = renderHook(() => useMyPosts(), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(apiClient.get).toHaveBeenCalledWith('/posts/mine', { params: { page: 0, size: 20 } });
+    expect(apiClient.get).toHaveBeenCalledWith('/posts/mine', { params: { size: 20 } });
     expect(result.current.data?.pages[0].content).toEqual([fixturePost]);
+    expect(result.current.hasNextPage).toBe(false);
+  });
+
+  it('load more sends the top and bottom id across all loaded pages', async () => {
+    const getSpy = vi
+      .spyOn(apiClient, 'get')
+      .mockResolvedValueOnce(respond(cursor([{ ...fixturePost, id: '9' }, { ...fixturePost, id: '8' }], true)))
+      .mockResolvedValueOnce(respond(cursor([{ ...fixturePost, id: '10' }, { ...fixturePost, id: '7' }], false)));
+
+    const { result } = renderHook(() => useMyPosts(), { wrapper });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    expect(getSpy).toHaveBeenLastCalledWith('/posts/mine', { params: { size: 20, topId: '9', bottomId: '8' } });
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
     expect(result.current.hasNextPage).toBe(false);
   });
 });

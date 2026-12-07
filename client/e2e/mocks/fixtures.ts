@@ -1151,6 +1151,11 @@ export async function seedPaginatedFeedOnNextLoad(sessionId: string): Promise<vo
   await postAdmin(sessionId, 'seed-paginated-feed');
 }
 
+/** B10/FEED-17: 21 posts in "Friday Night Football" (one more than the group feed's page size), so its "Load more" has a second cursor page. */
+export async function seedPaginatedGroupFeedOnNextLoad(sessionId: string): Promise<void> {
+  await postAdmin(sessionId, 'seed-paginated-group-feed');
+}
+
 /** CLIENT-SESSION-71: the test user lives in Vietnam, Hanoi (the place the leaderboard mocks serve a region and a country board for). */
 export async function seedMyPlace(sessionId: string): Promise<void> {
   await postAdmin(sessionId, 'seed-my-place');
