@@ -7,6 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.4.0 — 2026-12-08
+
+### Changes
 - A like, a comment, a reply and a comment like on a post now notify the person concerned (post-impl B7 + notification NTF-9): the post's owner for a like, the owner and the earlier commenters for a comment, the parent comment's author and the owner for a reply, the comment's author for a comment like; never for your own action, a group system post or a deactivated person. Likes aggregate on one notification per post (newest liker first, count up; an unlike counts down without moving it, and the last one removes it; a read like notification becomes unread again on the next like); comments and replies keep the old rule (reading closes the group). The same likes now also reach the creator of a session (a like on the session) and the author of a session comment (a like on it), through new `session.like.created` / `session.comment_like.created` events (SESSION-96). The notification types are `post.like.created`, `post.comment.created`, `post.comment.replied` and `post.comment_like.created`, entity `POST` and the post id (their text on screen: client CLIENT-NOTIF-8).
 - Public posts aimed at a country or region (post-impl B9): `POST /api/posts` takes optional `targetCountryId` / `targetRegionId` (answered in `PostResponse`), allowed only on a public `USER_FEED` post that has a sport; the pair is checked by the reference domain (`REGION_COUNTRY_REQUIRED`, `COUNTRY_UNKNOWN`, `REGION_UNKNOWN`), anything else is `400 POST_TARGET_NOT_ALLOWED`. **A `USER_FEED` post that names a sport now needs the author's active profile for that active sport** (`400 POST_SPORT_PROFILE_REQUIRED`, also when an edit changes the sport); a client that posts a sport the user has no profile for gets that error. `GET /api/posts/feed` takes optional `countryId` and `regionId`: with a country, the feed adds public, sport-tagged posts aimed at that country (the whole country, or the given region); a `regionId` alone shows only the posts aimed at that region (the country-wide ones need a country); with neither, nothing changes. A post with a sport and a target is visible to strangers of that community (there is no report or block feature yet). The target is set at creation only and never filled in by the server. Migration V123 adds two nullable columns and a partial index on `posts` (a short write lock; 110 to 130 ms on 500,000 posts in the benchmark).
 - Home feed by creation order and id cursor (post-impl B8): `GET /api/posts/feed` now sorts by post id (creation order) instead of last interaction, and `page` is replaced by `topId`/`bottomId` (the largest and smallest id the client holds, sent together), `size` (default 20, at most 50) and an optional `sportId` (posts of that sport plus posts with no sport). It answers `{content, topId, bottomId, hasMore}` with the ids as strings: the posts newer than `topId` come first (closest first), then older ones. A cursor with only one marker, or `topId` below `bottomId`, is a 400 `POST_FEED_CURSOR_INVALID`. Also fixes a leak: a friend's `private` post no longer appears in the feed (friends' posts show when `public` or `friends`). **Release together with the client that has FEED-15**; an older client still sends `page`, which is ignored, so it would load the same first page again and again.
