@@ -29,7 +29,11 @@ import com.sportconnect.session.api.dto.UpdateSessionRequest
 import com.sportconnect.session.api.event.SessionCommentCreatedEvent
 import com.sportconnect.session.api.event.SessionGroupCancelledEvent
 import com.sportconnect.session.api.event.SessionGroupCreatedEvent
+import com.sportconnect.session.api.event.SessionCommentLikeRemovedEvent
+import com.sportconnect.session.api.event.SessionCommentLikedEvent
 import com.sportconnect.session.api.event.SessionInvitationCreatedEvent
+import com.sportconnect.session.api.event.SessionLikeRemovedEvent
+import com.sportconnect.session.api.event.SessionLikedEvent
 import com.sportconnect.session.api.event.SessionShareCreatedEvent
 import com.sportconnect.session.api.event.SessionJoinRequestApprovedEvent
 import com.sportconnect.session.api.event.SessionJoinRequestCreatedEvent
@@ -5177,5 +5181,93 @@ class SessionServiceImplSpec extends Specification {
         0 * sessionOutboxEventRepository.saveAll(_)
         result.sent == 0
         result.skipped == 1
+    }
+
+    // ── SESSION-96: like events ─────────────────────────────────────────────
+
+    def "likeSession writes session.like.created for the creator, and nothing for the creator's own like"() {
+        given:
+        def creator = UUID.randomUUID()
+        def liker = UUID.randomUUID()
+        def session = Session.builder().id(1L).postId(999L).createdBy(creator).build()
+        sessionRepository.findById(1L) >> Optional.of(session)
+        sessionGate.require(session, _, _, _, _, _) >> session
+
+        when:
+        sessionService.likeSession(1L, liker)
+
+        then:
+        1 * postService.likeSessionPost(999L, liker)
+        1 * sessionOutboxWriter.record("session.like.created", { SessionLikedEvent e ->
+            e.sessionId == 1L && e.actorId == liker && e.recipientUserId == creator })
+
+        when:
+        sessionService.likeSession(1L, creator)
+
+        then:
+        1 * postService.likeSessionPost(999L, creator)
+        0 * sessionOutboxWriter.record(*_)
+    }
+
+    def "a refused like writes no event"() {
+        given:
+        def session = Session.builder().id(1L).postId(999L).createdBy(UUID.randomUUID()).build()
+        sessionRepository.findById(1L) >> Optional.of(session)
+        sessionGate.require(session, _, _, _, _, _) >> session
+
+        when:
+        sessionService.likeSession(1L, UUID.randomUUID())
+
+        then:
+        1 * postService.likeSessionPost(999L, _) >> { throw new ConflictException("POST_ALREADY_LIKED", "x", null) }
+        thrown(ConflictException)
+        0 * sessionOutboxWriter.record(*_)
+    }
+
+    def "unlikeSession writes session.like.removed for the creator"() {
+        given:
+        def creator = UUID.randomUUID()
+        def liker = UUID.randomUUID()
+        def session = Session.builder().id(1L).postId(999L).createdBy(creator).build()
+        sessionRepository.findById(1L) >> Optional.of(session)
+        sessionGate.require(session, _, _, _, _, _) >> session
+
+        when:
+        sessionService.unlikeSession(1L, liker)
+
+        then:
+        1 * postService.unlikeSessionPost(999L, liker)
+        1 * sessionOutboxWriter.record("session.like.removed", { SessionLikeRemovedEvent e ->
+            e.sessionId == 1L && e.actorId == liker && e.recipientUserId == creator })
+    }
+
+    def "likeSessionComment and unlikeSessionComment write the comment-like events for the comment's author, not for one's own comment"() {
+        given:
+        def author = UUID.randomUUID()
+        def liker = UUID.randomUUID()
+        def session = Session.builder().id(1L).postId(999L).createdBy(UUID.randomUUID()).build()
+        sessionRepository.findById(1L) >> Optional.of(session)
+        sessionGate.require(session, _, _, _, _, _) >> session
+
+        when:
+        sessionService.likeSessionComment(1L, 5L, liker)
+        sessionService.unlikeSessionComment(1L, 5L, liker)
+
+        then:
+        1 * commentService.likeSessionComment(999L, 5L, liker) >> author
+        1 * commentService.unlikeSessionComment(999L, 5L, liker) >> author
+        1 * sessionOutboxWriter.record("session.comment_like.created", { SessionCommentLikedEvent e ->
+            e.sessionId == 1L && e.commentId == 5L && e.actorId == liker && e.recipientUserId == author })
+        1 * sessionOutboxWriter.record("session.comment_like.removed", { SessionCommentLikeRemovedEvent e ->
+            e.sessionId == 1L && e.commentId == 5L && e.recipientUserId == author })
+
+        when:
+        sessionService.likeSessionComment(1L, 6L, liker)
+        sessionService.unlikeSessionComment(1L, 6L, liker)
+
+        then:
+        1 * commentService.likeSessionComment(999L, 6L, liker) >> liker
+        1 * commentService.unlikeSessionComment(999L, 6L, liker) >> liker
+        0 * sessionOutboxWriter.record(*_)
     }
 }

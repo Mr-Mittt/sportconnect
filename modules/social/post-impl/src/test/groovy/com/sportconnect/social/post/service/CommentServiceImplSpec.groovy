@@ -785,7 +785,7 @@ class CommentServiceImplSpec extends Specification {
         def post = Post.builder().id(postId).postType(PostType.SESSION_POST).isActive(true).build()
 
         when:
-        commentService.likeSessionComment(postId, commentId, userId)
+        def returned = commentService.likeSessionComment(postId, commentId, userId)
 
         then:
         1 * commentRepository.findByIdAndIsActiveTrue(commentId) >> Optional.of(comment)
@@ -794,6 +794,7 @@ class CommentServiceImplSpec extends Specification {
         1 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >> false
         1 * commentLikeRepository.save(_ as CommentLike) >> new CommentLike()
         0 * postOutboxWriter.record(*_)
+        returned == authorId
     }
 
     def "likeSessionComment throws NotFoundException when the parent post doesn't exist"() {
@@ -833,7 +834,7 @@ class CommentServiceImplSpec extends Specification {
         def post = Post.builder().id(postId).postType(PostType.SESSION_POST).isActive(true).build()
 
         when:
-        commentService.unlikeSessionComment(postId, commentId, userId)
+        def returned = commentService.unlikeSessionComment(postId, commentId, userId)
 
         then:
         1 * commentRepository.findByIdAndIsActiveTrue(commentId) >> Optional.of(comment)
@@ -842,6 +843,7 @@ class CommentServiceImplSpec extends Specification {
         1 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >> true
         1 * commentLikeRepository.deleteByCommentIdAndUserId(commentId, userId)
         0 * postOutboxWriter.record(*_)
+        returned == authorId
     }
 
     def "unlikeSessionComment throws NotFoundException when the comment belongs to a different post (cross-session IDOR)"() {

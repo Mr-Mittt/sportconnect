@@ -5,6 +5,9 @@ import com.sportconnect.notification.api.service.NotificationService;
 import com.sportconnect.notification.push.NotificationLiveUpdateEvent;
 import com.sportconnect.notification.repository.ProcessedMessageRepository;
 import com.sportconnect.session.api.service.SessionService;
+import com.sportconnect.user.api.service.UserService;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,9 +31,18 @@ public class SessionEventProcessor {
 
     private static final String ENTITY_TYPE_SESSION = "SESSION";
 
+    /** SESSION-96: the like types keep one row per session for good (reopened when read), see {@code NotificationService.recordLikeEvent}. */
+    private static final Set<String> LIKE_TYPES = Set.of("session.like.created", "session.comment_like.created");
+
+    /** SESSION-96: a removal takes one off the count of the like notification it names. */
+    private static final Map<String, String> RETRACTS = Map.of(
+            "session.like.removed", "session.like.created",
+            "session.comment_like.removed", "session.comment_like.created");
+
     private final ProcessedMessageRepository processedMessageRepository;
     private final NotificationService notificationService;
     private final SessionService sessionService;
+    private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
@@ -52,6 +64,14 @@ public class SessionEventProcessor {
         }
 
         String entityId = event.sessionId().toString();
+        if (RETRACTS.containsKey(event.type())) {
+            notificationService.retractLikeEvent(event.singleRecipient(), RETRACTS.get(event.type()), ENTITY_TYPE_SESSION, entityId);
+            return;
+        }
+        if (LIKE_TYPES.contains(event.type())) {
+            processLike(event, entityId);
+            return;
+        }
         if (event.fanOutStatuses() != null) {
             sessionService
                     .getParticipantIdsByStatuses(
@@ -65,6 +85,17 @@ public class SessionEventProcessor {
                 recordAndPublish(recipient, event, entityId);
             }
         }
+    }
+
+    /** A like: never for the liker's own like, never for a deactivated person (a new interaction, CLAUDE.md § Account lifecycle). */
+    private void processLike(ParsedSessionEvent event, String entityId) {
+        UUID recipient = event.singleRecipient();
+        if (recipient.equals(event.actorId()) || !userService.getActiveUserIds(Set.of(recipient)).contains(recipient)) {
+            return;
+        }
+        NotificationRecordResult result = notificationService.recordLikeEvent(
+                recipient, event.type(), ENTITY_TYPE_SESSION, entityId, event.actorId());
+        eventPublisher.publishEvent(new NotificationLiveUpdateEvent(recipient, result.notificationId(), result.unreadCount()));
     }
 
     private void recordAndPublish(UUID recipientId, ParsedSessionEvent event, String entityId) {

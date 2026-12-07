@@ -9,6 +9,10 @@ import com.sportconnect.session.api.event.SessionGroupCreatedEvent
 import com.sportconnect.session.api.event.SessionInvitationCreatedEvent
 import com.sportconnect.session.api.event.SessionRecordVerificationRequestedEvent
 import com.sportconnect.session.api.event.SessionRecordsChangedEvent
+import com.sportconnect.session.api.event.SessionCommentLikeRemovedEvent
+import com.sportconnect.session.api.event.SessionCommentLikedEvent
+import com.sportconnect.session.api.event.SessionLikeRemovedEvent
+import com.sportconnect.session.api.event.SessionLikedEvent
 import com.sportconnect.session.api.event.SessionShareCreatedEvent
 import com.sportconnect.session.api.event.SessionJoinRequestApprovedEvent
 import com.sportconnect.session.api.event.SessionJoinRequestCreatedEvent
@@ -333,5 +337,27 @@ class SessionEventsConsumerSpec extends Specification {
         then:
         noExceptionThrown()
         0 * sessionEventProcessor._
+    }
+
+    def "dispatches the four session like events as single-recipient events keeping their own routing key (SESSION-96)"() {
+        given:
+        def actorId = UUID.randomUUID()
+        def recipientId = UUID.randomUUID()
+        def liked = objectMapper.writeValueAsString(SessionLikedEvent.builder().sessionId(7L).actorId(actorId).recipientUserId(recipientId).build())
+        def unliked = objectMapper.writeValueAsString(SessionLikeRemovedEvent.builder().sessionId(7L).actorId(actorId).recipientUserId(recipientId).build())
+        def commentLiked = objectMapper.writeValueAsString(SessionCommentLikedEvent.builder().sessionId(7L).commentId(3L).actorId(actorId).recipientUserId(recipientId).build())
+        def commentUnliked = objectMapper.writeValueAsString(SessionCommentLikeRemovedEvent.builder().sessionId(7L).commentId(3L).actorId(actorId).recipientUserId(recipientId).build())
+
+        when:
+        consumer.onSessionEvent(messageWith("session.like.created", liked))
+        consumer.onSessionEvent(messageWith("session.like.removed", unliked))
+        consumer.onSessionEvent(messageWith("session.comment_like.created", commentLiked))
+        consumer.onSessionEvent(messageWith("session.comment_like.removed", commentUnliked))
+
+        then:
+        1 * sessionEventProcessor.process("mid-1", { ParsedSessionEvent e -> e.type() == "session.like.created" && e.sessionId() == 7L && e.singleRecipient() == recipientId })
+        1 * sessionEventProcessor.process("mid-1", { ParsedSessionEvent e -> e.type() == "session.like.removed" && e.singleRecipient() == recipientId })
+        1 * sessionEventProcessor.process("mid-1", { ParsedSessionEvent e -> e.type() == "session.comment_like.created" && e.sessionId() == 7L })
+        1 * sessionEventProcessor.process("mid-1", { ParsedSessionEvent e -> e.type() == "session.comment_like.removed" })
     }
 }

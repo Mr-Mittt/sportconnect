@@ -15,6 +15,10 @@ import com.sportconnect.session.api.event.SessionParticipantJoinedEvent;
 import com.sportconnect.session.api.event.SessionParticipantLeftEvent;
 import com.sportconnect.session.api.event.SessionRecordVerificationRequestedEvent;
 import com.sportconnect.session.api.event.SessionRecordsChangedEvent;
+import com.sportconnect.session.api.event.SessionCommentLikeRemovedEvent;
+import com.sportconnect.session.api.event.SessionCommentLikedEvent;
+import com.sportconnect.session.api.event.SessionLikeRemovedEvent;
+import com.sportconnect.session.api.event.SessionLikedEvent;
 import com.sportconnect.session.api.event.SessionShareCreatedEvent;
 import com.sportconnect.session.api.event.SessionStatusStartedEvent;
 import com.sportconnect.session.api.event.SessionUpdatedEvent;
@@ -144,6 +148,24 @@ public class SessionEventsConsumer {
                 // NTF-8: the host's reason travels with the notification (the one event type that carries a message).
                 yield ParsedSessionEvent.single(routingKey, e.getSessionId(), e.getActorId(), e.getRecipientUserId(),
                         e.getReason());
+            }
+            case "session.like.created" -> {
+                // SESSION-96: a like on a session (single recipient: the creator). Aggregated per session, see SessionEventProcessor.
+                SessionLikedEvent e = objectMapper.readValue(body, SessionLikedEvent.class);
+                yield ParsedSessionEvent.single(routingKey, e.getSessionId(), e.getActorId(), e.getRecipientUserId());
+            }
+            case "session.like.removed" -> {
+                SessionLikeRemovedEvent e = objectMapper.readValue(body, SessionLikeRemovedEvent.class);
+                yield ParsedSessionEvent.single(routingKey, e.getSessionId(), e.getActorId(), e.getRecipientUserId());
+            }
+            case "session.comment_like.created" -> {
+                // SESSION-96: a like on a comment of the session's thread (single recipient: the comment's author).
+                SessionCommentLikedEvent e = objectMapper.readValue(body, SessionCommentLikedEvent.class);
+                yield ParsedSessionEvent.single(routingKey, e.getSessionId(), e.getActorId(), e.getRecipientUserId());
+            }
+            case "session.comment_like.removed" -> {
+                SessionCommentLikeRemovedEvent e = objectMapper.readValue(body, SessionCommentLikeRemovedEvent.class);
+                yield ParsedSessionEvent.single(routingKey, e.getSessionId(), e.getActorId(), e.getRecipientUserId());
             }
             case "session.share.created" -> {
                 // SESSION-66 / CLIENT-SESSION-49: a friend shared a session with the recipient (single recipient).

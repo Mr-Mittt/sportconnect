@@ -373,7 +373,7 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     @Transactional
-    public void likeSessionComment(Long postId, Long commentId, UUID userId) {
+    public UUID likeSessionComment(Long postId, Long commentId, UUID userId) {
         Comment comment = commentRepository.findByIdAndIsActiveTrue(commentId)
                 .orElseThrow(() -> new NotFoundException("COMMENT_NOT_FOUND", "Comment not found", null));
         if (!comment.getPostId().equals(postId)) {
@@ -381,6 +381,7 @@ public class CommentServiceImpl implements CommentService {
         }
         requireSessionPost(postId);
         doLikeComment(comment, userId);
+        return comment.getUserId();
     }
 
     /**
@@ -419,7 +420,7 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     @Transactional
-    public void unlikeSessionComment(Long postId, Long commentId, UUID userId) {
+    public UUID unlikeSessionComment(Long postId, Long commentId, UUID userId) {
         Comment comment = commentRepository.findByIdAndIsActiveTrue(commentId)
                 .orElseThrow(() -> new NotFoundException("COMMENT_NOT_FOUND", "Comment not found", null));
         if (!comment.getPostId().equals(postId)) {
@@ -427,6 +428,7 @@ public class CommentServiceImpl implements CommentService {
         }
         requireSessionPost(postId);
         doUnlikeComment(comment, userId);
+        return comment.getUserId();
     }
 
     /** Same entity-not-id rationale as {@link #doLikeComment}. */

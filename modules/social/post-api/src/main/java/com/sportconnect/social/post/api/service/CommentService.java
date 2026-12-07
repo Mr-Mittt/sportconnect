@@ -62,11 +62,13 @@ public interface CommentService {
      * session.getPostId()}, never a client-supplied value, so this closes that gap. Throws {@code
      * NotFoundException} if the comment doesn't exist, isn't active, or doesn't belong to
      * {@code postId}.
+     *
+     * @return the id of the comment's author (SESSION-96), so the session side can tell them; never null
      */
-    void likeSessionComment(Long postId, Long commentId, UUID userId);
+    UUID likeSessionComment(Long postId, Long commentId, UUID userId);
 
-    /** Same bypass contract as {@link #likeSessionComment}. */
-    void unlikeSessionComment(Long postId, Long commentId, UUID userId);
+    /** Same bypass contract as {@link #likeSessionComment}; returns the comment author's id. */
+    UUID unlikeSessionComment(Long postId, Long commentId, UUID userId);
 
     /**
      * SESSION-21 — writes one server-generated system comment into a session's discussion thread,
