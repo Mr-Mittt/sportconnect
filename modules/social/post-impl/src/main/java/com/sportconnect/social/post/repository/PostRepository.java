@@ -18,9 +18,29 @@ import java.util.UUID;
 @Repository
 public interface PostRepository extends JpaRepository<Post, Long> {
 
-    Page<Post> findByUserIdAndPostTypeInAndIsActiveTrue(UUID userId, List<PostType> postTypes, Pageable pageable);
+    /**
+     * B10: the caller's own posts of the given types, by id cursor. {@code Newest} is the first load, {@code NewerThan} the posts above the
+     * top id (oldest first, so a page takes those closest to it), {@code OlderThan} the posts below the bottom id (newest first). Pass
+     * {@code PageRequest.of(0, n)}.
+     */
+    @Query("SELECT p FROM Post p WHERE p.userId = :userId AND p.postType IN :postTypes AND p.isActive = true ORDER BY p.id DESC")
+    List<Post> findOwnNewest(@Param("userId") UUID userId, @Param("postTypes") List<PostType> postTypes, Pageable pageable);
 
-    Page<Post> findByGroupIdAndIsActiveTrue(Long groupId, Pageable pageable);
+    @Query("SELECT p FROM Post p WHERE p.userId = :userId AND p.postType IN :postTypes AND p.isActive = true AND p.id > :topId ORDER BY p.id ASC")
+    List<Post> findOwnNewerThan(@Param("userId") UUID userId, @Param("postTypes") List<PostType> postTypes, @Param("topId") long topId, Pageable pageable);
+
+    @Query("SELECT p FROM Post p WHERE p.userId = :userId AND p.postType IN :postTypes AND p.isActive = true AND p.id < :bottomId ORDER BY p.id DESC")
+    List<Post> findOwnOlderThan(@Param("userId") UUID userId, @Param("postTypes") List<PostType> postTypes, @Param("bottomId") long bottomId, Pageable pageable);
+
+    /** B10: a group's posts (every type the group holds, as before), by id cursor; same three shapes as the own-posts reads above. */
+    @Query("SELECT p FROM Post p WHERE p.groupId = :groupId AND p.isActive = true ORDER BY p.id DESC")
+    List<Post> findGroupNewest(@Param("groupId") Long groupId, Pageable pageable);
+
+    @Query("SELECT p FROM Post p WHERE p.groupId = :groupId AND p.isActive = true AND p.id > :topId ORDER BY p.id ASC")
+    List<Post> findGroupNewerThan(@Param("groupId") Long groupId, @Param("topId") long topId, Pageable pageable);
+
+    @Query("SELECT p FROM Post p WHERE p.groupId = :groupId AND p.isActive = true AND p.id < :bottomId ORDER BY p.id DESC")
+    List<Post> findGroupOlderThan(@Param("groupId") Long groupId, @Param("bottomId") long bottomId, Pageable pageable);
     
     Page<Post> findByIsActiveTrueOrderByCreatedAtDesc(Pageable pageable);
     

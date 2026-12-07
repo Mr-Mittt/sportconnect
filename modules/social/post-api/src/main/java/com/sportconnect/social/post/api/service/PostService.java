@@ -65,7 +65,14 @@ public interface PostService {
      */
     Map<Long, PostResponse> getPostsByIds(List<Long> postIds, UUID currentUserId);
     
-    Page<PostResponse> getUserPosts(UUID userId, UUID currentUserId, Pageable pageable);
+    /**
+     * The caller's own {@code USER_FEED} posts, newest created first, by the same id cursor as {@link #getPersonalizedFeed} (B10): no
+     * cursor is the newest {@code size}; {@code topId} and {@code bottomId} together bring the posts newer than the top first, then older
+     * than the bottom. {@code size} is clamped to 1..50.
+     *
+     * @throws com.sportconnect.common.exception.BadRequestException {@code POST_FEED_CURSOR_INVALID} for one marker or {@code topId < bottomId}
+     */
+    CursorPage<PostResponse> getMyPosts(UUID userId, Long topId, Long bottomId, int size);
     
     /**
      * The caller's home feed, newest created first, read by id cursor (B8).
@@ -96,7 +103,13 @@ public interface PostService {
     CursorPage<PostResponse> getPersonalizedFeed(UUID callerId, Long topId, Long bottomId, Long sportId, Long countryId,
             Long regionId, int size);
     
-    Page<PostResponse> getGroupPosts(Long groupId, UUID currentUserId, Pageable pageable);
+    /**
+     * A group's posts, newest created first, by the same id cursor as {@link #getMyPosts} (B10). Members only.
+     *
+     * @throws com.sportconnect.common.exception.ForbiddenException {@code POST_GROUP_MEMBER_REQUIRED} for a non-member or no caller
+     * @throws com.sportconnect.common.exception.BadRequestException {@code POST_FEED_CURSOR_INVALID} for a bad cursor
+     */
+    CursorPage<PostResponse> getGroupPosts(Long groupId, UUID currentUserId, Long topId, Long bottomId, int size);
     
     PostResponse updatePost(Long postId, UUID userId, CreatePostRequest request);
     
