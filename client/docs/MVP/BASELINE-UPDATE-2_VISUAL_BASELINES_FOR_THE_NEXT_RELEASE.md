@@ -23,6 +23,19 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 CLIENT-MOBILE-SUPPORT-2 hid the sport pill row below 768px (it is the TopBar dropdown there), so the visual specs that click a pill failed at 375px. `pickSportPill` in `e2e/mocks/fixtures.ts` now picks the pill from 768px up and the dropdown item below it; `app-discover-modal`, `app-session-detail-modal`, `app-session-results` and `app-sport-reactivate` use it. The two `sport-switcher-muted-*-375` baselines keep their names but show the open dropdown menu (there is no pill row at 375px), so they change for that reason too.
 
+## Executed (2026-12-07)
+
+- **Dry run:** the whole visual project with `--update-snapshots` on Windows finished all 264 specs (9.6 min, images restored). Two fixes came out of it: `pickSportPill` at 375px (above) and a first-run `discover panel — load-more @ 1280px` failure that was a port clash, not a spec problem.
+- **Artifact:** `client-visual` dispatched with `update-baselines=true` on this branch; the `visual-baselines` artifact was applied with `/updatebaseline`. SHA-256 against the committed set: **144 changed** (51 at 375, 48 at 768, 45 at 1280), 0 new, 0 missing, **120 byte-identical**. Commit `4937cf3`.
+- **In the expectation (102):** the signed-in shell, composer, groups, profile, discover and session baselines at 375 and the page-level baselines at 768 and 1280 (CLIENT-BRAND-1, CLIENT-MOBILE-SUPPORT-2, FEED-13/15/16), `auth-theme-login*` and `auth-theme-register*`. `session-results-dialog-*` stayed byte-identical (the CLIENT-SESSION-75 "possible" row did not materialize), and so did the dialog baselines of the centered-dialog change except where a page shift moved them.
+- **Not in the expectation, applied with the owner's approval (42):**
+  - 38 `auth-theme-*` at 768 and 1280 (config-totp, error-page, idp-review-profile, the link-account set, logout-confirm, otp, page-expired, recovery-codes, reset-password, select-authenticator, update-password, verify-email): every Keycloak page draws the same brand header, so "SportHub" became "YourSport" on all of them; checked on `auth-theme-otp-768` (only the header word differs). At 375 the header is not drawn, so those stay identical.
+  - `notification-bell-populated-768` and `notification-bell-with-load-more-768`: the popover content is identical to the eye; only corner pixels behind the rounded corners differ (the page behind now has the YourSport shell).
+  - `session-detail-preparing-768` and `-1280`: everything about 1px higher. This is the 1px scroll variation recorded below for BASELINE-UPDATE-1, possibly with CLIENT-SESSION-75's layout change; not proven which.
+- **Expected but byte-identical (5):** `auth-theme-login-vi-375`, `auth-theme-register-375`, `auth-theme-register-vi-375`, `auth-theme-register-with-errors-375`, `auth-theme-register-zone-unavailable-375` (no product name is drawn at 375).
+- **Human check:** `auth-theme-otp-768`, `notification-bell-populated-768`, `session-detail-preparing-768` (old against new), `auth-theme-login-375` and `auth-theme-login-vi-375` looked at: the intended brand change is visible and nothing unrelated moved.
+- **Still to do:** a clean `client-visual` run (no `update-baselines`) on the merged result; if `session-detail-preparing-768` fails on its 1px scroll, set the scroll position in the spec.
+
 ## Learned in BASELINE-UPDATE-1
 
 - Run the visual specs locally with `--update-snapshots` first (then restore the images): one spec that cannot finish its steps means CI uploads no artifact.
