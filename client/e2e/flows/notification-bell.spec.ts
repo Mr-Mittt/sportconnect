@@ -1,5 +1,7 @@
 import {
   seedAuthenticatedSession,
+  seedPaginatedFeedOnNextLoad,
+  seedPostLikeNotification,
   seedRejectedJoinRequestNotifications,
   seedStaleAcceptedFriendNotification,
   seedUnavailableFriendRequestNotification,
@@ -199,4 +201,22 @@ test('Notification bell journey — a declined join request shows the reason the
   await expect(page.getByText('Reason: The session is full, try the next one')).toBeVisible();
   await expect(page.getByText('Your request to join "Tuesday night hoops" was declined')).toBeVisible();
   await expect(page.getByText(/Reason:/)).toHaveCount(1);
+});
+
+/*
+ * CLIENT-NOTIF-9: a post notification (`entityType: 'POST'`) opens the post. Post 1980 is only reachable through "Load more" of the
+ * paginated feed fixture, so landing on its comment dialog also proves the deep-link route does not depend on the feed.
+ */
+test('Notification bell journey — a post notification routes to /posts/<id> and opens the post', async ({ page, mockSessionId }) => {
+  await seedPaginatedFeedOnNextLoad(mockSessionId);
+  await seedPostLikeNotification(mockSessionId);
+  await seedAuthenticatedSession(page);
+
+  await page.getByRole('button', { name: 'Notifications' }).click();
+  await page.getByText('Alice Nguyen liked your post').click();
+
+  await expect(page).toHaveURL(/\/posts\/1980$/);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Pickup game this weekend')).toBeVisible();
 });

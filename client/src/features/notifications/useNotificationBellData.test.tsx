@@ -52,7 +52,7 @@ describe('useNotificationBellData', () => {
       throw new Error(`Unmocked GET ${url}`);
     });
 
-    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn()), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn(), vi.fn()), { wrapper });
 
     await waitFor(() => expect(result.current.unreadCount).toBe(3));
     expect(result.current.notifications).toEqual([]);
@@ -66,7 +66,7 @@ describe('useNotificationBellData', () => {
       throw new Error(`Unmocked GET ${url}`);
     });
 
-    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn()), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn(), vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
 
     await waitFor(() => expect(result.current.notifications).toHaveLength(1));
@@ -84,7 +84,7 @@ describe('useNotificationBellData', () => {
     const onViewSession = vi.fn();
     const onViewFriendRequests = vi.fn();
 
-    const { result } = renderHook(() => useNotificationBellData(onViewSession, onViewFriendRequests), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(onViewSession, onViewFriendRequests, vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
     await waitFor(() => expect(result.current.notifications).toHaveLength(1));
 
@@ -93,6 +93,36 @@ describe('useNotificationBellData', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith('/notifications/9/read'));
     expect(result.current.isOpen).toBe(false);
     expect(onViewSession).toHaveBeenCalledWith(42);
+    expect(onViewFriendRequests).not.toHaveBeenCalled();
+  });
+
+  it('onSelect calls onViewPost with the post id as a string, never as a number, for a POST notification (CLIENT-NOTIF-9)', async () => {
+    // A Snowflake id: above Number.MAX_SAFE_INTEGER, so Number(...) would change it.
+    const snowflake = '5551234567890123456';
+    vi.spyOn(apiClient, 'get').mockImplementation((url) => {
+      if (url === '/notifications/unread-count') return Promise.resolve(apiResponse(1));
+      if (url === '/notifications') {
+        return Promise.resolve(
+          apiResponse(pageOf([notification({ id: 9, type: 'post.like.created', entityType: 'POST', entityId: snowflake })])),
+        );
+      }
+      throw new Error(`Unmocked GET ${url}`);
+    });
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue(apiResponse(null));
+    const onViewSession = vi.fn();
+    const onViewFriendRequests = vi.fn();
+    const onViewPost = vi.fn();
+
+    const { result } = renderHook(() => useNotificationBellData(onViewSession, onViewFriendRequests, onViewPost), { wrapper });
+    act(() => result.current.onOpenChange(true));
+    await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+
+    act(() => result.current.onSelect(result.current.notifications[0]!));
+
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/notifications/9/read'));
+    expect(result.current.isOpen).toBe(false);
+    expect(onViewPost).toHaveBeenCalledWith(snowflake);
+    expect(onViewSession).not.toHaveBeenCalled();
     expect(onViewFriendRequests).not.toHaveBeenCalled();
   });
 
@@ -112,7 +142,7 @@ describe('useNotificationBellData', () => {
     const onViewSession = vi.fn();
     const onViewFriendRequests = vi.fn();
 
-    const { result } = renderHook(() => useNotificationBellData(onViewSession, onViewFriendRequests), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(onViewSession, onViewFriendRequests, vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
     await waitFor(() => expect(result.current.notifications).toHaveLength(1));
 
@@ -139,7 +169,7 @@ describe('useNotificationBellData', () => {
     vi.spyOn(apiClient, 'put').mockResolvedValue(apiResponse(null));
     const onViewFriendRequests = vi.fn();
 
-    const { result } = renderHook(() => useNotificationBellData(vi.fn(), onViewFriendRequests), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(vi.fn(), onViewFriendRequests, vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
     await waitFor(() => expect(result.current.notifications).toHaveLength(1));
 
@@ -160,7 +190,7 @@ describe('useNotificationBellData', () => {
     const onViewSession = vi.fn();
     const onViewFriendRequests = vi.fn();
 
-    const { result } = renderHook(() => useNotificationBellData(onViewSession, onViewFriendRequests), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(onViewSession, onViewFriendRequests, vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
     await waitFor(() => expect(result.current.notifications).toHaveLength(1));
 
@@ -182,7 +212,7 @@ describe('useNotificationBellData', () => {
     });
     const put = vi.spyOn(apiClient, 'put').mockResolvedValue(apiResponse(null));
 
-    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn()), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn(), vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
     await waitFor(() => expect(result.current.notifications).toHaveLength(3));
 
@@ -204,7 +234,7 @@ describe('useNotificationBellData', () => {
       throw new Error(`Unmocked GET ${url}`);
     });
 
-    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn()), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn(), vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
 
     await waitFor(() => expect(result.current.notifications).toHaveLength(2));
@@ -224,7 +254,7 @@ describe('useNotificationBellData', () => {
       return Promise.resolve(apiResponse(1));
     });
 
-    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn()), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn(), vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
     await waitFor(() => expect(result.current.notifications).toHaveLength(2));
 
@@ -245,7 +275,7 @@ describe('useNotificationBellData', () => {
     let finish: (value: unknown) => void = () => {};
     vi.spyOn(apiClient, 'delete').mockImplementation(() => new Promise((resolve) => (finish = resolve)));
 
-    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn()), { wrapper });
+    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn(), vi.fn()), { wrapper });
     act(() => result.current.onOpenChange(true));
     await waitFor(() => expect(result.current.notifications).toHaveLength(1));
     expect(result.current.isClearingRead).toBe(false);

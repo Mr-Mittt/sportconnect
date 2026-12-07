@@ -1316,6 +1316,11 @@ export async function seedRejectedJoinRequestNotifications(sessionId: string): P
   await postAdmin(sessionId, 'seed-rejected-join-request-notifications');
 }
 
+/** CLIENT-NOTIF-9: a single unread `post.like.created` notification on post 1980 (needs `seedPaginatedFeedOnNextLoad` to hold that post). */
+export async function seedPostLikeNotification(sessionId: string): Promise<void> {
+  await postAdmin(sessionId, 'seed-post-like-notification');
+}
+
 /**
  * FEED-8 error-simulation helpers — one per real-data surface FEED-8
  * hardened. Call before `page.goto()`; the next matching request for this

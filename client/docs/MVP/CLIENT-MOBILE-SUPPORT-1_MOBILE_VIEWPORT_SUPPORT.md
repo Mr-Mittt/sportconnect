@@ -19,6 +19,7 @@ At pickup (`/workon client`), the first step is to decide the target widths (the
 | 1 | App shell: the main div under the root | Reduce the horizontal padding (`px`) of the main div under the root to 0.5, so there is more width on a small screen. | CLIENT-GROUP-SESSION-2 |
 | 2 | Group page: the group tabs (`GroupTabs`) | Switch the tabs from the vertical list to a **horizontal row under the group banner**: the selected tab shows its icon and its label, the other tabs show the icon only. | CLIENT-GROUP-SESSION-2 |
 | 3 | Main app navigator (`NavTabs`: Home, Groups, ...) | Adjust its margin and padding so it causes no horizontal scroll. | CLIENT-GROUP-SESSION-2 |
+| 4 | TopBar sport switcher, Friends page, Safari input zoom | Filed as its own ticket, **CLIENT-MOBILE-SUPPORT-2** (icon-only sport dropdown in the TopBar, Friends page as a searchable dropdown with a pinned chat composer, no zoom on input focus). Not a collected point to solve here. | CLIENT-BRAND-1 filing (2026-12-07) |
 
 **Out of scope:** the native mobile app; fixing any point before the pickup decides the target widths; a point that needs its own functional change (file it separately and link it here).
 

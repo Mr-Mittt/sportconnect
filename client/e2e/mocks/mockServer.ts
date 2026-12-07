@@ -335,6 +335,28 @@ async function handleAdminRoute(
     return;
   }
 
+  // CLIENT-NOTIF-9: one unread like notification on a post (entityType POST, no title), pointing at post 1980, the post that only
+  // the paginated feed fixture holds (post-deep-link.spec.ts), so opening it proves the route does not need the feed.
+  if (action === 'seed-post-like-notification' && req.method === 'POST') {
+    seedNotificationsState(sessionId, [
+      {
+        id: 9201,
+        type: 'post.like.created',
+        entityType: 'POST',
+        entityId: '1980',
+        actorIds: ['actor-1'],
+        actorCount: 1,
+        isRead: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        actors: [{ id: 'actor-1', fullName: 'Alice Nguyen' }],
+        entityTitle: null,
+      },
+    ]);
+    sendJson(res, 200, { seeded: true });
+    return;
+  }
+
   const overrideMatch = action.match(/^override\/(.+)$/);
   if (overrideMatch && req.method === 'POST') {
     const name = overrideMatch[1];

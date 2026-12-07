@@ -42,11 +42,16 @@ import type { Notification } from './types';
  *    dialog (the pending request is gone), while an `'accepted'` focus just
  *    lands quietly — there is no *request* for that copy to describe, and "they
  *    unfriended you since" isn't a modal-worthy error.
+ *  - `POST` — a post notification (post-impl B7 / NTF-9, CLIENT-NOTIF-9). Calls `onViewPost(entityId)` with the post id **as the
+ *    string it came in as** (a Snowflake id, FEED-14: never `Number(...)`, it would lose its last digits). `AppShell` wires this to
+ *    `navigate('/posts/<id>')`, the FEED-12 deep-link route that opens the post's comment dialog on Home; a post that is gone or no
+ *    longer visible to the reader is handled by that route, not here.
  *  - anything else — just marks read, no destination.
  */
 export function useNotificationBellData(
   onViewSession: (sessionId: number) => void,
   onViewFriendRequests: (personId: string, kind: 'created' | 'accepted') => void,
+  onViewPost: (postId: string) => void,
 ) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -63,6 +68,8 @@ export function useNotificationBellData(
     setIsOpen(false);
     if (notification.entityType === 'SESSION') {
       onViewSession(Number(notification.entityId));
+    } else if (notification.entityType === 'POST') {
+      onViewPost(notification.entityId);
     } else if (notification.entityType === 'USER') {
       onViewFriendRequests(
         notification.entityId,
