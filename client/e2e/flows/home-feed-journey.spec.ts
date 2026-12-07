@@ -263,7 +263,7 @@ test('Home Feed — the "Join a match" modal\'s Time/Location popovers stay focu
   await seedEmptyUpcomingMatchesOnNextLoad(mockSessionId);
   await seedAuthenticatedSession(page);
 
-  await page.getByRole('button', { name: 'Badminton' }).click();
+  await page.getByRole('button', { name: 'Badminton', exact: true }).click();
   await page.getByRole('button', { name: 'Join a match' }).click();
   const dialog = page.getByRole('dialog', { name: 'Discover today session' });
   await expect(dialog).toBeVisible();
@@ -329,7 +329,7 @@ test('Home Feed — tabbing out of the Time filter\'s Hour input keeps the popov
   await seedEmptyUpcomingMatchesOnNextLoad(mockSessionId);
   await seedAuthenticatedSession(page);
 
-  await page.getByRole('button', { name: 'Badminton' }).click();
+  await page.getByRole('button', { name: 'Badminton', exact: true }).click();
   await page.getByRole('button', { name: 'Join a match' }).click();
   const dialog = page.getByRole('dialog', { name: 'Discover today session' });
   await expect(dialog.getByText('Weekend 5-a-side')).toBeVisible();
@@ -368,7 +368,7 @@ test('Home Feed — Escape closes only the open Time/Location popover, then a se
   await seedEmptyUpcomingMatchesOnNextLoad(mockSessionId);
   await seedAuthenticatedSession(page);
 
-  await page.getByRole('button', { name: 'Badminton' }).click();
+  await page.getByRole('button', { name: 'Badminton', exact: true }).click();
   await page.getByRole('button', { name: 'Join a match' }).click();
   const dialog = page.getByRole('dialog', { name: 'Discover today session' });
   await expect(dialog).toBeVisible();
@@ -416,7 +416,7 @@ for (const viewportWidth of [375, 320]) {
     await page.setViewportSize({ width: viewportWidth, height: 900 });
     await seedAuthenticatedSession(page);
 
-    await page.getByRole('button', { name: 'Badminton' }).click();
+    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
     await page.getByRole('button', { name: 'Join a match' }).click();
     const dialog = page.getByRole('dialog', { name: 'Discover today session' });
     await expect(dialog.getByText('Weekend 5-a-side')).toBeVisible();

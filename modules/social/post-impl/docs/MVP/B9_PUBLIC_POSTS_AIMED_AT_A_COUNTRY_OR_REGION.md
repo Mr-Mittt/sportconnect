@@ -1,6 +1,6 @@
 # B9 · Public posts aimed at a country or region
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-06, server only; client FEED-13 / FEED-16 wait for the owner's review)
 **Type:** New Feature
 **Depends on:** `B8` (the feed query and cursor), `C11` (ids), reference-api (`ReferenceService`) and sport-api (profile check)
 **Client counterpart:** `client` FEED-16 (with FEED-13 for the sport on a post)
@@ -21,3 +21,25 @@
 **Out of scope:** editing a post's target, a filter for friends only, moderation, group posts in communities, backfilling old posts.
 
 **Tests:** migration and write validation (each coded error, through the real pipeline); an integration test for every read rule (region, country-wide, another region hidden, sportless hidden, non-public hidden, no `countryId` returns no community post); the Spock specs for the query parameters. Index use is checked with `EXPLAIN` on the dev database.
+
+## Implementation summary (2026-12-06)
+
+**Design as built (no divergence from the approved plan):**
+- Migration `V123__posts_community_target.sql`: `posts.target_country_id`, `posts.target_region_id` (nullable, no FK) and the partial index `idx_posts_community (target_country_id, target_region_id, id DESC)` on active public sport-tagged `USER_FEED` posts with a target. H2 mirror in `server/src/test/resources/schema.sql`.
+- Write (`PostServiceImpl.createPost`, `requireValidSportAndTarget`): a `USER_FEED` post that names a sport needs `UserSportProfileService.hasActiveProfileForActiveSport` (`POST_SPORT_PROFILE_REQUIRED`); a target is allowed only on a public `USER_FEED` post with a sport (`POST_TARGET_NOT_ALLOWED`); the pair goes through `ReferenceService.requireValidSelection`. `updatePost` runs the sport check when the sport changes and cannot change the target. New `post-impl` dependencies: `reference-api`, `sport-api` (no cycle).
+- Read (`GET /api/posts/feed`): `countryId`, `regionId`; no country and no region = no community source; a region alone shows only the posts aimed at that region (owner, 2026-12-06: a region alone is valid, it first was a coded 400). The community source is one more `OR` branch of the B8 query (`:filterCommunity`, `:communityCountryId`, `:communityRegionId`, no null binding).
+- Codes registered in `ERROR_CODES.md`; en/vi copy in `client/src/locales/{en,vi}/errors.json` with a test.
+
+**Benchmark (`infra/scripts/bench-home-feed-community-plan.sh`, PostgreSQL 16, 500,000 posts, 70% of public sport-tagged posts aimed at communities, warm cache):** one query with the community `OR` branch is about 0.06 to 0.16 ms for heavy, medium and light readers in a large community, and 0.5 to 0.9 ms for a small one, with or without the index. Splitting into one query per source was not needed. The index matters for an empty community: 10 to 12 ms without it, 1 to 2 ms with it (the community branch alone 26 ms against 0.01 ms). That is why it ships. Index build 110 to 134 ms.
+
+**IT changes report:**
+- New `server/src/test/java/com/sportconnect/integration/PostCommunityIntegrationTest.java` (real MockMvc, real post, reference and sport wiring, H2): read rules (own region plus country-wide shown, other region and other country hidden, country only shows country-wide, no country shows none, sportless / friends / private / inactive posts never shown, post with no target never shown, sport filter applies, cursor paging, a region alone shows that region only), write rules (target stored and answered and then read back through the feed, no target stored as none, sport without profile refused, target on friends-only or sportless post refused, bad country/region pairs refused with the reference codes, nothing saved on any refusal).
+- Updated `PostControllerIntegrationTest`: two `createPost` calls no longer send `sportId(1L)` (the author has no profile for it, which the new rule refuses).
+- Spock: `PostServiceImplSpec` gained the B9 specs (each write rule, the update check, feed parameters) and the feed specs take the new arguments.
+- Mutation check: removing the `public` condition from the community branch fails `aSportlessPostANonPublicPostAndAnInactivePostAreNeverCommunityPosts`.
+
+**Not proven:** the plan and cost on a cold cache or with millions of posts; index use on the real PostgreSQL through the application (the benchmark ran the SQL, not the JPQL); two instances (nothing concurrent here).
+
+**Release:** server notes (migration, new sport-profile rule, stranger visibility) and client copy lines are under `## Unreleased`. The server answer for a `USER_FEED` post with a sport the user has no profile for is new behaviour: the Home composer sends only `content` today, so it is compatible.
+
+**Next:** stop for the owner's review of the data model, then FEED-13 and FEED-16 (client).

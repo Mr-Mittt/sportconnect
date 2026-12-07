@@ -1,12 +1,16 @@
 import { IconBallFootball, IconMapPin, IconPhoto, IconSpeakerphone } from '@tabler/icons-react';
 import { createElement, useMemo, useRef, useState } from 'react';
 import { MAX_POST_LENGTH } from '@/features/feed/types';
+import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { isEmptyDraft, serialize, trimSegments } from '@/shared/lib/mentionMarkup';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button, POST_BUTTON_DISABLED_OVERRIDE } from '@/shared/ui/button';
+import { CommunityPicker } from './CommunityPicker';
+import type { CommunityValue } from '@/shared/lib/community';
+import { PostSportPicker } from './PostSportPicker';
 import { MentionInput, type MentionDraft, type MentionInputHandle, type MentionSource } from './MentionInput';
 import { focusFirstUnsent } from '@/shared/lib/focusFirstUnsent';
 import { UnsavedPostConfirmDialog } from './UnsavedPostConfirmDialog';
@@ -42,6 +46,14 @@ interface CreatePostFormProps {
    * copy (`sharedComponents.createPostForm.*`) for a specific caller. No current caller passes
    * this. */
   i18nOverridePrefix?: string;
+  /** FEED-13: when given, the inert "Tag sport" button becomes the sport chip of the post (the author's own sports to choose from, clearable).
+   * Controlled: the hosting page owns the value (Home Feed pre-fills it from its sport pill). Absent = the inert button, as on the Groups page and the profile. */
+  /** A group post has no sport and no place of its own (the group has them), so the Groups page turns the Location and Tag sport buttons off. Default true. */
+  showSportAndLocation?: boolean;
+  sportPicker?: { options: SportProfile[]; value: SportKey | null; onChange: (next: SportKey | null) => void };
+  /** FEED-16: when given, the inert "Location" button becomes the community chip of the post (a country or region, clearable). It is disabled
+   * while the post has no sport, because the server refuses a community on a sportless post (B9). Absent = the inert button. */
+  communityPicker?: { value: CommunityValue; onChange: (next: CommunityValue) => void; home?: CommunityValue };
   /** A route change the hosting page makes while it stays mounted (Home Feed opening a post): not leaving, nothing is asked. */
   isSamePage?: (fromPath: string, toPath: string) => boolean;
 }
@@ -98,6 +110,9 @@ export function CreatePostForm({
   errorText,
   mentionSource,
   i18nOverridePrefix,
+  sportPicker,
+  communityPicker,
+  showSportAndLocation = true,
   isSamePage,
 }: CreatePostFormProps) {
   const t = useOverridableText('sharedComponents', i18nOverridePrefix);
@@ -171,25 +186,49 @@ export function CreatePostForm({
             {createElement(IconPhoto, { className: 'size-4', 'aria-hidden': true })}
             {t('createPostForm.photo')}
           </button>
-          <button
-            type="button"
-            onClick={onLocationClick}
-            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-0.5 text-2xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
-          >
-            {createElement(IconMapPin, { className: 'size-4', 'aria-hidden': true })}
-            {t('createPostForm.location')}
-          </button>
-          <button
-            type="button"
-            onClick={onTagSportClick}
-            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-0.5 text-2xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
-          >
-            {/* SPORT-4: a generic "tag a sport" glyph (same role as the Location
-                pin above), not bound to any specific SportProfile — stays a
-                plain Tabler icon rather than switching to SportIcon. */}
-            {createElement(IconBallFootball, { className: 'size-4', 'aria-hidden': true })}
-            {t('createPostForm.tagSport')}
-          </button>
+          {showSportAndLocation && (
+            <>
+              {communityPicker !== undefined ? (
+                <CommunityPicker
+                  value={communityPicker.value}
+                  onChange={communityPicker.onChange}
+              home={communityPicker.home}
+                  disabled={sportPicker !== undefined && sportPicker.value === null}
+                  disabledHint={t('createPostForm.locationNeedsSport')}
+                  testId="post-community"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={onLocationClick}
+                  className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-0.5 text-2xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+                >
+                  {createElement(IconMapPin, { className: 'size-4', 'aria-hidden': true })}
+                  {t('createPostForm.location')}
+                </button>
+              )}
+              {sportPicker !== undefined ? (
+                <PostSportPicker
+                  options={sportPicker.options}
+                  value={sportPicker.value}
+                  onChange={sportPicker.onChange}
+                  emptyLabel={t('createPostForm.tagSport')}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={onTagSportClick}
+                  className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-0.5 text-2xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+                >
+                  {/* SPORT-4: a generic "tag a sport" glyph (same role as the Location
+                      pin above), not bound to any specific SportProfile — stays a
+                      plain Tabler icon rather than switching to SportIcon. */}
+                  {createElement(IconBallFootball, { className: 'size-4', 'aria-hidden': true })}
+                  {t('createPostForm.tagSport')}
+                </button>
+              )}
+            </>
+          )}
           {canBroadcast && (
             <button
               type="button"

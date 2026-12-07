@@ -328,4 +328,7 @@
     <!-- C13 slice 7: the sport, sport profile and location times are instants (timestamptz), existing rows read as UTC -->
     <include file="db/changelog/changes/V122__sports_and_locations_timestamptz.sql" relativeToChangelogFile="false"/>
 
+    <!-- B9: a public post can be aimed at a country or region (two nullable columns on posts and a partial index for the community feed) -->
+    <include file="db/changelog/changes/V123__posts_community_target.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

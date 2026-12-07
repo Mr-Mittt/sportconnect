@@ -89,6 +89,9 @@ export interface Post {
   // precedent as GroupInvitation.sportId below). PostResponse.sportName was
   // removed server-side because nothing here ever read it.
   sportId: number | null;
+  /** B9: the country / region (reference ids) a public sport-tagged post is aimed at; null/absent when it is aimed at none. */
+  targetCountryId?: number | null;
+  targetRegionId?: number | null;
   visibility: PostVisibility;
   media: PostMedia[];
   // Does NOT include a leading '#' — verified against a live backend
@@ -386,12 +389,22 @@ export const MAX_GROUP_NAME_LENGTH = 100;
 // CreateGroupRequest.description's real server-side @Size(max = 5000).
 export const MAX_GROUP_DESCRIPTION_LENGTH = 5000;
 
+/** FEED-13 / FEED-16: the sport and the community a new personal post is sent with (B9 checks them on the server). */
+export interface PostTarget {
+  sportId?: number;
+  targetCountryId?: number;
+  targetRegionId?: number;
+}
+
 export interface CreatePostPayload {
   content: string;
   latitude?: number;
   longitude?: number;
   locationName?: string;
   sportId?: number;
+  /** B9: only with a sport, on a public USER_FEED post; a region only with its country. */
+  targetCountryId?: number;
+  targetRegionId?: number;
   groupId?: number;
   postType?: PostType;
   visibility?: PostVisibility;

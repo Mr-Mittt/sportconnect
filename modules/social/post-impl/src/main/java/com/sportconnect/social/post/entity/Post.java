@@ -75,6 +75,14 @@ public class Post {
     @Column(name = "sport_id")
     private Long sportId;
 
+    /** B9: the country this post is aimed at (a reference-domain id, no foreign key); null = not aimed at a community. Set at creation only. */
+    @Column(name = "target_country_id")
+    private Long targetCountryId;
+
+    /** B9: the region this post is aimed at; null with a country = the whole country. Only ever set together with {@link #targetCountryId}. */
+    @Column(name = "target_region_id")
+    private Long targetRegionId;
+
     @Column(length = 20)
     @Builder.Default
     private String visibility = "public";

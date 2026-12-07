@@ -76,6 +76,19 @@ describe('post error codes', () => {
     },
   );
 
+  it.each(['POST_SPORT_PROFILE_REQUIRED', 'POST_TARGET_NOT_ALLOWED'])(
+    'B9: %s has en and vi copy',
+    async (code) => {
+      const en = getErrorMessage(coded(400, code));
+      expect(en).not.toBe('English server prose');
+      expect(en).not.toMatch(/^errors:|^codes\./);
+      await i18next.changeLanguage('vi');
+      const vi = getErrorMessage(coded(400, code));
+      expect(vi).not.toBe(en);
+      expect(vi).not.toBe('English server prose');
+    },
+  );
+
   it('B8: POST_FEED_CURSOR_INVALID has en and vi copy', async () => {
     const en = getErrorMessage(coded(400, 'POST_FEED_CURSOR_INVALID'));
     expect(en).not.toBe('English server prose');

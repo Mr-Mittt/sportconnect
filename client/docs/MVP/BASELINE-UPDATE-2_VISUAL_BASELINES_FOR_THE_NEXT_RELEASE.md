@@ -13,6 +13,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 | Baselines | Ticket | Change |
 |---|---|---|
 | `home-feed-*` states that list posts (every width except `empty`), `groups-owner-posts-*` and `groups-member-posts-*` | FEED-15 | Derived, not run: the mock `/api/posts/feed` now orders by post id, newest first (like the server), so the seeded posts (ids 1 to 4) show in a different order than before. No component changed. |
+| `home-feed-*` states (the composer toolbar now shows the sport chip and the location chip), `groups-owner-posts-*` and `groups-member-posts-*` (the group composer loses its Location and Tag sport buttons) | FEED-13, FEED-16 | Derived, not run: new chips and a removed pair of buttons in the composer card |
 
 ## Learned in BASELINE-UPDATE-1
 

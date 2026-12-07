@@ -35,6 +35,8 @@ import { ReactivateSportNudgeDialog } from '@/shared/components/ReactivateSportN
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { useAnchorBottom, ModalAnchorProvider } from '@/shared/lib/modalAnchor';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
+import { useHomeCommunity } from './useHomeCommunity';
+import { usePostComposerTarget } from '@/shared/hooks/usePostComposerTarget';
 import { useHomeFeedData } from './useHomeFeedData';
 
 // Callback-only entry points in this epic — the destinations (Matches screen,
@@ -89,6 +91,8 @@ export function HomeFeedPage() {
   const activeSport: SportKey | 'all' = resolvedSport ?? 'all';
   // FEED-15: the pill goes to the server (posts of that sport, plus posts with no sport) and into the feed's query key.
   const activeSportId = activeSport === 'all' ? undefined : sportIdForKey(activeSport);
+  // FEED-16: the feed adds the community of the reader's profile (country and region); it goes to the server and into the feed's query key.
+  const feedCommunity = useHomeCommunity();
   // Only used to hand off to the Groups page's own state below (`goToGroup`)
   // — Home Feed never reads the Groups page's selection/sport itself.
   const selectGroupOnGroupsPage = useGroupsPageStore((state) => state.selectGroup);
@@ -149,7 +153,7 @@ export function HomeFeedPage() {
     isLoadMorePostsError,
     retryPosts,
     isSportsReady,
-  } = useHomeFeedData(activeSportId);
+  } = useHomeFeedData(activeSportId, feedCommunity.community);
   const commentsData = useCommentsData(activeCommentsPostId ?? '', activeCommentsPostId !== null);
   const activeCommentsPostQuery = usePost(
     activeCommentsPostId ?? '',
@@ -160,6 +164,7 @@ export function HomeFeedPage() {
     closeComments,
   );
   const hashtagResultsData = useHashtagResultsData(activeHashtag, activeHashtag !== null);
+  const composerTarget = usePostComposerTarget(activeSport, data.sportProfiles);
   const addSportMutation = useAddSportProfile(currentUserId);
   const { resumableProfiles, inactiveSports } = useResumableSports();
   const inactiveSportPill = useInactiveSportPillSelect({
@@ -269,7 +274,12 @@ export function HomeFeedPage() {
             fullName: `${user.firstName} ${user.lastName}`,
             avatarUrl: user.avatarUrl,
           }}
-          onSubmit={createPost}
+          onSubmit={(content) => {
+            createPost(content, composerTarget.buildTarget());
+            composerTarget.reset();
+          }}
+          sportPicker={composerTarget.sportPicker}
+          communityPicker={composerTarget.communityPicker}
           isSubmitting={isCreatingPost}
           isError={isCreatePostError}
           errorText={getCodedErrorMessage(createPostError)}

@@ -49,7 +49,7 @@ public class PostController {
     @Operation(summary = "Create a post", description = "USER_FEED, GROUP_POST, or GROUP_BROADCAST depending on postType/groupId — see request schema. GROUP_BROADCAST is owner/admin-only and limited to one active broadcast per group.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Post created"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Validation failed, invalid postType/groupId combination, or broadcast end time not in the future (POST_TYPE_NOT_CREATABLE, POST_GROUP_NOT_ALLOWED, POST_GROUP_ID_REQUIRED, POST_BROADCAST_END_TIME_PAST); 403 POST_GROUP_MEMBER_REQUIRED or POST_BROADCAST_ADMIN_REQUIRED; 409 POST_BROADCAST_ALREADY_ACTIVE"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Validation failed, invalid postType/groupId combination, or broadcast end time not in the future (POST_TYPE_NOT_CREATABLE, POST_GROUP_NOT_ALLOWED, POST_GROUP_ID_REQUIRED, POST_BROADCAST_END_TIME_PAST); 400 also POST_SPORT_PROFILE_REQUIRED (the sport needs the author's active profile) and POST_TARGET_NOT_ALLOWED (a country/region target only on a public USER_FEED post with a sport), plus the reference codes REGION_COUNTRY_REQUIRED, COUNTRY_UNKNOWN, REGION_UNKNOWN; 403 POST_GROUP_MEMBER_REQUIRED or POST_BROADCAST_ADMIN_REQUIRED; 409 POST_BROADCAST_ALREADY_ACTIVE"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated")
     })
     @PostMapping
@@ -96,7 +96,8 @@ public class PostController {
                     + "ordered by creation (id). No cursor: the newest `size`. With `topId` and `bottomId` (the largest and "
                     + "smallest ids the client holds, sent together): the posts newer than `topId` first (those closest to it), "
                     + "then older than `bottomId`. `sportId` keeps posts of that sport and posts with no sport. "
-                    + "The response carries the markers to send next.")
+                    + "`countryId` adds the public, sport-tagged posts aimed at that country (and, with `regionId`, at that region); "
+                    + "`regionId` alone adds the posts aimed at that region; with neither there are no community posts. The response carries the markers to send next.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Feed page"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "POST_FEED_CURSOR_INVALID: only one marker, or topId below bottomId"),
@@ -109,9 +110,11 @@ public class PostController {
             @RequestParam(required = false) Long topId,
             @RequestParam(required = false) Long bottomId,
             @RequestParam(required = false) Long sportId,
+            @RequestParam(required = false) Long countryId,
+            @RequestParam(required = false) Long regionId,
             @RequestParam(defaultValue = "20") int size) {
         CursorPage<PostResponse> response = postService.getPersonalizedFeed(
-                UUID.fromString(userIdStr), topId, bottomId, sportId, size);
+                UUID.fromString(userIdStr), topId, bottomId, sportId, countryId, regionId, size);
         return ResponseEntity.ok(ApiResponse.success("Feed retrieved successfully", response));
     }
 

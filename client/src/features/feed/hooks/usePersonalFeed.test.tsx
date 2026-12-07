@@ -90,6 +90,27 @@ describe('usePersonalFeed', () => {
     expect(queryClient.getQueryData(feedKeys.personalFeed(null))).toBeUndefined();
   });
 
+  it('sends the community to the server (B9) and keeps one cache per community; none sends nothing', async () => {
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue(respond(cursor(['9'], false)));
+    const queryClient = newClient();
+
+    const { result } = renderHook(() => usePersonalFeed(null, true, { countryId: 1, regionId: 7 }), { wrapper: wrapperFor(queryClient) });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(getSpy).toHaveBeenCalledWith('/posts/feed', { params: { size: 20, countryId: 1, regionId: 7 } });
+    expect(queryClient.getQueryData(feedKeys.personalFeed(null, 1, 7))).toBeDefined();
+    expect(queryClient.getQueryData(feedKeys.personalFeed(null))).toBeUndefined();
+  });
+
+  it('a country alone sends only the country', async () => {
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue(respond(cursor(['9'], false)));
+
+    const { result } = renderHook(() => usePersonalFeed(5, true, { countryId: 1, regionId: null }), { wrapper: wrapperFor(newClient()) });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(getSpy).toHaveBeenCalledWith('/posts/feed', { params: { size: 20, sportId: 5, countryId: 1 } });
+  });
+
   it('"load more" sends the largest and smallest id of every loaded page, then keeps going', async () => {
     const getSpy = vi
       .spyOn(apiClient, 'get')

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -166,8 +166,17 @@ describe('PostsTab', () => {
     // wrong sport. Labels come from getSportProfileConfig's fallback
     // title-case of the catalog key (test/setup.ts seeds id 5 -> 'football'),
     // not the fixture's own descriptive `sportName`.
-    expect(screen.queryByText('Football')).not.toBeInTheDocument();
-    expect(screen.queryByText('Basketball')).not.toBeInTheDocument();
+    // Scoped to the cards: the composer's own sport chip (FEED-13) legitimately names the active sport.
+    const card = screen.getByRole('article');
+    expect(within(card).queryByText('Football')).not.toBeInTheDocument();
+    expect(within(card).queryByText('Basketball')).not.toBeInTheDocument();
+  });
+
+  it('FEED-13: the composer has the sport chip (pre-filled with the active pill) and the location chip', async () => {
+    render(<PostsTab />, { wrapper });
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));
+    expect(screen.getByTestId('post-sport-trigger')).toHaveTextContent(/Football|Basketball/);
+    expect(screen.getByTestId('post-community-trigger')).toBeEnabled();
   });
 
   it('filters the list by the active sport pill', async () => {

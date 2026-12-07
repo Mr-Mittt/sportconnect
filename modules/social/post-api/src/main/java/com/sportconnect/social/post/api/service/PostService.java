@@ -72,7 +72,8 @@ public interface PostService {
      *
      * <p>Sources: the caller's own {@code USER_FEED} posts (any visibility), friends' {@code USER_FEED}
      * posts that are {@code public} or {@code friends}, and {@code GROUP_POST}s of the caller's groups
-     * that match one of their sport profiles. The order is the post id (a Snowflake id), so it is
+     * that match one of their sport profiles, and (B9, only when {@code countryId} or {@code regionId} is sent) the community posts: active, public,
+     * sport-tagged {@code USER_FEED} posts aimed at that country (the whole country, or {@code regionId}), or at that region when only {@code regionId} is sent. The order is the post id (a Snowflake id), so it is
      * creation order; {@code last_interaction_at} is no longer read.
      *
      * <p>With no cursor the newest {@code size} posts are returned. With a cursor ({@code topId} and
@@ -85,12 +86,15 @@ public interface PostService {
      * @param topId the largest id held, or null for the first load
      * @param bottomId the smallest id held; null exactly when {@code topId} is null
      * @param sportId when set, only posts of this sport and posts with no sport
+     * @param countryId when set, adds the public posts aimed at this country; with neither countryId nor regionId there are no community posts
+     * @param regionId with {@code countryId}: also the posts aimed at this region (the country-wide ones always come); alone: only the posts aimed at this region
      * @param size the page size; clamped to 1..50
      * @return the page and the markers to send next
      * @throws com.sportconnect.common.exception.BadRequestException {@code POST_FEED_CURSOR_INVALID}
      *         when only one marker is given or {@code topId < bottomId}
      */
-    CursorPage<PostResponse> getPersonalizedFeed(UUID callerId, Long topId, Long bottomId, Long sportId, int size);
+    CursorPage<PostResponse> getPersonalizedFeed(UUID callerId, Long topId, Long bottomId, Long sportId, Long countryId,
+            Long regionId, int size);
     
     Page<PostResponse> getGroupPosts(Long groupId, UUID currentUserId, Pageable pageable);
     

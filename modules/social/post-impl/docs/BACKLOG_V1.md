@@ -157,6 +157,7 @@ review following client ticket FEED-0
 > **Scope note (2026-12-06):** the home feed (`GET /api/posts/feed`) is done earlier, in the MVP ticket **B8**, with a
 > `topId` / `bottomId` cursor (creation order, ids only) instead of the compound cursor designed here. This ticket keeps
 > the other feed-shaped endpoints; reconcile the `CursorPage` shape with B8's at pickup.
+> **Scope note (2026-12-06, owner):** `/group/{groupId}` and `/user/{userId}` are taken out into the MVP ticket **B10** (with client FEED-17); this ticket keeps `/mine`, `/broadcast` and `/hashtag/{tag}`.
 
 #### Motivation
 

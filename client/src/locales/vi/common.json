@@ -35,5 +35,22 @@
   },
   "close": "Đóng",
   "editProfile": "Chỉnh sửa hồ sơ",
-  "addEmoji": "Thêm biểu tượng cảm xúc"
+  "addEmoji": "Thêm biểu tượng cảm xúc",
+  "communityPicker": {
+    "location": "Vị trí",
+    "choose": "Chọn vị trí",
+    "chosen": "Vị trí: {{place}}. Thay đổi",
+    "clear": "Xóa vị trí",
+    "countries": "Quốc gia",
+    "regions": "Khu vực",
+    "searchCountry": "Tìm quốc gia",
+    "others": "Khu vực khác",
+    "wholeCountry": "Cả quốc gia"
+  },
+  "postSportPicker": {
+    "chosen": "Môn thể thao: {{sport}}. Thay đổi",
+    "clear": "Xóa môn thể thao",
+    "options": "Môn thể thao của bạn",
+    "none": "Bạn chưa có môn thể thao nào đang hoạt động"
+  }
 }

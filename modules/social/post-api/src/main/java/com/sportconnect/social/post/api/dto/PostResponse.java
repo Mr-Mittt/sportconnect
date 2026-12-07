@@ -32,6 +32,10 @@ public class PostResponse {
     private Double longitude;
     private String locationName;
     private Long sportId;
+    @Schema(description = "B9: the country this post is aimed at, or null. A reference-domain id.")
+    private Long targetCountryId;
+    @Schema(description = "B9: the region this post is aimed at, or null (with a country: the whole country).")
+    private Long targetRegionId;
     private String visibility;
     private List<PostMediaResponse> media;
     private List<String> hashtags;
