@@ -55,7 +55,7 @@ export interface GroupSessionsTabViewProps {
 /**
  * CLIENT-GROUP-SESSION-2: the presentational body of a group's Sessions tab (`GroupSessionsTab` wires the data). A "Create
  * session" button, then three collapsible sections, each with a right-aligned multi-select status filter (owner, 2026-11-20):
- * **Today's** (playing time overlaps today; open), **Others** (from tomorrow on; collapsed) and **History** (finished sessions
+ * **Today's** (playing time overlaps today; open), **Next sessions** (from tomorrow on; open, was "Other sessions" and collapsed) and **History** (finished sessions
  * grouped by end date, one row per date as `<date> (<count>)`; open, with yesterday's row expanded and the rest collapsed, and
  * a month filter in its header, CLIENT-GROUP-UI-1). A section with no status selected shows a hint and asks for nothing.
  */
@@ -146,7 +146,7 @@ export function GroupSessionsTabView({
 
       <GroupSessionsSection
         title={t('sessionsTab.others.title')}
-        defaultOpen={false}
+        defaultOpen
         filter={filter('others', t('sessionsTab.others.title'))}
       >
         {placeholder('others', others, others.sessions.length === 0, t('sessionsTab.others.empty'))}

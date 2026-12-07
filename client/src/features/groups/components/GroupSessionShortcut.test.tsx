@@ -78,6 +78,13 @@ describe('GroupSessionShortcut (CLIENT-GROUP-SESSION-1)', () => {
     expect(props.onViewDetails).toHaveBeenCalledWith(1);
   });
 
+  it('titles the section Next session when the card is the next session', () => {
+    renderShortcut({ sessions: [scheduled], isNext: true });
+    expect(screen.getByRole('button', { name: 'Next session' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Next group session' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Today's session" })).not.toBeInTheDocument();
+  });
+
   it('shows only the plus row when nothing is on today', () => {
     renderShortcut({ sessions: [] });
     expect(screen.getByRole('button', { name: 'Create a session for this group' })).toHaveTextContent(

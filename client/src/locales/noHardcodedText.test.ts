@@ -13,7 +13,6 @@ const SRC = join(__dirname, '..');
 const ATTR = /\b(aria-label|title|placeholder|alt)="([^"{}]*[A-Za-z]{2}[^"{}]*)"/;
 const JSX_TEXT = /^\s+([A-Za-z][A-Za-z ,.'’!?…—:&-]*[A-Za-z.!?…])\s*$/;
 const ALLOWED = new Set<string>([
-  'SportHub', // brand name
   'VND', // locale-neutral currency placeholder
   'https://maps.app.goo.gl/…', // example URL, locale-neutral
 ]);

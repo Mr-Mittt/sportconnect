@@ -1,6 +1,7 @@
 import { IconChevronDown, IconLogout, IconSearch, IconSettings } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BrandWordmark } from '@/shared/components/BrandWordmark';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import {
@@ -36,6 +37,8 @@ interface TopBarProps {
    * `unreadCount` badge placeholder.
    */
   notificationBell: ReactNode;
+  /** CLIENT-MOBILE-SUPPORT-2: receives the slot node to the right of the brand name (below `md` only); the page's sport dropdown is portalled into it. */
+  sportSlotRef?: (node: HTMLElement | null) => void;
 }
 
 export function TopBar({
@@ -44,11 +47,15 @@ export function TopBar({
   onLogout,
   onOpenAccountSettings,
   notificationBell,
+  sportSlotRef,
 }: TopBarProps) {
   const { t } = useTranslation(['shell', 'common']);
   return (
     <header className="flex items-center justify-between py-3">
-      <div className="text-lg font-medium text-text-primary">SportHub</div>
+      <div className="flex min-w-0 items-center gap-2">
+        <BrandWordmark className="text-[27px] leading-tight font-medium text-text-primary" />
+        <div ref={sportSlotRef} className="md:hidden" />
+      </div>
       <div className="flex items-center gap-1.5">
         <Button
           variant="ghost"

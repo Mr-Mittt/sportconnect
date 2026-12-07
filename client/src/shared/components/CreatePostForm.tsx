@@ -177,7 +177,7 @@ export function CreatePostForm({
             it only does inside a tab-rail layout (ProfileTabs/GroupTabs),
             which leaves this card too little width for three labeled
             buttons plus the Post button on one line. */}
-        <div className="flex min-w-0 flex-1 gap-3.5 overflow-x-auto">
+        <div className="flex min-w-0 flex-1 overflow-x-auto md:gap-3.5">
           <button
             type="button"
             onClick={onPhotoClick}

@@ -120,7 +120,7 @@ export function MatchesPage() {
     : 'grid grid-cols-1 gap-3 sm:grid-cols-2';
 
   return (
-    <main className="py-4">
+    <main className="md:py-4">
       <h1 className="sr-only">{t('matches.heading')}</h1>
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <SportSwitcher

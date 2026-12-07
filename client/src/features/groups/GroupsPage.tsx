@@ -683,6 +683,7 @@ export function GroupsPage() {
   const renderSessionShortcut = (group: { id: number; sportId: number; groupName: string }) => (
     <GroupSessionShortcut
       sessions={groupSessionShortcut.sessions}
+      isNext={groupSessionShortcut.isNext}
       isLoading={groupSessionShortcut.isLoading}
       isError={groupSessionShortcut.isError}
       onRetry={groupSessionShortcut.retry}
@@ -753,7 +754,7 @@ export function GroupsPage() {
 
   return (
     <ModalAnchorProvider value={pillRowAnchorBottom}>
-      <main className="py-4">
+      <main className="md:py-4">
         <h1 className="sr-only">{t('page.title')}</h1>
         <div className="mb-3">
           <SportSwitcher

@@ -3,6 +3,10 @@
     "heading": "Friends",
     "selectPrompt": "Select a friend to view their profile and chat."
   },
+  "picker": {
+    "label": "Choose a friend",
+    "placeholder": "Select a friend"
+  },
   "rail": {
     "searchPlaceholder": "Search friends",
     "searchLabel": "Search friends",

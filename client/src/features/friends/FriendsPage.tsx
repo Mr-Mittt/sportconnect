@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/app/authStore';
@@ -19,6 +19,7 @@ import { sportIdForKey } from '@/features/feed/sportIdMap';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { FriendChatPanel } from './components/FriendChatPanel';
 import { FriendProfilePanel } from './components/FriendProfilePanel';
+import { FriendPicker } from './components/FriendPicker';
 import { FriendRail } from './components/FriendRail';
 import { FriendRequestUnavailableDialog } from './components/FriendRequestUnavailableDialog';
 import { useFriendsPageData } from './useFriendsPageData';
@@ -141,52 +142,92 @@ export function FriendsPage() {
     [sportCatalog.data, sportsByKey],
   );
 
+  // CLIENT-MOBILE-SUPPORT-2: below `md` the rail lives in a picker popover; picking a person closes it.
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const selectPersonAndClosePicker = (personId: string) => {
+    data.selectPerson(personId);
+    setIsPickerOpen(false);
+  };
+
   const h1Ref = useRef<HTMLHeadingElement>(null);
   const modalAnchorBottom = useAnchorBottom(h1Ref);
 
   return (
     <ModalAnchorProvider value={modalAnchorBottom}>
-      <main className="py-4">
+      <main className="md:py-4">
         <h1 ref={h1Ref} className="sr-only">
           {t('page.heading')}
         </h1>
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[2.1fr_0.9fr]">
-          <div className="flex min-w-0 flex-col gap-3.5 sm:flex-row">
-            <FriendRail
-              query={data.query}
-              onQueryChange={data.setQuery}
-              onClear={data.clearQuery}
-              isAddMode={data.isAddMode}
-              onToggleAddMode={data.toggleAddMode}
-              onBack={data.clearQuery}
-              collapsedSections={data.collapsedSections}
-              onToggleSection={data.toggleSection}
-              onlineFriends={data.onlineFriends}
-              friendRequestRows={data.friendRequestRows}
-              totalFriendRequestsCount={data.totalFriendRequestsCount}
-              offlineFriends={data.offlineFriends}
-              totalFriendsCount={data.totalFriendsCount}
-              blockedFriends={data.blockedFriends}
-              selectedPersonId={data.selectedPersonId}
-              onSelectPerson={data.selectPerson}
-              searchResults={data.searchResults}
-              isSearching={data.isSearching}
-              isSearchError={data.isSearchError}
-            />
+          <div className="flex min-w-0 flex-col gap-3.5 md:flex-row">
+            <div className="md:hidden">
+              <FriendPicker
+                selectedName={data.selectedPerson?.fullName ?? null}
+                isOpen={isPickerOpen}
+                onOpenChange={setIsPickerOpen}
+              >
+                <FriendRail
+                  className="w-full"
+                  query={data.query}
+                  onQueryChange={data.setQuery}
+                  onClear={data.clearQuery}
+                  isAddMode={data.isAddMode}
+                  onToggleAddMode={data.toggleAddMode}
+                  onBack={data.clearQuery}
+                  collapsedSections={data.collapsedSections}
+                  onToggleSection={data.toggleSection}
+                  onlineFriends={data.onlineFriends}
+                  friendRequestRows={data.friendRequestRows}
+                  totalFriendRequestsCount={data.totalFriendRequestsCount}
+                  offlineFriends={data.offlineFriends}
+                  totalFriendsCount={data.totalFriendsCount}
+                  blockedFriends={data.blockedFriends}
+                  selectedPersonId={data.selectedPersonId}
+                  onSelectPerson={selectPersonAndClosePicker}
+                  searchResults={data.searchResults}
+                  isSearching={data.isSearching}
+                  isSearchError={data.isSearchError}
+                />
+              </FriendPicker>
+            </div>
+            <div className="max-md:hidden">
+              <FriendRail
+                query={data.query}
+                onQueryChange={data.setQuery}
+                onClear={data.clearQuery}
+                isAddMode={data.isAddMode}
+                onToggleAddMode={data.toggleAddMode}
+                onBack={data.clearQuery}
+                collapsedSections={data.collapsedSections}
+                onToggleSection={data.toggleSection}
+                onlineFriends={data.onlineFriends}
+                friendRequestRows={data.friendRequestRows}
+                totalFriendRequestsCount={data.totalFriendRequestsCount}
+                offlineFriends={data.offlineFriends}
+                totalFriendsCount={data.totalFriendsCount}
+                blockedFriends={data.blockedFriends}
+                selectedPersonId={data.selectedPersonId}
+                onSelectPerson={data.selectPerson}
+                searchResults={data.searchResults}
+                isSearching={data.isSearching}
+                isSearchError={data.isSearchError}
+              />
+            </div>
             <div className="min-w-0 flex-1">
               {(() => {
                 const { selectedPerson } = data;
                 if (selectedPerson === undefined) {
                   return (
-                    <div className="border-hairline flex h-160 items-center justify-center rounded-xl border-border bg-surface-2 text-2sm text-text-muted">
+                    <div className="border-hairline flex h-[calc(100dvh-14rem)] min-h-80 items-center justify-center rounded-xl border-border bg-surface-2 text-2sm text-text-muted md:h-160">
                       {t('page.selectPrompt')}
                     </div>
                   );
                 }
                 const { requestId } = selectedPerson;
                 return (
-                  <div key={selectedPerson.id} className="flex h-160 flex-col gap-3.5">
-                    <div className="h-1/2 min-h-0">
+                  <div key={selectedPerson.id} className="flex h-[calc(100dvh-14rem)] min-h-112 flex-col gap-3.5 md:h-160">
+                    {/* CLIENT-MOBILE-SUPPORT-2: below `md` the profile keeps its own height (at most 40%, scrolling) and the chat takes the rest, so the composer sits at the bottom of the screen. */}
+                    <div className="min-h-0 shrink-0 max-md:max-h-[40%] max-md:overflow-y-auto md:h-1/2">
                       <FriendProfilePanel
                         person={selectedPerson}
                         sports={data.selectedSports}
@@ -208,7 +249,7 @@ export function FriendsPage() {
                         }
                       />
                     </div>
-                    <div className="h-1/2 min-h-0">
+                    <div className="min-h-0 flex-1 md:h-1/2 md:flex-none">
                       <FriendChatPanel userId={selectedPerson.id} currentUserId={user.id} />
                     </div>
                   </div>
@@ -216,7 +257,8 @@ export function FriendsPage() {
               })()}
             </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-3.5">
+          {/* CLIENT-MOBILE-SUPPORT-2: the Upcoming and Leaderboard cards are not shown below `md`. */}
+          <div className="flex min-w-0 flex-col gap-3.5 max-md:hidden">
             <UpcomingMatches
               matches={upcomingMatchesQuery.data}
               activeSport="all"

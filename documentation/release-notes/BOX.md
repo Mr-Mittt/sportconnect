@@ -7,14 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- The Keycloak login theme JAR in the box image says YourSport instead of SportHub (CLIENT-BRAND-1: login title, register subtitle, "New to YourSport?", en and vi).
 
 ### Applied automatically
 
 ### Manual actions on the box
+- box: `sportconnect-setup` (it installs the new theme JAR and prints the Keycloak restart command), then run that `docker compose … restart` for Keycloak (a short login outage) so it loads the theme.
 
 ### Rollback
+- The previous box image still works; the login pages say SportHub again.
 
 ### Depends on
+- none
 
 ## 0.2.1 — 2026-11-10
 

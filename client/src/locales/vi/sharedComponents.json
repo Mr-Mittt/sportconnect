@@ -63,6 +63,7 @@
     "emptyMessageFallbackTag": "hashtag này"
   },
   "sportSwitcher": {
+    "mobileLabel": "Chọn môn thể thao",
     "groupAriaLabel": "Bộ lọc môn thể thao",
     "reactivate": "Kích hoạt lại {{sport}}",
     "atCap": "Bạn đã thêm tất cả môn thể thao hiện có",
@@ -80,7 +81,7 @@
     "skillLevel": "Trình độ",
     "skillLevelPlaceholder": "Chọn trình độ",
     "yearsOfExperience": "Số năm kinh nghiệm (không bắt buộc)",
-    "allSportsAdded": "Hiện bạn đã có hồ sơ cho mọi môn thể thao mà SportHub hỗ trợ.",
+    "allSportsAdded": "Hiện bạn đã có hồ sơ cho mọi môn thể thao mà YourSport hỗ trợ.",
     "resumeNote": "Bạn từng có hồ sơ {{sport}} — chúng tôi sẽ kích hoạt lại với thông tin trước đây của bạn.",
     "error": "Không thể thêm môn thể thao này. Vui lòng thử lại.",
     "cancel": "Hủy",

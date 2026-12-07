@@ -251,7 +251,7 @@ export function HomeFeedPage() {
 
   return (
     <ModalAnchorProvider value={modalAnchorBottom}>
-      <main className="py-4">
+      <main className="md:py-4">
         {/* The rail cards introduce h2s; give the page its h1 for AT users (HF-8) */}
         <h1 className="sr-only">{t('pageHeading')}</h1>
         <div className="mb-4" ref={sportSwitcherRef}>

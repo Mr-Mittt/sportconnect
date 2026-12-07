@@ -94,7 +94,9 @@ export default defineConfig({
       // prefix-stripped paths vite.config.ts's rewrite already produces —
       // the same shape whether the target is this mock server or the real
       // Go service.
-      env: { VITE_API_PROXY_TARGET: MOCK_SERVER_URL, VITE_CHAT_PROXY_TARGET: MOCK_SERVER_URL },
+      // CLIENT-BRAND-1: VITE_BRAND_DECORATION=off keeps the seasonal Santa hat out of every spec and baseline (it
+      // would otherwise depend on the date the suite runs); the hat is proven by component tests with fixed dates.
+      env: { VITE_API_PROXY_TARGET: MOCK_SERVER_URL, VITE_CHAT_PROXY_TARGET: MOCK_SERVER_URL, VITE_BRAND_DECORATION: 'off' },
       // Vite's HMR WebSocket proxy logs a "ws proxy error"/"ws proxy socket error" pair
       // (ECONNABORTED) to stderr basically every time Playwright's browser navigates/closes a
       // connection mid-flight — harmless (HMR isn't used in a headless e2e run at all), but

@@ -39,7 +39,13 @@ for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page, '/matches');
     // The new session is a Pickleball one; its pill makes the card show on the page.
-    await page.getByRole('button', { name: 'Pickleball' }).click();
+    // CLIENT-MOBILE-SUPPORT-2: below `md` the pill row is the TopBar dropdown.
+    if (width < 768) {
+      await page.getByRole('button', { name: 'Choose sport' }).click();
+      await page.getByRole('menuitemcheckbox', { name: 'Pickleball' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Pickleball' }).click();
+    }
 
     await page.getByRole('button', { name: 'Create session' }).click();
     const createDialog = page.getByRole('dialog', { name: 'Create your session' });

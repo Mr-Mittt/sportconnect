@@ -132,7 +132,8 @@ export function FriendProfilePanel({
         <Collapsible
           open={isAchievementsOpen}
           onOpenChange={setIsAchievementsOpen}
-          className="border-hairline-t border-border pt-2.5 pb-3.5"
+          // CLIENT-MOBILE-SUPPORT-2: not shown on a small screen (the page keeps the profile short above the chat).
+          className="border-hairline-t border-border pt-2.5 pb-3.5 max-md:hidden"
         >
           <CollapsibleTrigger>
             <span className="text-2sm font-medium text-text-primary">{t('profile.achievements')}</span>

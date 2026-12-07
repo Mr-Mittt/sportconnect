@@ -83,7 +83,7 @@ test('Home Feed journey', async ({ page, mockSessionId }) => {
 
   await test.step('1. load — shell, switcher, feed, and the upcoming and leaderboard rail cards render', async () => {
     await seedAuthenticatedSession(page);
-    await expect(page.getByText('SportHub', { exact: true })).toBeVisible();
+    await expect(page.getByText('YourSport', { exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Sport filter' })).toBeVisible();
     // CLIENT-SESSION-42: no "All" pill, the page opens on the first sport (Badminton): its 2 of the 3 posts.
@@ -416,7 +416,7 @@ for (const viewportWidth of [375, 320]) {
     await page.setViewportSize({ width: viewportWidth, height: 900 });
     await seedAuthenticatedSession(page);
 
-    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    // CLIENT-MOBILE-SUPPORT-2: below `md` the pill is a dropdown; the page opens on Badminton already.
     await page.getByRole('button', { name: 'Join a match' }).click();
     const dialog = page.getByRole('dialog', { name: 'Discover today session' });
     await expect(dialog.getByText('Weekend 5-a-side')).toBeVisible();

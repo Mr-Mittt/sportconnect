@@ -7,6 +7,10 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Renamed to **YourSport** (CLIENT-BRAND-1): the name in the top bar, the login and register pages, the browser tab title and the en/vi texts, and in the Keycloak login pages (title, subtitle, "New to YourSport?"). From 1 December to 6 January a small Santa hat sits on the name in the top bar (not on the login pages; by the reader's local date; the plain name is shown the rest of the year). The browser tab icon is now an earth, and on Home and Groups it becomes the active sport's icon (the browser tab only; Safari may keep the earth). The emails still say SportConnect until INFRA-29 and A39 are released.
+- A group's Sessions tab: the "Other sessions" section is now **Next sessions** ("Các buổi chơi tiếp theo") and opens by default (it was collapsed).
+- A group's Posts tab (and Chat tab): when no session is on today, the "Today's session" shortcut shows the group's **next session** (the first scheduled or preparing one from tomorrow on) under the title "Next session"; with none, it keeps "No session today. Create one".
+- Mobile (CLIENT-MOBILE-SUPPORT-2), below 768px: on Home, Groups, Profile and Matches the sport pill row becomes an icon-only dropdown beside the app name in the top bar (the same sports, deactivated sports and "Add sport"); the Friends page shows one picker (with the search box and all sections) in place of the friend list, hides Achievements, Upcoming matches and the Leaderboard card, and keeps the chat box at the bottom of the screen. Safari no longer zooms in when an input gets focus, which also turns pinch-zoom off on every page (`maximum-scale=1`; revisit with 16px inputs if this is a problem).
 - Notification text for likes and comments (CLIENT-NOTIF-8): the bell shows who liked your post or comment ("Alice and 4 others liked your post"), who commented on or replied in a post you are part of, and who liked your session or your comment in a session, in English and Vietnamese. Clicking a post notification opens the post (`/posts/<id>`, CLIENT-NOTIF-9).
 - Sport and location chips on Home (FEED-13, FEED-16): the post box's "Tag sport" and "Location" become chips (the sport's icon and name, and "{country}-{region}"), each with a red cross to clear it and a list of options on click (your sports; the regions of your country, or the countries first when your profile has none). The profile's post box has the same chips. They start from the sport pill and your profile's place; the location lists your own country's regions (your country and your region first). A post with a sport and a place is sent as a community post; the location is off while there is no sport. The Home feed asks the server for the posts of your profile's country and region (no selector on Home). The group post box no longer has Location and Tag sport. Needs the server with B9.
 - New en/vi text for the post errors of B9 (`POST_SPORT_PROFILE_REQUIRED`, `POST_TARGET_NOT_ALLOWED`).
@@ -18,9 +22,11 @@ writes a fresh template and uses the section as the release PR description. Vers
 ### Applied automatically
 
 ### Manual actions on the box
-- none
+- box: the Keycloak login pages (the YourSport texts) come from the theme JAR built into the **box image**: release the box image too (`/release box`), then on the box `sportconnect-setup`, which installs the new theme JAR and prints the `docker compose … restart` command for Keycloak; run it (a short login outage). Until then the login pages keep saying SportHub while the rest of the app says YourSport.
 
 ### Rollback
+- CLIENT-BRAND-1: nothing to undo on the box. The previous client still works, only the name differs; the Santa hat is date-driven and needs no switch (build with `VITE_BRAND_DECORATION=off` to force the plain name).
+- CLIENT-MOBILE-SUPPORT-2: nothing to undo on the box; the previous client works, only the mobile layout and the pinch-zoom differ.
 - CLIENT-NOTIF-8: an older client against the new server still works; it shows the generic "You have a new notification" for the new like, comment and reply notification types.
 - The previous client works with the new server for session results (it shows a non-joined player as a former player), but not for posts: it reads a post id as a number and loses the last digits of a Snowflake id, so likes, comments and deep links on new posts fail. Roll back server and client together. The feed change (FEED-15) needs the same: the new client reads cursor pages, which the older server does not send, so the Home feed would show only its first page. The group and Profile lists (FEED-17) need the same: the older server sends classic pages, which the new client does not read.
 

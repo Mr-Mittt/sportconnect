@@ -101,6 +101,8 @@ function FriendSection({ sectionKey, label, isCollapsed, onToggle, count, totalC
 }
 
 interface FriendRailProps {
+  /** CLIENT-MOBILE-SUPPORT-2: merged onto the root (the picker passes `w-full`; the default root is a fixed-width column). */
+  className?: string;
   /** CLIENT-I18N-8: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
   query: string;
@@ -137,6 +139,7 @@ interface FriendRailProps {
  * view there's no difference.
  */
 export function FriendRail({
+  className,
   i18nOverridePrefix,
   query,
   onQueryChange,
@@ -162,7 +165,7 @@ export function FriendRail({
   const trimmedQuery = query.trim();
 
   return (
-    <div className="flex w-57.5 shrink-0 flex-col gap-1">
+    <div className={cn('flex w-57.5 shrink-0 flex-col gap-1', className)}>
       <div className="mb-1.5 flex items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Input

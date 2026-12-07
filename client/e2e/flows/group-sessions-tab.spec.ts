@@ -3,7 +3,7 @@ import { seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
- * CLIENT-GROUP-SESSION-2: a group's Sessions tab. Three collapsible sections (Today's, Other sessions, History), each with a
+ * CLIENT-GROUP-SESSION-2: a group's Sessions tab. Three collapsible sections (Today's, Next sessions, History), each with a
  * multi-select status filter on the right, over the SESSION-GROUP-12 endpoints, and the "See all" link of the Posts tab's
  * Today's session shortcut that opens the tab.
  *
@@ -45,7 +45,7 @@ test('Group Sessions tab: See all, the three sections, their filters, the histor
   });
 
   const today = section(page, "Today's sessions");
-  const others = section(page, 'Other sessions');
+  const others = section(page, 'Next sessions');
   const history = section(page, 'History');
 
   await test.step("2. Today's lists what overlaps today, ongoing first; finished and cancelled ones are not in the defaults", async () => {
@@ -65,14 +65,12 @@ test('Group Sessions tab: See all, the three sections, their filters, the histor
     expect(titles).toEqual(['Night ladder', 'Ladder night', 'Early drills', 'Cancelled today']);
   });
 
-  await test.step('4. Other sessions starts collapsed; opening it lists tomorrow on, drafts included, cancelled ones only when ticked', async () => {
-    await expect(others.getByRole('button', { name: 'Other sessions', exact: true })).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByText('Tomorrow doubles')).toHaveCount(0);
-    await others.getByRole('button', { name: 'Other sessions', exact: true }).click();
+  await test.step('4. Next sessions starts open and lists tomorrow on, drafts included, cancelled ones only when ticked', async () => {
+    await expect(others.getByRole('button', { name: 'Next sessions', exact: true })).toHaveAttribute('aria-expanded', 'true');
     await expect(others.getByText('Tomorrow doubles')).toBeVisible();
     await expect(others.getByText('Next week draft')).toBeVisible();
     await expect(others.getByText('Cancelled tomorrow')).toHaveCount(0);
-    await toggleStatus(page, 'Other sessions', 'Cancelled');
+    await toggleStatus(page, 'Next sessions', 'Cancelled');
     await expect(others.getByText('Cancelled tomorrow')).toBeVisible();
   });
 

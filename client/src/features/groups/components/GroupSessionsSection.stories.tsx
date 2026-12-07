@@ -4,7 +4,7 @@ import { GroupSessionsSection } from './GroupSessionsSection';
 
 const filter = (
   <SessionStatusFilter
-    sectionLabel="Other sessions"
+    sectionLabel="Next sessions"
     options={['PREPARING', 'SCHEDULED', 'CANCELLED']}
     selected={['PREPARING', 'SCHEDULED']}
     onChange={() => {}}
@@ -15,7 +15,7 @@ const meta = {
   title: 'Groups/GroupSessionsSection',
   component: GroupSessionsSection,
   args: {
-    title: 'Other sessions',
+    title: 'Next sessions',
     defaultOpen: true,
     filter,
     children: <p className="text-2sm text-text-muted">The section body: cards, a hint or the history dates.</p>,
