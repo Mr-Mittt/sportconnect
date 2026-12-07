@@ -119,14 +119,29 @@ test('Group Sessions tab: See all, the three sections, their filters, the histor
       await history.getByRole('button', { name: 'Previous month' }).click();
       shown = new Date(shown.getFullYear(), shown.getMonth() - 1, 15);
       await expect(history.getByText(monthLabel(shown), { exact: true })).toBeVisible();
-      const days = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate();
-      await expect(history.getByRole('button', { name: /^(Expand|Collapse) / })).toHaveCount(days);
+      // A month holding one of the fixture sessions lists a row per day; a month between them holds none and shows the one hint
+      // (CLIENT-GROUP-UI-1). Which months are empty depends on today's date, so decide it from the fixture dates, not from a fixed month.
+      const hasSession = [yesterday, daysAgo(6), longAgo].some((day) => sameMonth(shown, day));
+      if (hasSession) {
+        const days = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate();
+        await expect(history.getByRole('button', { name: /^(Expand|Collapse) / })).toHaveCount(days);
+      } else {
+        await expect(history.getByText(`No finished session in ${monthLabel(shown)}.`)).toBeVisible();
+        await expect(history.getByRole('button', { name: /^(Expand|Collapse) / })).toHaveCount(0);
+      }
     }
     await expect(history.getByText('Long ago play')).toHaveCount(0);
     await history.getByRole('button', { name: /^Expand .*\(1\)$/ }).click();
     await expect(history.getByText('Long ago play')).toBeVisible();
     await history.getByRole('button', { name: 'Next month' }).click();
-    await expect(history.getByRole('button', { name: /^(Expand|Collapse) / }).first()).toBeVisible();
+    // Forward again: the month after the long-ago one is the month with a fixture session, or an empty month with its hint.
+    const forward = new Date(shown.getFullYear(), shown.getMonth() + 1, 15);
+    await expect(history.getByText(monthLabel(forward), { exact: true })).toBeVisible();
+    if ([yesterday, daysAgo(6), longAgo].some((day) => sameMonth(forward, day))) {
+      await expect(history.getByRole('button', { name: /^(Expand|Collapse) / }).first()).toBeVisible();
+    } else {
+      await expect(history.getByText(`No finished session in ${monthLabel(forward)}.`)).toBeVisible();
+    }
   });
 
   await test.step("6b. History: the previous arrow stops at the month the group was created in (June 2026)", async () => {
