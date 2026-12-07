@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession, seedSoftDeletedSportProfileOnNextLoad } from '../mocks/fixtures.ts';
+import { seedAuthenticatedSession, seedSoftDeletedSportProfileOnNextLoad, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -45,6 +45,10 @@ import { expect, test } from '../mocks/test.ts';
 const FROZEN_TIME = new Date('2026-07-07T19:00:00');
 const breakpoints = [375, 768, 1280] as const;
 
+// CLIENT-MOBILE-SUPPORT-2: below 768px the sport pill row is the TopBar dropdown; its open menu stands in for the pill row
+// in the two "sport switcher" baselines (same file names), and `pickSportPill` picks the muted sport in every other state.
+const isNarrow = (width: number) => width < 768;
+
 for (const width of breakpoints) {
   test(`profile settings — inactive (read-only) @ ${width}px`, async ({ page, mockSessionId }) => {
     await seedSoftDeletedSportProfileOnNextLoad(mockSessionId); // Pickleball soft-deleted
@@ -53,7 +57,7 @@ for (const width of breakpoints) {
     await seedAuthenticatedSession(page, '/profile');
 
     // The muted "Pickleball" pill opens the Settings tab for it, Inactive + read-only.
-    await page.getByRole('button', { name: 'Pickleball' }).click();
+    await pickSportPill(page, 'Pickleball');
     await expect(page.getByRole('switch', { name: /Pickleball profile: Inactive/ })).toBeVisible();
     await expect(page.getByLabel('Skill level')).toBeDisabled();
     await page.evaluate('document.fonts.ready');
@@ -81,7 +85,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page, '/profile');
 
-    await page.getByRole('button', { name: 'Pickleball' }).click();
+    await pickSportPill(page, 'Pickleball');
     await page.getByRole('switch', { name: /Pickleball profile: Inactive/ }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Welcome back to Pickleball!').first()).toBeVisible();
@@ -96,8 +100,7 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page);
 
-    const filter = page.getByRole('group', { name: 'Sport filter' });
-    await filter.getByRole('button', { name: 'Pickleball' }).click();
+    await pickSportPill(page, 'Pickleball');
     const dialog = page.getByRole('dialog');
     await expect(
       dialog.getByText('This sport profile is down. Do you want to bring it up?'),
@@ -124,9 +127,15 @@ for (const width of breakpoints) {
     });
     await seedAuthenticatedSession(page, '/groups');
     // The group nudge depends on the inactive-sports query; the muted pill shows once it has answered.
-    await expect(
-      page.getByRole('group', { name: 'Sport filter' }).getByRole('button', { name: 'Pickleball', description: 'Reactivate Pickleball' }),
-    ).toBeVisible();
+    if (isNarrow(width)) {
+      await page.getByRole('button', { name: 'Choose sport' }).click();
+      await expect(page.getByRole('menuitemcheckbox', { name: 'Pickleball', exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+    } else {
+      await expect(
+        page.getByRole('group', { name: 'Sport filter' }).getByRole('button', { name: 'Pickleball', description: 'Reactivate Pickleball' }),
+      ).toBeVisible();
+    }
 
     // "Weekend Tennis Ladder" is a Pickleball group (mockOwnedGroup, sportId 3).
     await page
@@ -152,8 +161,10 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page);
 
-    const filter = page.getByRole('group', { name: 'Sport filter' });
-    const pickleball = filter.getByRole('button', { name: 'Pickleball' });
+    // Wide: the pill row. Narrow: the open dropdown menu.
+    if (isNarrow(width)) await page.getByRole('button', { name: 'Choose sport' }).click();
+    const filter = isNarrow(width) ? page.getByRole('menu') : page.getByRole('group', { name: 'Sport filter' });
+    const pickleball = filter.getByRole(isNarrow(width) ? 'menuitemcheckbox' : 'button', { name: 'Pickleball' });
     await expect(pickleball).toBeVisible();
     await expect(pickleball).toHaveClass(/text-text-muted/);
     await page.evaluate('document.fonts.ready');
@@ -170,16 +181,17 @@ for (const width of breakpoints) {
     await page.setViewportSize({ width, height: 900 });
     await seedAuthenticatedSession(page);
 
-    const filter = page.getByRole('group', { name: 'Sport filter' });
-    const pickleball = filter.getByRole('button', { name: 'Pickleball' });
-    await pickleball.click();
+    await pickSportPill(page, 'Pickleball');
     const nudge = page.getByRole('dialog');
     await expect(nudge).toBeVisible();
     // "Later" lets the selection through and keeps the pill muted — "Yes" would
     // reactivate it, removing the muted state this baseline exists to capture.
     await nudge.getByRole('button', { name: 'Later' }).click();
     await expect(nudge).toBeHidden();
-    await expect(pickleball).toHaveAttribute('aria-pressed', 'true');
+    if (isNarrow(width)) await page.getByRole('button', { name: 'Choose sport' }).click();
+    const filter = isNarrow(width) ? page.getByRole('menu') : page.getByRole('group', { name: 'Sport filter' });
+    const pickleball = filter.getByRole(isNarrow(width) ? 'menuitemcheckbox' : 'button', { name: 'Pickleball' });
+    await expect(pickleball).toHaveAttribute(isNarrow(width) ? 'aria-checked' : 'aria-pressed', 'true');
     await page.evaluate('document.fonts.ready');
 
     await expect(filter).toHaveScreenshot(`sport-switcher-muted-selected-${width}.png`);

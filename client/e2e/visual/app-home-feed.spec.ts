@@ -1,4 +1,4 @@
-import { seedAuthenticatedSession, seedEmptyFeedOnNextLoad } from '../mocks/fixtures.ts';
+import { pickSportPill, seedAuthenticatedSession, seedEmptyFeedOnNextLoad } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
 /*
@@ -58,7 +58,7 @@ for (const width of breakpoints) {
         await expect(page.getByRole('article').first()).toBeVisible();
       }
       if (state.filterTo !== null) {
-        await page.getByRole('button', { name: state.filterTo, exact: true }).click();
+        await pickSportPill(page, state.filterTo);
         await expect(page.getByRole('article')).toHaveCount(1);
       }
       await page.evaluate('document.fonts.ready');

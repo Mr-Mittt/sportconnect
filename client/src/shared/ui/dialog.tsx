@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/utils';
+import { useMinWidth } from '@/shared/hooks/useMinWidth';
 import { useModalAnchor } from '@/shared/lib/modalAnchor';
 import { FloatingPortalContainerContext } from './floatingPortalContainer';
 
@@ -10,6 +11,8 @@ import { FloatingPortalContainerContext } from './floatingPortalContainer';
 const ANCHOR_GAP_PX = 12;
 /** Bottom margin (px) kept clear below an anchored modal, same visual breathing room as the default centered position. */
 const ANCHOR_BOTTOM_MARGIN_PX = 16;
+/** Below this width (the `md` breakpoint) every dialog is centered in the viewport, anchored or not (CLIENT-MOBILE-SUPPORT-2). */
+const ANCHOR_MIN_WIDTH_PX = 768;
 /** Fixed height for modals whose content amount varies a lot (CommentSection, JoinGroupModal — user decision). */
 const FIXED_HEIGHT_VH = 60;
 
@@ -109,8 +112,11 @@ function DialogContent({
   // the symmetric case — the anchor pushed below the viewport — included for completeness, not
   // reachable in practice today since the sport switcher/group pill row sit at the top of the
   // page layout and can only scroll up, never down, from their initial position.)
+  // CLIENT-MOBILE-SUPPORT-2 (owner, 2026-12-07): on a small screen every dialog sits at the center of the viewport, so the
+  // anchor is ignored below `md`.
+  const isAnchorWidth = useMinWidth(ANCHOR_MIN_WIDTH_PX);
   const anchored =
-    !centered && anchorBottom !== null && anchorBottom > 0 && anchorBottom < window.innerHeight;
+    !centered && isAnchorWidth && anchorBottom !== null && anchorBottom > 0 && anchorBottom < window.innerHeight;
 
   // See floatingPortalContainer.ts's own doc comment — this Content node becomes the Portal
   // container any nested Popover renders into, so it stops fighting this Dialog's FocusScope
