@@ -197,7 +197,7 @@ export function ProfilePage() {
 
   return (
     <ModalAnchorProvider value={modalAnchorBottom}>
-      <main className="py-4">
+      <main className="md:py-4">
         <h1 className="sr-only">{t('page.title')}</h1>
         <div className="mb-4" ref={sportSwitcherRef}>
           <SportSwitcher

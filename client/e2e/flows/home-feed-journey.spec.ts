@@ -416,7 +416,7 @@ for (const viewportWidth of [375, 320]) {
     await page.setViewportSize({ width: viewportWidth, height: 900 });
     await seedAuthenticatedSession(page);
 
-    await page.getByRole('button', { name: 'Badminton', exact: true }).click();
+    // CLIENT-MOBILE-SUPPORT-2: below `md` the pill is a dropdown; the page opens on Badminton already.
     await page.getByRole('button', { name: 'Join a match' }).click();
     const dialog = page.getByRole('dialog', { name: 'Discover today session' });
     await expect(dialog.getByText('Weekend 5-a-side')).toBeVisible();

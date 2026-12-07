@@ -78,12 +78,12 @@ afterEach(() => {
 });
 
 describe('GroupSessionsTab (CLIENT-GROUP-SESSION-2)', () => {
-  it("lists today's sessions, collapses Others, and opens yesterday's history date by itself", async () => {
+  it("lists today's sessions and the next ones, and opens yesterday's history date by itself", async () => {
     const get = serve();
     renderTab();
 
     expect(await screen.findByText('Evening play')).toBeInTheDocument();
-    expect(screen.queryByText('Next week doubles')).not.toBeInTheDocument();
+    expect(await screen.findByText('Next week doubles')).toBeInTheDocument(); // Next sessions is open by default
     // History: both dates as rows with their counts; yesterday's sessions are loaded and shown, the older date's are not.
     expect(await screen.findByText('Finished yesterday')).toBeInTheDocument();
     expect(screen.queryByText('Finished last week')).not.toBeInTheDocument();
@@ -120,11 +120,10 @@ describe('GroupSessionsTab (CLIENT-GROUP-SESSION-2)', () => {
     expect(get.mock.calls.filter(([url]) => String(url).endsWith('/history'))).toHaveLength(2);
   });
 
-  it('opens Others on demand and lists what the server returned for it', async () => {
+  it('lists what the server returned for Next sessions without opening it', async () => {
     serve();
     renderTab();
     await screen.findByText('Evening play');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Other sessions' }));
     expect(await screen.findByText('Next week doubles')).toBeInTheDocument();
   });
 

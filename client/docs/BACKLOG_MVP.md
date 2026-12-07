@@ -97,7 +97,6 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 32 | [HF-28](MVP/HF-28_E2E_FLAKE_GROUP_SETTINGS_RULES_TEXTAREA_EMPTY_AFTER_THE_SAVE_ON_BLUR.md) | `group-settings.spec.ts` (Permission / rules save on blur): the Rules textarea is empty where it should hold "No slide tackles.", intermittent (2 of 8 alone on the committed state), cause not found; same family as HF-26 and HF-27 | `TODO` |
 | 33 | [HF-29](MVP/HF-29_E2E_FOUR_SPECS_FAIL_IN_A_SLOW_FULL_RUN_AND_PASS_ALONE_NOT_REPRODUCED.md) | Four e2e specs (`group-errors` ×2, `session-results`, `session-ranked-games`) failed in a slow full run (28.6 minutes, 273 of 277 passed) and pass alone (17 of 17): likely machine load, not reproduced; find the cause if it happens again | `TODO` |
 | 34 | [CLIENT-SESSION-74](MVP/CLIENT-SESSION-74_RESULT_SCOREBOARD_NAME_AND_POINTS_PLACEHOLDER_CUT_OFF.md) | Session results: the scoreboard cuts "(You)" at 375 and the score box cuts the "Points" placeholder at 768 | `TODO` |
-| 35 | [CLIENT-MOBILE-SUPPORT-2](MVP/CLIENT-MOBILE-SUPPORT-2_MOBILE_TOPBAR_SPORT_SWITCHER_FRIENDS_LAYOUT_AND_SAFARI_ZOOM.md) | Mobile: icon-only sport switcher dropdown in the TopBar (replaces the pill row), Friends page as one searchable dropdown with the chat composer pinned to the bottom, and no Safari input zoom (`maximum-scale=1`, accessibility trade-off recorded) | `TODO` |
 
 #### Removed / Deferred
 
@@ -155,6 +154,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 78 | [CLIENT-MOBILE-SUPPORT-2](MVP/CLIENT-MOBILE-SUPPORT-2_MOBILE_TOPBAR_SPORT_SWITCHER_FRIENDS_LAYOUT_AND_SAFARI_ZOOM.md) | Mobile: icon-only sport switcher dropdown in the TopBar (replaces the pill row), Friends page as one searchable dropdown with the chat composer pinned to the bottom, and no Safari input zoom (`maximum-scale=1`, accessibility trade-off recorded) | `DONE` (2026-12-07) |
 | 77 | [CLIENT-BRAND-1](MVP/CLIENT-BRAND-1_RENAME_SPORTHUB_TO_YOURSPORT.md) | Rename SportHub to YourSport in every user-visible place of the client and the Keycloak login theme (TopBar, login pages, page title, en/vi strings, README and CLAUDE.md wording; emails are INFRA-29 and A39), a seasonal Santa hat on the brand name (1 Dec to 6 Jan, plain name is the rollback), a drawn YourSport favicon, and a tab icon that follows the active sport | `DONE` (2026-12-07) |
 | 76 | [CLIENT-NOTIF-9](MVP/CLIENT-NOTIF-9_OPEN_THE_POST_FROM_A_POST_NOTIFICATION.md) | Open the post from a post notification: clicking a `POST` notification in the bell goes to `/posts/<id>` (FEED-12 route; the id stays a string) | `DONE` |
 | 75 | [CLIENT-NOTIF-8](MVP/CLIENT-NOTIF-8_NOTIFICATION_TEXT_FOR_POST_AND_SESSION_LIKES_AND_COMMENTS.md) | Notification text (en/vi) for the six new types: post like, post comment, post reply, comment like, session like, session comment like; like texts use the count. Delivered with post B7, depends on NTF-9 and SESSION-96 | `DONE` |

@@ -3,6 +3,10 @@
     "heading": "Bạn bè",
     "selectPrompt": "Chọn một người bạn để xem hồ sơ và trò chuyện."
   },
+  "picker": {
+    "label": "Chọn bạn bè",
+    "placeholder": "Chọn một người bạn"
+  },
   "rail": {
     "searchPlaceholder": "Tìm bạn bè",
     "searchLabel": "Tìm bạn bè",

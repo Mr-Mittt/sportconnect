@@ -418,7 +418,9 @@
   },
   "sessionShortcut": {
     "title": "Buổi chơi hôm nay",
+    "nextTitle": "Buổi chơi tiếp theo",
     "listLabel": "Các buổi chơi của nhóm hôm nay",
+    "nextListLabel": "Buổi chơi tiếp theo của nhóm",
     "create": "Tạo buổi chơi",
     "createHint": "cho cả nhóm hoặc một số thành viên",
     "createLabel": "Tạo buổi chơi cho nhóm này",
@@ -440,7 +442,7 @@
       "empty": "Hôm nay chưa có buổi chơi nào."
     },
     "others": {
-      "title": "Các buổi chơi khác",
+      "title": "Các buổi chơi tiếp theo",
       "empty": "Chưa có buổi chơi sắp tới.",
       "loadMore": "Tải thêm buổi chơi"
     },

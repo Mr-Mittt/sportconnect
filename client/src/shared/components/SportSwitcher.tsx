@@ -1,9 +1,12 @@
 import { IconPlus } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
+import { SportDropdown } from './SportDropdown';
 import { SportIcon } from './SportIcon';
+import { useTopBarSportSlot } from './topBarSportSlot';
 
 interface SportSwitcherProps {
   /** The user's sport profiles — without a synthetic "All" entry; this component adds it. */
@@ -113,6 +116,8 @@ export function SportSwitcher({
   // equivalent to `availableSports.length === 0` at every call site, because they all pass the
   // catalogue length as `maxSports`.
   const atCap = sports.length >= maxSports;
+  // CLIENT-MOBILE-SUPPORT-2: inside the shell, below `md` the pill row gives way to an icon-only dropdown in the TopBar.
+  const topBarSlot = useTopBarSportSlot();
 
   // PROFILE-10: gap-2 (8px) was tight enough for scale-110 to visually overlap neighboring pills.
   // `scale()` grows from the center, so each side extends by half of 10% = 5% of the pill's own
@@ -120,45 +125,67 @@ export function SportSwitcher({
   // ~71px of 13px text ≈ 117px) grows ~5.9px per side, ~11.7px combined between two adjacent
   // pills — already past gap-2's 8px. gap-3.5 (14px) covers that with a ~2px margin.
   return (
-    <div role="group" aria-label={t('sportSwitcher.groupAriaLabel')} className="flex flex-wrap gap-3.5">
-      {sports.map((sport) => (
-        <Pill
-          key={sport.key}
-          label={sport.label}
-          icon={<SportIcon iconUrl={sport.iconUrl} className="size-4" />}
-          isActive={active === sport.key}
-          onClick={() => onChange(sport.key)}
-        />
-      ))}
-      {/* SPORT-10: deactivated sports, after the active ones. Clicking runs `onInactiveSelect`
-          (the reactivate nudge / Settings-tab toggle, per page). §2e: a deactivated sport CAN be
-          the active filter on a non-profile page ("Later" lets the selection through), so it
-          still shows the active border when `active` matches. */}
-      {inactiveSports.map((sport) => (
-        <Pill
-          key={`inactive-${sport.key}`}
-          label={sport.label}
-          icon={<SportIcon iconUrl={sport.iconUrl} className="size-4" />}
-          isActive={active === sport.key}
-          muted
-          title={t('sportSwitcher.reactivate', { sport: sport.label })}
-          onClick={() => onInactiveSelect?.(sport.key)}
-        />
-      ))}
-      <button
-        type="button"
-        aria-disabled={isCheckingCatalog || isDisabled}
-        title={atCap ? t('sportSwitcher.atCap') : undefined}
-        onClick={() => {
-          if (!isCheckingCatalog && !isDisabled) {
-            onAddSport();
-          }
-        }}
-        className="border-hairline flex cursor-pointer items-center gap-1.5 rounded-full border-dashed border-border-strong px-3 py-1.75 text-2sm text-text-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0"
+    <>
+      <div
+        role="group"
+        aria-label={t('sportSwitcher.groupAriaLabel')}
+        className={cn('flex-wrap gap-3.5', topBarSlot === null ? 'flex' : 'hidden md:flex')}
       >
-        <IconPlus className="size-4" aria-hidden="true" />
-        {isCheckingCatalog ? t('sportSwitcher.checking') : t('sportSwitcher.addSport')}
-      </button>
-    </div>
+        {sports.map((sport) => (
+          <Pill
+            key={sport.key}
+            label={sport.label}
+            icon={<SportIcon iconUrl={sport.iconUrl} className="size-4" />}
+            isActive={active === sport.key}
+            onClick={() => onChange(sport.key)}
+          />
+        ))}
+        {/* SPORT-10: deactivated sports, after the active ones. Clicking runs `onInactiveSelect`
+            (the reactivate nudge / Settings-tab toggle, per page). §2e: a deactivated sport CAN be
+            the active filter on a non-profile page ("Later" lets the selection through), so it
+            still shows the active border when `active` matches. */}
+        {inactiveSports.map((sport) => (
+          <Pill
+            key={`inactive-${sport.key}`}
+            label={sport.label}
+            icon={<SportIcon iconUrl={sport.iconUrl} className="size-4" />}
+            isActive={active === sport.key}
+            muted
+            title={t('sportSwitcher.reactivate', { sport: sport.label })}
+            onClick={() => onInactiveSelect?.(sport.key)}
+          />
+        ))}
+        <button
+          type="button"
+          aria-disabled={isCheckingCatalog || isDisabled}
+          title={atCap ? t('sportSwitcher.atCap') : undefined}
+          onClick={() => {
+            if (!isCheckingCatalog && !isDisabled) {
+              onAddSport();
+            }
+          }}
+          className="border-hairline flex cursor-pointer items-center gap-1.5 rounded-full border-dashed border-border-strong px-3 py-1.75 text-2sm text-text-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0"
+        >
+          <IconPlus className="size-4" aria-hidden="true" />
+          {isCheckingCatalog ? t('sportSwitcher.checking') : t('sportSwitcher.addSport')}
+        </button>
+      </div>
+      {topBarSlot !== null &&
+        createPortal(
+          <SportDropdown
+            sports={sports}
+            active={active}
+            onChange={onChange}
+            onAddSport={onAddSport}
+            isCheckingCatalog={isCheckingCatalog}
+            isDisabled={isDisabled}
+            inactiveSports={inactiveSports}
+            onInactiveSelect={onInactiveSelect}
+            atCap={atCap}
+            t={t}
+          />,
+          topBarSlot,
+        )}
+    </>
   );
 }

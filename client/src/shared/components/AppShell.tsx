@@ -38,6 +38,7 @@ import { JoinFeedbackDialog } from './JoinFeedbackDialog';
 import { PostActionErrorDialog } from './PostActionErrorDialog';
 import { NavTabs, type NavTabKey } from './NavTabs';
 import { TopBar } from './TopBar';
+import { TopBarSportSlotProvider } from './topBarSportSlot';
 
 const pathByTab: Record<NavTabKey, string> = {
   home: '/',
@@ -175,6 +176,8 @@ export function AppShell() {
     },
   });
 
+  // CLIENT-MOBILE-SUPPORT-2: the TopBar's slot for the page's sport dropdown (a state, so the pages re-render once it exists).
+  const [sportSlot, setSportSlot] = useState<HTMLElement | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
   const sessionDetailData = useSessionDetailModalData(selectedSessionId, () => setSelectedSessionId(null));
   const sportProfilesQuery = useSportProfiles();
@@ -202,7 +205,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-frame px-4 pb-8">
+    <div className="mx-auto w-full max-w-frame px-1 pb-8 md:px-4">
       <TopBar
         user={{
           initials: initialsOf(user.firstName, user.lastName),
@@ -217,9 +220,12 @@ export function AppShell() {
           setIsAccountSettingsOpen(true);
         }}
         notificationBell={<NotificationBell {...notificationBell} />}
+        sportSlotRef={setSportSlot}
       />
       <NavTabs active={activeTabFromPath(pathname)} onChange={(tab) => navigate(pathByTab[tab])} />
-      <Outlet />
+      <TopBarSportSlotProvider value={sportSlot}>
+        <Outlet />
+      </TopBarSportSlotProvider>
 
       <LogoutFailedDialog
         isOpen={logoutFailed}

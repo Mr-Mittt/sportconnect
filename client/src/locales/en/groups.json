@@ -415,7 +415,9 @@
   },
   "sessionShortcut": {
     "title": "Today's session",
+    "nextTitle": "Next session",
     "listLabel": "Today's group sessions",
+    "nextListLabel": "Next group session",
     "create": "Create a session",
     "createHint": "for the whole group or some members",
     "createLabel": "Create a session for this group",
@@ -440,7 +442,7 @@
       "empty": "No session today."
     },
     "others": {
-      "title": "Other sessions",
+      "title": "Next sessions",
       "empty": "No upcoming session.",
       "loadMore": "Load more sessions"
     },

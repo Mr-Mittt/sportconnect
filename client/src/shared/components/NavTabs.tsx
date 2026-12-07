@@ -36,7 +36,7 @@ export function NavTabs({ active, onChange }: NavTabsProps) {
     // overflowing sideways (HF-8)
     <nav
       aria-label={t('navTabs.primaryLabel')}
-      className="border-hairline-b flex gap-1.5 overflow-x-auto border-border pb-2"
+      className="border-hairline-b flex overflow-x-auto border-border pb-2 md:gap-1.5"
     >
       {tabs.map(({ key, labelKey, TabIcon }) => {
         const label = t(labelKey);

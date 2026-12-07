@@ -21,6 +21,9 @@ export const GROUP_SESSION_STATUS_DEFAULTS: Record<GroupSessionSection, readonly
   history: ['COMPLETED'],
 };
 
+/** What the Posts-tab shortcut asks `/later` for when nothing is on today: the next session still to be played. */
+export const NEXT_SESSION_STATUSES: readonly SessionStatus[] = ['SCHEDULED', 'PREPARING'];
+
 /** What the Posts-tab shortcut asks `/today` for: the sessions that are still to be played or under way. */
 export const SHORTCUT_STATUSES: readonly SessionStatus[] = ['ONGOING', 'SCHEDULED', 'PREPARING'];
 

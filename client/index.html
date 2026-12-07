@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- CLIENT-MOBILE-SUPPORT-2: maximum-scale=1 stops iOS Safari zooming in when an input (14px) gets focus. Cost: pinch-zoom is off for everyone, an accessibility trade-off the owner chose over 16px inputs. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <title>YourSport</title>
   </head>
   <body>

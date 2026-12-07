@@ -55,20 +55,20 @@ function renderView(overrides: Partial<Props> = {}) {
 const section = (name: string) => screen.getByRole('region', { name });
 
 describe('GroupSessionsTabView (CLIENT-GROUP-SESSION-2): the sections', () => {
-  it("has a Create session button and three sections: Today's and History open, Others collapsed", async () => {
+  it("has a Create session button and three sections: all three open", async () => {
     const p = renderView();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Create session' }));
     expect(p.onCreate).toHaveBeenCalledTimes(1);
 
     expect(within(section("Today's sessions")).getByRole('button', { name: "Today's sessions" })).toHaveAttribute('aria-expanded', 'true');
-    expect(within(section('Other sessions')).getByRole('button', { name: 'Other sessions' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(section('Next sessions')).getByRole('button', { name: 'Next sessions' })).toHaveAttribute('aria-expanded', 'true');
     expect(within(section('History')).getByRole('button', { name: 'History' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('every section has its own status filter, showing how many statuses it has selected', () => {
     renderView();
     expect(within(section("Today's sessions")).getByRole("button", { name: "Filter Today's sessions by status" })).toHaveTextContent('Status (3)');
-    expect(within(section('Other sessions')).getByRole('button', { name: 'Filter Other sessions by status' })).toHaveTextContent('Status (2)');
+    expect(within(section('Next sessions')).getByRole('button', { name: 'Filter Next sessions by status' })).toHaveTextContent('Status (2)');
     expect(within(section('History')).getByRole('button', { name: 'Filter History by status' })).toHaveTextContent('Status (1)');
   });
 
@@ -89,7 +89,7 @@ describe('GroupSessionsTabView (CLIENT-GROUP-SESSION-2): the sections', () => {
   it("offers each section only the statuses it can show: Others and History are narrower than Today's", async () => {
     const user = userEvent.setup();
     renderView();
-    await user.click(within(section('Other sessions')).getByRole('button', { name: /Filter/ }));
+    await user.click(within(section('Next sessions')).getByRole('button', { name: /Filter/ }));
     expect(screen.getAllByRole('menuitemcheckbox').map((row) => row.textContent)).toEqual(['Preparing', 'Scheduled', 'Cancelled']);
     await user.keyboard('{Escape}');
     await user.click(within(section('History')).getByRole('button', { name: /Filter/ }));
@@ -131,22 +131,21 @@ describe("GroupSessionsTabView: Today's and Others", () => {
     expect(within(section("Today's sessions")).queryByText('No session today.')).not.toBeInTheDocument();
   });
 
-  it('Others starts collapsed, lists its sessions once opened, and has a Load more only while there is more', async () => {
+  it('Others starts open, lists its sessions, can be collapsed, and has a Load more only while there is more', async () => {
     const user = userEvent.setup();
     const onLoadMore = vi.fn();
     renderView({ others: { ...idle, sessions: [doubles], hasMore: true, isFetchingMore: false, onLoadMore } });
-    expect(screen.queryByText('Late doubles')).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Other sessions' }));
-    expect(within(section('Other sessions')).getByText('Late doubles')).toBeInTheDocument();
+    expect(within(section('Next sessions')).getByText('Late doubles')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Load more sessions' }));
     expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Next sessions' }));
+    expect(screen.queryByText('Late doubles')).not.toBeInTheDocument();
   });
 
-  it('hides Others\' Load more when there is no more', async () => {
-    const user = userEvent.setup();
+  it("hides Others' Load more when there is no more", () => {
     renderView({ others: { ...idle, sessions: [doubles], hasMore: false, isFetchingMore: false, onLoadMore: vi.fn() } });
-    await user.click(screen.getByRole('button', { name: 'Other sessions' }));
+    expect(screen.getByText('Late doubles')).toBeInTheDocument(); // open, so the missing button is not just a hidden one
     expect(screen.queryByRole('button', { name: 'Load more sessions' })).not.toBeInTheDocument();
   });
 });
@@ -269,7 +268,7 @@ describe('GroupSessionsTabView: language', () => {
     renderView();
     expect(screen.getByRole('button', { name: 'Tạo buổi chơi' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Buổi chơi hôm nay' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Các buổi chơi khác' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Các buổi chơi tiếp theo' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Lịch sử' })).toBeInTheDocument();
     expect(screen.getByText('Hôm nay chưa có buổi chơi nào.')).toBeInTheDocument();
     await i18n.changeLanguage('en');

@@ -16,7 +16,7 @@ At pickup (`/workon client`), the first step is to decide the target widths (the
 
 | # | Surface | Point (as the owner gave it; not investigated yet) | Found in |
 |---|---|---|---|
-| 1 | App shell: the main div under the root | Reduce the horizontal padding (`px`) of the main div under the root to 0.5, so there is more width on a small screen. | CLIENT-GROUP-SESSION-2 |
+| 1 | App shell: the main div under the root | Reduce the horizontal padding (`px`) of the main div under the root to 0.5, so there is more width on a small screen. **Done early (2026-12-07, owner, on the CLIENT-MOBILE-SUPPORT-2 branch): the `AppShell` root div is `px-1` below `md` (4px, not 0.5) and `px-4` from `md`; the page `<main>` under the nav bar (Home, Groups, Profile, Matches, Friends) has no `py-4` below `md` (`md:py-4`); recheck at the pickup.** | CLIENT-GROUP-SESSION-2 |
 | 2 | Group page: the group tabs (`GroupTabs`) | Switch the tabs from the vertical list to a **horizontal row under the group banner**: the selected tab shows its icon and its label, the other tabs show the icon only. | CLIENT-GROUP-SESSION-2 |
 | 3 | Main app navigator (`NavTabs`: Home, Groups, ...) | Adjust its margin and padding so it causes no horizontal scroll. | CLIENT-GROUP-SESSION-2 |
 | 4 | TopBar sport switcher, Friends page, Safari input zoom | Filed as its own ticket, **CLIENT-MOBILE-SUPPORT-2** (icon-only sport dropdown in the TopBar, Friends page as a searchable dropdown with a pinned chat composer, no zoom on input focus). Not a collected point to solve here. | CLIENT-BRAND-1 filing (2026-12-07) |

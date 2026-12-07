@@ -63,6 +63,7 @@
     "emptyMessageFallbackTag": "hashtag này"
   },
   "sportSwitcher": {
+    "mobileLabel": "Chọn môn thể thao",
     "groupAriaLabel": "Bộ lọc môn thể thao",
     "reactivate": "Kích hoạt lại {{sport}}",
     "atCap": "Bạn đã thêm tất cả môn thể thao hiện có",

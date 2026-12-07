@@ -12,6 +12,8 @@ interface GroupSessionShortcutProps {
   i18nOverridePrefix?: string;
   /** Today's `ONGOING` then `SCHEDULED` sessions of the group, in the order they are shown. */
   sessions: Session[];
+  /** `sessions` is the group's next session (nothing is on today): the title says so (owner, 2026-12-07). */
+  isNext?: boolean;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -38,6 +40,7 @@ const CARD_SLOT = 'w-62 shrink-0 snap-start max-[480px]:w-[78vw]';
  */
 export function GroupSessionShortcut({
   sessions,
+  isNext = false,
   isLoading,
   isError,
   onRetry,
@@ -54,9 +57,10 @@ export function GroupSessionShortcut({
   const [isOpen, setIsOpen] = useState(true);
   const hasCards = sessions.length > 0;
   const contentId = 'group-session-shortcut-content';
+  const title = t(isNext ? 'sessionShortcut.nextTitle' : 'sessionShortcut.title');
 
   return (
-    <section aria-label={t('sessionShortcut.title')}>
+    <section aria-label={title}>
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -69,7 +73,7 @@ export function GroupSessionShortcut({
             className={cn('size-4 text-text-secondary transition-transform', !isOpen && '-rotate-90')}
             aria-hidden="true"
           />
-          {t('sessionShortcut.title')}
+          {title}
         </button>
         {/* Right-aligned, always visible (also while collapsed): a link to the Sessions tab, which is a tab switch, not a route. */}
         <button
@@ -101,7 +105,7 @@ export function GroupSessionShortcut({
             role="region"
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={0}
-            aria-label={t('sessionShortcut.listLabel')}
+            aria-label={t(isNext ? 'sessionShortcut.nextListLabel' : 'sessionShortcut.listLabel')}
             aria-busy={isLoading}
             className="flex snap-x snap-proximity gap-2.5 overflow-x-auto rounded-lg bg-surface-2 px-0.5 pb-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
           >

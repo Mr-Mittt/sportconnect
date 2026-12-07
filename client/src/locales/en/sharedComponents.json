@@ -63,6 +63,7 @@
     "emptyMessageFallbackTag": "this hashtag"
   },
   "sportSwitcher": {
+    "mobileLabel": "Choose sport",
     "groupAriaLabel": "Sport filter",
     "reactivate": "Reactivate {{sport}}",
     "atCap": "You have added every sport available",
