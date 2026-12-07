@@ -62,4 +62,24 @@ public interface NotificationService {
      * type's rows keep {@code null}.
      */
     NotificationRecordResult recordEvent(UUID recipientUserId, String type, String entityType, String entityId, UUID actorId, String message);
+
+    /**
+     * NTF-9: records one like on {@code (recipientUserId, type, entityType, entityId)}. Unlike {@link #recordEvent}, a like notification has
+     * <b>one row per key for good</b>: a row that was already read is reopened (read becomes unread and the update time moves, so it sorts to
+     * the top again) instead of a new row being started. The liker goes to the front of the bounded actor list and the count goes up by one.
+     * Safe against two likes at once: the row is created if absent ({@code INSERT ... ON CONFLICT DO NOTHING} on a unique index over the like
+     * types) and then locked ({@code SELECT ... FOR UPDATE}) before it is changed, so the second writer updates the row the first made.
+     * Only the like types ({@code post.like.created}, {@code post.comment_like.created}, {@code session.like.created},
+     * {@code session.comment_like.created}) are covered by that index; calling this with any other type is a programming error.
+     *
+     * @return the row's id and the recipient's unread count right after the write, for the live push
+     */
+    NotificationRecordResult recordLikeEvent(UUID recipientUserId, String type, String entityType, String entityId, UUID actorId);
+
+    /**
+     * NTF-9: takes one like off the count of the like notification for the key (a like was taken back). One atomic bulk {@code UPDATE}
+     * (count - 1, never below 0) that does <b>not</b> touch the actor list, the read state or the update time, so the notification does not
+     * jump to the top; a row left at 0 is deleted. Does nothing when there is no such row (it was cleared, or the like was never counted).
+     */
+    void retractLikeEvent(UUID recipientUserId, String type, String entityType, String entityId);
 }

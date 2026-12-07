@@ -468,4 +468,55 @@ class NotificationServiceImplSpec extends Specification {
         expect:
         notificationService.getUnreadCount(recipientId) == 3L
     }
+
+    def "recordLikeEvent creates, locks, then puts the liker first, adds one and reopens a read row"() {
+        given:
+        def first = UUID.randomUUID()
+        def existing = Notification.builder().recipientUserId(recipientId).type("post.like.created").entityType("POST").entityId("42")
+                .actorIds([first]).actorCount(1).isRead(true).build()
+        existing.id = 5L
+
+        when:
+        def result = notificationService.recordLikeEvent(recipientId, "post.like.created", "POST", "42", actorId)
+
+        then:
+        1 * notificationRepository.insertLikeRowIfAbsent(recipientId, "post.like.created", "POST", "42")
+        1 * notificationRepository.lockLikeRow(recipientId, "post.like.created", "POST", "42") >> 5L
+        1 * notificationRepository.findById(5L) >> Optional.of(existing)
+        1 * notificationRepository.save({ Notification n ->
+            n.actorIds == [actorId, first] && n.actorCount == 2 && !n.isRead
+        }) >> { Notification n -> n }
+        1 * notificationRepository.countByRecipientUserIdAndIsReadFalse(recipientId) >> 1L
+        result.notificationId() == 5L
+        result.unreadCount() == 1L
+    }
+
+    def "recordLikeEvent moves a repeat liker to the front without duplicating and keeps three actors"() {
+        given:
+        def a = UUID.randomUUID(); def b = UUID.randomUUID(); def c = UUID.randomUUID()
+        def existing = Notification.builder().recipientUserId(recipientId).type("post.like.created").entityType("POST").entityId("42")
+                .actorIds([a, b, c]).actorCount(3).isRead(false).build()
+        existing.id = 5L
+        notificationRepository.lockLikeRow(*_) >> 5L
+        notificationRepository.findById(5L) >> Optional.of(existing)
+
+        when:
+        notificationService.recordLikeEvent(recipientId, "post.like.created", "POST", "42", c)
+        notificationService.recordLikeEvent(recipientId, "post.like.created", "POST", "42", actorId)
+
+        then:
+        2 * notificationRepository.save(_) >> { Notification n -> n }
+        existing.actorIds == [actorId, c, a]
+        existing.actorCount == 5
+    }
+
+    def "retractLikeEvent decrements, then deletes an emptied row, and touches nothing else"() {
+        when:
+        notificationService.retractLikeEvent(recipientId, "post.like.created", "POST", "42")
+
+        then:
+        1 * notificationRepository.decrementLikeCount(recipientId, "post.like.created", "POST", "42")
+        1 * notificationRepository.deleteEmptyLikeRow(recipientId, "post.like.created", "POST", "42")
+        0 * notificationRepository.save(_)
+    }
 }

@@ -143,6 +143,44 @@ public class NotificationServiceImpl implements NotificationService {
         return new NotificationRecordResult(saved.getId(), unreadCount);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Flow, in the caller's transaction: create the row if absent (placeholder), lock it, then change it: the liker to the front of
+     * the bounded actor list (deduped), count + 1, read becomes unread. The entity change moves {@code updatedAt}
+     * ({@code @UpdateTimestamp}), which is what brings a reopened notification back to the top of the bell.
+     */
+    @Override
+    @Transactional
+    public NotificationRecordResult recordLikeEvent(
+            UUID recipientUserId, String type, String entityType, String entityId, UUID actorId) {
+        notificationRepository.insertLikeRowIfAbsent(recipientUserId, type, entityType, entityId);
+        Long id = notificationRepository.lockLikeRow(recipientUserId, type, entityType, entityId);
+        Notification notification = notificationRepository.findById(id).orElseThrow();
+
+        List<UUID> actorIds = new ArrayList<>(notification.getActorIds());
+        actorIds.remove(actorId);
+        actorIds.add(0, actorId);
+        if (actorIds.size() > MAX_ACTOR_IDS) {
+            actorIds = actorIds.subList(0, MAX_ACTOR_IDS);
+        }
+        notification.setActorIds(actorIds);
+        notification.setActorCount(notification.getActorCount() + 1);
+        notification.setIsRead(false);
+
+        Notification saved = notificationRepository.save(notification);
+        long unreadCount = notificationRepository.countByRecipientUserIdAndIsReadFalse(recipientUserId);
+        return new NotificationRecordResult(saved.getId(), unreadCount);
+    }
+
+    /** {@inheritDoc} Two bulk statements: {@code count - 1} where above 0, then delete the row if it is at 0. */
+    @Override
+    @Transactional
+    public void retractLikeEvent(UUID recipientUserId, String type, String entityType, String entityId) {
+        notificationRepository.decrementLikeCount(recipientUserId, type, entityType, entityId);
+        notificationRepository.deleteEmptyLikeRow(recipientUserId, type, entityType, entityId);
+    }
+
     /** Trims; blank becomes {@code null}; cut to {@link #MAX_MESSAGE_LENGTH} (a defence, the reject request is capped too). */
     private static String normalizeMessage(String message) {
         if (message == null) {

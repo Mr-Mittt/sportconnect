@@ -1,0 +1,28 @@
+# NTF-9 · post.* events consumer and like aggregation
+
+**Status:** `DONE` (2026-12-07) · **Type:** New Feature · **Depends on:** post-impl B7 (the events), common C3
+**Filed:** 2026-12-07, from the post B7 `/workon` scoping: B7 only produces the post events; nothing consumes `post.*` yet (`notification-impl` binds only `session.*.*` and `user.*.*`).
+
+Binds a durable queue `notification.events.post` to `post.*.*` on `sportconnect.events`, with a `PostEventsConsumer` and a `PostEventProcessor` shaped like the session and user ones (dedup marker first, skip recipient == actor, live push after commit).
+
+Events: `post.like.created` / `post.like.removed`, `post.comment.created`, `post.comment.replied`, `post.comment_like.created` / `post.comment_like.removed`. The entity is always `POST` + the post id. Recipients: like, comment-like and reply events carry `recipientUserId` (reply: a list: the parent comment's author and the post owner) in the payload; `post.comment.created` resolves {post owner} ∪ `PostService.getDistinctCommenterIds(postId)` − actor at consume time. Every recipient list is filtered once through `UserService.getActiveUserIds` (a deactivated recipient is skipped silently: a notification reaches the person, so it is a new interaction, CLAUDE.md § Account lifecycle).
+
+`recordEvent` gains a like mode. A like type reuses its row even when read: read becomes unread, `updated_at` is bumped, the actor goes to the front of the list and the count goes up by one. A `*.removed` event is one atomic bulk `UPDATE` (count − 1; the actor list and `updated_at` are not touched, so the notification does not jump to the top) and the row is deleted at 0. A unique index covers the like types, so two likes at once cannot make two rows (the loser of the race must update, not fail). Comment and reply types keep today's rule: reading closes the group and the next event starts a new row.
+
+Accepted edge case (owner, 2026-12-07): a removal can decrement a row that never counted that like (the recipient cleared the read row, a later like started a new one); rare, and it ends at 0 at worst.
+
+**Out of scope:** the post title in the notification; opening the post from a notification; recalling an event when a comment or post is deleted; mentions; group and season threads. The client text is CLIENT-NOTIF-8; the session likes are SESSION-96.
+
+**Tests:** Spock for the processor and `recordEvent` (like mode, decrement, delete at 0, dedup, inactive recipient); a RabbitMQ + Postgres integration test in the shape of `SessionEventsConsumerIntegrationTest` (reopen of a read row, decrement without a timestamp change, two likes at once on the unique index).
+
+## Implementation summary (2026-12-07)
+
+**Built (server, commit 2 of the B7 PR):**
+- `notification-impl` takes `post-api`. `PostEventsRabbitConfig` (durable queue `notification.events.post`, binding `post.*.*`), `PostEventsConsumer` (parse, drop an unknown key or a broken body), `ParsedPostEvent` (modes `PLAIN`, `THREAD`, `LIKE`, `RETRACT`), `PostEventProcessor` (dedup marker first; audience = recipients, plus `PostService.getDistinctCommenterIds` for `THREAD`; the actor removed; **one** `UserService.getActiveUserIds` for the whole audience, a deactivated person skipped; one ping per recipient after commit; a removal pings nobody). Every row is `POST` + the post id.
+- `NotificationService.recordLikeEvent` / `retractLikeEvent`. A like row exists once per `(recipient, type, entity)` for good: `INSERT ... WHERE NOT EXISTS ... ON CONFLICT DO NOTHING`, then `SELECT ... FOR UPDATE`, then the liker goes first in the bounded actor list, count + 1, read becomes unread (`updated_at` moves, so it sorts to the top). A removal is a bulk `UPDATE count - 1 WHERE count > 0` (no timestamp change, actors kept) and the row is deleted at 0.
+- V125: unique partial index `ux_notifications_like_key` over the four like types (`post.like.created`, `post.comment_like.created`, and the two session ones SESSION-96 will use).
+
+**Design answers:** two writers at once: the unique index plus `ON CONFLICT DO NOTHING` plus the row lock; the loser updates the winner's row. A comment, reply or session row keeps the old rule (reading closes the group), so those types have no unique key. A failure in the processor rolls back the dedup marker and the notification together and RabbitMQ redelivers. Accepted edge cases (owner): a removal can decrement a row that never counted that like (the recipient cleared the read row and a later like started a new one); a retried out-of-order removal can leave one phantom like (the count ends at 0 at worst).
+
+**Tests:** Spock `PostEventProcessorSpec`, `PostEventsConsumerSpec`, three cases in `NotificationServiceImplSpec`. `PostEventsConsumerIntegrationTest` (real RabbitMQ + H2: the queue and binding, like aggregation with newest first, a read row reopened, unlike keeps actors and the last one deletes the row, root comment audience and a read row starting a new one, reply recipients and a deactivated one skipped). `NotificationLikeRowPostgresTest` (real PostgreSQL, the repository's own SQL strings and the real V125: two likes in two threads end in one row with count 2; a read row is reopened, not duplicated; the index refuses a second like row but not a comment row). Mutation check on PostgreSQL: removing `ON CONFLICT DO NOTHING` and removing `FOR UPDATE` each fail the concurrency test.
+**Not proven here:** two real server instances (the two threads use two pooled connections, which races the same way); the Java `recordLikeEvent` itself on PostgreSQL (its steps are the same SQL; its logic is covered by Spock and the H2 IT).

@@ -334,4 +334,7 @@
     <!-- B7: post-impl's own outbox table for the notification events (likes, comments, replies, comment likes) -->
     <include file="db/changelog/changes/V124__create_post_outbox_events.sql" relativeToChangelogFile="false"/>
 
+    <!-- NTF-9: one row per key for the like notification types (partial unique index; reopened when read) -->
+    <include file="db/changelog/changes/V125__notifications_like_rows_unique.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

@@ -12,6 +12,9 @@ dependencies {
     // will each be added once their own outbox-wiring tickets (B7/B21/U13) ship real producers.
     implementation project(':modules:session:session-api')
 
+    // NTF-9: post-api's event payload DTOs (B7), PostEventTypes and PostService.getDistinctCommenterIds, for the post.* consumer.
+    implementation project(':modules:social:post-api')
+
     // NTF-3: JwtTokenService — validates the JWT carried on a STOMP CONNECT frame. Same
     // cross-domain-via-api-only interface JwtAuthenticationFilter uses internally in auth-impl.
     implementation project(':modules:auth:auth-api')
