@@ -38,3 +38,22 @@ export function buildPaginatedFeed(): Post[] {
     };
   });
 }
+
+/**
+ * B10 / FEED-17: 21 GROUP_POSTs of `mockGroup` ("Friday Night Football"), one more than `useGroupFeed`'s page size, so the group feed's
+ * "Load more" has a real second cursor page. Ids fall as the index (age) rises, like the feed above; the oldest one (index 20) is only
+ * reachable on the second page.
+ */
+export function buildPaginatedGroupFeed(): Post[] {
+  return Array.from({ length: 21 }, (_, index) => ({
+    ...mockPost,
+    id: String(3000 - index),
+    content: index === 20 ? 'Oldest group post #groupcursor' : `Group post number ${index + 1} #groupcursor`,
+    hashtags: ['groupcursor'],
+    postType: 'GROUP_POST' as const,
+    groupId: mockGroup.id,
+    sportId: mockGroup.sportId,
+    createdAt: new Date(Date.now() - index * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date(Date.now() - index * 60 * 60 * 1000).toISOString(),
+  }));
+}

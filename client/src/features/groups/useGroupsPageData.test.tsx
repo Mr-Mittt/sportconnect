@@ -91,6 +91,16 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 
+// B10/FEED-17: a group's feed is read by id cursor.
+function cursorPage(posts: Post[], hasMore = false) {
+  return {
+    content: posts,
+    topId: posts.length ? posts[0].id : null,
+    bottomId: posts.length ? posts[posts.length - 1].id : null,
+    hasMore,
+  };
+}
+
 const apiResponse = <T,>(data: T) => ({ data: { success: true, message: '', data, timestamp: '' } });
 
 // SPORT-1: useGroupsPageData also mounts useSportProfiles now — stub its
@@ -195,7 +205,7 @@ describe('useGroupsPageData', () => {
   it('selecting a group switches the feed source to GET /posts/group/{id}', async () => {
     useGroupsPageStore.setState({ activeSport: 'all', selectedGroupId: 7 });
     const groupPosts = [post({ id: '9', postType: 'GROUP_POST', groupId: 7 })];
-    const getSpy = mockGet({ '/groups/user/user-1': page([]), '/posts/group/7': page(groupPosts) });
+    const getSpy = mockGet({ '/groups/user/user-1': page([]), '/posts/group/7': cursorPage(groupPosts) });
 
     const { result } = renderHook(() => useGroupsPageData(), { wrapper });
 
@@ -225,7 +235,7 @@ describe('useGroupsPageData', () => {
     // posts under any pill except "All" as a result.
     mockGet({
       '/groups/user/user-1': page([group({ id: 7, sportId: 6 })]),
-      '/posts/group/7': page([]),
+      '/posts/group/7': cursorPage([]),
     });
     const postSpy = vi
       .spyOn(apiClient, 'post')
@@ -250,7 +260,7 @@ describe('useGroupsPageData', () => {
     useGroupsPageStore.setState({ activeSport: 'all', selectedGroupId: 7 });
     mockGet({
       '/groups/user/user-1': page([group({ id: 7, sportId: 6 })]),
-      '/posts/group/7': page([]),
+      '/posts/group/7': cursorPage([]),
     });
     const postSpy = vi
       .spyOn(apiClient, 'post')
@@ -277,7 +287,7 @@ describe('useGroupsPageData', () => {
       group({ id: 7, currentUserRole: 'group_admin' }),
       group({ id: 8, currentUserRole: 'group_member' }),
     ];
-    mockGet({ '/groups/user/user-1': page(groups), '/posts/group/7': page([]) });
+    mockGet({ '/groups/user/user-1': page(groups), '/posts/group/7': cursorPage([]) });
 
     const { result } = renderHook(() => useGroupsPageData(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -304,7 +314,7 @@ describe('useGroupsPageData', () => {
     });
     mockGet({
       '/groups/user/user-1': page([group({ id: 7 })]),
-      '/posts/group/7': page([]),
+      '/posts/group/7': cursorPage([]),
       '/posts/broadcast': page([activeBroadcast]),
     });
 
@@ -328,7 +338,7 @@ describe('useGroupsPageData', () => {
     });
     mockGet({
       '/groups/user/user-1': page([group({ id: 7 })]),
-      '/posts/group/7': page([]),
+      '/posts/group/7': cursorPage([]),
       '/posts/broadcast': page([activeBroadcast]),
     });
     const putSpy = vi.spyOn(apiClient, 'put').mockResolvedValueOnce(apiResponse(activeBroadcast));
@@ -384,7 +394,7 @@ describe('useGroupsPageData', () => {
       if (url === '/posts/group/7') {
         groupFeedCallCount += 1;
         if (groupFeedCallCount === 1) {
-          return apiResponse(page([post({ id: '9', groupId: 7 })], { last: false }));
+          return apiResponse(cursorPage([post({ id: '9', groupId: 7 })], true));
         }
         throw new Error('simulated load-more failure');
       }
@@ -420,7 +430,7 @@ describe('useGroupsPageData', () => {
     });
     mockGet({
       '/groups/user/user-1': page([group({ id: 7 })]),
-      '/posts/group/7': page([]),
+      '/posts/group/7': cursorPage([]),
       '/posts/broadcast': page([activeBroadcast]),
     });
     vi.spyOn(apiClient, 'put').mockRejectedValue(new Error('update failed'));

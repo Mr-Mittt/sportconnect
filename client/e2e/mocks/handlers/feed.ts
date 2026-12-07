@@ -124,29 +124,8 @@ function transformComment(
   };
 }
 
-// FEED-10: genuinely pages over postsState (real page/size from the
-// request), rather than mockPageResponse's "always one page" shortcut —
-// needed so a large seeded feed (seedPostsState below) can exercise a real
-// second page. Harmless for every existing spec's small (<20-post) fixture:
-// fewer posts than PAGE_SIZE always still fits entirely on page 0 with
-// last:true, identical to mockPageResponse's previous behavior.
+// The page size of the cursor reads below (the real server's default).
 const FEED_PAGE_SIZE = 20;
-function pagedFeedResponse(all: Post[], page: number) {
-  const start = page * FEED_PAGE_SIZE;
-  const content = all.slice(start, start + FEED_PAGE_SIZE);
-  const totalPages = Math.max(1, Math.ceil(all.length / FEED_PAGE_SIZE));
-  return {
-    content,
-    totalPages,
-    totalElements: all.length,
-    number: page,
-    size: FEED_PAGE_SIZE,
-    first: page === 0,
-    last: page >= totalPages - 1,
-    numberOfElements: content.length,
-    empty: content.length === 0,
-  };
-}
 
 // B8/FEED-15: GET /api/posts/feed is read by id cursor and ordered by post id, newest first, like the
 // real server: no cursor = the newest `size`; with `topId`/`bottomId` the posts newer than the top come
@@ -212,7 +191,10 @@ export const feedHandlers: HttpHandler[] = [
     const posts = feedSessions
       .get(sessionIdFromRequest(request))
       .postsState.filter((post) => post.groupId === groupId);
-    return HttpResponse.json(apiResponse(mockPageResponse(posts), 'Group posts retrieved successfully'));
+    // B10/FEED-17: read by the same id cursor as the home feed.
+    return HttpResponse.json(
+      apiResponse(cursorFeedResponse(posts, new URL(request.url).searchParams), 'Group posts retrieved successfully'),
+    );
   }),
 
   http.get('/api/posts/hashtag/:tag', ({ request, params }) => {
@@ -249,7 +231,7 @@ export const feedHandlers: HttpHandler[] = [
   }),
 
   // PROFILE-7: the `/profile` page's Posts tab (`useMyPosts`) — the caller's
-  // own posts, paginated like `/posts/feed`. Filtering `postsState` by
+  // own posts, read by id cursor like `/posts/feed` (B10). Filtering `postsState` by
   // `userId` alone is enough to match the real backend's contract here: this
   // fixture array only ever holds USER_FEED/GROUP_POST/GROUP_BROADCAST rows
   // (GROUP_SYSTEM/SESSION_POST live in sessions.ts's own state), so there's
@@ -260,11 +242,13 @@ export const feedHandlers: HttpHandler[] = [
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;
     const sessionId = sessionIdFromRequest(request);
-    const page = Number(new URL(request.url).searchParams.get('page') ?? 0);
     const posts = feedSessions
       .get(sessionId)
       .postsState.filter((post) => post.userId === mockUser.id);
-    return HttpResponse.json(apiResponse(pagedFeedResponse(posts, page), 'Posts retrieved successfully'));
+    // B10/FEED-17: read by the same id cursor as the home feed.
+    return HttpResponse.json(
+      apiResponse(cursorFeedResponse(posts, new URL(request.url).searchParams), 'Posts retrieved successfully'),
+    );
   }),
 
   // FEED-12: must stay after every literal-segment /api/posts/* GET handler

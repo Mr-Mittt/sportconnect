@@ -11,6 +11,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - New en/vi text for the post errors of B9 (`POST_SPORT_PROFILE_REQUIRED`, `POST_TARGET_NOT_ALLOWED`).
 - Home feed loads by id cursor (FEED-15): the Home feed and the Groups page "All" view send the largest and smallest loaded post id with each "load more", so posts created while reading come first (closest to the top first), then older ones, with nothing repeated or skipped; the Home sport pill is sent to the server and each sport keeps its own loaded pages; a post you create appears in every sport's feed. New en/vi text for the `POST_FEED_CURSOR_INVALID` error. Needs the server that answers by cursor.
 - Post ids are strings (FEED-14): `Post.id`, the `postId` of comments and seasons, the route `/posts/:id`, query keys and the cache updaters use the post id as text, so a Snowflake id keeps all its digits. Needs the server that sends post ids as strings.
+- The Groups page feed of one group and the Profile Posts tab load more by the same newest/older id cursor as the Home feed (FEED-17): load more sends `topId` and `bottomId`, so a post made meanwhile is not skipped or repeated. Needs the server that sends cursor pages for these lists (B10).
 - Group session results (CLIENT-SESSION-75): a group member who did not join can enter, change and delete normal games (Update button and chat commands) in an ongoing or completed session, and can confirm a ranked game that names them. Any group member can be picked as a player ("Other members", with a name filter on long lists). Preparing and proposing ranked games stay with joined players.
 
 ### Applied automatically
@@ -19,7 +20,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - none
 
 ### Rollback
-- The previous client works with the new server for session results (it shows a non-joined player as a former player), but not for posts: it reads a post id as a number and loses the last digits of a Snowflake id, so likes, comments and deep links on new posts fail. Roll back server and client together. The feed change (FEED-15) needs the same: the new client reads cursor pages, which the older server does not send, so the Home feed would show only its first page.
+- The previous client works with the new server for session results (it shows a non-joined player as a former player), but not for posts: it reads a post id as a number and loses the last digits of a Snowflake id, so likes, comments and deep links on new posts fail. Roll back server and client together. The feed change (FEED-15) needs the same: the new client reads cursor pages, which the older server does not send, so the Home feed would show only its first page. The group and Profile lists (FEED-17) need the same: the older server sends classic pages, which the new client does not read.
 
 ### Depends on
 - server >= 0.4.0

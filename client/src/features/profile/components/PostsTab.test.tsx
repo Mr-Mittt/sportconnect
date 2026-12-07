@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
 import { useAuthStore } from '@/app/authStore';
 import { useProfilePageStore } from '@/app/profilePageStore';
-import type { PageResponse, Post } from '@/features/feed/types';
+import type { CursorPage, PageResponse, Post } from '@/features/feed/types';
 import { PostsTab } from './PostsTab';
 
 const testUser = {
@@ -97,10 +97,15 @@ function myPosts(): Post[] {
   ];
 }
 
+// B10/FEED-17: the profile feed is read by id cursor.
+function cursorOf(posts: Post[]): CursorPage<Post> {
+  return { content: posts, topId: posts[0]?.id ?? null, bottomId: posts[posts.length - 1]?.id ?? null, hasMore: false };
+}
+
 function mockGet(posts: Post[]) {
   return vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
     if (url === '/posts/mine') {
-      return { data: { success: true, message: '', data: page(posts), timestamp: '' } };
+      return { data: { success: true, message: '', data: cursorOf(posts), timestamp: '' } };
     }
     if (url === '/sports/profiles') {
       return { data: { success: true, message: '', data: sportProfileFixtures, timestamp: '' } };
@@ -146,6 +151,7 @@ describe('PostsTab', () => {
     // authStore.user === null while still mounted — and it non-null-asserts
     // user (guaranteed by ProtectedRoute in the real app), which throws.
     cleanup();
+    vi.unstubAllGlobals();
     useAuthStore.getState().clearSession();
     useProfilePageStore.setState({ activeSport: null });
   });
@@ -177,6 +183,42 @@ describe('PostsTab', () => {
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));
     expect(screen.getByTestId('post-sport-trigger')).toHaveTextContent(/Football|Basketball/);
     expect(screen.getByTestId('post-community-trigger')).toBeEnabled();
+  });
+
+  it('FEED-17: load more sends the top and bottom id of everything loaded, and the pill still filters on the client', async () => {
+    // jsdom has no IntersectionObserver; Feed's scroll sentinel needs one (the Load more button is the path under test).
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    const user = userEvent.setup();
+    const getSpy = vi.spyOn(apiClient, 'get').mockImplementation(async (url: string, config?: unknown) => {
+      if (url === '/posts/mine') {
+        const params = (config as { params?: { topId?: string } } | undefined)?.params ?? {};
+        const data =
+          params.topId === undefined
+            ? { ...cursorOf([post({ id: '30', sportId: 5, content: 'Newest football' }), post({ id: '20', sportId: 6, content: 'Middle basketball' })]), hasMore: true }
+            : cursorOf([post({ id: '10', sportId: 5, content: 'Older football' })]);
+        return { data: { success: true, message: '', data, timestamp: '' } };
+      }
+      if (url === '/sports/profiles') {
+        return { data: { success: true, message: '', data: sportProfileFixtures, timestamp: '' } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    render(<PostsTab />, { wrapper });
+    await waitFor(() => expect(screen.getByText('Newest football')).toBeInTheDocument());
+    expect(screen.queryByText('Middle basketball')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /load more/i }));
+
+    await waitFor(() => expect(screen.getByText('Older football')).toBeInTheDocument());
+    expect(getSpy).toHaveBeenCalledWith('/posts/mine', { params: { size: 20, topId: '30', bottomId: '20' } });
+    expect(screen.queryByText('Middle basketball')).not.toBeInTheDocument();
   });
 
   it('filters the list by the active sport pill', async () => {
@@ -213,7 +255,7 @@ describe('PostsTab', () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       if (url === '/posts/mine') {
-        return { data: { success: true, message: '', data: page([]), timestamp: '' } };
+        return { data: { success: true, message: '', data: cursorOf([]), timestamp: '' } };
       }
       if (url === '/sports/profiles') {
         return { data: { success: true, message: '', data: [], timestamp: '' } };
@@ -279,7 +321,7 @@ describe('PostsTab', () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       if (url === '/posts/mine') {
-        return { data: { success: true, message: '', data: page(myPosts()), timestamp: '' } };
+        return { data: { success: true, message: '', data: cursorOf(myPosts()), timestamp: '' } };
       }
       if (url === '/sports/profiles') {
         return { data: { success: true, message: '', data: sportProfileFixtures, timestamp: '' } };
