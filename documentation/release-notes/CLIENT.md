@@ -7,6 +7,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Notification text for likes and comments (CLIENT-NOTIF-8): the bell shows who liked your post or comment ("Alice and 4 others liked your post"), who commented on or replied in a post you are part of, and who liked your session or your comment in a session, in English and Vietnamese. A post notification shows text only (no post page to open yet).
 - Sport and location chips on Home (FEED-13, FEED-16): the post box's "Tag sport" and "Location" become chips (the sport's icon and name, and "{country}-{region}"), each with a red cross to clear it and a list of options on click (your sports; the regions of your country, or the countries first when your profile has none). The profile's post box has the same chips. They start from the sport pill and your profile's place; the location lists your own country's regions (your country and your region first). A post with a sport and a place is sent as a community post; the location is off while there is no sport. The Home feed asks the server for the posts of your profile's country and region (no selector on Home). The group post box no longer has Location and Tag sport. Needs the server with B9.
 - New en/vi text for the post errors of B9 (`POST_SPORT_PROFILE_REQUIRED`, `POST_TARGET_NOT_ALLOWED`).
 - Home feed loads by id cursor (FEED-15): the Home feed and the Groups page "All" view send the largest and smallest loaded post id with each "load more", so posts created while reading come first (closest to the top first), then older ones, with nothing repeated or skipped; the Home sport pill is sent to the server and each sport keeps its own loaded pages; a post you create appears in every sport's feed. New en/vi text for the `POST_FEED_CURSOR_INVALID` error. Needs the server that answers by cursor.
@@ -20,6 +21,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - none
 
 ### Rollback
+- CLIENT-NOTIF-8: an older client against the new server still works; it shows the generic "You have a new notification" for the new like, comment and reply notification types.
 - The previous client works with the new server for session results (it shows a non-joined player as a former player), but not for posts: it reads a post id as a number and loses the last digits of a Snowflake id, so likes, comments and deep links on new posts fail. Roll back server and client together. The feed change (FEED-15) needs the same: the new client reads cursor pages, which the older server does not send, so the Home feed would show only its first page. The group and Profile lists (FEED-17) need the same: the older server sends classic pages, which the new client does not read.
 
 ### Depends on

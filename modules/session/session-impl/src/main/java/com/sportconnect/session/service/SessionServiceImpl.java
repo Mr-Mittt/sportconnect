@@ -41,6 +41,10 @@ import com.sportconnect.session.api.event.SessionJoinRequestRejectedEvent;
 import com.sportconnect.session.api.event.SessionParticipantJoinedEvent;
 import com.sportconnect.session.api.event.SessionParticipantLeftEvent;
 import com.sportconnect.session.api.event.SessionShareCreatedEvent;
+import com.sportconnect.session.api.event.SessionCommentLikeRemovedEvent;
+import com.sportconnect.session.api.event.SessionCommentLikedEvent;
+import com.sportconnect.session.api.event.SessionLikeRemovedEvent;
+import com.sportconnect.session.api.event.SessionLikedEvent;
 import com.sportconnect.session.api.event.SessionUpdatedEvent;
 import com.sportconnect.session.api.service.SessionService;
 import com.sportconnect.session.entity.Session;
@@ -1513,14 +1517,23 @@ public class SessionServiceImpl implements SessionService {
     @Transactional
     public void likeSessionComment(Long sessionId, Long commentId, UUID userId) {
         Session session = requireSessionAccess(sessionId, userId);
-        commentService.likeSessionComment(session.getPostId(), commentId, userId);
+        UUID commentAuthorId = commentService.likeSessionComment(session.getPostId(), commentId, userId);
+        // SESSION-96: tell the comment's author, never for one's own comment. The like is already stored, so a refused like (409) wrote nothing.
+        if (commentAuthorId != null && !commentAuthorId.equals(userId)) {
+            sessionOutboxWriter.record("session.comment_like.created", SessionCommentLikedEvent.builder()
+                    .sessionId(sessionId).commentId(commentId).actorId(userId).recipientUserId(commentAuthorId).build());
+        }
     }
 
     @Override
     @Transactional
     public void unlikeSessionComment(Long sessionId, Long commentId, UUID userId) {
         Session session = requireSessionAccess(sessionId, userId);
-        commentService.unlikeSessionComment(session.getPostId(), commentId, userId);
+        UUID commentAuthorId = commentService.unlikeSessionComment(session.getPostId(), commentId, userId);
+        if (commentAuthorId != null && !commentAuthorId.equals(userId)) {
+            sessionOutboxWriter.record("session.comment_like.removed", SessionCommentLikeRemovedEvent.builder()
+                    .sessionId(sessionId).commentId(commentId).actorId(userId).recipientUserId(commentAuthorId).build());
+        }
     }
 
     @Override
@@ -1528,6 +1541,11 @@ public class SessionServiceImpl implements SessionService {
     public void likeSession(Long sessionId, UUID userId) {
         Session session = requireSessionAccess(sessionId, userId);
         postService.likeSessionPost(session.getPostId(), userId);
+        // SESSION-96: tell the creator, never for their own like.
+        if (!userId.equals(session.getCreatedBy())) {
+            sessionOutboxWriter.record("session.like.created", SessionLikedEvent.builder()
+                    .sessionId(sessionId).actorId(userId).recipientUserId(session.getCreatedBy()).build());
+        }
     }
 
     @Override
@@ -1535,6 +1553,10 @@ public class SessionServiceImpl implements SessionService {
     public void unlikeSession(Long sessionId, UUID userId) {
         Session session = requireSessionAccess(sessionId, userId);
         postService.unlikeSessionPost(session.getPostId(), userId);
+        if (!userId.equals(session.getCreatedBy())) {
+            sessionOutboxWriter.record("session.like.removed", SessionLikeRemovedEvent.builder()
+                    .sessionId(sessionId).actorId(userId).recipientUserId(session.getCreatedBy()).build());
+        }
     }
 
     @Override

@@ -7,6 +7,7 @@ import com.sportconnect.notification.repository.ProcessedMessageRepository
 import com.sportconnect.session.api.dto.ParticipantStatus
 import com.sportconnect.session.api.dto.SessionStatus
 import com.sportconnect.session.api.service.SessionService
+import com.sportconnect.user.api.service.UserService
 import org.springframework.context.ApplicationEventPublisher
 import spock.lang.Specification
 import spock.lang.Subject
@@ -17,10 +18,11 @@ class SessionEventProcessorSpec extends Specification {
     NotificationService notificationService = Mock()
     SessionService sessionService = Mock()
     ApplicationEventPublisher eventPublisher = Mock()
+    UserService userService = Mock()
 
     @Subject
     SessionEventProcessor processor = new SessionEventProcessor(
-            processedMessageRepository, notificationService, sessionService, eventPublisher)
+            processedMessageRepository, notificationService, sessionService, userService, eventPublisher)
 
     def "process() for a single-recipient event inserts the dedup marker, calls recordEvent once, and publishes a live-update event"() {
         given:
@@ -129,6 +131,65 @@ class SessionEventProcessorSpec extends Specification {
         then:
         1 * processedMessageRepository.insertIfAbsent("mid-1") >> 0
         0 * sessionService._
+        0 * notificationService._
+        0 * eventPublisher._
+    }
+
+    def "a session like goes through recordLikeEvent for the active creator and pings"() {
+        given:
+        def actor = UUID.randomUUID(); def creator = UUID.randomUUID()
+        def event = ParsedSessionEvent.single("session.like.created", 9L, actor, creator)
+
+        when:
+        processor.process("m1", event)
+
+        then:
+        1 * processedMessageRepository.insertIfAbsent("m1") >> 1
+        1 * userService.getActiveUserIds({ (it as Set) == ([creator] as Set) }) >> ([creator] as Set)
+        1 * notificationService.recordLikeEvent(creator, "session.like.created", "SESSION", "9", actor) >> new NotificationRecordResult(4L, 1L)
+        0 * notificationService.recordEvent(*_)
+        1 * eventPublisher.publishEvent({ NotificationLiveUpdateEvent e -> e.recipientUserId() == creator && e.notificationId() == 4L })
+    }
+
+    def "a session comment like uses the comment-like type, and a deactivated author is skipped"() {
+        given:
+        def actor = UUID.randomUUID(); def author = UUID.randomUUID()
+
+        when:
+        processor.process("m1", ParsedSessionEvent.single("session.comment_like.created", 9L, actor, author))
+
+        then:
+        1 * processedMessageRepository.insertIfAbsent("m1") >> 1
+        1 * userService.getActiveUserIds(_) >> ([] as Set)
+        0 * notificationService._
+        0 * eventPublisher._
+    }
+
+    def "a session like removal retracts the matching created type and pings nobody"() {
+        given:
+        def actor = UUID.randomUUID(); def creator = UUID.randomUUID()
+
+        when:
+        processor.process("m1", ParsedSessionEvent.single("session.like.removed", 9L, actor, creator))
+        processor.process("m2", ParsedSessionEvent.single("session.comment_like.removed", 9L, actor, creator))
+
+        then:
+        2 * processedMessageRepository.insertIfAbsent(_) >> 1
+        1 * notificationService.retractLikeEvent(creator, "session.like.created", "SESSION", "9")
+        1 * notificationService.retractLikeEvent(creator, "session.comment_like.created", "SESSION", "9")
+        0 * eventPublisher._
+        0 * userService._
+    }
+
+    def "a like by the creator themself is not recorded"() {
+        given:
+        def creator = UUID.randomUUID()
+
+        when:
+        processor.process("m1", ParsedSessionEvent.single("session.like.created", 9L, creator, creator))
+
+        then:
+        1 * processedMessageRepository.insertIfAbsent("m1") >> 1
         0 * notificationService._
         0 * eventPublisher._
     }

@@ -43,6 +43,9 @@ class CommentServiceImplSpec extends Specification {
     ZSetOperations<String, String> zSetOps = Mock()
     ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules()
     PostGate postGate = Mock()
+    PostOutboxWriter postOutboxWriter = Mock()
+    UUID authorId = UUID.randomUUID()
+    UUID ownerId = UUID.randomUUID()
 
     @Subject
     CommentServiceImpl commentService = new CommentServiceImpl(
@@ -52,7 +55,8 @@ class CommentServiceImplSpec extends Specification {
             userService,
             stringRedisTemplate,
             objectMapper,
-            postGate
+            postGate,
+            postOutboxWriter
     )
 
     def setup() {
@@ -72,7 +76,7 @@ class CommentServiceImplSpec extends Specification {
                 .build()
 
         and: "a post"
-        def post = Post.builder().id(postId).isActive(true).build()
+        def post = Post.builder().id(postId).userId(ownerId).isActive(true).build()
 
         and: "a saved comment"
         def savedComment = Comment.builder()
@@ -100,6 +104,8 @@ class CommentServiceImplSpec extends Specification {
         1 * postGate.require(post, userId, _, _, _, _) >> post
         1 * commentRepository.save(_ as Comment) >> savedComment
         1 * stringRedisTemplate.execute(_ as RedisScript, ["post:" + postId + ":comments"])
+        // B7: a root comment writes post.comment.created, whose audience the consumer resolves
+        1 * postOutboxWriter.record("post.comment.created", { it.postId == postId && it.commentId == commentId && it.actorId == userId && it.postOwnerId == ownerId })
         // countByCommentId called once from mapToResponse, once from buildPreviewResponse in addToPreviewCache
         2 * commentLikeRepository.countByCommentId(commentId) >> 0L
         1 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >> false
@@ -170,7 +176,7 @@ class CommentServiceImplSpec extends Specification {
                 .build()
 
         and: "a post"
-        def post = Post.builder().id(postId).isActive(true).build()
+        def post = Post.builder().id(postId).userId(ownerId).isActive(true).build()
 
         and: "a saved reply"
         def savedComment = Comment.builder()
@@ -197,9 +203,12 @@ class CommentServiceImplSpec extends Specification {
         1 * postGate.require(post, userId, _, _, _, _) >> post
         // SESSION-21 replaced existsById with findById here — the reply guard needs the parent's commentType
         1 * commentRepository.findById(parentCommentId) >> Optional.of(
-                Comment.builder().id(parentCommentId).postId(postId).isActive(true).build())
+                Comment.builder().id(parentCommentId).postId(postId).userId(authorId).isActive(true).build())
         1 * commentRepository.save(_ as Comment) >> savedComment
         1 * stringRedisTemplate.execute(_ as RedisScript, ["comment:" + parentCommentId + ":replies"])
+        // B7: a reply writes only post.comment.replied, to the parent's author and the post owner (never post.comment.created)
+        1 * postOutboxWriter.record("post.comment.replied", { it.postId == postId && it.commentId == commentId && it.parentCommentId == parentCommentId && it.actorId == userId && it.recipientUserIds == [authorId, ownerId] })
+        0 * postOutboxWriter.record("post.comment.created", _)
         1 * commentLikeRepository.countByCommentId(commentId) >> 0L
         1 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >> false
         1 * userService.getUserSummariesByIds([userId]) >> [(userId): user]
@@ -232,6 +241,82 @@ class CommentServiceImplSpec extends Specification {
         and: "exception is thrown"
         def e = thrown(NotFoundException)
         e.errorCode == 'COMMENT_PARENT_NOT_FOUND'
+    }
+
+    def "a reply by the post owner notifies only the parent comment's author (B7)"() {
+        given:
+        def request = CreateCommentRequest.builder().content("thanks").parentCommentId(5L).build()
+        def post = Post.builder().id(postId).userId(userId).isActive(true).build()
+        def saved = Comment.builder().id(commentId).postId(postId).userId(userId).content("thanks").parentCommentId(5L)
+                .isActive(true).createdAt(Instant.now()).build()
+
+        when:
+        commentService.createComment(postId, userId, request)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * commentRepository.findById(5L) >> Optional.of(Comment.builder().id(5L).postId(postId).userId(authorId).isActive(true).build())
+        1 * commentRepository.save(_ as Comment) >> saved
+        1 * userService.getUserSummariesByIds([userId]) >> [(userId): UserSummaryResponse.builder().id(userId).fullName("Owner").build()]
+        1 * postOutboxWriter.record("post.comment.replied", { it.recipientUserIds == [authorId] })
+    }
+
+    def "a reply nobody else needs to hear about writes no event (B7)"() {
+        given: "the commenter replies to their own comment on their own post"
+        def request = CreateCommentRequest.builder().content("edit: also").parentCommentId(5L).build()
+        def post = Post.builder().id(postId).userId(userId).isActive(true).build()
+        def saved = Comment.builder().id(commentId).postId(postId).userId(userId).content("edit: also").parentCommentId(5L)
+                .isActive(true).createdAt(Instant.now()).build()
+
+        when:
+        commentService.createComment(postId, userId, request)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * commentRepository.findById(5L) >> Optional.of(Comment.builder().id(5L).postId(postId).userId(userId).isActive(true).build())
+        1 * commentRepository.save(_ as Comment) >> saved
+        1 * userService.getUserSummariesByIds([userId]) >> [(userId): UserSummaryResponse.builder().id(userId).fullName("Owner").build()]
+        0 * postOutboxWriter.record(*_)
+    }
+
+    def "a comment on a GROUP_SYSTEM post writes no event (B7)"() {
+        given:
+        def request = CreateCommentRequest.builder().content("welcome!").build()
+        def post = Post.builder().id(postId).userId(ownerId).postType(PostType.GROUP_SYSTEM).isActive(true).build()
+        def saved = Comment.builder().id(commentId).postId(postId).userId(userId).content("welcome!")
+                .isActive(true).createdAt(Instant.now()).build()
+
+        when:
+        commentService.createComment(postId, userId, request)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * commentRepository.save(_ as Comment) >> saved
+        1 * userService.getUserSummariesByIds([userId]) >> [(userId): UserSummaryResponse.builder().id(userId).fullName("Test").build()]
+        1 * userService.getUserById(userId) >> UserResponse.builder().id(userId).firstName("Test").lastName("User").build()
+        0 * postOutboxWriter.record(*_)
+    }
+
+    def "liking or unliking one's own comment writes no event (B7)"() {
+        given:
+        def comment = Comment.builder().id(commentId).postId(postId).userId(userId).isActive(true).build()
+        def post = Post.builder().id(postId).userId(ownerId).isActive(true).build()
+
+        when:
+        commentService.likeComment(commentId, userId)
+        commentService.unlikeComment(commentId, userId)
+
+        then:
+        2 * commentRepository.findByIdAndIsActiveTrue(commentId) >> Optional.of(comment)
+        2 * postRepository.findById(postId) >> Optional.of(post)
+        2 * postGate.require(post, userId, _, _, _, _) >> post
+        2 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >>> [false, true]
+        1 * commentLikeRepository.save(_ as CommentLike) >> new CommentLike()
+        1 * commentLikeRepository.deleteByCommentIdAndUserId(commentId, userId)
+        0 * postOutboxWriter.record(*_)
     }
 
     def "getPostComments should return paginated comments"() {
@@ -364,7 +449,7 @@ class CommentServiceImplSpec extends Specification {
 
     def "likeComment should create like when not already liked"() {
         given: "an active comment on a visible post"
-        def comment = Comment.builder().id(commentId).postId(postId).isActive(true).build()
+        def comment = Comment.builder().id(commentId).postId(postId).userId(authorId).isActive(true).build()
         def post = Post.builder().id(postId).isActive(true).build()
 
         when: "liking a comment"
@@ -377,6 +462,7 @@ class CommentServiceImplSpec extends Specification {
         1 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >> false
         1 * commentLikeRepository.save(_ as CommentLike) >> new CommentLike()
         1 * stringRedisTemplate.execute(_ as RedisScript, ["comment:" + commentId + ":likes"])
+        1 * postOutboxWriter.record("post.comment_like.created", { it.postId == postId && it.commentId == commentId && it.actorId == userId && it.recipientUserId == authorId })
     }
 
     def "likeComment should throw NotFoundException when comment does not exist"() {
@@ -429,7 +515,7 @@ class CommentServiceImplSpec extends Specification {
 
     def "unlikeComment should remove like when liked"() {
         given: "an active comment on a visible post"
-        def comment = Comment.builder().id(commentId).postId(postId).isActive(true).build()
+        def comment = Comment.builder().id(commentId).postId(postId).userId(authorId).isActive(true).build()
         def post = Post.builder().id(postId).isActive(true).build()
 
         when: "unliking a comment"
@@ -442,6 +528,7 @@ class CommentServiceImplSpec extends Specification {
         1 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >> true
         1 * commentLikeRepository.deleteByCommentIdAndUserId(commentId, userId)
         1 * stringRedisTemplate.execute(_ as RedisScript, ["comment:" + commentId + ":likes"])
+        1 * postOutboxWriter.record("post.comment_like.removed", { it.postId == postId && it.commentId == commentId && it.actorId == userId && it.recipientUserId == authorId })
     }
 
     def "unlikeComment should throw NotFoundException when comment does not exist"() {
@@ -621,6 +708,7 @@ class CommentServiceImplSpec extends Specification {
         1 * userService.getUserSummariesByIds([userId]) >> [(userId): user]
         1 * userService.getUserById(userId) >> UserResponse.builder().id(userId).firstName("Test").lastName("User").build()
         result.content == request.content
+        0 * postOutboxWriter.record(*_)
     }
 
     def "createSessionComment throws NotFoundException when the post doesn't exist"() {
@@ -693,11 +781,11 @@ class CommentServiceImplSpec extends Specification {
 
     def "likeSessionComment bypasses PostGate, only checks the comment belongs to the given SESSION_POST"() {
         given:
-        def comment = Comment.builder().id(commentId).postId(postId).isActive(true).build()
+        def comment = Comment.builder().id(commentId).postId(postId).userId(authorId).isActive(true).build()
         def post = Post.builder().id(postId).postType(PostType.SESSION_POST).isActive(true).build()
 
         when:
-        commentService.likeSessionComment(postId, commentId, userId)
+        def returned = commentService.likeSessionComment(postId, commentId, userId)
 
         then:
         1 * commentRepository.findByIdAndIsActiveTrue(commentId) >> Optional.of(comment)
@@ -705,6 +793,8 @@ class CommentServiceImplSpec extends Specification {
         0 * postGate._
         1 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >> false
         1 * commentLikeRepository.save(_ as CommentLike) >> new CommentLike()
+        0 * postOutboxWriter.record(*_)
+        returned == authorId
     }
 
     def "likeSessionComment throws NotFoundException when the parent post doesn't exist"() {
@@ -740,11 +830,11 @@ class CommentServiceImplSpec extends Specification {
 
     def "unlikeSessionComment bypasses PostGate, only checks the comment belongs to the given SESSION_POST"() {
         given:
-        def comment = Comment.builder().id(commentId).postId(postId).isActive(true).build()
+        def comment = Comment.builder().id(commentId).postId(postId).userId(authorId).isActive(true).build()
         def post = Post.builder().id(postId).postType(PostType.SESSION_POST).isActive(true).build()
 
         when:
-        commentService.unlikeSessionComment(postId, commentId, userId)
+        def returned = commentService.unlikeSessionComment(postId, commentId, userId)
 
         then:
         1 * commentRepository.findByIdAndIsActiveTrue(commentId) >> Optional.of(comment)
@@ -752,6 +842,8 @@ class CommentServiceImplSpec extends Specification {
         0 * postGate._
         1 * commentLikeRepository.existsByCommentIdAndUserId(commentId, userId) >> true
         1 * commentLikeRepository.deleteByCommentIdAndUserId(commentId, userId)
+        0 * postOutboxWriter.record(*_)
+        returned == authorId
     }
 
     def "unlikeSessionComment throws NotFoundException when the comment belongs to a different post (cross-session IDOR)"() {

@@ -13,6 +13,10 @@ dependencies {
 
     // Spring Boot
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+    // B7: transactional-outbox relay (PostOutboxRelayJob) publishes the notification events to the sportconnect.events exchange via
+    // RabbitTemplate. Not transitively available from common (amqp is 'implementation' there), same as user-impl and session-impl.
+    implementation 'org.springframework.boot:spring-boot-starter-amqp'
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'

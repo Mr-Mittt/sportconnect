@@ -53,9 +53,10 @@ class PostServiceImplSpec extends Specification {
     PostGate postGate = Mock()
     ReferenceService referenceService = Mock()
     UserSportProfileService userSportProfileService = Mock()
+    PostOutboxWriter postOutboxWriter = Mock()
 
     @Subject
-    PostServiceImpl postService = new PostServiceImpl(postRepository, postLikeRepository, commentRepository, postHashtagRepository, groupService, userFriendService, userService, hashtagService, stringRedisTemplate, objectMapper, postGate, referenceService, userSportProfileService)
+    PostServiceImpl postService = new PostServiceImpl(postRepository, postLikeRepository, commentRepository, postHashtagRepository, groupService, userFriendService, userService, hashtagService, stringRedisTemplate, objectMapper, postGate, postOutboxWriter, referenceService, userSportProfileService)
 
     def setup() {
         stringRedisTemplate.opsForValue() >> valueOps
@@ -1471,6 +1472,96 @@ class PostServiceImplSpec extends Specification {
         1 * stringRedisTemplate.execute(_ as RedisScript, ["post:" + postId + ":likes"])
     }
 
+    def "likePost writes post.like.created for the post owner when someone else likes it (B7)"() {
+        given:
+        def ownerId = UUID.randomUUID()
+        def post = savedPost().tap { it.userId = ownerId }
+
+        when:
+        postService.likePost(postId, userId)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * postLikeRepository.existsByPostIdAndUserId(postId, userId) >> false
+        1 * postLikeRepository.save(_ as PostLike) >> new PostLike()
+        1 * postOutboxWriter.record("post.like.created", { it.postId == postId && it.actorId == userId && it.recipientUserId == ownerId })
+    }
+
+    def "likePost writes no event for a like of one's own post (B7)"() {
+        given:
+        def post = savedPost()
+
+        when:
+        postService.likePost(postId, userId)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * postLikeRepository.existsByPostIdAndUserId(postId, userId) >> false
+        1 * postLikeRepository.save(_ as PostLike) >> new PostLike()
+        0 * postOutboxWriter.record(*_)
+    }
+
+    def "likePost writes no event for a GROUP_SYSTEM post, nobody wrote it (B7)"() {
+        given:
+        def post = savedPost(PostType.GROUP_SYSTEM, 9L).tap { it.userId = UUID.randomUUID() }
+
+        when:
+        postService.likePost(postId, userId)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * postLikeRepository.existsByPostIdAndUserId(postId, userId) >> false
+        1 * postLikeRepository.save(_ as PostLike) >> new PostLike()
+        0 * postOutboxWriter.record(*_)
+    }
+
+    def "likePost writes no event when the like is refused as already liked (B7)"() {
+        given:
+        def post = savedPost().tap { it.userId = UUID.randomUUID() }
+
+        when:
+        postService.likePost(postId, userId)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * postLikeRepository.existsByPostIdAndUserId(postId, userId) >> true
+        0 * postOutboxWriter.record(*_)
+        thrown(ConflictException)
+    }
+
+    def "unlikePost writes post.like.removed for the post owner (B7)"() {
+        given:
+        def ownerId = UUID.randomUUID()
+        def post = savedPost().tap { it.userId = ownerId }
+
+        when:
+        postService.unlikePost(postId, userId)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * postLikeRepository.existsByPostIdAndUserId(postId, userId) >> true
+        1 * postLikeRepository.deleteByPostIdAndUserId(postId, userId)
+        1 * postOutboxWriter.record("post.like.removed", { it.postId == postId && it.actorId == userId && it.recipientUserId == ownerId })
+    }
+
+    def "getDistinctCommenterIds returns the distinct active user commenters from one query (B7)"() {
+        given:
+        def a = UUID.randomUUID()
+        def b = UUID.randomUUID()
+
+        when:
+        def result = postService.getDistinctCommenterIds(postId)
+
+        then:
+        1 * commentRepository.findDistinctActiveUserCommentAuthors(postId) >> [a, b]
+        result == [a, b]
+    }
+
     def "likePost throws BadRequestException when already liked"() {
         given:
         def post = savedPost()
@@ -1566,7 +1657,7 @@ class PostServiceImplSpec extends Specification {
 
     def "likeSessionPost bypasses PostGate, only checks the post is an active SESSION_POST"() {
         given:
-        def post = savedPost(PostType.SESSION_POST)
+        def post = savedPost(PostType.SESSION_POST).tap { it.userId = UUID.randomUUID() }
 
         when:
         postService.likeSessionPost(postId, userId)
@@ -1577,6 +1668,7 @@ class PostServiceImplSpec extends Specification {
         1 * postLikeRepository.existsByPostIdAndUserId(postId, userId) >> false
         1 * postLikeRepository.save(_ as PostLike) >> new PostLike()
         1 * stringRedisTemplate.execute(_ as RedisScript, ["post:" + postId + ":likes"])
+        0 * postOutboxWriter.record(*_)
     }
 
     def "likeSessionPost throws BadRequestException when already liked"() {
@@ -1621,7 +1713,7 @@ class PostServiceImplSpec extends Specification {
 
     def "unlikeSessionPost bypasses PostGate, only checks the post is an active SESSION_POST"() {
         given:
-        def post = savedPost(PostType.SESSION_POST)
+        def post = savedPost(PostType.SESSION_POST).tap { it.userId = UUID.randomUUID() }
 
         when:
         postService.unlikeSessionPost(postId, userId)
@@ -1632,6 +1724,7 @@ class PostServiceImplSpec extends Specification {
         1 * postLikeRepository.existsByPostIdAndUserId(postId, userId) >> true
         1 * postLikeRepository.deleteByPostIdAndUserId(postId, userId)
         1 * stringRedisTemplate.execute(_ as RedisScript, ["post:" + postId + ":likes"])
+        0 * postOutboxWriter.record(*_)
     }
 
     def "unlikeSessionPost throws NotFoundException when the post exists but isn't a SESSION_POST"() {

@@ -17,6 +17,9 @@ import com.sportconnect.social.post.api.dto.PostMediaResponse;
 import com.sportconnect.social.post.api.dto.PostResponse;
 import com.sportconnect.social.post.api.dto.PostType;
 import com.sportconnect.social.post.api.dto.SystemCode;
+import com.sportconnect.social.post.api.event.PostEventTypes;
+import com.sportconnect.social.post.api.event.PostLikeRemovedEvent;
+import com.sportconnect.social.post.api.event.PostLikedEvent;
 import com.sportconnect.social.post.api.service.HashtagService;
 import com.sportconnect.social.post.api.service.PostService;
 import com.sportconnect.social.post.entity.Comment;
@@ -95,6 +98,7 @@ public class PostServiceImpl implements PostService {
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
     private final PostGate postGate;
+    private final PostOutboxWriter postOutboxWriter;
     private final ReferenceService referenceService;
     private final UserSportProfileService userSportProfileService;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
@@ -489,10 +493,11 @@ public class PostServiceImpl implements PostService {
     @Override
     @Transactional
     public void likePost(Long postId, UUID userId) {
-        postGate.require(postRepository.findById(postId).orElse(null), userId,
+        Post post = postGate.require(postRepository.findById(postId).orElse(null), userId,
                 "POST_NOT_FOUND", "Post not found",
                 "POST_FORBIDDEN", "You don't have access to this post");
         doLikePost(postId, userId);
+        recordLikeEvent(post, userId, true);
     }
 
     @Override
@@ -520,10 +525,11 @@ public class PostServiceImpl implements PostService {
     @Override
     @Transactional
     public void unlikePost(Long postId, UUID userId) {
-        postGate.require(postRepository.findById(postId).orElse(null), userId,
+        Post post = postGate.require(postRepository.findById(postId).orElse(null), userId,
                 "POST_NOT_FOUND", "Post not found",
                 "POST_FORBIDDEN", "You don't have access to this post");
         doUnlikePost(postId, userId);
+        recordLikeEvent(post, userId, false);
     }
 
     @Override
@@ -541,6 +547,37 @@ public class PostServiceImpl implements PostService {
         postLikeRepository.deleteByPostIdAndUserId(postId, userId);
         stringRedisTemplate.execute(DECR_IF_EXISTS, List.of("post:" + postId + ":likes"));
         log.info("User {} unliked post {}", userId, postId);
+    }
+
+    /**
+     * B7: writes the notification outbox row of a like (or of taking it back), in the caller's transaction. Called only from the public
+     * {@link #likePost} and {@link #unlikePost}: the session bypass methods share {@code doLikePost} but stay silent here, because a
+     * {@code SESSION_POST} knows nothing about its session (A17); {@code session-impl} writes its own event for those (SESSION-96).
+     * Nothing is written for a like of one's own post, nor for a {@code GROUP_SYSTEM} post (nobody wrote it: its nominal author is
+     * the member who joined).
+     */
+    private void recordLikeEvent(Post post, UUID actorId, boolean created) {
+        if (post.getUserId().equals(actorId) || post.getPostType() == PostType.GROUP_SYSTEM) {
+            return;
+        }
+        if (created) {
+            postOutboxWriter.record(PostEventTypes.POST_LIKE_CREATED, PostLikedEvent.builder()
+                    .postId(post.getId()).actorId(actorId).recipientUserId(post.getUserId()).build());
+        } else {
+            postOutboxWriter.record(PostEventTypes.POST_LIKE_REMOVED, PostLikeRemovedEvent.builder()
+                    .postId(post.getId()).actorId(actorId).recipientUserId(post.getUserId()).build());
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Flow: one {@code SELECT DISTINCT user_id} over the post's active user comments ({@code CommentRepository}); no per-comment call.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> getDistinctCommenterIds(Long postId) {
+        return commentRepository.findDistinctActiveUserCommentAuthors(postId);
     }
 
     /** SESSION-10/A17 bypass precheck — existence/active AND {@code postType == SESSION_POST}, no

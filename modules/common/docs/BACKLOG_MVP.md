@@ -22,6 +22,7 @@
 | 1 | [C14](MVP/C14_OUTBOX_RELAY_RETRY_POLICY_AND_POISON_ROW_HANDLING.md) | Outbox relay retry policy: today a row that keeps failing is retried every 10 s for ever, with no backoff, no cap and no signal, and the 50 oldest pending rows can block newer events (found while writing `BACKGROUND_JOBS.md`; left open by C3) | `TODO` |
 | 2 | [C15](MVP/C15_APP_LIMITS_INVENTORY_AND_ONE_PLACE_FOR_EVERY_CAP.md) | Collect every limit of the app (caps, sizes, page sizes, counts, rates, time windows) in one inventory `documentation/md/APP_LIMITS.md` with value, place, what happens at the limit and why, plus one rule and place for adding a new one (filed at the head-to-head cap of 1,000 pairs per member, SESSION-87) | `TODO` |
 | 3 | [C16](MVP/C16_READERS_QUERY_ONLY_THE_COLUMNS_THEY_NEED_SWEEP.md) | Readers query only the columns they need (projections, not whole entities): sweep the app for read-only code that loads a wide column it does not use; the rule is stated in `CLAUDE.md` by SESSION-87 | `TODO` |
+| 4 | [C17](MVP/C17_DELETE_DELIVERED_OUTBOX_ROWS_SENT_RETENTION.md) | Delete delivered outbox rows: `SENT` rows of `session_outbox_events`, `user_outbox_events` and the new `post_outbox_events` are never deleted today; a bounded scheduled delete after N days, per domain over a shared helper | `TODO` |
 
 ---
 

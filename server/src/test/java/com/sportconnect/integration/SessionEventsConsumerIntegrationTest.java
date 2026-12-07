@@ -11,6 +11,8 @@ import com.sportconnect.session.api.event.SessionCommentCreatedEvent;
 import com.sportconnect.session.api.event.SessionGroupCancelledEvent;
 import com.sportconnect.session.api.event.SessionGroupCreatedEvent;
 import com.sportconnect.session.api.event.SessionJoinRequestCreatedEvent;
+import com.sportconnect.session.api.event.SessionLikeRemovedEvent;
+import com.sportconnect.session.api.event.SessionLikedEvent;
 import com.sportconnect.session.api.event.SessionJoinRequestRejectedEvent;
 import com.sportconnect.session.api.event.SessionParticipantLeftEvent;
 import com.sportconnect.session.api.event.SessionRecordsChangedEvent;
@@ -81,6 +83,9 @@ class SessionEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private com.sportconnect.user.repository.UserRepository userRepository;
 
     private void publish(String routingKey, String messageId, Object payload) throws Exception {
         String body = objectMapper.writeValueAsString(payload);
@@ -497,5 +502,76 @@ class SessionEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
             assertThat(notifications.get(0).getActorCount()).isEqualTo(actorCount);
             assertThat(notifications.get(0).getMessage()).isEqualTo(message);
         });
+    }
+
+    /**
+     * SESSION-96: a session like reaches the creator over the real wiring, aggregates on one row per session (newest liker first), a read row is
+     * reopened, an unlike counts down and the last one removes the row; a deactivated creator is not told.
+     */
+    @Test
+    void sessionLikeEvents_aggregateOnOneRow_reopenWhenRead_andCountDownOnUnlike() throws Exception {
+        UUID creatorId = newUser(true);
+        UUID likerA = UUID.randomUUID();
+        UUID likerB = UUID.randomUUID();
+
+        publish("session.like.created", "it-test:" + UUID.randomUUID(),
+                SessionLikedEvent.builder().sessionId(77L).actorId(likerA).recipientUserId(creatorId).build());
+        publish("session.like.created", "it-test:" + UUID.randomUUID(),
+                SessionLikedEvent.builder().sessionId(77L).actorId(likerB).recipientUserId(creatorId).build());
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            List<Notification> rows = likeRows(creatorId);
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).getActorCount()).isEqualTo(2);
+            assertThat(rows.get(0).getActorIds()).containsExactly(likerB, likerA);
+            assertThat(rows.get(0).getEntityType()).isEqualTo("SESSION");
+        });
+
+        Notification row = likeRows(creatorId).get(0);
+        row.setIsRead(true);
+        notificationRepository.save(row);
+        publish("session.like.created", "it-test:" + UUID.randomUUID(),
+                SessionLikedEvent.builder().sessionId(77L).actorId(UUID.randomUUID()).recipientUserId(creatorId).build());
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            assertThat(likeRows(creatorId)).hasSize(1);
+            assertThat(likeRows(creatorId).get(0).getIsRead()).isFalse();
+            assertThat(likeRows(creatorId).get(0).getActorCount()).isEqualTo(3);
+        });
+
+        for (int i = 0; i < 3; i++) {
+            publish("session.like.removed", "it-test:" + UUID.randomUUID(),
+                    SessionLikeRemovedEvent.builder().sessionId(77L).actorId(likerA).recipientUserId(creatorId).build());
+        }
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> assertThat(likeRows(creatorId)).isEmpty());
+    }
+
+    @Test
+    void sessionLikeEvent_forADeactivatedCreator_isNotRecorded() throws Exception {
+        UUID goneId = newUser(false);
+        UUID activeId = newUser(true);
+
+        publish("session.like.created", "it-test:" + UUID.randomUUID(),
+                SessionLikedEvent.builder().sessionId(78L).actorId(UUID.randomUUID()).recipientUserId(goneId).build());
+        // a later event for an active creator is the marker that the first one was already consumed
+        publish("session.like.created", "it-test:" + UUID.randomUUID(),
+                SessionLikedEvent.builder().sessionId(78L).actorId(UUID.randomUUID()).recipientUserId(activeId).build());
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> assertThat(likeRows(activeId)).hasSize(1));
+        assertThat(likeRows(goneId)).isEmpty();
+    }
+
+    private UUID newUser(boolean active) {
+        com.sportconnect.user.entity.User user = new com.sportconnect.user.entity.User();
+        user.setUsername("u_" + UUID.randomUUID());
+        user.setEmail("u_" + System.nanoTime() + "@example.com");
+        user.setFirstName("U");
+        user.setLastName("User");
+        user.setIsEmailVerified(false);
+        user.setIsActive(active);
+        return userRepository.save(user).getId();
+    }
+
+    private List<Notification> likeRows(UUID recipient) {
+        return notificationRepository.findAll().stream()
+                .filter(n -> n.getRecipientUserId().equals(recipient) && n.getType().equals("session.like.created")).toList();
     }
 }
