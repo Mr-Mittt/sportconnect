@@ -186,8 +186,11 @@ export function AppShell() {
     [sportProfilesQuery.data],
   );
 
-  const notificationBell = useNotificationBellData(setSelectedSessionId, (personId, kind) =>
-    navigate('/friends', { state: { focusPersonId: personId, focusReason: kind } }),
+  const notificationBell = useNotificationBellData(
+    setSelectedSessionId,
+    (personId, kind) => navigate('/friends', { state: { focusPersonId: personId, focusReason: kind } }),
+    // CLIENT-NOTIF-9: the post id stays a string (Snowflake id, FEED-14).
+    (postId) => navigate(`/posts/${postId}`),
   );
 
   if (sportCatalog.isLoading) {
