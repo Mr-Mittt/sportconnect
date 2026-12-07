@@ -107,6 +107,12 @@
     "sessionDetailsUpdated": " đã cập nhật ",
     "sessionRecordChanged": " đã cập nhật kết quả của ",
     "sessionRecordVerificationRequested": " đã đề xuất bạn một trận xếp hạng trong ",
+    "sessionLikeCreated": " đã thích ",
+    "sessionCommentLikeCreated": " đã thích bình luận của bạn trong ",
+    "postLikeCreated": " đã thích bài viết của bạn",
+    "postCommentLikeCreated": " đã thích bình luận của bạn",
+    "postCommentCreated": " đã bình luận trong một bài viết bạn tham gia",
+    "postCommentReplied": " đã trả lời một bình luận trong bài viết bạn tham gia",
     "friendRequestCreated": " muốn kết bạn với bạn",
     "friendRequestAccepted": " đã trở thành bạn bè của bạn"
   }

@@ -85,6 +85,23 @@ export function getNotificationText(notification: Notification): NotificationTex
         entity,
         plain(i18next.t('enums:notifications.sessionShareCreatedSuffix')),
       ];
+    // SESSION-96 / CLIENT-NOTIF-8: a like on a session you created, or on your comment in its thread. A like row aggregates the likes of
+    // one session, so these count with `actorCount` ('Alice and 4 others liked ...').
+    case 'session.like.created':
+      return [likeActor(notification), plain(i18next.t('enums:notifications.sessionLikeCreated')), entity];
+    case 'session.comment_like.created':
+      return [likeActor(notification), plain(i18next.t('enums:notifications.sessionCommentLikeCreated')), entity];
+    // post-impl B7 + NTF-9 / CLIENT-NOTIF-8: entityType is POST and a post has no title, so there is no entity segment.
+    case 'post.like.created':
+      return [likeActor(notification), plain(i18next.t('enums:notifications.postLikeCreated'))];
+    case 'post.comment_like.created':
+      return [likeActor(notification), plain(i18next.t('enums:notifications.postCommentLikeCreated'))];
+    // The owner and every earlier commenter get `post.comment.created`, and a reply reaches its parent's author and the owner, so
+    // neither sentence says whose post or comment it is.
+    case 'post.comment.created':
+      return [actor, plain(i18next.t('enums:notifications.postCommentCreated'))];
+    case 'post.comment.replied':
+      return [actor, plain(i18next.t('enums:notifications.postCommentReplied'))];
     // SESSION-24: deliberately field-agnostic — fires on any successful updateSession call.
     case 'session.record.changed':
       return [actor, plain(i18next.t('enums:notifications.sessionRecordChanged')), entity];
@@ -138,6 +155,27 @@ export function notificationTextToString(segments: NotificationTextSegment[]): s
 
 function plain(text: string): NotificationTextSegment {
   return { text, bold: false };
+}
+
+/**
+ * The actor of a like notification. Like rows keep one row per target for good, so the number of people comes from `actorCount` (each like
+ * adds one, each unlike takes one off), not from the bounded `actors` list (at most 3 names). A count below the names shown (some
+ * of those people took their like back) never reads as fewer than one person.
+ */
+function likeActor(notification: Notification): NotificationTextSegment {
+  if (notification.actors.length === 0) {
+    return plain(i18next.t('enums:notifications.someone'));
+  }
+  const primary = notification.actors[0]!.fullName;
+  const othersCount = Math.max(notification.actorCount - 1, 0);
+  const text =
+    othersCount > 0
+      ? i18next.t(othersCount > 1 ? 'enums:notifications.actorAndOthers' : 'enums:notifications.actorAndOneOther', {
+          name: primary,
+          count: othersCount,
+        })
+      : primary;
+  return { text, bold: true };
 }
 
 function actorSegment(notification: Notification): NotificationTextSegment {

@@ -20,7 +20,7 @@ export interface NotificationActorSummary {
 //
 // Every member is a routing key the backend actually emits: the session.*
 // keys from SessionEventsConsumer (NTF-2), the user.friend_request.* keys
-// from UserEventsConsumer (U13). Adding a member here forces a
+// from UserEventsConsumer (U13), the post.* keys from PostEventsConsumer (NTF-9). Adding a member here forces a
 // getNotificationText case for it (CLIENT-NOTIF-4's exhaustiveness guard).
 export type NotificationType =
   | 'session.comment.created'
@@ -44,6 +44,16 @@ export type NotificationType =
   | 'session.record.changed'
   // SESSION-72 / SESSION-88 / CLIENT-SESSION-54: a player asked you to confirm a ranked game (prepared, proposed, or again after an edit).
   | 'session.record.verification_requested'
+  // SESSION-96 / CLIENT-NOTIF-8: someone liked a session you created, or a comment you wrote in a session's thread. Likes aggregate
+  // on one row per session, so the text counts with `actorCount` (see notificationText).
+  | 'session.like.created'
+  | 'session.comment_like.created'
+  // post-impl B7 + NTF-9 / CLIENT-NOTIF-8: activity on a post (entityType POST, entityId the post id, no title). `post.comment.created` goes
+  // to the owner and to earlier commenters alike, so its sentence is neutral; likes count with `actorCount`.
+  | 'post.like.created'
+  | 'post.comment.created'
+  | 'post.comment.replied'
+  | 'post.comment_like.created'
   | 'user.friend_request.created'
   | 'user.friend_request.accepted';
 

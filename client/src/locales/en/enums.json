@@ -107,6 +107,12 @@
     "sessionDetailsUpdated": " updated ",
     "sessionRecordChanged": " updated the result of ",
     "sessionRecordVerificationRequested": " asked you to confirm a ranked game in ",
+    "sessionLikeCreated": " liked ",
+    "sessionCommentLikeCreated": " liked your comment on ",
+    "postLikeCreated": " liked your post",
+    "postCommentLikeCreated": " liked your comment",
+    "postCommentCreated": " commented on a post you are part of",
+    "postCommentReplied": " replied to a comment on a post you are part of",
     "friendRequestCreated": " wants to be your friend",
     "friendRequestAccepted": " is now your friend"
   }

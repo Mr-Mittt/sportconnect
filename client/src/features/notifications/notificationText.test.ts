@@ -81,6 +81,14 @@ describe('getNotificationText', () => {
     ['session.status.started', '"Friday Pickup Game" has started'],
     ['user.friend_request.created', 'Alice Nguyen wants to be your friend'],
     ['user.friend_request.accepted', 'Alice Nguyen is now your friend'],
+    // SESSION-96 / CLIENT-NOTIF-8
+    ['session.like.created', 'Alice Nguyen liked "Friday Pickup Game"'],
+    ['session.comment_like.created', 'Alice Nguyen liked your comment on "Friday Pickup Game"'],
+    // post-impl B7 + NTF-9 / CLIENT-NOTIF-8: a POST entity has no title, so none of these names one
+    ['post.like.created', 'Alice Nguyen liked your post'],
+    ['post.comment_like.created', 'Alice Nguyen liked your comment'],
+    ['post.comment.created', 'Alice Nguyen commented on a post you are part of'],
+    ['post.comment.replied', 'Alice Nguyen replied to a comment on a post you are part of'],
   ] as [NotificationType, string][])('renders %s correctly', (type, expected) => {
     expect(notificationTextToString(getNotificationText(baseNotification({ type })))).toBe(expected);
   });
@@ -92,6 +100,32 @@ describe('getNotificationText', () => {
     const segments = getNotificationText(baseNotification({ type }));
     expect(segments.filter((s) => s.bold)).toEqual([{ text: 'Alice Nguyen', bold: true }]);
   });
+
+  it.each(['post.like.created', 'post.comment_like.created', 'session.like.created', 'session.comment_like.created'] as NotificationType[])(
+    '%s counts the people with actorCount (a like row counts every like), not with the three names',
+    (type) => {
+      const threeNames = [
+        { id: 'a1', fullName: 'Alice Nguyen' },
+        { id: 'a2', fullName: 'Bao Tran' },
+        { id: 'a3', fullName: 'Chi Le' },
+      ];
+      const many = getNotificationText(baseNotification({ type, actorCount: 5, actors: threeNames }));
+      expect(many[0]).toEqual({ text: 'Alice Nguyen and 4 others', bold: true });
+      const two = getNotificationText(baseNotification({ type, actorCount: 2, actors: threeNames }));
+      expect(two[0]).toEqual({ text: 'Alice Nguyen and 1 other', bold: true });
+      // some of the shown people took their like back: never fewer than one person
+      const fewer = getNotificationText(baseNotification({ type, actorCount: 1, actors: threeNames }));
+      expect(fewer[0]).toEqual({ text: 'Alice Nguyen', bold: true });
+    },
+  );
+
+  it.each(['post.like.created', 'post.comment_like.created', 'post.comment.created', 'post.comment.replied'] as NotificationType[])(
+    '%s bolds only the actor — a POST entity has no title segment',
+    (type) => {
+      const segments = getNotificationText(baseNotification({ type, entityType: 'POST', entityId: '123', entityTitle: null }));
+      expect(segments.filter((s) => s.bold)).toEqual([{ text: 'Alice Nguyen', bold: true }]);
+    },
+  );
 
   it('the approval/rejection outcome types never bold an actor (the text never names one)', () => {
     const segments = getNotificationText(baseNotification({ type: 'session.join_request.approved' }));

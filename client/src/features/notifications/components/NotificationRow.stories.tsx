@@ -94,6 +94,52 @@ export const FriendRequestAccepted: Story = {
 };
 
 /**
+ * Post notifications (post-impl B7 + NTF-9, CLIENT-NOTIF-8): `entityType: 'POST'`, no title. Likes count with `actorCount`, so five
+ * likes by people the row names three of read 'Alice Nguyen and 4 others liked your post'.
+ */
+const postBase: Notification = { ...baseNotification, entityType: 'POST', entityId: '5551234567890', entityTitle: null };
+
+export const PostLikedByOne: Story = {
+  args: { notification: { ...postBase, type: 'post.like.created' } },
+};
+
+export const PostLikedByMany: Story = {
+  args: {
+    notification: {
+      ...postBase,
+      type: 'post.like.created',
+      actorCount: 5,
+      actors: [
+        { id: 'a1', fullName: 'Alice Nguyen' },
+        { id: 'a2', fullName: 'Bao Tran' },
+        { id: 'a3', fullName: 'Chi Le' },
+      ],
+    },
+  },
+};
+
+export const PostCommentLiked: Story = {
+  args: { notification: { ...postBase, type: 'post.comment_like.created' } },
+};
+
+export const PostCommented: Story = {
+  args: { notification: { ...postBase, type: 'post.comment.created' } },
+};
+
+export const PostReplied: Story = {
+  args: { notification: { ...postBase, type: 'post.comment.replied' } },
+};
+
+/** SESSION-96: a like on a session (names the session) and on a comment in its thread. */
+export const SessionLiked: Story = {
+  args: { notification: { ...baseNotification, type: 'session.like.created' } },
+};
+
+export const SessionCommentLiked: Story = {
+  args: { notification: { ...baseNotification, type: 'session.comment_like.created' } },
+};
+
+/**
  * The degraded state for a routing key the client has no case for. Rendering
  * this deliberately stays generic, but it should be reviewable rather than only
  * unit-tested — this is what every unmapped backend event looks like to a user.

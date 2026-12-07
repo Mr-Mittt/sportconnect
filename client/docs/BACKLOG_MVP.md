@@ -97,6 +97,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 32 | [HF-28](MVP/HF-28_E2E_FLAKE_GROUP_SETTINGS_RULES_TEXTAREA_EMPTY_AFTER_THE_SAVE_ON_BLUR.md) | `group-settings.spec.ts` (Permission / rules save on blur): the Rules textarea is empty where it should hold "No slide tackles.", intermittent (2 of 8 alone on the committed state), cause not found; same family as HF-26 and HF-27 | `TODO` |
 | 33 | [HF-29](MVP/HF-29_E2E_FOUR_SPECS_FAIL_IN_A_SLOW_FULL_RUN_AND_PASS_ALONE_NOT_REPRODUCED.md) | Four e2e specs (`group-errors` ×2, `session-results`, `session-ranked-games`) failed in a slow full run (28.6 minutes, 273 of 277 passed) and pass alone (17 of 17): likely machine load, not reproduced; find the cause if it happens again | `TODO` |
 | 34 | [CLIENT-SESSION-74](MVP/CLIENT-SESSION-74_RESULT_SCOREBOARD_NAME_AND_POINTS_PLACEHOLDER_CUT_OFF.md) | Session results: the scoreboard cuts "(You)" at 375 and the score box cuts the "Points" placeholder at 768 | `TODO` |
+| 35 | [CLIENT-NOTIF-9](MVP/CLIENT-NOTIF-9_OPEN_THE_POST_FROM_A_POST_NOTIFICATION.md) | Open the post from a post notification: clicking a `POST` notification in the bell goes to `/posts/<id>` (FEED-12 route; the id stays a string) | `TODO` |
 
 #### Removed / Deferred
 
@@ -154,6 +155,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 75 | [CLIENT-NOTIF-8](MVP/CLIENT-NOTIF-8_NOTIFICATION_TEXT_FOR_POST_AND_SESSION_LIKES_AND_COMMENTS.md) | Notification text (en/vi) for the six new types: post like, post comment, post reply, comment like, session like, session comment like; like texts use the count. Delivered with post B7, depends on NTF-9 and SESSION-96 | `DONE` |
 | 74 | [FEED-17](MVP/FEED-17_GROUP_POSTS_AND_PROFILE_POSTS_LOAD_BY_A_NEWEST_AND_OLDER_CURSOR.md) | Group posts and the profile Posts tab load by a newest/older cursor (counterpart of post-impl B10), done 2026-12-07 with B10, one release | `DONE` |
 | 73 | [FEED-16](MVP/FEED-16_AIM_A_POST_AT_A_COMMUNITY_AND_CHOOSE_THE_COMMUNITY_FEED.md) | Aim a post at a community (country or region) and choose the community feed (counterpart of post-impl B9) — done 2026-12-06 with post-impl B9 | `DONE` |
 | 72 | [FEED-13](MVP/FEED-13_POSTS_WITH_NO_SPORT_AND_THE_SPORT_PILL.md) | Posts with no sport and the sport pill: a stub filed at the pickup of CLIENT-SESSION-42 (the "All" pill is gone, no-sport posts stay visible on Home Feed); the owner fills in the requirements — done 2026-12-06 with FEED-16 and post-impl B9 | `DONE` |
