@@ -2,7 +2,7 @@
   "name": "sportconnect-keycloak-theme",
   "private": true,
   "version": "0.0.1",
-  "description": "AUTH-15: Keycloak-hosted login pages in the SportHub look (Keycloakify 11). Shares the client's tokens and primitives through the '@' alias.",
+  "description": "AUTH-15: Keycloak-hosted login pages in the YourSport look (Keycloakify 11). Shares the client's tokens and primitives through the '@' alias.",
   "type": "module",
   "packageManager": "pnpm@10.34.4",
   "scripts": {

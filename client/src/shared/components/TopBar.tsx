@@ -1,6 +1,7 @@
 import { IconChevronDown, IconLogout, IconSearch, IconSettings } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BrandWordmark } from '@/shared/components/BrandWordmark';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import {
@@ -48,7 +49,7 @@ export function TopBar({
   const { t } = useTranslation(['shell', 'common']);
   return (
     <header className="flex items-center justify-between py-3">
-      <div className="text-lg font-medium text-text-primary">SportHub</div>
+      <BrandWordmark className="text-[27px] leading-tight font-medium text-text-primary" />
       <div className="flex items-center gap-1.5">
         <Button
           variant="ghost"

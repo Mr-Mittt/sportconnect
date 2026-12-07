@@ -1,4 +1,4 @@
-# SportHub client
+# YourSport client
 
 The rebuilt SportConnect frontend. Conventions live in [`CLAUDE.md`](./CLAUDE.md) (source of truth);
 the build order lives in [`docs/BACKLOG_MVP.md`](./docs/BACKLOG_MVP.md).

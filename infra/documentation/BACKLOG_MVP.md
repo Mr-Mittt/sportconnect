@@ -39,6 +39,7 @@ green run exists" pattern.
 | 8 | [INFRA-26](MVP/INFRA-26_RELEASE_NOTES_DEPENDS_ON_VERSION_MUST_EXIST.md) | Release notes: a `Depends on` version must exist (a tag, or the version released in the same run); today only a person catches `box >= 0.1.4` when no such box version was ever released | `TODO` |
 | 9 | [INFRA-27](MVP/INFRA-27_KEYCLOAK_EXTENSIONS_JAR_NOT_REPRODUCIBLE.md) | The Keycloak extensions JAR in the box image is rebuilt, and differs, whenever the server version changes (`gradle.properties` is an input of its build stage); make it reproducible so the install plan shows only real changes | `TODO` |
 | 10 | [INFRA-28](MVP/INFRA-28_SERVER_TEST_WORKER_HEAP_IS_TOO_SMALL_FOR_THE_FULL_SUITE.md) | The `:server:test` worker has no heap setting and runs out of memory on a full local run (about 1,120 tests in, then it hangs); passes with 3 GB. Found closing SESSION-91 | `TODO` |
+| 11 | [INFRA-29](MVP/INFRA-29_RENAME_SPORTCONNECT_TO_YOURSPORT_IN_KEYCLOAK_EMAILS_AND_REALM.md) | Rename SportConnect to YourSport in the Keycloak email theme (en/vi) and the realm display name; a box manual action (follow-up of CLIENT-BRAND-1) | `TODO` |
 
 ---
 

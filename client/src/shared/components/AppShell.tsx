@@ -23,6 +23,7 @@ import { useNotificationLiveSocket } from '@/features/notifications/useNotificat
 import { SessionDetailModal } from '@/features/session/components/SessionDetailModal';
 import { useSessionErrorDialog } from '@/features/session/sessionErrors';
 import { useSessionDetailModalData } from '@/features/session/useSessionDetailModalData';
+import { useActiveSportFavicon } from '@/shared/hooks/useActiveSportFavicon';
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
 import { useSportCatalogStore } from '@/shared/lib/sportCatalogStore';
@@ -185,6 +186,9 @@ export function AppShell() {
       >,
     [sportProfilesQuery.data],
   );
+
+  // CLIENT-BRAND-1: the tab icon follows the page's active sport.
+  useActiveSportFavicon(sportsByKey);
 
   const notificationBell = useNotificationBellData(
     setSelectedSessionId,

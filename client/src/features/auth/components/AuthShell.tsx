@@ -1,5 +1,6 @@
 import { IconBallFootball } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { BRAND_NAME } from '@/shared/lib/brand';
 import { CommunityIllustration } from './CommunityIllustration';
 
 interface AuthShellProps {
@@ -38,7 +39,7 @@ export function AuthShell({
             <span className="bg-border-accent flex size-[26px] items-center justify-center rounded-[7px]">
               <IconBallFootball className="size-4 text-white" aria-hidden="true" />
             </span>
-            SportHub
+            {BRAND_NAME}
           </div>
           <div className="flex flex-1 items-center justify-center">
             <CommunityIllustration earthSrc={earthSrc} />

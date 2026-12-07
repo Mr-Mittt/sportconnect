@@ -80,7 +80,7 @@
     "skillLevel": "Skill level",
     "skillLevelPlaceholder": "Select a skill level",
     "yearsOfExperience": "Years of experience (optional)",
-    "allSportsAdded": "You already have a profile for every sport SportHub supports right now.",
+    "allSportsAdded": "You already have a profile for every sport YourSport supports right now.",
     "resumeNote": "You had a {{sport}} profile before — we'll reactivate it with your previous details.",
     "error": "Couldn't add that sport. Try again.",
     "cancel": "Cancel",

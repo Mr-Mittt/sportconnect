@@ -83,7 +83,7 @@ test('Home Feed journey', async ({ page, mockSessionId }) => {
 
   await test.step('1. load — shell, switcher, feed, and the upcoming and leaderboard rail cards render', async () => {
     await seedAuthenticatedSession(page);
-    await expect(page.getByText('SportHub', { exact: true })).toBeVisible();
+    await expect(page.getByText('YourSport', { exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Sport filter' })).toBeVisible();
     // CLIENT-SESSION-42: no "All" pill, the page opens on the first sport (Badminton): its 2 of the 3 posts.

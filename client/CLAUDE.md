@@ -1,4 +1,4 @@
-# SportHub — project conventions
+# YourSport — project conventions
 
 This file is read automatically at the start of every Claude Code session in this repo. It exists so that every new page (Home Feed, Groups, Matches, Profile, Friends, onboarding, and whatever comes after) is built the same way, without re-explaining these decisions each time. Treat it as the single source of truth for "how we do things here" — if a ticket or a person says something different, this file wins unless it's explicitly updated.
 
