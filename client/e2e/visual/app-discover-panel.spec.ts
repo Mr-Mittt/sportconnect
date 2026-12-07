@@ -77,6 +77,10 @@ for (const width of breakpoints) {
     await expect(panel.getByText('Loading session counts…')).toHaveCount(0);
     await expect(panel.getByText('Loading…', { exact: true })).toHaveCount(0);
     await expect(panel.getByText('Weekend 5-a-side')).toBeVisible();
+    // Escape closes the popover and Radix then returns focus to the "Date (2)" button, which draws its focus ring. Blurring
+    // right away raced with that return: the ring was in the baseline of one width and not in the next run (BASELINE-UPDATE-2).
+    // Wait for the focus to land, then blur, so no frame has the ring.
+    await expect(panel.getByRole('button', { name: 'Date (2)' })).toBeFocused();
     await page.evaluate('document.activeElement && document.activeElement.blur()');
     await settle(page);
 
