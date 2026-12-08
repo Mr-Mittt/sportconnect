@@ -422,10 +422,12 @@ class SessionPrivateSessionIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void anAnonymousCaller_isUnauthorized() throws Exception {
+    void anAnonymousCaller_cannotJoin_andIsRefusedThePlayersOfAPrivateSession() throws Exception {
         Long id = privateSession();
 
-        mockMvc.perform(get("/api/sessions/{id}/participants", id)).andExpect(status().isUnauthorized());
+        // SESSION-97: the player list is a public read (the shared-link page), so an anonymous caller reaches the gate,
+        // which refuses a private session exactly as it refuses a signed-in stranger. Joining stays authenticated.
+        mockMvc.perform(get("/api/sessions/{id}/participants", id)).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/sessions/{id}/join", id)).andExpect(status().isUnauthorized());
     }
 }
