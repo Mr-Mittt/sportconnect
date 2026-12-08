@@ -16,14 +16,22 @@ import com.sportconnect.user.entity.Friendship;
 import com.sportconnect.user.entity.User;
 import com.sportconnect.user.repository.FriendshipRepository;
 import com.sportconnect.user.repository.UserRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -348,5 +356,159 @@ class PostAccessGateIntegrationTest extends RedisBaseIT {
 
         mockMvc.perform(delete("/api/posts/comments/{commentId}/like", 999_999L))
                 .andExpect(status().isNotFound());
+    }
+
+    // ── B11: a signed-out visitor reads a public post and its comments (the shared link) ────────────
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private Post createPublicPostWithLocation() {
+        Post post = Post.builder()
+                .userId(ownerId)
+                .postType(PostType.USER_FEED)
+                .content("shared")
+                .visibility("public")
+                .isActive(true)
+                .locationName("Court 1")
+                .location(new GeometryFactory(new PrecisionModel(), 4326).createPoint(new Coordinate(106.7, 10.8)))
+                .build();
+        return postRepository.save(post);
+    }
+
+    private JsonNode data(MvcResult result) throws Exception {
+        return JSON.readTree(result.getResponse().getContentAsString()).path("data");
+    }
+
+    @Test
+    void anonymous_publicPost_isReadable_withoutCoordinatesAndNotLiked() throws Exception {
+        Post post = createPublicPostWithLocation();
+
+        MvcResult result = mockMvc.perform(get("/api/posts/{postId}", post.getId()).with(anonymous()))
+                .andExpect(status().isOk()).andReturn();
+
+        JsonNode data = data(result);
+        assertThat(data.path("id").asText()).isEqualTo(String.valueOf(post.getId()));
+        assertThat(data.path("locationName").asText()).isEqualTo("Court 1");
+        assertThat(data.path("latitude").isNull() || data.path("latitude").isMissingNode()).isTrue();
+        assertThat(data.path("longitude").isNull() || data.path("longitude").isMissingNode()).isTrue();
+        assertThat(data.path("isLikedByCurrentUser").asBoolean()).isFalse();
+    }
+
+    @Test
+    void signedIn_publicPost_stillCarriesTheCoordinates() throws Exception {
+        Post post = createPublicPostWithLocation();
+        authenticateAs(outsiderId);
+
+        MvcResult result = mockMvc.perform(get("/api/posts/{postId}", post.getId())).andExpect(status().isOk()).andReturn();
+
+        assertThat(data(result).path("latitude").asDouble()).isEqualTo(10.8);
+        assertThat(data(result).path("longitude").asDouble()).isEqualTo(106.7);
+    }
+
+    @Test
+    void anonymous_responseNeverCarriesAnEmailOrAPhone() throws Exception {
+        Post post = createPublicPostWithLocation();
+        createComment(post.getId(), memberId);
+
+        String postJson = mockMvc.perform(get("/api/posts/{postId}", post.getId()).with(anonymous()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String commentsJson = mockMvc.perform(get("/api/posts/{postId}/comments", post.getId()).with(anonymous()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        for (String json : new String[] {postJson, commentsJson}) {
+            assertThat(json).doesNotContainIgnoringCase("email").doesNotContainIgnoringCase("phone")
+                    .doesNotContain("@example.com");
+        }
+    }
+
+    @Test
+    void anonymous_publicPostComments_areTheNewestTen_andThereIsNoSecondPage() throws Exception {
+        Post post = createPublicPostWithLocation();
+        for (int i = 0; i < 55; i++) {
+            createComment(post.getId(), memberId);
+        }
+
+        JsonNode first = data(mockMvc.perform(get("/api/posts/{postId}/comments", post.getId())
+                        .param("size", "1000").with(anonymous()))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(first.path("content").size()).isEqualTo(10);
+        assertThat(first.path("totalElements").asInt()).isEqualTo(55);
+
+        JsonNode second = data(mockMvc.perform(get("/api/posts/{postId}/comments", post.getId())
+                        .param("page", "1").param("size", "10").with(anonymous()))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(second.path("content").size()).isEqualTo(0);
+    }
+
+    @Test
+    void signedIn_publicPostComments_keepPaging_withTheFiftyCap() throws Exception {
+        Post post = createPublicPostWithLocation();
+        for (int i = 0; i < 55; i++) {
+            createComment(post.getId(), memberId);
+        }
+        authenticateAs(outsiderId);
+
+        JsonNode big = data(mockMvc.perform(get("/api/posts/{postId}/comments", post.getId()).param("size", "1000"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(big.path("content").size()).isEqualTo(50);
+
+        JsonNode second = data(mockMvc.perform(get("/api/posts/{postId}/comments", post.getId())
+                        .param("page", "1").param("size", "20"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(second.path("content").size()).isEqualTo(20);
+    }
+
+    @Test
+    void anonymous_postsThatAreNotPublic_areForbidden() throws Exception {
+        Long friendsOnly = createPost(PostType.USER_FEED, null, ownerId, "friends", true).getId();
+        Long privatePost = createPost(PostType.USER_FEED, null, ownerId, "private", true).getId();
+        Long groupPost = groupPostFixture();   // a group post is never public, whatever its visibility says
+
+        for (Long id : new Long[] {friendsOnly, privatePost, groupPost}) {
+            mockMvc.perform(get("/api/posts/{postId}", id).with(anonymous())).andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/posts/{postId}/comments", id).with(anonymous())).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void anonymous_deletedPost_anInactiveGroupsPost_andASessionPost_areNotFound() throws Exception {
+        Long deleted = createPost(PostType.USER_FEED, null, ownerId, "public", false).getId();
+        Group inactiveGroup = createGroup(false);
+        Long inactiveGroupPost = createPost(PostType.GROUP_POST, inactiveGroup.getId(), ownerId, "public", true).getId();
+        Long sessionPost = createPost(PostType.SESSION_POST, null, ownerId, "public", true).getId();
+
+        for (Long id : new Long[] {deleted, inactiveGroupPost, sessionPost, 999_999L}) {
+            mockMvc.perform(get("/api/posts/{postId}", id).with(anonymous())).andExpect(status().isNotFound());
+            mockMvc.perform(get("/api/posts/{postId}/comments", id).with(anonymous())).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void aDeactivatedFriendsToken_countsAsAnonymous_soAFriendsOnlyPostStaysForbidden() throws Exception {
+        Long friendsOnly = createPost(PostType.USER_FEED, null, ownerId, "friends", true).getId();
+        friendshipRepository.save(Friendship.builder().userId(ownerId).friendId(friendId).build());
+        User friend = userRepository.findById(friendId).orElseThrow();
+        friend.setIsActive(false);
+        userRepository.save(friend);
+
+        // No SecurityContext set: the Bearer header goes through the real JwtAuthenticationFilter, which leaves a
+        // deactivated user's request anonymous.
+        mockMvc.perform(get("/api/posts/{postId}", friendsOnly).header("Authorization", bearer(friendId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anonymous_cannotUseTheSiblingPostPaths_orAnyWrite() throws Exception {
+        Long postId = createPublicPostWithLocation().getId();
+
+        for (String path : new String[] {"/api/posts/feed", "/api/posts/mine", "/api/posts/broadcast",
+                "/api/posts/group/1", "/api/posts/hashtag/padel"}) {
+            mockMvc.perform(get(path).with(anonymous())).andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/api/posts/{postId}/like", postId).with(anonymous())).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/posts/{postId}/comments", postId).with(anonymous())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"hi\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/posts/{postId}", postId).with(anonymous())).andExpect(status().isUnauthorized());
     }
 }

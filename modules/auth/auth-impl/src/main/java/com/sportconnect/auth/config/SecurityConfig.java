@@ -127,6 +127,14 @@ public class SecurityConfig {
                         // is read-only and identity-free. Deliberately the one exact path, not /api/reference/**
                         // for POST — any other POST under it must stay authenticated.
                         .requestMatchers(HttpMethod.POST, "/api/reference/resolve").permitAll()
+                        // B11: a signed-out visitor can read ONE public post and its comments (the shared link,
+                        // /posts/:id). Exactly these two GET paths, and the id is numeric on purpose: a bare
+                        // {postId} would also match /api/posts/feed, /mine and /broadcast, which must stay
+                        // authenticated. Who may see which post is PostGate's rule (a null viewer sees only a
+                        // public USER_FEED post), not this list's; every write under /api/posts stays authenticated.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/posts/{postId:[0-9]+}",
+                                "/api/posts/{postId:[0-9]+}/comments").permitAll()
                         // U11: no longer public — every GET under /api/users/** now either already
                         // had its own @PreAuthorize (search, friends/**, me/preferences) or gained
                         // one this ticket (the id/email/username lookups, the check/* endpoints,

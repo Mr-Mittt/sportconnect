@@ -642,6 +642,32 @@ class PostServiceImplSpec extends Specification {
         ordinary.systemParams == null
     }
 
+    def "getPostById gives the exact coordinates to a signed-in reader and hides them from an anonymous one (B11)"() {
+        given:
+        def post = savedPost()
+        post.setLocation(new org.locationtech.jts.geom.GeometryFactory(new org.locationtech.jts.geom.PrecisionModel(), 4326)
+                .createPoint(new org.locationtech.jts.geom.Coordinate(106.7, 10.8)))
+        post.setLocationName("Court 1")
+
+        when:
+        def signedIn = postService.getPostById(postId, userId)
+        def anonymous = postService.getPostById(postId, null)
+
+        then:
+        2 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * postGate.require(post, null, _, _, _, _) >> post
+        _ * postLikeRepository.countByPostId(postId) >> 1L
+        _ * commentRepository.countByPostIdAndIsActiveTrue(postId) >> 1L
+        _ * postLikeRepository.existsByPostIdAndUserId(postId, userId) >> true
+        signedIn.latitude == 10.8d
+        signedIn.longitude == 106.7d
+        anonymous.latitude == null
+        anonymous.longitude == null
+        anonymous.locationName == "Court 1"
+        anonymous.isLikedByCurrentUser == false
+    }
+
     def "getPostById returns likeCount and commentCount from DB on cache miss"() {
         given:
         def post = savedPost()

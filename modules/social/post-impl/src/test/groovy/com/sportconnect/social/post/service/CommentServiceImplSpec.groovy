@@ -364,6 +364,66 @@ class CommentServiceImplSpec extends Specification {
         result.content[0].isLikedByCurrentUser == true
     }
 
+    def "a signed-in caller's comments page is clamped to 50, keeping the page number and the sort (B11)"() {
+        given:
+        def post = Post.builder().id(postId).isActive(true).build()
+        def requested = PageRequest.of(2, size, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
+
+        when:
+        commentService.getPostComments(postId, userId, requested)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, userId, _, _, _, _) >> post
+        1 * commentRepository.findByPostIdAndIsActiveTrueAndParentCommentIdIsNullOrderByCreatedAtDesc(postId,
+                { org.springframework.data.domain.Pageable p -> p.pageNumber == 2 && p.pageSize == expected && p.sort == requested.sort }) >> new PageImpl<>([])
+
+        where:
+        size | expected
+        1000 | 50
+        51   | 50
+        50   | 50
+        20   | 20
+    }
+
+    def "a signed-out caller gets the newest 10 comments at most, on the first page only (B11)"() {
+        given:
+        def post = Post.builder().id(postId).isActive(true).build()
+        def requested = PageRequest.of(0, size, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
+
+        when:
+        commentService.getPostComments(postId, null, requested)
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, null, _, _, _, _) >> post
+        1 * commentRepository.findByPostIdAndIsActiveTrueAndParentCommentIdIsNullOrderByCreatedAtDesc(postId,
+                { org.springframework.data.domain.Pageable p -> p.pageNumber == 0 && p.pageSize == expected && p.sort == requested.sort }) >> new PageImpl<>([])
+
+        where:
+        size | expected
+        1000 | 10
+        50   | 10
+        11   | 10
+        10   | 10
+        5    | 5
+    }
+
+    def "a signed-out caller asking for a later page gets an empty page and nothing is read (B11)"() {
+        given:
+        def post = Post.builder().id(postId).isActive(true).build()
+
+        when:
+        def result = commentService.getPostComments(postId, null, PageRequest.of(1, 10))
+
+        then:
+        1 * postRepository.findById(postId) >> Optional.of(post)
+        1 * postGate.require(post, null, _, _, _, _) >> post
+        0 * commentRepository._
+        result.content.isEmpty()
+        !result.hasNext()
+    }
+
     def "getPostComments should throw NotFoundException when post is soft-deleted"() {
         given: "a pageable"
         def pageable = PageRequest.of(0, 20)

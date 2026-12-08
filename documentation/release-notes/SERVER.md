@@ -7,14 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- A public post and its comments can be read without signing in (post-impl B11, for the shared link): `GET /api/posts/{postId}` and `GET /api/posts/{postId}/comments` no longer need a token. A signed-out caller reads only a public `USER_FEED` post; a friends-only, private or group post is `403 POST_FORBIDDEN`, and a deleted post, an inactive group's post and a session post are `404`. For a signed-out caller the exact `latitude` and `longitude` are `null` (the place name stays) and `isLikedByCurrentUser` is false. **A signed-out caller gets only the newest 10 root comments** (the page-1-and-later request returns an empty page, the total is still real); **a signed-in caller's comments page size is now at most 50** (it had no maximum; the client sends 20). The feed, `/mine`, `/broadcast`, `/group/*`, `/hashtag/*` and every write stay authenticated.
 
 ### Applied automatically
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous release still works: the two reads need a token again, so a signed-out visitor is sent to the login page. Nothing was migrated and nothing needs undoing.
 
 ### Depends on
+- none
 
 ## 0.4.0 — 2026-12-08
 
