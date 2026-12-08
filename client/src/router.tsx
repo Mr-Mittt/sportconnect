@@ -7,12 +7,10 @@ import { AuthCallbackPage } from './features/auth/AuthCallbackPage';
 import { RedirectToKeycloakPage } from './features/auth/RedirectToKeycloakPage';
 import { FriendsPage } from './features/friends/FriendsPage';
 import { GroupsPage } from './features/groups/GroupsPage';
-import { HomeFeedPage } from './features/home-feed/HomeFeedPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { MatchesPage } from './features/session/MatchesPage';
-import { SharedItemBody, SharedItemRoute } from './features/share/SharedItemRoute';
+import { AppLayout, SharedItemBody } from './features/share/SharedItemRoute';
 import { RootLayout } from './RootLayout';
-import { AppShell } from './shared/components/AppShell';
 import { NotFoundPage, RouteErrorPage } from './shared/components/RouteErrorPages';
 import { ProtectedRoute } from './shared/components/ProtectedRoute';
 import { PublicOnlyRoute } from './shared/components/PublicOnlyRoute';
@@ -54,31 +52,20 @@ export const routes = createRoutesFromElements(
       }
     />
     <Route path="/auth/callback" element={<AuthCallbackPage />} />
-    <Route
-      element={
-        <ProtectedRoute>
-          <AppShell />
-        </ProtectedRoute>
-      }
-    >
-      <Route path="/" element={<HomeFeedPage />} />
-      {/* FEED-12: same page, reused as-is (Option A) — HomeFeedPage reads
-          :postId via useParams and pre-opens the comment dialog for it.
-          Anonymous visitors get the same ProtectedRoute redirect-then-
-          bounce-back every other deep link already gets (see ANON-1,
-          client/docs/BACKLOG_V1.md, for the future "should this be
-          publicly viewable" decision — not answered here). */}
+    {/* CLIENT-SHARE-1: one layout for the app pages and the shared links (see AppLayout): signed in gives AppShell, a
+        stranger gets the public shell on a `public` route and the sign-in redirect anywhere else. */}
+    <Route element={<AppLayout />}>
+      <Route path="/" element={<SharedItemBody kind="home" />} />
+      {/* FEED-12 / CLIENT-SHARE-1: the shared-link shapes are readable signed out (`handle.public`). A signed-in user gets
+          Home with the item over it (HomeFeedPage reads :postId, AppShell reads :sessionId). */}
+      <Route path="/posts/:postId" element={<SharedItemBody kind="post" />} handle={{ public: true }} />
+      <Route path="/sessions/:sessionId" element={<SharedItemBody kind="session" />} handle={{ public: true }} />
+      <Route path="/leaderboards/regions/:regionId" element={<SharedItemBody kind="regionBoard" />} handle={{ public: true }} />
+      <Route path="/leaderboards/countries/:countryId" element={<SharedItemBody kind="countryBoard" />} handle={{ public: true }} />
       <Route path="/friends" element={<FriendsPage />} />
       <Route path="/groups" element={<GroupsPage />} />
       <Route path="/matches" element={<MatchesPage />} />
       <Route path="/profile" element={<ProfilePage />} />
-    </Route>
-    {/* CLIENT-SHARE-1: the four shared-link shapes are readable signed out (PublicShell) and open over Home when signed in. */}
-    <Route element={<SharedItemRoute />}>
-      <Route path="/posts/:postId" element={<SharedItemBody kind="post" />} />
-      <Route path="/sessions/:sessionId" element={<SharedItemBody kind="session" />} />
-      <Route path="/leaderboards/regions/:regionId" element={<SharedItemBody kind="regionBoard" />} />
-      <Route path="/leaderboards/countries/:countryId" element={<SharedItemBody kind="countryBoard" />} />
     </Route>
     {/* ADMIN-1: /admin sits outside the AppShell group on purpose — admin is not
         part of the member-facing chrome, so no TopBar/NavTabs. Still inside
