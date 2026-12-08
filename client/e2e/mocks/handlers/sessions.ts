@@ -1207,7 +1207,10 @@ export const sessionHandlers: HttpHandler[] = [
     if (!found) {
       return HttpResponse.json(apiError('Session not found', 'SESSION_NOT_FOUND'), { status: 404 });
     }
-    const detail = withCallerParticipation(session, found);
+    // CLIENT-SHARE-1: a caller with no token (a shared-link stranger) has no participation, like the real server.
+    const detail = request.headers.get('Authorization')
+      ? withCallerParticipation(session, found)
+      : { ...found, callerParticipation: null };
     // CLIENT-GL-38: the Result section needs an ONGOING session still inside its 24-hour window.
     const shown =
       getOverrides(sessionIdFromRequest(request)).resultsOngoing && detail.id === mockSession.id

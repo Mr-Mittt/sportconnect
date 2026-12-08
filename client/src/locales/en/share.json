@@ -1,0 +1,26 @@
+{
+  "shell": {
+    "signIn": "Sign in",
+    "signInAria": "Sign in to YourSport",
+    "contentLabel": "Shared item"
+  },
+  "gate": {
+    "title": "Login required",
+    "body": "Sign in to YourSport to like, comment, join or open profiles.",
+    "gotIt": "Got it"
+  },
+  "unavailable": {
+    "post": "This post is not available",
+    "session": "This session is not available",
+    "board": "This leaderboard is not available",
+    "body": "It may have been removed, or it is not shared publicly.",
+    "signIn": "Sign in",
+    "home": "Go to Home"
+  },
+  "signInToSee": "Sign in to see this.",
+  "signInToSeeMoreComments": "Sign in to see more comments.",
+  "signInToComment": "Sign in to comment",
+  "board": {
+    "title": "Leaderboard"
+  }
+}

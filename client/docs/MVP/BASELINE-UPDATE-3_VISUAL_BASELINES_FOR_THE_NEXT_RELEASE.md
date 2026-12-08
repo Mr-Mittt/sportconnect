@@ -12,6 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
+| none changed (no spec yet) | [CLIENT-SHARE-1](CLIENT-SHARE-1_PUBLIC_VIEW_OF_A_SHARED_POST_SESSION_AND_BOARD.md) | New states without a visual spec: the public shell with a shared post, session and board, the "Login required" dialog, the not-available page. Signed-in surfaces are unchanged. Add specs when this ticket is run if the owner wants them baselined. |
 
 ## Learned in earlier baseline tickets
 

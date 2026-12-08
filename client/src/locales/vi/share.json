@@ -1,0 +1,26 @@
+{
+  "shell": {
+    "signIn": "Đăng nhập",
+    "signInAria": "Đăng nhập vào YourSport",
+    "contentLabel": "Nội dung được chia sẻ"
+  },
+  "gate": {
+    "title": "Cần đăng nhập",
+    "body": "Đăng nhập vào YourSport để thích, bình luận, tham gia hoặc xem hồ sơ.",
+    "gotIt": "Đã hiểu"
+  },
+  "unavailable": {
+    "post": "Bài viết này không khả dụng",
+    "session": "Buổi chơi này không khả dụng",
+    "board": "Bảng xếp hạng này không khả dụng",
+    "body": "Nội dung có thể đã bị xóa hoặc không được chia sẻ công khai.",
+    "signIn": "Đăng nhập",
+    "home": "Về trang chủ"
+  },
+  "signInToSee": "Đăng nhập để xem nội dung này.",
+  "signInToSeeMoreComments": "Đăng nhập để xem thêm bình luận.",
+  "signInToComment": "Đăng nhập để bình luận",
+  "board": {
+    "title": "Bảng xếp hạng"
+  }
+}

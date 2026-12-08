@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next';
+import { useAuthGate } from '@/shared/auth/useAuthGate';
+import { EmptyHint } from '@/shared/components/EmptyHint';
 import {
   IconChevronDown,
   IconCheck,
@@ -499,6 +502,9 @@ export function SessionDetailModal({
   i18nOverridePrefix,
 }: SessionDetailModalProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
+  // CLIENT-SHARE-1: a signed-out visitor reads the session; the discussion is hidden (it is members-only) and says so.
+  const gate = useAuthGate();
+  const { t: tShare } = useTranslation('share');
   /** Which requested-participant row currently has its reject-reason box open — only one at a
    * time, same "no native confirm dialog, inline reveal" idiom this modal already used for the
    * (now-removed) cancel-session reason reveal. */
@@ -1020,7 +1026,7 @@ export function SessionDetailModal({
                   <span className="text-2xs text-text-muted">
                     {t('detail.createdBy', { name: session.createdByFullName })}
                   </span>
-                  {!isCommentsForbidden && (
+                  {(!isCommentsForbidden || gate.isAnonymous) && (
                     <button
                       type="button"
                       aria-pressed={session.isLikedByCurrentUser}
@@ -1065,6 +1071,7 @@ export function SessionDetailModal({
                   commands={recordCommands}
                   notices={recordCommands?.notices}
                 />
+                {gate.isAnonymous && <EmptyHint>{tShare('signInToSee')}</EmptyHint>}
               </>
             )}
           </div>

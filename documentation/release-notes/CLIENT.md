@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Shared links (CLIENT-SHARE-1): a link to a post, a session, or a region or country leaderboard (`/posts/ID`, `/sessions/ID`, `/leaderboards/regions|countries/ID?sportId=`) now opens without signing in, read-only, in a small public page with a Sign in button. Like, comment, reply, join and the other actions open a "Login required" dialog; **Got it** goes to sign-in and back to the same link. A post, session or board a stranger may not see shows one neutral "not available" page. A signed-in user still gets Home with the item open over it. New en/vi texts (`share`). A stranger sees the newest 10 comments of a post and no session discussion. Needs the server with B11 and SESSION-97 (the public reads, planned for 0.5.0 with the rest of the shared-link chain; the link-preview cards also need B12, SESSION-98 and the box with INFRA-31).
 
 ### Applied automatically
+- none
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous client still works against the same server; shared links then go through the sign-in page again.
 
 ### Depends on
+- server >= 0.5.0
 
 ## 0.3.0 — 2026-12-08
 

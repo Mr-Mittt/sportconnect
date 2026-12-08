@@ -1,6 +1,6 @@
 # CLIENT-SHARE-1 · Public view of a shared post, session and region or country board
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-08)
 **Type:** New Feature
 **Depends on:** B11 and SESSION-97 (the public reads). **Supersedes:** `ANON-1` (client V1). **Release with:** the rest of the chain.
 **Filed:** 2026-12-08, from the `/feature` plan "shared link for post, session and region/country leaderboard" (owner-approved the same day). The chain: B11, SESSION-97 (public reads) → B12, SESSION-98, INFRA-31 (preview pages and the Caddy route) → CLIENT-SHARE-1, CLIENT-SHARE-2 (client); released together (server, client and box). Plan record: memory `project-shared-links-chain`.
@@ -23,3 +23,21 @@
 **Tests:** Vitest for `useAuthGate`, the shell and the not-available page; Playwright: stranger opens a public post and a public session, taps Like and gets the dialog, Got it goes to login and back, a private item shows the neutral page, a signed-in user still opens the item over Home. Mutation-check the gate on one action control of each window.
 
 **Release notes:** `CLIENT.md` (`Depends on` server >= the release carrying B11 and SESSION-97).
+
+## Done (2026-12-08)
+
+**Decisions at pickup (owner):** a stranger's board shows both Single and Pairs pills (the sport's result schema is signed-in only, so the default is Single; the title is the place, no sport name); a signed-in user opening a session or board link gets Home with the item over it; one commit for the whole ticket.
+
+**Built**
+- `shared/auth/useAuthGate.ts` (context + hook, a no-op pass-through for a signed-in user) and `AnonymousGate.tsx` (provider + the "Login required" dialog; **Got it** goes to `/login` with `state.from` = the link).
+- `features/share/`: `PublicShell` (name + Sign in), `SharedItemRoute` (layout: waits for the bootstrap; signed in gives `AppShell`, signed out `PublicShell`) and `SharedItemBody`, `PublicPostPage`, `PublicSessionPage` (+ `publicSessionProps.ts`: the stub props), `PublicBoardPage` (+ `boardLink.ts`), `SharedItemUnavailable` (one neutral page for 403 and 404).
+- Routes `/posts/:postId`, `/sessions/:sessionId`, `/leaderboards/regions/:regionId`, `/leaderboards/countries/:countryId` moved out of `ProtectedRoute` into `SharedItemRoute` (`router.tsx`). `AppShell` opens the session from `/sessions/:id` and goes Home on close.
+- Gate on the controls: `CommentSection` (post like, composer becomes a "Sign in to comment" button, `commentsFooter` "Sign in to see more comments"), `CommentItem` (like, Reply), `SessionDetailModal` (heart shown to a stranger, "Sign in to see this." under the hidden discussion; Join/Leave/heart wired to the gate by the page), `useBoardKind` (no schema read for a stranger).
+- Public data only: the stranger pages call just `GET /posts/{id}` + comments, `GET /sessions/{id}` + participants, and the board read (no authenticated query, so no 401 → refresh → sign-out loop).
+- en/vi `share` namespace. I18N-4 census: no form shows a server error here, no row added.
+
+**Tests:** Vitest 3 (gate) + 3 (`parseBoardLink`); the touched suites (`CommentSection`, `CommentItem`, `SessionDetailModal*`, `leaderboard`, `i18n`): 29 files, 379 passed. Playwright: `post-deep-link.spec.ts` rewritten (signed-in over Home, stranger reads and the gate, neutral page), new `shared-links.spec.ts` (5: session read + Join gate, unknown session, region board with both pills, board link without sport, signed-in session over Home), `post-errors.spec.ts` adjusted (a shared link no longer bounces through `/login`, so it signs in first), `auth-journey` and `home-feed-journey` re-run (14 passed). MSW: post read and comments, both board reads open without a token; a session read without a token has no `callerParticipation`. Mutations killed: gate `guard` passing the action through (2 Vitest tests fail), Join not gated on the session window (e2e fails). Not run: the full e2e project (CI), Storybook.
+
+**Visual baselines:** no existing baselined surface was changed for a signed-in user, and no visual spec exists yet for the public shell, the dialog or the not-available page (listed in `BASELINE-UPDATE-3` as new states, to be added there).
+
+**Known limits:** the post window shows no sport chip for a stranger (the sport catalogue is signed-in only); a stranger who closes a window lands on `/`, which sends them to the sign-in. The Sign in button of the shell is behind the open window. Not tested against the real server.

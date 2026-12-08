@@ -10,6 +10,7 @@ import { GroupsPage } from './features/groups/GroupsPage';
 import { HomeFeedPage } from './features/home-feed/HomeFeedPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { MatchesPage } from './features/session/MatchesPage';
+import { SharedItemBody, SharedItemRoute } from './features/share/SharedItemRoute';
 import { RootLayout } from './RootLayout';
 import { AppShell } from './shared/components/AppShell';
 import { NotFoundPage, RouteErrorPage } from './shared/components/RouteErrorPages';
@@ -67,11 +68,17 @@ export const routes = createRoutesFromElements(
           bounce-back every other deep link already gets (see ANON-1,
           client/docs/BACKLOG_V1.md, for the future "should this be
           publicly viewable" decision — not answered here). */}
-      <Route path="/posts/:postId" element={<HomeFeedPage />} />
       <Route path="/friends" element={<FriendsPage />} />
       <Route path="/groups" element={<GroupsPage />} />
       <Route path="/matches" element={<MatchesPage />} />
       <Route path="/profile" element={<ProfilePage />} />
+    </Route>
+    {/* CLIENT-SHARE-1: the four shared-link shapes are readable signed out (PublicShell) and open over Home when signed in. */}
+    <Route element={<SharedItemRoute />}>
+      <Route path="/posts/:postId" element={<SharedItemBody kind="post" />} />
+      <Route path="/sessions/:sessionId" element={<SharedItemBody kind="session" />} />
+      <Route path="/leaderboards/regions/:regionId" element={<SharedItemBody kind="regionBoard" />} />
+      <Route path="/leaderboards/countries/:countryId" element={<SharedItemBody kind="countryBoard" />} />
     </Route>
     {/* ADMIN-1: /admin sits outside the AppShell group on purpose — admin is not
         part of the member-facing chrome, so no TopBar/NavTabs. Still inside

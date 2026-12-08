@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuthGate } from '@/shared/auth/useAuthGate';
 import { useResultSchema } from '@/shared/hooks/useResultSchema';
 import type { LeaderboardKind } from '@/shared/types/leaderboard';
 import { leaderboardKindOf } from './boardKind';
@@ -14,7 +15,9 @@ export function useBoardKind(sportId: number | null | undefined): {
   setKind: (kind: LeaderboardKind) => void;
   isReady: boolean;
 } {
-  const schema = useResultSchema(sportId ?? undefined);
+  // CLIENT-SHARE-1: the sport's result schema is signed-in only, so a stranger's board opens on Single (both pills stay).
+  const gate = useAuthGate();
+  const schema = useResultSchema(gate.isAnonymous ? undefined : (sportId ?? undefined));
   const [chosen, setChosen] = useState<LeaderboardKind | null>(null);
   return {
     kind: chosen ?? leaderboardKindOf(schema.data),
