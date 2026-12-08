@@ -256,9 +256,8 @@ export const feedHandlers: HttpHandler[] = [
   // handlers in array order, and `:postId` would otherwise shadow those
   // literal routes (e.g. a request to /api/posts/feed would match `:postId`
   // first if this handler came before it).
+  // CLIENT-SHARE-1 (B11): the read of a post and of its comments is public for a shared link, so no token is required here.
   http.get('/api/posts/:postId', ({ request, params }) => {
-    const unauthorized = requireAuth(request);
-    if (unauthorized) return unauthorized;
     const postId = String(params.postId);
     const post = feedSessions.get(sessionIdFromRequest(request)).postsState.find(
       (candidate) => candidate.id === postId,
@@ -369,8 +368,6 @@ export const feedHandlers: HttpHandler[] = [
   }),
 
   http.get('/api/posts/:postId/comments', ({ request, params }) => {
-    const unauthorized = requireAuth(request);
-    if (unauthorized) return unauthorized;
     const postId = String(params.postId);
     const session = feedSessions.get(sessionIdFromRequest(request));
     return HttpResponse.json(

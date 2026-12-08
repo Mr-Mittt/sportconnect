@@ -232,6 +232,8 @@
     },
     "share": {
       "open": "Share this session",
+      "withFriends": "Share with friends",
+      "withCrew": "Share with crew",
       "title": "Share with friends",
       "searchLabel": "Search your friends",
       "searchPlaceholder": "Search friends",

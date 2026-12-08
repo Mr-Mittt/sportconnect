@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { LinkifiedText } from './LinkifiedText';
 
 interface HashtagTextProps {
   text: string;
@@ -22,7 +23,7 @@ const HASHTAG_PATTERN = /#(\w+)/g;
  * comment content (`CommentItem`) — one component, not three copies of the
  * same regex-split-and-render logic.
  */
-export function HashtagText({ text, onHashtagClick, className, as: Tag = 'p' }: HashtagTextProps) {
+function hashtagNodes(text: string, onHashtagClick: (tag: string) => void): ReactNode[] {
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
 
@@ -51,5 +52,14 @@ export function HashtagText({ text, onHashtagClick, className, as: Tag = 'p' }: 
     nodes.push(text.slice(lastIndex));
   }
 
-  return <Tag className={className}>{nodes}</Tag>;
+  return nodes;
+}
+
+// CLIENT-SHARE-2: our own shared links in the text are router links; the rest keeps its hashtag buttons.
+export function HashtagText({ text, onHashtagClick, className, as: Tag = 'p' }: HashtagTextProps) {
+  return (
+    <Tag className={className}>
+      <LinkifiedText text={text} renderText={(plain) => hashtagNodes(plain, onHashtagClick)} />
+    </Tag>
+  );
 }

@@ -37,6 +37,8 @@ POST /api/auth/refresh             ← A26: cookie = Keycloak refresh token; ref
 POST /api/auth/logout              ← A26: PUBLIC, driven by the refresh cookie (ends the Keycloak session; no cookie = 200; Keycloak down = 503 and the cookie is kept)
 ```
 
+Other public reads in `SecurityConfig` (each one explicit path, `PublicSurfaceAccessIntegrationTest` pins them): `GET /api/reference/**`, `POST /api/reference/resolve`, and (B11) `GET /api/posts/{postId:[0-9]+}` and `.../comments`, the shared-link read of a public post (a signed-out caller gets only the newest 10 comments), and (SESSION-97) `GET /api/sessions/{id:[0-9]+}`, `.../participants`, `GET /api/leaderboards/regions/{id}` and `/countries/{id}` (a public standalone session and the wider boards; `SessionDetailGate` decides), and (B12) `GET /api/share/posts/{id:[0-9]+}`, `/api/share/sessions/{id}` and `/api/share/leaderboards/regions|countries/{id}` (B12, SESSION-98: the link-preview HTML for crawlers; each service answers the generic card for anything not public). The id is numeric on purpose so `/api/posts/feed`, `/mine` and the other siblings stay authenticated.
+
 ## Run Tests
 
 ```bash

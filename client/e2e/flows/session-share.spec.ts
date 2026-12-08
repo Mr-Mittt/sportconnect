@@ -75,6 +75,7 @@ test('a viewer shares the session with two friends: joined friends are labelled,
   const detail = await openSession(page);
 
   await detail.getByRole('button', { name: 'Share this session' }).click();
+  await page.getByRole('menuitem', { name: 'Share with friends' }).click();
 
   const dialog = shareDialog(page);
   await expect(dialog).toBeVisible();
@@ -113,6 +114,7 @@ test('a "session no longer exists" answer opens the error dialog and "Got it" cl
   );
   const detail = await openSession(page);
   await detail.getByRole('button', { name: 'Share this session' }).click();
+  await page.getByRole('menuitem', { name: 'Share with friends' }).click();
   const dialog = shareDialog(page);
   await dialog.getByRole('checkbox', { name: 'Select Minh Tran' }).click();
 
@@ -132,6 +134,7 @@ test('at 50 ticked friends a footer warning shows and the unticked boxes are dis
   await routeFriends(page, many);
   const detail = await openSession(page);
   await detail.getByRole('button', { name: 'Share this session' }).click();
+  await page.getByRole('menuitem', { name: 'Share with friends' }).click();
   const dialog = shareDialog(page);
 
   for (let i = 1; i <= 50; i += 1) {
@@ -172,6 +175,7 @@ async function openGroupSessionShare(page: Page) {
     .click();
   const detail = page.getByRole('dialog').filter({ hasText: 'Ladder night' });
   await detail.getByRole('button', { name: 'Share this session' }).click();
+  await page.getByRole('menuitem', { name: 'Share with crew' }).click();
   return page.getByRole('dialog', { name: 'Share with group members' });
 }
 

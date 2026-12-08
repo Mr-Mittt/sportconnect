@@ -10,6 +10,7 @@ import {
 } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_COMMENT_LENGTH, type Comment } from '@/features/feed/types';
+import { useAuthGate } from '@/shared/auth/useAuthGate';
 import { MentionInput, type MentionDraft, type MentionInputHandle, type MentionSource } from '@/shared/components/MentionInput';
 import { MentionText } from '@/shared/components/MentionText';
 import { isEmptyDraft, serialize, trimSegments } from '@/shared/lib/mentionMarkup';
@@ -108,6 +109,7 @@ export function CommentItem({
   onDraftChange,
 }: CommentItemProps) {
   const t = useOverridableText('sharedComponents', i18nOverridePrefix);
+  const gate = useAuthGate();
   const [showReplyBox, setShowReplyBox] = useState(false);
   const [replyContent, setReplyContent] = useState('');
   // Once anything was typed (even if it was cleared again) leaving the box no longer closes it.
@@ -206,7 +208,7 @@ export function CommentItem({
                 aria-label={
                   comment.isLikedByCurrentUser ? t('commentItem.unlike') : t('commentItem.like')
                 }
-                onClick={() => onToggleLike(comment)}
+                onClick={() => gate.guard(onToggleLike)(comment)}
                 className={cn(
                   'flex cursor-pointer items-center gap-1 rounded p-0.5 text-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent',
                   comment.isLikedByCurrentUser ? 'text-text-danger' : 'text-text-secondary',
@@ -261,7 +263,7 @@ export function CommentItem({
             {canReply && (
               <button
                 type="button"
-                onClick={() => setShowReplyBox((open) => !open)}
+                onClick={() => gate.guard(() => setShowReplyBox((open) => !open))()}
                 className="cursor-pointer rounded p-0.5 text-2xs font-medium text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
               >
                 {t('commentItem.reply')}

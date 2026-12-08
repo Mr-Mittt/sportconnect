@@ -1,5 +1,7 @@
 import { IconHeart, IconHeartFilled, IconSend } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { CopyLinkButton } from '@/shared/components/CopyLinkButton';
+import { postLink } from '@/shared/lib/shareLinks';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Comment, Post } from '@/features/feed/types';
 import { MAX_COMMENT_LENGTH } from '@/features/feed/types';
 import { isEmptyDraft, serialize, trimSegments } from '@/shared/lib/mentionMarkup';
@@ -8,8 +10,10 @@ import { formatFullDateTime, formatTimestamp } from '@/shared/lib/timestamp';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 import type { SportProfile } from '@/shared/types/sport';
+import { useTranslation } from 'react-i18next';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button, POST_BUTTON_DISABLED_OVERRIDE } from '@/shared/ui/button';
+import { useAuthGate } from '@/shared/auth/useAuthGate';
 import { useCloseWithDraftGuard, useDraftRegistry } from '@/shared/hooks/useCloseWithDraftGuard';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { focusFirstUnsent } from '@/shared/lib/focusFirstUnsent';
@@ -64,6 +68,8 @@ interface CommentSectionProps {
   /** CLIENT-GL-50 part 2: who an `@` in a comment or a reply can tag, the same people as the post itself (a user post:
    * the caller's friends, a group post: the group's members). Absent = nobody can be tagged. */
   mentionSource?: MentionSource;
+  /** CLIENT-SHARE-1: a line after the thread (the signed-out view says the rest of the comments need a sign-in). */
+  commentsFooter?: ReactNode;
   /** CLIENT-I18N-4: i18next `"namespace:key.path"` prefix overriding this component's default
    * copy (`sharedComponents.commentSection.*`) for a specific caller. No current caller passes
    * this. */
@@ -115,9 +121,12 @@ export function CommentSection({
   onHashtagClick,
   onTogglePostLike,
   mentionSource,
+  commentsFooter,
   i18nOverridePrefix,
 }: CommentSectionProps) {
   const t = useOverridableText('sharedComponents', i18nOverridePrefix);
+  const gate = useAuthGate();
+  const { t: tShare } = useTranslation('share');
   const [draft, setDraft] = useState<MentionDraft>({ segments: [], stored: '', plain: '' });
   const [query, setQuery] = useState<string | null>(null);
   const inputHandle = useRef<MentionInputHandle>(null);
@@ -237,15 +246,16 @@ export function CommentSection({
                 onHashtagClick={onHashtagClick}
                 className="text-sm text-text-primary"
               />
+              <div className="mt-2 flex items-center gap-3">
               <button
                 type="button"
                 aria-pressed={post.isLikedByCurrentUser}
                 aria-label={
                   post.isLikedByCurrentUser ? t('commentSection.unlike') : t('commentSection.like')
                 }
-                onClick={() => onTogglePostLike(post.id)}
+                onClick={() => gate.guard(onTogglePostLike)(post.id)}
                 className={cn(
-                  'mt-2 flex cursor-pointer items-center gap-1 rounded p-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent',
+                  'flex cursor-pointer items-center gap-1 rounded p-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent',
                   post.isLikedByCurrentUser ? 'text-text-danger' : 'text-text-secondary',
                 )}
               >
@@ -256,6 +266,8 @@ export function CommentSection({
                 )}
                 {post.likeCount}
               </button>
+              <CopyLinkButton getUrl={() => postLink(post.id)} />
+              </div>
             </div>
           )}
           {/* The composer is the first thing of the thread (owner, 2026-11-14), not pinned at the bottom. */}
@@ -266,6 +278,15 @@ export function CommentSection({
                 {currentUser !== undefined ? initialsFor(currentUser.fullName) : ''}
               </AvatarFallback>
             </Avatar>
+            {gate.isAnonymous ? (
+              <button
+                type="button"
+                onClick={gate.requireLogin}
+                className="h-8 flex-1 cursor-pointer rounded-lg border-hairline border-border bg-surface-1 px-3 text-left text-2sm text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+              >
+                {tShare('signInToComment')}
+              </button>
+            ) : (
             <MentionInput
               ref={inputHandle}
               ariaLabel={t('commentSection.commentAriaLabel')}
@@ -280,6 +301,7 @@ export function CommentSection({
               onChange={setDraft}
               onSubmit={submitComment}
             />
+            )}
             <Button
               variant="primary"
               size="icon"
@@ -328,6 +350,7 @@ export function CommentSection({
               )}
             </div>
           )}
+          {commentsFooter}
         </div>
       </DialogContent>
     </Dialog>

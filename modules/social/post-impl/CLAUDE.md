@@ -26,6 +26,7 @@ bidirectional version of this design was reverted same-day.
 | `PostServiceImpl` | Feed, CRUD, likes; enforces ownership on update/delete; does NOT extract hashtags |
 | `CommentServiceImpl` | Comments + nested replies; `mapToResponse()` is recursive |
 | `PostRepository` | `findPublicPosts()` = `visibility='public' AND groupId IS NULL` |
+| `PostSharePreviewService` + `PostSharePreviewController` | B12: the Open Graph card of a shared post. Uses `PostGate.isAvailable` + `isVisibleTo(post, null)` (nothing else decides), `UserService.getUserSummariesByIds` for the author, `common.share.SharePreviewHtml` for the page and escaping and `PublicBaseUrl` for absolute addresses. Any non-public case or failure is the same generic card (no existence leak); the image is `/earth.png`, no post photo (no media is persisted) |
 | `PostGate` (`access/`) | `ResourceGate<Post>` (A14) — availability + visibility for the single-item paths (`getPostById`, `getPostComments`, `createComment`, `likeComment`, `unlikeComment`, `likePost`, `unlikePost`); list endpoints (`getGroupPosts`, feeds) keep their own pre-query membership checks, untouched by this gate. `SESSION_POST` (SESSION-10/A17) is unconditionally unavailable here — not delegated anywhere, since this module has no `session-api` dependency; `session-impl`'s own `SessionGate` is the real gate, reached only via its comment-proxy endpoints |
 
 ## What's Implemented vs. Stubbed
@@ -44,6 +45,7 @@ bidirectional version of this design was reverted same-day.
 ```
 POST   /api/posts                              ROLE_USER
 GET    /api/posts/{postId}
+GET    /api/share/posts/{postId}               PUBLIC (B12): link-preview HTML for crawlers; real card only for a public USER_FEED post, else the identical generic card, always 200
 GET    /api/posts/mine                         caller's own USER_FEED posts by id cursor (B10): topId, bottomId, size
 GET    /api/posts/feed                         home feed by id cursor (B8): topId, bottomId, sportId, size, countryId, regionId (B9: community posts only when a country is sent); own + friends' + sport-matched groups' posts, newest created first
 GET    /api/posts/group/{groupId}              members only; by id cursor (B10): topId, bottomId, size

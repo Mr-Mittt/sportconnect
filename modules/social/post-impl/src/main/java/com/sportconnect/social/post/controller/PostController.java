@@ -62,10 +62,11 @@ public class PostController {
                 .body(ApiResponse.success("Post created successfully", response));
     }
 
-    @Operation(summary = "Get a post by id")
+    @Operation(summary = "Get a post by id",
+            description = "B11: public, no token needed. A signed-out caller reads only a public USER_FEED post (the shared link); coordinates are null and isLikedByCurrentUser false for them. Any other post is 403 POST_FORBIDDEN, as for a signed-in stranger.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Post found"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not visible to the caller (POST_FORBIDDEN), including a signed-out caller on a post that is not public"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Post not found")
     })
     @GetMapping("/{postId}")
@@ -252,10 +253,10 @@ public class PostController {
                 .body(ApiResponse.success("Comment created successfully", response));
     }
 
-    @Operation(summary = "List a post's root-level comments (paginated)", description = "A soft-deleted post's comments 404 rather than being returned.")
+    @Operation(summary = "List a post's root-level comments (paginated)", description = "B11: public, no token needed, under the same rule as the post itself. A signed-out caller gets only the newest 10 root comments and an empty page for any page after the first (the total is real); a signed-in caller's page size is at most 50. A soft-deleted post's comments 404 rather than being returned.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Comments page"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "The post is not visible to the caller (POST_FORBIDDEN)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Post not found or not active")
     })
     @GetMapping("/{postId}/comments")

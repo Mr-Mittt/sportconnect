@@ -759,7 +759,9 @@ public class PostServiceImpl implements PostService {
 
         Double latitude = null;
         Double longitude = null;
-        if (post.getLocation() != null) {
+        // B11: the exact coordinates are for a signed-in reader only. An anonymous reader (the public shared-link read)
+        // gets the place name, never the point a member posted from.
+        if (currentUserId != null && post.getLocation() != null) {
             latitude = post.getLocation().getY();
             longitude = post.getLocation().getX();
         }

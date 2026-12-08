@@ -12,6 +12,10 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
+| `home-feed-*`, `post-modal-*` (every width) and any spec showing a post card or the post window | [CLIENT-SHARE-2](CLIENT-SHARE-2_COPY_LINK_AND_OPEN_APP_LINKS_IN_THE_APP.md) | A link icon joins the like and comment buttons on the card, and the like heart in the window. |
+| `session-detail-*` (every width) | CLIENT-SHARE-2 | The Players header's Share icon is now a menu trigger: same icon, same place; the menu closed changes nothing, so expected unchanged unless the spec opens it. |
+| the board window specs (`wider-boards`, statistics) | CLIENT-SHARE-2 | A link icon beside the place name line. |
+| none changed (no spec yet) | [CLIENT-SHARE-1](CLIENT-SHARE-1_PUBLIC_VIEW_OF_A_SHARED_POST_SESSION_AND_BOARD.md) | New states without a visual spec: the public shell with a shared post, session and board, the "Login required" dialog, the not-available page. Signed-in surfaces are unchanged. Add specs when this ticket is run if the owner wants them baselined. |
 
 ## Learned in earlier baseline tickets
 

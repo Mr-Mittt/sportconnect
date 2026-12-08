@@ -4,6 +4,8 @@ import {
   IconHeartFilled,
   IconMessageCircle,
 } from '@tabler/icons-react';
+import { CopyLinkButton } from '@/shared/components/CopyLinkButton';
+import { postLink } from '@/shared/lib/shareLinks';
 import type { Post } from '@/features/feed/types';
 import { getRampBadgeClasses } from '@/shared/lib/rampStyles';
 import { formatFullDateTime, formatTimestamp } from '@/shared/lib/timestamp';
@@ -203,6 +205,7 @@ export function PostCard({
           <IconMessageCircle className="size-4" aria-hidden="true" />
           {post.commentCount}
         </button>
+        <CopyLinkButton getUrl={() => postLink(post.id)} />
       </div>
     </article>
   );

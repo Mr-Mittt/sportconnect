@@ -69,14 +69,21 @@ class SessionDetailGateSpec extends Specification {
 
     // ── isVisibleTo ──────────────────────────────────────────────────────────
 
-    def "isVisibleTo is false for an unauthenticated viewer, no lookups"() {
+    def "isVisibleTo for a signed-out viewer is true only for a public session, with no lookups (SESSION-97)"() {
         when:
-        def result = sessionDetailGate.isVisibleTo(session(), null)
+        def result = sessionDetailGate.isVisibleTo(session(gId, isPublic), null)
 
         then:
-        !result
+        result == expected
         0 * sessionParticipantRepository._
         0 * groupService._
+
+        where:
+        gId  | isPublic | expected
+        null | true     | true
+        null | false    | false
+        5L   | false    | false
+        5L   | true     | true
     }
 
     def "isVisibleTo is true for isPublic=true regardless of type, no further lookups"() {

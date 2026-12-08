@@ -16,6 +16,7 @@ import sessionEn from '@/locales/en/session.json';
 import statisticsEn from '@/locales/en/statistics.json';
 import sharedDialogsEn from '@/locales/en/sharedDialogs.json';
 import shellEn from '@/locales/en/shell.json';
+import shareEn from '@/locales/en/share.json';
 import commonVi from '@/locales/vi/common.json';
 import enumsVi from '@/locales/vi/enums.json';
 import errorsVi from '@/locales/vi/errors.json';
@@ -32,6 +33,7 @@ import sessionVi from '@/locales/vi/session.json';
 import statisticsVi from '@/locales/vi/statistics.json';
 import sharedDialogsVi from '@/locales/vi/sharedDialogs.json';
 import shellVi from '@/locales/vi/shell.json';
+import shareVi from '@/locales/vi/share.json';
 import { useLocaleStore } from './localeStore';
 
 /**
@@ -124,6 +126,7 @@ void i18next.use(initReactI18next).init({
       profilePage: profilePageEn,
       login: loginEn,
       shell: shellEn,
+      share: shareEn,
       sharedDialogs: sharedDialogsEn,
       homeFeed: homeFeedEn,
       sharedComponents: sharedComponentsEn,
@@ -142,6 +145,7 @@ void i18next.use(initReactI18next).init({
       profilePage: profilePageVi,
       login: loginVi,
       shell: shellVi,
+      share: shareVi,
       sharedDialogs: sharedDialogsVi,
       homeFeed: homeFeedVi,
       sharedComponents: sharedComponentsVi,
@@ -157,7 +161,7 @@ void i18next.use(initReactI18next).init({
   lng: useLocaleStore.getState().locale,
   fallbackLng: 'en',
   defaultNS: 'common',
-  ns: ['common', 'accountSettings', 'profile', 'profilePage', 'login', 'shell', 'sharedDialogs', 'homeFeed', 'sharedComponents', 'enums', 'groups', 'friends', 'notifications', 'session', 'statistics', 'errors'],
+  ns: ['common', 'accountSettings', 'profile', 'profilePage', 'login', 'shell', 'share', 'sharedDialogs', 'homeFeed', 'sharedComponents', 'enums', 'groups', 'friends', 'notifications', 'session', 'statistics', 'errors'],
   interpolation: { escapeValue: false }, // React already escapes — avoid double-escaping.
   returnNull: false, // A missing key renders itself (never `null`) if fallbackLng also misses it.
 });

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/app/authStore';
 import { useJoinFeedbackStore } from '@/app/joinFeedbackStore';
@@ -178,7 +178,11 @@ export function AppShell() {
 
   // CLIENT-MOBILE-SUPPORT-2: the TopBar's slot for the page's sport dropdown (a state, so the pages re-render once it exists).
   const [sportSlot, setSportSlot] = useState<HTMLElement | null>(null);
-  const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
+  // CLIENT-SHARE-1: `/sessions/:id` (a shared link) opens the session over Home; closing it returns to Home.
+  const sharedSession = useMatch('/sessions/:sessionId');
+  const routeSessionId = /^[0-9]+$/.test(sharedSession?.params.sessionId ?? '') ? Number(sharedSession?.params.sessionId) : null;
+  const [pickedSessionId, setSelectedSessionId] = useState<number | null>(null);
+  const selectedSessionId = pickedSessionId ?? routeSessionId;
   const sessionDetailData = useSessionDetailModalData(selectedSessionId, () => setSelectedSessionId(null));
   const sportProfilesQuery = useSportProfiles();
   const sportsByKey = useMemo(
@@ -350,6 +354,7 @@ export function AppShell() {
           // join/leave/cancel would otherwise surface against the next one opened.
           sessionDetailData.resetActionErrors();
           setSelectedSessionId(null);
+          if (routeSessionId !== null) navigate('/', { replace: true });
         }}
         session={sessionDetailData.selectedSession}
         sportsByKey={sportsByKey}

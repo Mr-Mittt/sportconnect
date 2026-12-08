@@ -32,8 +32,10 @@ async function forceFailure(page: Page, url: RegExp, method: string, status: num
 const popUp = (page: Page, name = 'Post unavailable') => page.getByRole('dialog', { name });
 
 test('a shared link to a deleted post opens the error pop-up, never the comments modal', async ({ page }) => {
+  // CLIENT-SHARE-1: a shared link no longer bounces through /login, so sign in first, then open it.
+  await seedAuthenticatedSession(page);
   await forceFailure(page, /\/api\/posts\/999$/, 'GET', 404, 'POST_NOT_FOUND');
-  await seedAuthenticatedSession(page, '/posts/999');
+  await page.goto('/posts/999');
 
   const dialog = popUp(page);
   await expect(dialog.getByRole('alert')).toHaveText('This post no longer exists.');

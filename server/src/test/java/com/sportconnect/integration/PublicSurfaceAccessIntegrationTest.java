@@ -145,4 +145,23 @@ class PublicSurfaceAccessIntegrationTest extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
+
+    // ---- B11: the shared-link read of a public post ----------------------------------------------
+
+    @Test
+    void thePublicPostRead_isOnTheList_andOnlyTheTwoNumericPaths() throws Exception {
+        // an unknown id reaches the handler (404 from PostGate), not the filter chain's 401
+        assertReachedHandler(mockMvc.perform(get("/api/posts/999999").with(anonymous())).andReturn());
+        assertReachedHandler(mockMvc.perform(get("/api/posts/999999/comments").with(anonymous())).andReturn());
+
+        // a bare {postId} would also have matched these: they stay authenticated
+        for (String path : new String[] {"/api/posts/feed", "/api/posts/mine", "/api/posts/broadcast",
+                "/api/posts/group/1", "/api/posts/hashtag/padel", "/api/posts/999999/anything-new"}) {
+            assertRejectedByFilterChain(mockMvc.perform(get(path).with(anonymous())));
+        }
+        // and a write on the listed path is not public
+        assertRejectedByFilterChain(mockMvc.perform(post("/api/posts/999999/comments").with(anonymous())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"hi\"}")));
+        assertRejectedByFilterChain(mockMvc.perform(delete("/api/posts/999999").with(anonymous())));
+    }
 }

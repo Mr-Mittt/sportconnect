@@ -66,6 +66,8 @@ logging:
     name: /var/log/sportconnect/application.log
 
 app:
+  # B12: required, no default (a wrong link must never be generated silently); e.g. https://yoursport.vn
+  public-base-url: ${PUBLIC_BASE_URL}
   # A25: no defaults in production (INFRA-14 provides the real Keycloak)
   keycloak:
     issuer-uri: ${KEYCLOAK_ISSUER_URI}

@@ -127,6 +127,32 @@ public class SecurityConfig {
                         // is read-only and identity-free. Deliberately the one exact path, not /api/reference/**
                         // for POST — any other POST under it must stay authenticated.
                         .requestMatchers(HttpMethod.POST, "/api/reference/resolve").permitAll()
+                        // B11: a signed-out visitor can read ONE public post and its comments (the shared link,
+                        // /posts/:id). Exactly these two GET paths, and the id is numeric on purpose: a bare
+                        // {postId} would also match /api/posts/feed, /mine and /broadcast, which must stay
+                        // authenticated. Who may see which post is PostGate's rule (a null viewer sees only a
+                        // public USER_FEED post), not this list's; every write under /api/posts stays authenticated.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/posts/{postId:[0-9]+}",
+                                "/api/posts/{postId:[0-9]+}/comments").permitAll()
+                        // B12, SESSION-98: the link-preview cards of a shared post, session and region/country board (HTML for crawlers; the proxy routes only
+                        // preview user agents here). One numeric path; the service answers the generic card for
+                        // anything a stranger may not read, so nothing about a post leaks through it.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/share/posts/{postId:[0-9]+}",
+                                "/api/share/sessions/{sessionId:[0-9]+}",
+                                "/api/share/leaderboards/regions/{regionId:[0-9]+}",
+                                "/api/share/leaderboards/countries/{countryId:[0-9]+}").permitAll()
+                        // SESSION-97: a signed-out visitor reads ONE standalone public session, its player list, and the
+                        // region and country boards (the shared links /sessions/:id and /leaderboards/...). Numeric ids on
+                        // purpose: a bare {sessionId} would also match /upcoming, /requested, /history, /discover, /joined.
+                        // SessionDetailGate decides who sees which session (a null viewer sees only a public session with no
+                        // group); group and season boards, the discussion thread, the records and every write stay authenticated.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/sessions/{sessionId:[0-9]+}",
+                                "/api/sessions/{sessionId:[0-9]+}/participants",
+                                "/api/leaderboards/regions/{regionId:[0-9]+}",
+                                "/api/leaderboards/countries/{countryId:[0-9]+}").permitAll()
                         // U11: no longer public — every GET under /api/users/** now either already
                         // had its own @PreAuthorize (search, friends/**, me/preferences) or gained
                         // one this ticket (the id/email/username lookups, the check/* endpoints,

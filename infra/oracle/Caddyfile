@@ -26,6 +26,24 @@ yoursport.vn {
 	handle /internal/* {
 		respond 404
 	}
+	# INFRA-31: link-preview crawlers of chat and social apps get the server's small HTML card (Open Graph tags) instead of
+	# the static client page, which has no item data. Only GET/HEAD of exactly the four shared-link shapes, and only for the
+	# user agents below; every person and every other bot (search engines are deliberately absent, the pages also say
+	# noindex) gets the client as before. The rewrite keeps the query (?sportId=). The server answers a generic card for
+	# anything not public. The zalo pattern is a guess (Zalo documents no crawler agent; its in-app browser must NOT match,
+	# so no bare "zalo"): check a real Zalo share after the first release and adjust here and in the test script.
+	# test-caddy-share-route.sh reads the lines between the two markers; keep them together.
+	# BEGIN share-preview
+	@preview {
+		method GET HEAD
+		header_regexp ua User-Agent (?i)(facebookexternalhit|facebot|twitterbot|whatsapp|telegrambot|slackbot|slack-imgproxy|discordbot|linkedinbot|skypeuripreview|zalobot|zalolinkpreview)
+		path_regexp ^/(posts|sessions)/[0-9]+$|^/leaderboards/(regions|countries)/[0-9]+$
+	}
+	handle @preview {
+		rewrite * /api/share{uri}
+		reverse_proxy sc-server:8080
+	}
+	# END share-preview
 	# chat has no /api/chat prefix of its own (same rewrite as the Vite dev proxy in client/vite.config.ts)
 	handle /api/chat/* {
 		uri strip_prefix /api/chat

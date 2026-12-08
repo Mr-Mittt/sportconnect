@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -271,5 +272,117 @@ class SessionAccessGateIntegrationTest extends BaseIT {
 
         mockMvc.perform(get("/api/sessions/group/{groupId}", groupId))
                 .andExpect(status().isOk());
+    }
+
+    // ── SESSION-97: a signed-out visitor reads a public standalone session (the shared link) ──────────
+
+    @Test
+    void anonymous_publicStandaloneSession_isReadable_withItsPlayers_andNoCallerFields() throws Exception {
+        Long sessionId = createSession(null, true);
+        addParticipant(sessionId, viewerId, ParticipantStatus.JOINED);
+
+        String json = mockMvc.perform(get("/api/sessions/{sessionId}", sessionId).with(anonymous()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(sessionId))
+                .andExpect(jsonPath("$.data.callerParticipation").doesNotExist())
+                .andExpect(jsonPath("$.data.isLikedByCurrentUser").value(false))
+                .andReturn().getResponse().getContentAsString();
+        String players = mockMvc.perform(get("/api/sessions/{sessionId}/participants", sessionId).with(anonymous()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+
+        for (String body : new String[] {json, players}) {
+            org.assertj.core.api.Assertions.assertThat(body).doesNotContainIgnoringCase("email")
+                    .doesNotContainIgnoringCase("phone").doesNotContain("@example.com");
+        }
+    }
+
+    @Test
+    void anonymous_privateSession_andAGroupSession_areForbidden_forTheSessionAndItsPlayers() throws Exception {
+        Long privateSession = createSession(null, false);
+        Long groupSession = createSession(createGroup(true, true), false);
+
+        for (Long id : new Long[] {privateSession, groupSession}) {
+            mockMvc.perform(get("/api/sessions/{sessionId}", id).with(anonymous())).andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/sessions/{sessionId}/participants", id).with(anonymous())).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void anonymous_unknownSession_andAnInactiveGroupsSession_areNotFound() throws Exception {
+        Long inactiveGroupSession = createSession(createGroup(true, false), true);
+
+        for (Long id : new Long[] {999_999L, inactiveGroupSession}) {
+            mockMvc.perform(get("/api/sessions/{sessionId}", id).with(anonymous())).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void anonymous_cannotAskForANonJoinedPlayerList() throws Exception {
+        Long sessionId = createSession(null, true);
+
+        mockMvc.perform(get("/api/sessions/{sessionId}/participants", sessionId).param("status", "REQUESTED").with(anonymous()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anonymous_regionAndCountryBoards_reachTheHandler_andTheSiblingPathsStayClosed() throws Exception {
+        // an unknown sport: the handler answers 404 (it ran), not the filter chain's 401
+        mockMvc.perform(get("/api/leaderboards/regions/1").param("sportId", "987654").with(anonymous()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/leaderboards/countries/1").param("sportId", "987654").with(anonymous()))
+                .andExpect(status().isNotFound());
+
+        for (String path : new String[] {"/api/sessions/upcoming", "/api/sessions/requested", "/api/sessions/history",
+                "/api/sessions/discover", "/api/sessions/joined", "/api/sessions/group/1", "/api/sessions/group/1/leaderboard",
+                "/api/sessions/1/comments", "/api/sessions/1/thread-people", "/api/sessions/1/records/ranked"}) {
+            mockMvc.perform(get(path).with(anonymous())).andExpect(status().isUnauthorized());
+        }
+    }
+
+    // ── SESSION-98: the link-preview card of a shared session ──────────────────────────────────────
+
+    private String sharePreview(Object sessionId) throws Exception {
+        return mockMvc.perform(get("/api/share/sessions/{sessionId}", sessionId).with(anonymous()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void sharePreview_aPublicSession_getsItsCard_withoutAToken() throws Exception {
+        Long sessionId = createSession(null, true);
+
+        String html = sharePreview(sessionId);
+
+        org.assertj.core.api.Assertions.assertThat(html)
+                .contains("<meta property=\"og:title\" content=\"Test session\">")
+                .contains("9999 spots left")
+                .contains("<meta property=\"og:url\" content=\"http://localhost:5173/sessions/" + sessionId + "\">")
+                .contains("<meta property=\"og:image\" content=\"http://localhost:5173/earth.png\">")
+                .contains("noindex");
+    }
+
+    @Test
+    void sharePreview_everythingAStrangerCannotRead_isTheSameGenericCard() throws Exception {
+        String generic = sharePreview(999_999L);
+        org.assertj.core.api.Assertions.assertThat(generic).contains("<meta property=\"og:title\" content=\"YourSport\">");
+
+        Long privateSession = createSession(null, false);
+        Long groupSession = createSession(createGroup(true, true), false);
+        Long inactiveGroupSession = createSession(createGroup(true, false), true);
+
+        for (Long id : new Long[] {privateSession, groupSession, inactiveGroupSession}) {
+            org.assertj.core.api.Assertions.assertThat(sharePreview(id)).isEqualTo(generic);
+        }
+        org.assertj.core.api.Assertions.assertThat(sharePreview("99999999999999999999999")).isEqualTo(generic);
+        org.assertj.core.api.Assertions.assertThat(generic).doesNotContain("Test session");
+    }
+
+    @Test
+    void sharePreview_theSessionPathsAreNumericAndPublic_theirSiblingsStayClosed() throws Exception {
+        mockMvc.perform(get("/api/share/sessions/{id}", "abc").with(anonymous())).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/share/leaderboards/groups/1").param("sportId", "1").with(anonymous()))
+                .andExpect(status().isUnauthorized());
     }
 }

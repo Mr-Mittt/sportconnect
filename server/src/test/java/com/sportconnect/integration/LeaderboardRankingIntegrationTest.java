@@ -79,6 +79,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -857,6 +860,19 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
     }
 
     @Test
+    void aSignedOutReaderGetsTheRegionAndCountryBoardsWithNoPlaceOfTheirOwn() {
+        rankOneGame();
+
+        LeaderboardResponse region = leaderboardService.getRegionBoard(REGION, sportId, null, "SINGLE", null, 20);
+        LeaderboardResponse country = leaderboardService.getCountryBoard(COUNTRY, sportId, null, "PARTNER", null, 20);
+
+        assertThat(region.entries()).hasSize(4);
+        assertThat(region.me()).isNull();
+        assertThat(country.entries()).hasSize(2);
+        assertThat(country.me()).isNull();
+    }
+
+    @Test
     void aPlayerInTwoPairsSeesTheBestOneAsTheirPlace() {
         rankOneGame();                                                                      // alice+bob won, carol+dan lost
         countRankedGame(venueId, List.of(bobId, danId), List.of(aliceId, carolId));
@@ -1434,5 +1450,49 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
             record.put("scoreboard", scoreboard);
         }
         return Map.of("version", 1, "maxRecords", 100, "record", record);
+    }
+
+    // ---- SESSION-98: the link-preview card of a region or country board ----------------------------------------------
+
+    private String boardPreview(String scope, Object placeId, String sportParam) throws Exception {
+        var request = get("/api/share/leaderboards/{scope}/{placeId}", scope, placeId).with(anonymous());
+        if (sportParam != null) {
+            request = request.param("sportId", sportParam);
+        }
+        return mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void aBoardPreview_namesTheTopThree_andEverythingElseIsTheGenericCard() throws Exception {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("INSERT INTO countries (id, iso2, iso3, name) VALUES (?, 'VN', 'VNM', 'Vietnam')", COUNTRY);
+        jdbc.update("INSERT INTO regions (id, country_id, iso_code, name, native_name) VALUES (?, ?, 'VN-SG', 'Ho Chi Minh City', 'TP HCM')",
+                REGION, COUNTRY);
+        try {
+            rankOneGame();
+            String sportName = sportRepository.findById(sportId).orElseThrow().getName();
+
+            String region = boardPreview("regions", REGION, String.valueOf(sportId));
+            String country = boardPreview("countries", COUNTRY, String.valueOf(sportId));
+
+            assertThat(region).contains("<meta property=\"og:title\" content=\"" + sportName + " · Ho Chi Minh City\">")
+                    .containsPattern("content=\"Top players: 1\\. (alice|bob) User, 1\\. (alice|bob) User, 3\\. (carol|dan) User\">")
+                    .contains("/leaderboards/regions/" + REGION + "?sportId=" + sportId)
+                    .contains("<meta property=\"og:image\" content=\"http://localhost:5173/earth.png\">");
+            assertThat(country).contains(sportName + " · Vietnam").contains("Top players: 1. ");
+
+            String generic = boardPreview("regions", 987_654L, "987654");
+            assertThat(generic).contains("<meta property=\"og:title\" content=\"YourSport\">");
+            assertThat(boardPreview("regions", 987_654L, String.valueOf(sportId))).isEqualTo(generic);   // unknown place
+            assertThat(boardPreview("regions", REGION, null)).isEqualTo(generic);                         // no sport
+            assertThat(boardPreview("regions", REGION, "abc")).isEqualTo(generic);                        // malformed sport
+            assertThat(boardPreview("regions", REGION, "987654")).isEqualTo(generic);                     // unknown sport
+
+            switchStatistics(sportId, false);
+            assertThat(boardPreview("regions", REGION, String.valueOf(sportId))).isEqualTo(generic);      // statistics off
+        } finally {
+            jdbc.update("DELETE FROM regions WHERE id = ?", REGION);
+            jdbc.update("DELETE FROM countries WHERE id = ?", COUNTRY);
+        }
     }
 }

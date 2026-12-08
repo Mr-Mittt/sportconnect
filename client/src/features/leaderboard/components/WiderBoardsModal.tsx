@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocaleStore } from '@/app/localeStore';
+import { CopyLinkButton } from '@/shared/components/CopyLinkButton';
+import { boardLink } from '@/shared/lib/shareLinks';
 import { useMyProfile } from '@/features/profile/useMyProfile';
 import { usePlaceName } from '@/shared/hooks/usePlaceName';
 import { cn } from '@/shared/lib/utils';
@@ -105,10 +107,20 @@ function WiderBoardsBody({ sportId, place }: { sportId: number; place?: BoardPla
 
   return (
     <div data-testid="wider-boards">
-      <p className="mb-3 text-center text-2xs text-text-muted">
-        {placeName}
-        {rankedAt !== null &&
-          ` · ${t('board.ranked', { date: formatUpdatedAt(rankedAt, locale) })}`}
+      <p className="mb-3 flex items-center justify-center gap-2 text-center text-2xs text-text-muted">
+        <span>
+          {placeName}
+          {rankedAt !== null &&
+            ` · ${t('board.ranked', { date: formatUpdatedAt(rankedAt, locale) })}`}
+        </span>
+        {/* CLIENT-SHARE-2 */}
+        <CopyLinkButton
+          getUrl={() =>
+            target.regionId !== null
+              ? boardLink('regions', target.regionId, sportId, target.countryId)
+              : boardLink('countries', target.countryId, sportId)
+          }
+        />
       </p>
       {place === undefined && (
         <div

@@ -34,6 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -293,7 +294,27 @@ public class CommentServiceImpl implements CommentService {
         postGate.require(postRepository.findById(postId).orElse(null), currentUserId,
                 "POST_NOT_FOUND", "Post not found",
                 "POST_FORBIDDEN", "You don't have access to this post");
-        return doGetPostComments(postId, currentUserId, pageable);
+        if (currentUserId == null) {
+            // B11: a signed-out reader gets the newest ANONYMOUS_COMMENT_LIMIT root comments and no further page ("sign in to see
+            // more"); the page reports the real total, so the screen can say how many there are.
+            if (pageable.getPageNumber() > 0) {
+                return Page.empty(pageable);
+            }
+            return doGetPostComments(postId, null, clampPageSize(pageable, ANONYMOUS_COMMENT_LIMIT));
+        }
+        return doGetPostComments(postId, currentUserId, clampPageSize(pageable, MAX_COMMENT_PAGE_SIZE));
+    }
+
+    /** B11: a signed-in caller's page of a post's comments is at most this many (the read is public for a public post). */
+    static final int MAX_COMMENT_PAGE_SIZE = 50;
+    /** B11: a signed-out caller gets only the newest this many root comments, and no second page. */
+    static final int ANONYMOUS_COMMENT_LIMIT = 10;
+
+    static Pageable clampPageSize(Pageable pageable, int max) {
+        if (pageable.isUnpaged() || pageable.getPageSize() <= max) {
+            return pageable;
+        }
+        return PageRequest.of(pageable.getPageNumber(), max, pageable.getSort());
     }
 
     @Override

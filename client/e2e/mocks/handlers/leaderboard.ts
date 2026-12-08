@@ -185,9 +185,8 @@ export const leaderboardHandlers: HttpHandler[] = [
     );
   }),
 
+  // CLIENT-SHARE-1 (SESSION-97): the wider boards are readable without a token.
   http.get('/api/leaderboards/regions/:regionId', ({ request, params }) => {
-    const unauthorized = requireAuth(request);
-    if (unauthorized) return unauthorized;
     const regionId = Number(params.regionId);
     const { kind } = parse(new URL(request.url));
     if (regionId !== 101)
@@ -198,9 +197,8 @@ export const leaderboardHandlers: HttpHandler[] = [
     );
   }),
 
+  // CLIENT-SHARE-1 (SESSION-97): the wider boards are readable without a token.
   http.get('/api/leaderboards/countries/:countryId', ({ request, params }) => {
-    const unauthorized = requireAuth(request);
-    if (unauthorized) return unauthorized;
     const countryId = Number(params.countryId);
     const { kind } = parse(new URL(request.url));
     if (countryId !== 1)

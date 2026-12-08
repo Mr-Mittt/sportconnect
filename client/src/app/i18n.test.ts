@@ -15,6 +15,7 @@ import sharedComponentsEn from '@/locales/en/sharedComponents.json';
 import sessionEn from '@/locales/en/session.json';
 import sharedDialogsEn from '@/locales/en/sharedDialogs.json';
 import shellEn from '@/locales/en/shell.json';
+import shareEn from '@/locales/en/share.json';
 import commonVi from '@/locales/vi/common.json';
 import enumsVi from '@/locales/vi/enums.json';
 import errorsVi from '@/locales/vi/errors.json';
@@ -31,6 +32,7 @@ import sharedComponentsVi from '@/locales/vi/sharedComponents.json';
 import sessionVi from '@/locales/vi/session.json';
 import sharedDialogsVi from '@/locales/vi/sharedDialogs.json';
 import shellVi from '@/locales/vi/shell.json';
+import shareVi from '@/locales/vi/share.json';
 
 /** Every leaf key path in a nested translation bundle, e.g. `form.email.label`. */
 function leafKeyPaths(bundle: unknown, prefix = ''): string[] {
@@ -60,6 +62,7 @@ const namespacePairs: Record<string, [en: unknown, vi: unknown]> = {
   statistics: [statisticsEn, statisticsVi],
   login: [loginEn, loginVi],
   shell: [shellEn, shellVi],
+  share: [shareEn, shareVi],
   sharedDialogs: [sharedDialogsEn, sharedDialogsVi],
   homeFeed: [homeFeedEn, homeFeedVi],
   sharedComponents: [sharedComponentsEn, sharedComponentsVi],
