@@ -9,12 +9,14 @@ writes a fresh template and uses the section as the release PR description. Vers
 ### Changes
 - A public post and its comments can be read without signing in (post-impl B11, for the shared link): `GET /api/posts/{postId}` and `GET /api/posts/{postId}/comments` no longer need a token. A signed-out caller reads only a public `USER_FEED` post; a friends-only, private or group post is `403 POST_FORBIDDEN`, and a deleted post, an inactive group's post and a session post are `404`. For a signed-out caller the exact `latitude` and `longitude` are `null` (the place name stays) and `isLikedByCurrentUser` is false. **A signed-out caller gets only the newest 10 root comments** (the page-1-and-later request returns an empty page, the total is still real); **a signed-in caller's comments page size is now at most 50** (it had no maximum; the client sends 20). The feed, `/mine`, `/broadcast`, `/group/*`, `/hashtag/*` and every write stay authenticated.
 
+- A link-preview page for a shared post (post-impl B12): `GET /api/share/posts/{postId}` (public, `text/html`, `noindex`, cached 5 minutes) returns Open Graph and twitter-card tags for crawlers of chat apps (nothing in the app calls it; the proxy route is INFRA-31). A public post gets a card with its author's name and the first 200 characters of its text; every other post, an unknown id included, gets the same generic YourSport card, so the page does not say whether a post exists. The card image is the web app's `/earth.png` (no post photo: nothing persists media yet). **New required setting `PUBLIC_BASE_URL`** (the web app's public address, e.g. `https://yoursport.vn`; dev default `http://localhost:5173`): links and the image address in the card are built on it.
+
 - A standalone public session and the region and country leaderboards can be read without signing in (session SESSION-97, for the shared links): `GET /api/sessions/{id}`, `GET /api/sessions/{id}/participants`, `GET /api/leaderboards/regions/{id}` and `GET /api/leaderboards/countries/{id}` (`sportId` required) no longer need a token. A signed-out caller sees only a session that is public (in practice a standalone one: a group session is created private); any other is `403 SESSION_FORBIDDEN`, a deleted one or an inactive group's one `404`, and a non-JOINED player list is `403`. The board's `me` and the session's `callerParticipation` are empty for them. The session discussion thread, records, group and season boards and every write stay authenticated.
 
 ### Applied automatically
 
 ### Manual actions on the box
-- none
+- Before this server version starts: add `PUBLIC_BASE_URL=https://yoursport.vn` (no trailing slash) to `~/web/server.env` (or to the `sportconnect-prod-server-env` item of the secrets vault), then `sportconnect-deploy` as usual. The production profile has no default, so the server refuses to start without it. The deploy health check would roll back a start that fails for this reason.
 
 ### Rollback
 - The previous release still works: the two reads need a token again, so a signed-out visitor is sent to the login page. Nothing was migrated and nothing needs undoing.

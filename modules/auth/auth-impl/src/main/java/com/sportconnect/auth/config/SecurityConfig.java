@@ -135,6 +135,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/posts/{postId:[0-9]+}",
                                 "/api/posts/{postId:[0-9]+}/comments").permitAll()
+                        // B12: the link-preview card of a shared post (HTML for crawlers; the proxy routes only
+                        // preview user agents here). One numeric path; the service answers the generic card for
+                        // anything a stranger may not read, so nothing about a post leaks through it.
+                        .requestMatchers(HttpMethod.GET, "/api/share/posts/{postId:[0-9]+}").permitAll()
                         // SESSION-97: a signed-out visitor reads ONE standalone public session, its player list, and the
                         // region and country boards (the shared links /sessions/:id and /leaderboards/...). Numeric ids on
                         // purpose: a bare {sessionId} would also match /upcoming, /requested, /history, /discover, /joined.

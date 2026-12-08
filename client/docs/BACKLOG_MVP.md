@@ -99,6 +99,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 34 | [CLIENT-SESSION-74](MVP/CLIENT-SESSION-74_RESULT_SCOREBOARD_NAME_AND_POINTS_PLACEHOLDER_CUT_OFF.md) | Session results: the scoreboard cuts "(You)" at 375 and the score box cuts the "Points" placeholder at 768 | `TODO` |
 | 35 | [CLIENT-SHARE-1](MVP/CLIENT-SHARE-1_PUBLIC_VIEW_OF_A_SHARED_POST_SESSION_AND_BOARD.md) | Public view of a shared post, session and region/country board: public shell, "Login required" gate on every action, neutral not-available page (supersedes ANON-1) | `TODO` |
 | 36 | [CLIENT-SHARE-2](MVP/CLIENT-SHARE-2_COPY_LINK_AND_OPEN_APP_LINKS_IN_THE_APP.md) | Copy link on posts, sessions and boards (share sheet on phones) and our own links typed in posts, comments and chat open inside the app | `TODO` |
+| 37 | [CLIENT-SHARE-3](MVP/CLIENT-SHARE-3_LINK_PREVIEW_CARD_IMAGE.md) | A proper 1200x630 link-preview card image (replaces `earth.png`, which B12 uses for now) and a Vietnamese variant decision | `TODO` |
 
 #### Removed / Deferred
 

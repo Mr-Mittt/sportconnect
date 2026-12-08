@@ -103,6 +103,9 @@ server:
 
 # Application Configuration
 app:
+  # B12: the public address of the web app; shared links and link-preview cards are built on it. The default is the
+  # local Vite server; application-prod.yml requires the real value (PUBLIC_BASE_URL).
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:5173}
   location:
     # LOC-5: at start-up, link venues that have coordinates but no country yet (idempotent, bounded, see LocationGeoBackfillRunner)
     geo-backfill:
