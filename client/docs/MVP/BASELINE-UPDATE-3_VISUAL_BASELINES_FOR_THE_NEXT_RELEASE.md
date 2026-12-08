@@ -12,11 +12,12 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
-| `home-feed-default-{375,768,1280}`, `home-feed-pickleball-{375,768,1280}`, `groups-owner-posts-{375,768,1280}`, `groups-member-posts-{375,768,1280}`, `profile-posts-{375,768,1280}` (15 files) | [CLIENT-SHARE-2](CLIENT-SHARE-2_COPY_LINK_AND_OPEN_APP_LINKS_IN_THE_APP.md) | A Copy link icon joins the like and comment buttons on every post card. (`home-feed-empty` has no card.) |
+| `home-feed-default-{375,768,1280}`, `home-feed-pickleball-{375,768,1280}`, `groups-member-posts-{375,768,1280}`, `profile-posts-{375,768,1280}` (12 files) | [CLIENT-SHARE-2](CLIENT-SHARE-2_COPY_LINK_AND_OPEN_APP_LINKS_IN_THE_APP.md) | A Copy link icon joins the like and comment buttons on every post card. (`home-feed-empty` and `groups-owner-posts` have no card: the group has no post for the sport.) |
 | `post-modal-empty-{375,768,1280}`, `post-modal-populated-{375,768,1280}`, `post-modal-draft-{375,768,1280}` (9 files) | CLIENT-SHARE-2 | A Copy link icon next to the like heart in the post window (the like button now sits in a flex row, same position). |
-| **none** (checked 2026-12-08, derived from the diff since `client-v0.3.0`) | CLIENT-SHARE-2 / CLIENT-SHARE-1 | `session-detail-*`: the Share icon is the same button, now a menu trigger, and no spec opens the menu. The wider-boards window (Copy link) is opened by no visual spec. The public shell, the "Login required" dialog and the not-available page have no spec (owner: not added here). Chat and comment link rendering, the MSW mock edits and the locale files draw nothing new. |
+| `profile-place-board-{375,768,1280}` (3 files) | CLIENT-SHARE-2 | A Copy link icon beside the place name in the wider-boards window (`app-leaderboard` opens it from the Profile statistics). |
+| **none** (checked 2026-12-08, derived from the diff since `client-v0.3.0`) | CLIENT-SHARE-2 / CLIENT-SHARE-1 | `session-detail-*`: the Share icon is the same button, now a menu trigger, and no spec opens the menu. The public shell, the "Login required" dialog and the not-available page have no spec (owner: not added here). Chat and comment link rendering, the MSW mock edits and the locale files draw nothing new. |
 
-**Total expected: 24 files changed (8 names x 3 widths); every other baseline (about 240) must come back byte-identical.**
+**Total expected: 24 files changed (8 names x 3 widths); every other baseline (about 240) must come back byte-identical.** (First derivation listed `groups-owner-posts` and missed `profile-place-board`; corrected once the artifact was classified.)
 
 ## Learned in earlier baseline tickets
 
@@ -33,3 +34,9 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 ## Dry run (2026-12-08)
 
 Before dispatching `client-visual`, `app-home-feed`, `app-groups`, `app-profile`, `app-post-modal` and `app-session-detail-modal` were run locally with `--update-snapshots` (Windows images discarded afterwards). **`app-post-modal` could not finish its steps** (9 tests timed out): `openPostModal` used `seedAuthenticatedSession(page, '/posts/ID')`, which relied on the sign-in bounce a shared link no longer has (CLIENT-SHARE-1). Fixed once in the helper (`e2e/mocks/fixtures.ts`: a shared-link path signs in at Home first, then opens the link); the 9 then passed with the other specs (66 + 9 passed). Without this fix CI would have uploaded no artifact.
+
+## Executed (2026-12-09)
+
+`client-visual` was dispatched on `feature/baseline-update-3-visual-baselines` with `update-baselines=true`; the artifact was applied with `/updatebaseline`. SHA-256 against the committed set: 264 baselines, 26 differed, 238 byte-identical. **24 applied** (commit `07a185c`) and they are exactly the table above. The other 2, `session-detail-preparing-768` and `-1280`, differed by a 1px shift of the whole window body (the known scroll variance, now seen at 1280 too) and were deliberately **not** applied (owner's decision). Visual check of the new images: the link icon sits after the comment count on the post cards, next to the like heart in the post window, and beside the place name in the board window; nothing else moved.
+
+**Still open:** a `client-visual` run without `update-baselines` must pass on this branch before the ticket is closed. If `session-detail-preparing` fails there, the variance needs a fix in its spec (wait for the scroll to settle) and not a new baseline.
