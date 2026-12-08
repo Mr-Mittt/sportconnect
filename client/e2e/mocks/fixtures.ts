@@ -1083,6 +1083,13 @@ export function mockPageResponse<T>(content: T[]): PageResponse<T> {
  * Must be called with a page from the mock-server-wired `test` in `test.ts`.
  */
 export async function seedAuthenticatedSession(page: Page, targetPath = '/'): Promise<void> {
+  // CLIENT-SHARE-1: a shared link (post, session, board) is readable signed out, so it no longer bounces a visitor through
+  // /login. Sign in at Home first, then open the link, so the test is the signed-in user on that link.
+  if (/^\/(posts|sessions)\/\d+$|^\/leaderboards\//.test(targetPath)) {
+    await seedAuthenticatedSession(page);
+    await page.goto(targetPath);
+    return;
+  }
   // AUTH-14: the visit bounces through the real redirect flow (ProtectedRoute -> /login -> the
   // Keycloak stand-in -> /auth/callback -> returnTo); see keycloakStub.ts.
   await signIn(page, 'user', { path: targetPath });
