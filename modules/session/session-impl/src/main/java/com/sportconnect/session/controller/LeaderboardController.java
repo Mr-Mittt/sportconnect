@@ -64,9 +64,8 @@ public class LeaderboardController {
     }
 
     @Operation(summary = "A region's leaderboard",
-            description = "One page of the region's board for a sport. Built from ranking games at venues in that region. Any signed-in user.")
+            description = "One page of the region's board for a sport. Built from ranking games at venues in that region. SESSION-97: public, no token needed; `me` is empty for a signed-out caller.")
     @GetMapping("/leaderboards/regions/{regionId}")
-    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<LeaderboardResponse>> getRegionBoard(
             @PathVariable Long regionId,
             @RequestParam Long sportId,
@@ -79,9 +78,8 @@ public class LeaderboardController {
     }
 
     @Operation(summary = "A country's leaderboard",
-            description = "One page of the country's board for a sport (its pair board is merged from the best entries of its regions). Any signed-in user.")
+            description = "One page of the country's board for a sport (its pair board is merged from the best entries of its regions). SESSION-97: public, no token needed; `me` is empty for a signed-out caller.")
     @GetMapping("/leaderboards/countries/{countryId}")
-    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<LeaderboardResponse>> getCountryBoard(
             @PathVariable Long countryId,
             @RequestParam Long sportId,

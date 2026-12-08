@@ -187,7 +187,7 @@ public class LeaderboardServiceImpl implements LeaderboardService {
 
             @Override
             public String tokenOf(UUID caller) {
-                return caller.toString();
+                return caller == null ? null : caller.toString();   // SESSION-97: a signed-out reader has no row of their own
             }
         };
     }

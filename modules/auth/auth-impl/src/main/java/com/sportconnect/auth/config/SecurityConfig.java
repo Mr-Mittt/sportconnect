@@ -135,6 +135,16 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/posts/{postId:[0-9]+}",
                                 "/api/posts/{postId:[0-9]+}/comments").permitAll()
+                        // SESSION-97: a signed-out visitor reads ONE standalone public session, its player list, and the
+                        // region and country boards (the shared links /sessions/:id and /leaderboards/...). Numeric ids on
+                        // purpose: a bare {sessionId} would also match /upcoming, /requested, /history, /discover, /joined.
+                        // SessionDetailGate decides who sees which session (a null viewer sees only a public session with no
+                        // group); group and season boards, the discussion thread, the records and every write stay authenticated.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/sessions/{sessionId:[0-9]+}",
+                                "/api/sessions/{sessionId:[0-9]+}/participants",
+                                "/api/leaderboards/regions/{regionId:[0-9]+}",
+                                "/api/leaderboards/countries/{countryId:[0-9]+}").permitAll()
                         // U11: no longer public — every GET under /api/users/** now either already
                         // had its own @PreAuthorize (search, friends/**, me/preferences) or gained
                         // one this ticket (the id/email/username lookups, the check/* endpoints,

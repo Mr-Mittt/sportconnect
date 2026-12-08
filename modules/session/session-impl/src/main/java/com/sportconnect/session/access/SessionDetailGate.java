@@ -78,7 +78,10 @@ public class SessionDetailGate implements ResourceGate<Session> {
     @Override
     public boolean isVisibleTo(Session session, UUID viewerId) {
         if (viewerId == null) {
-            return false;
+            // SESSION-97 (owner, 2026-12-08): a signed-out reader sees a session only when it is public, whatever its type,
+            // the same rule as any signed-in non-member. A group session is created with isPublic = false, so in practice
+            // only a standalone one is.
+            return Boolean.TRUE.equals(session.getIsPublic());
         }
         if (Boolean.TRUE.equals(session.getIsPublic())) {
             return true;

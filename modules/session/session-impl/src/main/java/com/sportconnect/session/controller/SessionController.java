@@ -95,12 +95,10 @@ public class SessionController {
     @Operation(summary = "Get a session by id", description = "Includes the caller's own participation status (SESSION-9), if any. SESSION-40: gated by SessionDetailGate — visible if isPublic, or (standalone) the caller holds a JOINED/REQUESTED/INVITED participant row, or (group-linked) the caller is a group member. 404 if the session doesn't exist or its parent group is no longer active; 403 if it exists but isn't visible to the caller.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Session found"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Session exists but isn't visible to the caller"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Session exists but isn't visible to the caller (SESSION-97: a signed-out caller sees only a public standalone session)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Session not found, or its parent group is no longer active")
     })
     @GetMapping("/{sessionId}")
-    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<SessionResponse>> getSession(
             @PathVariable Long sessionId,
             Authentication authentication) {
@@ -491,7 +489,6 @@ public class SessionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Session not found (SESSION_NOT_FOUND)")
     })
     @GetMapping("/{sessionId}/participants")
-    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<Page<SessionParticipantResponse>>> getSessionParticipants(
             @PathVariable Long sessionId,
             Authentication authentication,

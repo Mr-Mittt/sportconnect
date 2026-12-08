@@ -857,6 +857,19 @@ class LeaderboardRankingIntegrationTest extends RedisBaseIT {
     }
 
     @Test
+    void aSignedOutReaderGetsTheRegionAndCountryBoardsWithNoPlaceOfTheirOwn() {
+        rankOneGame();
+
+        LeaderboardResponse region = leaderboardService.getRegionBoard(REGION, sportId, null, "SINGLE", null, 20);
+        LeaderboardResponse country = leaderboardService.getCountryBoard(COUNTRY, sportId, null, "PARTNER", null, 20);
+
+        assertThat(region.entries()).hasSize(4);
+        assertThat(region.me()).isNull();
+        assertThat(country.entries()).hasSize(2);
+        assertThat(country.me()).isNull();
+    }
+
+    @Test
     void aPlayerInTwoPairsSeesTheBestOneAsTheirPlace() {
         rankOneGame();                                                                      // alice+bob won, carol+dan lost
         countRankedGame(venueId, List.of(bobId, danId), List.of(aliceId, carolId));
