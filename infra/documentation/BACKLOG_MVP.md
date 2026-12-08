@@ -40,6 +40,7 @@ green run exists" pattern.
 | 9 | [INFRA-27](MVP/INFRA-27_KEYCLOAK_EXTENSIONS_JAR_NOT_REPRODUCIBLE.md) | The Keycloak extensions JAR in the box image is rebuilt, and differs, whenever the server version changes (`gradle.properties` is an input of its build stage); make it reproducible so the install plan shows only real changes | `TODO` |
 | 10 | [INFRA-28](MVP/INFRA-28_SERVER_TEST_WORKER_HEAP_IS_TOO_SMALL_FOR_THE_FULL_SUITE.md) | The `:server:test` worker has no heap setting and runs out of memory on a full local run (about 1,120 tests in, then it hangs); passes with 3 GB. Found closing SESSION-91 | `TODO` |
 | 11 | [INFRA-29](MVP/INFRA-29_RENAME_SPORTCONNECT_TO_YOURSPORT_IN_KEYCLOAK_EMAILS_AND_REALM.md) | Rename SportConnect to YourSport in the Keycloak email theme (en/vi) and the realm display name; a box manual action (follow-up of CLIENT-BRAND-1) | `TODO` |
+| 12 | [INFRA-30](MVP/INFRA-30_RELEASE_PR_SKIPS_CI_AND_THE_PR_IMAGE_BUILD_WHEN_ONLY_VERSIONS_CHANGE.md) | A release PR skips `client-ci` and the PR image build when only versions, release notes and docs changed (`version-only-change.sh`); proven by the next release PR | `IN PROGRESS` |
 
 ---
 

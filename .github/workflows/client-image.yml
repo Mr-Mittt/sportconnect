@@ -2,6 +2,7 @@
 # Same shape as server-image.yml; read its header for the release rules:
 #
 #   pull request   -> checks the version and builds the image, pushes nothing
+#                     except a release PR whose diff is only versions, notes and docs: it checks the version and skips the build (INFRA-30)
 #   push to master -> ordinary merge: builds and pushes nothing (INFRA-12: a release is the only deployable image)
 #                     RELEASE, when `version` in client/package.json has no tag client-v<version> yet (and is not the
 #                     0.0.0 placeholder): also pushes :X.Y.Z and :latest, then creates the git tag client-vX.Y.Z
@@ -77,8 +78,20 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: infra/scripts/client-image-plan.sh
 
+      - name: Version-only change? (a release PR: no code changed, so the PR build is skipped)
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.sha }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "version_only=$(infra/scripts/version-only-change.sh "$BASE" "$HEAD")" >> "$GITHUB_OUTPUT"
+          else
+            echo "version_only=false" >> "$GITHUB_OUTPUT"   # a master push or a manual run always builds as planned
+          fi
+
       - uses: docker/setup-buildx-action@v3
-        if: steps.plan.outputs.build == 'true'
+        if: steps.plan.outputs.build == 'true' && steps.scope.outputs.version_only != 'true'
 
       - name: Log in to GHCR
         if: steps.plan.outputs.push == 'true'
@@ -89,7 +102,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build (and push)
-        if: steps.plan.outputs.build == 'true'
+        if: steps.plan.outputs.build == 'true' && steps.scope.outputs.version_only != 'true'
         uses: docker/build-push-action@v6
         with:
           context: client
@@ -124,7 +137,7 @@ jobs:
         run: |
           {
             echo "### client-image"
-            echo "built: ${{ steps.plan.outputs.build }}, platforms: \`${{ inputs.platforms || (github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64') }}\`"
+            echo "built: ${{ steps.plan.outputs.build == 'true' && steps.scope.outputs.version_only != 'true' }} (version-only PR skipped: ${{ steps.scope.outputs.version_only }}), platforms: \`${{ inputs.platforms || (github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64') }}\`"
             echo "version \`${{ steps.plan.outputs.version }}\`, release: ${{ steps.plan.outputs.release }}, pushed: ${{ steps.plan.outputs.push }}"
             echo '```'
             echo "${{ steps.plan.outputs.tags }}"

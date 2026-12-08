@@ -38,7 +38,32 @@ defaults:
     working-directory: client
 
 jobs:
+  # A release PR (and the master push that merges it) changes only version files, notes and docs: the code in it was
+  # tested in the PRs that brought it. `scope` decides it from the diff (infra/scripts/version-only-change.sh; any other
+  # change, an unreadable base or a manual run answers false and everything runs). A skipped job counts as passed.
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      version_only: ${{ steps.scope.outputs.version_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the base commit of the PR or of the push must be readable
+      - id: scope
+        working-directory: ${{ github.workspace }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version_only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "version_only=$(infra/scripts/version-only-change.sh "$BASE" "$HEAD")" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: scope
+    if: needs.scope.outputs.version_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +120,8 @@ jobs:
   # The same script runs locally:
   # infra/scripts/run-keycloak-e2e.sh
   keycloak-e2e:
+    needs: scope
+    if: needs.scope.outputs.version_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
