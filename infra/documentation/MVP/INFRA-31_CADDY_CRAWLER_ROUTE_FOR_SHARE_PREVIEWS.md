@@ -1,6 +1,6 @@
 # INFRA-31 · Caddy: send chat-app crawlers to the server's share preview pages
 
-**Status:** `TODO`
+**Status:** `DONE`
 **Type:** Enhancement (box config)
 **Depends on:** B12 and SESSION-98 (the pages it points to). **Release with:** the server and client of the chain, and a **box** release.
 **Filed:** 2026-12-08, from the `/feature` plan "shared link for post, session and region/country leaderboard" (owner-approved the same day). The chain: B11, SESSION-97 (public reads) → B12, SESSION-98, INFRA-31 (preview pages and the Caddy route) → CLIENT-SHARE-1, CLIENT-SHARE-2 (client); released together (server, client and box). Plan record: memory `project-shared-links-chain`.
@@ -20,3 +20,10 @@
 **Out of scope:** rate limiting at Caddy (A40); search-engine indexing.
 
 **Tests:** `caddy validate` on the Caddyfile and, with Docker, a throwaway Caddy answering the two cases with `curl -A`. Not provable here: the real box, real crawlers, a platform's preview cache (a post made private later may keep its old preview there).
+
+## Done (2026-12-08)
+
+- `infra/oracle/Caddyfile`: a `@preview` matcher (GET/HEAD, `header_regexp` on the preview user agents case-insensitively, `path_regexp` of exactly the four shapes with numeric ids and no trailing slash) and `handle @preview { rewrite * /api/share{uri}; reverse_proxy sc-server:8080 }`, placed before the other handles, between `# BEGIN share-preview` and `# END share-preview` markers. The rewrite keeps the query (`?sportId=`). No search-engine bot, no bare `zalo` (Zalo's in-app browser would match and a person would get the card instead of the app); the Zalo crawler pattern (`zalobot`, `zalolinkpreview`) is a guess, Zalo documents none, to be confirmed by a real paste after the release.
+- `PUBLIC_BASE_URL` in `infra/oracle/server.env.example` and the guide were done with B12.
+- `infra/scripts/test-caddy-share-route.sh` (new): validates the production Caddyfile with `caddy:2-alpine` and runs 18 cases through a stand-in server and a front Caddy built from the marked lines (no host port). Mutation checks killed: the user-agent condition removed (5 fail), the path widened to `/(posts|sessions|groups)/.*` (6 fail), a bare `zalo` (1 fails). Not provable here: the real box, real crawlers, a platform's preview cache.
+- Production guide: new section "Link-preview route for shared links (INFRA-31)" and a history row, every box step marked not run yet. `BOX.md` Unreleased (changes, applied automatically by `sportconnect-setup`, manual action and the check, rollback, depends on server >= 0.5.0). Search-engine indexing and rate limiting stay out of scope (A40).
