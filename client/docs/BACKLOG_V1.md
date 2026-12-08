@@ -21,7 +21,7 @@ that filed an entry here, before picking anything up.
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | ANON-1 | Decide and scope anonymous/logged-out post viewing | `TODO` |
+| 1 | ANON-1 | Decide and scope anonymous/logged-out post viewing — **superseded 2026-12-08 by MVP ticket [CLIENT-SHARE-1](MVP/CLIENT-SHARE-1_PUBLIC_VIEW_OF_A_SHARED_POST_SESSION_AND_BOARD.md)** (owner decided: a public read-only view of public items, with server tickets B11, SESSION-97) | `SUPERSEDED` |
 | 2 | I18N-1 | Introduce i18n / multi-language UI text support — **superseded 2026-09-25 by MVP ticket [CLIENT-I18N-1](MVP/CLIENT-I18N-1_I18N_INFRASTRUCTURE_AND_LOCALE_STORE.md)**, which answers this ticket's six open questions | `SUPERSEDED` |
 | 3 | ADMIN-3 | Replace the attribute-schema textarea with a real JSON editor — **deferred out of MVP 2026-08-21** mid-pickup; the tree-vs-text product question outranks the dependency choice | `TODO` |
 | 4 | AUTH-18 | Register and login pages for a phone number — moved from MVP 2026-10-20 (phone accounts topic; waits for the phone-OTP delivery decision, auth A22) | `TODO` |
@@ -38,7 +38,8 @@ that filed an entry here, before picking anything up.
 ## Tickets
 
 ### ANON-1 · Decide and scope anonymous/logged-out post viewing
-**Status:** `TODO` · **Type:** Product decision (spans backend + client) · **Filed:** 2026-07-17,
+**Status:** `SUPERSEDED` (2026-12-08) by `CLIENT-SHARE-1` (client MVP) and the server tickets `B11` (post-impl) and `SESSION-97` (session). The owner decided: a signed-out visitor sees the same window read-only for a public item, every action asks to sign in. The text below is the original question, kept as the record.
+**Original status:** `TODO` · **Type:** Product decision (spans backend + client) · **Filed:** 2026-07-17,
 during client ticket FEED-12
 
 #### Origin

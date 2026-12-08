@@ -1,0 +1,25 @@
+# CLIENT-SHARE-1 · Public view of a shared post, session and region or country board
+
+**Status:** `TODO`
+**Type:** New Feature
+**Depends on:** B11 and SESSION-97 (the public reads). **Supersedes:** `ANON-1` (client V1). **Release with:** the rest of the chain.
+**Filed:** 2026-12-08, from the `/feature` plan "shared link for post, session and region/country leaderboard" (owner-approved the same day). The chain: B11, SESSION-97 (public reads) → B12, SESSION-98, INFRA-31 (preview pages and the Caddy route) → CLIENT-SHARE-1, CLIENT-SHARE-2 (client); released together (server, client and box). Plan record: memory `project-shared-links-chain`.
+
+## What it does
+
+- **Routes:** `/posts/:postId` stays; new `/sessions/:sessionId` and `/leaderboards/regions/:regionId` and `/leaderboards/countries/:countryId` (both with `?sportId=`). Each waits for the startup refresh check (`isBootstrapping`), then:
+  - **signed in:** opens the item in the app as today (the item over Home, or the board modal);
+  - **signed out:** renders a small `PublicShell` (the YourSport name, a Sign in button, an empty backdrop) with the **same** post window, session detail or board modal, read-only.
+- **Login-required gate:** an `AnonymousGate` provider and a `useAuthGate()` hook wrap every action control of those three windows (like, comment, reply, join, share, menus, opening a member or profile). A tap opens a "Login required" dialog with a **Got it** button that goes to `/login` carrying the link, so after Keycloak sign-in the visitor returns to the same item (`returnTo` already exists). A call census of the three windows lists every control.
+- Queries for data that is not public are not made for a stranger; that section says "Sign in to see" (the session discussion, for one).
+- **Not available:** a `403` or `404` on the item shows one neutral page ("This post/session/board is not available", with Sign in for a stranger or Home for a signed-in user); it never says whether the item exists.
+- **ANON-1:** marked superseded by this ticket (client V1 backlog) in the same change.
+- **i18n:** en and vi keys for the shell, the dialog and the not-available page; add the row to the I18N-4 census table if a server error is shown.
+
+**Visual baselines:** the public shell, the dialog and the not-available page are new states; add the expectation rows to `BASELINE-UPDATE-3`.
+
+**Out of scope:** the Copy link action and in-app links (CLIENT-SHARE-2); group and season boards; any new write for a stranger; a custom page title per item.
+
+**Tests:** Vitest for `useAuthGate`, the shell and the not-available page; Playwright: stranger opens a public post and a public session, taps Like and gets the dialog, Got it goes to login and back, a private item shows the neutral page, a signed-in user still opens the item over Home. Mutation-check the gate on one action control of each window.
+
+**Release notes:** `CLIENT.md` (`Depends on` server >= the release carrying B11 and SESSION-97).

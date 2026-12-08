@@ -26,6 +26,7 @@
 | 4 | [A22](V1/A22_USERS_WITHOUT_EMAIL_RECOVERY_AND_NOTIFICATION_PATH.md) | Accounts with no email (phone-only, Zalo) have no recovery or notification path: add/verify email later, what password reset and the verification/welcome emails do when `email` is null; depends on the social-login feature; client follow-up to be filed with the decision — moved from MVP 2026-10-20 (phone accounts topic; waits for the phone-OTP delivery decision) | `TODO` |
 | 5 | [A34](V1/A34_SOCIAL_PROVIDERS_FACEBOOK_AND_ZALO.md) | Postponed (owner decision 2026-10-18): Facebook (built-in) and Zalo (generic OIDC or extension) providers, split from A29 because the app permissions are hard to get; needs the owner's Facebook and Zalo apps — moved from MVP 2026-10-20 (phone accounts topic; postponed) | `TODO` |
 | 6 | [A37](V1/A37_PHONE_VERIFICATION.md) | Phone verification (OTP or Zalo) and `phone_status` `VERIFIED`: the phone half split out of A33 (2026-10-20); waits for the phone-OTP delivery decision | `TODO` |
+| 7 | [A40](V1/A40_RATE_LIMIT_THE_PUBLIC_READS.md) | Rate limit the public reads added by the shared-link chain (scraping and cost control; extends A5) | `TODO` |
 
 ---
 
