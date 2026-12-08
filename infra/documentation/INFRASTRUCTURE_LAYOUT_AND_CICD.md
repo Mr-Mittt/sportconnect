@@ -27,7 +27,7 @@ PostgreSQL+PostGIS/Redis dev setup is currently manual).
 
 For this project's scale, GitHub Actions covers the entire build-and-deploy pipeline:
 
-- **CI** — `client-ci.yml` already runs lint/typecheck/unit/e2e/visual on PRs touching
+- **CI** — (INFRA-30: a release PR whose diff is only versions, release notes and docs skips `client-ci` and the PR image builds; `infra/scripts/version-only-change.sh`.) `client-ci.yml` already runs lint/typecheck/unit/e2e/visual on PRs touching
   `client/**`. Backend equivalent: `./gradlew build` on JDK 21 with Gradle caching
   (`actions/setup-java`) and **service containers** (`postgis/postgis`, `redis`) if/where
   integration tests need real infrastructure.
