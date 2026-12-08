@@ -20,6 +20,8 @@
 | # | Ticket | Title | Status |
 |---|---|---|---|
 | 2 | [A19](MVP/A19_REDIS_OUTAGE_DEGRADATION.md) | Redis outage must degrade, not fail — post/comment counters and preview cache fall back to the DB with a WARN | `TODO` |
+| 3 | [B11](MVP/B11_PUBLIC_READ_OF_A_POST_AND_ITS_COMMENTS.md) | Public read of a post and its comments for a signed-out visitor (shared links; review gate after it, with SESSION-97) | `TODO` |
+| 4 | [B12](MVP/B12_SHARE_PREVIEW_PAGE_FOR_A_POST.md) | Share preview page for a post: Open Graph HTML for chat-app crawlers, generic card for anything not public | `TODO` |
 
 ---
 

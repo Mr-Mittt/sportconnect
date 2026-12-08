@@ -48,6 +48,8 @@
 | 27 | [SESSION-79](MVP/SESSION-79_ENQUEUE_A_SESSION_FOR_STATISTICS_WHEN_IT_COMPLETES.md) | Queue a session for statistics when it completes (a `PENDING` job row due at end + 24h, the 5-minute run reads only the job table) and sweep for missed sessions only at start-up and when a sport is switched on; settle the pruning interaction with SESSION-75 (depends on SESSION-53) | `TODO` |
 | 28 | [SESSION-86](MVP/SESSION-86_SEASON_KPI_AND_RECAP.md) | Season KPI (a games-per-player target with progress) and the season recap (most points, most games, who reached the target), split off SESSION-55; client part in CLIENT-SESSION-43 | `TODO` |
 | 29 | [SESSION-89](MVP/SESSION-89_DECLINE_A_RANKED_GAME.md) | A named player can decline a prepared or proposed ranked game (the client's red cross and "Next time, bro"; confirm is the only answer today) | `TODO` |
+| 30 | [SESSION-97](MVP/SESSION-97_PUBLIC_READ_OF_A_STANDALONE_SESSION_AND_THE_REGION_AND_COUNTRY_BOARDS.md) | Public read of a standalone session and of the region and country leaderboards for a signed-out visitor (shared links; review gate after it, with B11) | `TODO` |
+| 31 | [SESSION-98](MVP/SESSION-98_SHARE_PREVIEW_PAGES_FOR_A_SESSION_AND_THE_BOARDS.md) | Share preview pages for a session and the region and country boards (Open Graph HTML, top 3 names for a board) | `TODO` |
 
 ---
 
