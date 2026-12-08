@@ -14,7 +14,6 @@
     "session": "This session is not available",
     "board": "This leaderboard is not available",
     "body": "It may have been removed, or it is not shared publicly.",
-    "signIn": "Sign in",
     "home": "Go to Home"
   },
   "signInToSee": "Sign in to see this.",
@@ -22,5 +21,10 @@
   "signInToComment": "Sign in to comment",
   "board": {
     "title": "Leaderboard"
+  },
+  "copyLink": {
+    "label": "Copy link",
+    "copied": "Link copied",
+    "failed": "Could not copy the link"
   }
 }

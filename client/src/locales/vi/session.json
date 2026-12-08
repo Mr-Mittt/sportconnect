@@ -232,6 +232,8 @@
     },
     "share": {
       "open": "Chia sẻ buổi chơi này",
+      "withFriends": "Chia sẻ với bạn bè",
+      "withCrew": "Chia sẻ với nhóm",
       "title": "Chia sẻ với bạn bè",
       "searchLabel": "Tìm trong danh sách bạn bè",
       "searchPlaceholder": "Tìm bạn bè",

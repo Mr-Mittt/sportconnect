@@ -18,15 +18,20 @@ export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <AnonymousGate>
       <div className="min-h-screen bg-surface-0">
-        <header className="border-hairline-b flex h-14 items-center justify-between border-border bg-surface-2 px-4">
-          <span className="text-lg font-bold text-text-primary">
-            <BrandWordmark />
-          </span>
-          <Button variant="primary" size="sm" onClick={signIn} aria-label={t('shell.signInAria')}>
-            {t('shell.signIn')}
-          </Button>
+        {/* The same content width as the signed-in pages (AppShell's max-w-frame). */}
+        <header className="border-hairline-b border-border bg-surface-2">
+          <div className="mx-auto flex h-14 w-full max-w-frame items-center justify-between px-4">
+            <span className="text-lg font-bold text-text-primary">
+              <BrandWordmark />
+            </span>
+            <Button variant="primary" size="sm" onClick={signIn} aria-label={t('shell.signInAria')}>
+              {t('shell.signIn')}
+            </Button>
+          </div>
         </header>
-        <main aria-label={t('shell.contentLabel')}>{children}</main>
+        <main aria-label={t('shell.contentLabel')} className="mx-auto w-full max-w-frame px-1 pb-8 md:px-4">
+          {children}
+        </main>
       </div>
     </AnonymousGate>
   );

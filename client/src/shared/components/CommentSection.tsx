@@ -1,4 +1,6 @@
 import { IconHeart, IconHeartFilled, IconSend } from '@tabler/icons-react';
+import { CopyLinkButton } from '@/shared/components/CopyLinkButton';
+import { postLink } from '@/shared/lib/shareLinks';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Comment, Post } from '@/features/feed/types';
 import { MAX_COMMENT_LENGTH } from '@/features/feed/types';
@@ -244,6 +246,7 @@ export function CommentSection({
                 onHashtagClick={onHashtagClick}
                 className="text-sm text-text-primary"
               />
+              <div className="mt-2 flex items-center gap-3">
               <button
                 type="button"
                 aria-pressed={post.isLikedByCurrentUser}
@@ -252,7 +255,7 @@ export function CommentSection({
                 }
                 onClick={() => gate.guard(onTogglePostLike)(post.id)}
                 className={cn(
-                  'mt-2 flex cursor-pointer items-center gap-1 rounded p-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent',
+                  'flex cursor-pointer items-center gap-1 rounded p-0.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent',
                   post.isLikedByCurrentUser ? 'text-text-danger' : 'text-text-secondary',
                 )}
               >
@@ -263,6 +266,8 @@ export function CommentSection({
                 )}
                 {post.likeCount}
               </button>
+              <CopyLinkButton getUrl={() => postLink(post.id)} />
+              </div>
             </div>
           )}
           {/* The composer is the first thing of the thread (owner, 2026-11-14), not pinned at the bottom. */}

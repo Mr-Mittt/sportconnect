@@ -41,3 +41,5 @@
 **Visual baselines:** no existing baselined surface was changed for a signed-in user, and no visual spec exists yet for the public shell, the dialog or the not-available page (listed in `BASELINE-UPDATE-3` as new states, to be added there).
 
 **Known limits:** the post window shows no sport chip for a stranger (the sport catalogue is signed-in only); a stranger who closes a window lands on `/`, which sends them to the sign-in. The Sign in button of the shell is behind the open window. Not tested against the real server.
+
+**Follow-up (owner, 2026-12-08):** the not-available page no longer has its own Sign in button for a stranger (the shell header already has one); only a signed-in user gets **Go to Home**. The `share:unavailable.signIn` key is removed.

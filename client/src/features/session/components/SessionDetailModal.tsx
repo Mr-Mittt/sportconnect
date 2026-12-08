@@ -567,7 +567,7 @@ export function SessionDetailModal({
   // too, by any member of the group (whoever can open it is one: the server refuses the detail to everyone else), with the group's members.
   const canShare = share !== undefined && session !== undefined && (session.groupId !== null || session.isPublic);
   const shareButton = canShare ? (
-    <ShareSessionButton i18nOverridePrefix={i18nOverridePrefix} onClick={share.onOpen} />
+    <ShareSessionButton i18nOverridePrefix={i18nOverridePrefix} sessionId={session.id} kind={share.kind} onShareWithFriends={share.onOpen} />
   ) : undefined;
   // `participants` holds the JOINED rows only (the first page, 20): which friends the Share dialog labels "Joined".
   const joinedIds = useMemo(() => new Set(participants.map((participant) => participant.userId)), [participants]);

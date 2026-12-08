@@ -201,12 +201,38 @@ describe('the Share button: who sees it', () => {
     expect(shareButton()).toBeNull();
   });
 
-  it('asks the host to open the dialog on click', async () => {
+  it('opens a menu; Share with friends asks the host to open the dialog', async () => {
     const user = userEvent.setup();
     const share = makeShare();
     render(<SessionDetailModal {...propsFor({ share })} />);
     await user.click(screen.getByRole('button', { name: SHARE }));
+    expect(share.onOpen).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('menuitem', { name: 'Share with friends' }));
     expect(share.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('the menu says Share with crew for a group session and Share with friends otherwise', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<SessionDetailModal {...propsFor({ share: makeShare({ kind: 'group' }) })} />);
+    await user.click(screen.getByRole('button', { name: SHARE }));
+    expect(screen.getByRole('menuitem', { name: 'Share with crew' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Share with friends' })).not.toBeInTheDocument();
+    unmount();
+    render(<SessionDetailModal {...propsFor({ share: makeShare({ kind: 'friends' }) })} />);
+    await user.click(screen.getByRole('button', { name: SHARE }));
+    expect(screen.getByRole('menuitem', { name: 'Share with friends' })).toBeInTheDocument();
+  });
+
+  it('Copy link in the menu copies the session link and does not open the dialog (CLIENT-SHARE-2)', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const share = makeShare();
+    render(<SessionDetailModal {...propsFor({ share })} />);
+    await user.click(screen.getByRole('button', { name: SHARE }));
+    await user.click(screen.getByRole('menuitem', { name: 'Copy link' }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/sessions/1`);
+    expect(share.onOpen).not.toHaveBeenCalled();
   });
 });
 
@@ -220,6 +246,7 @@ describe('the Players header with the Share button (host layout)', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
     await user.click(screen.getByRole('button', { name: SHARE }));
+    await user.keyboard('{Escape}');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
     await user.click(toggle);

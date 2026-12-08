@@ -1,4 +1,5 @@
 import { IconCheck, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
+import { LinkifiedText } from '@/shared/components/LinkifiedText';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EmojiPickerButton } from '@/features/chat/components/EmojiPickerButton';
 import { ChatComposerNotices, ChatLoadFailureNotice, type ChatActionFailure } from '@/features/chat/components/ChatNotices';
@@ -381,7 +382,7 @@ export function GroupChatTabView({
                                   <span className="italic text-text-muted">{t('chat.deleted')}</span>
                                 ) : (
                                   <>
-                                    {message.content}
+                                    <LinkifiedText text={message.content} />
                                     {message.editedAt !== null && (
                                       <span className="ml-1 text-2xs text-text-muted">
                                         {t('chat.edited')}

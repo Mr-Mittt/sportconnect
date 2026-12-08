@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { LinkifiedText } from './LinkifiedText';
 import { parseMarkup } from '@/shared/lib/mentionMarkup';
 
 interface MentionTextProps {
@@ -18,7 +19,7 @@ export function MentionText({ text, className }: MentionTextProps) {
     <p className={className}>
       {parseMarkup(text).map((segment, index) =>
         segment.kind === 'text' ? (
-          segment.text
+          <LinkifiedText key={index} text={segment.text} />
         ) : (
           <span
             key={`${index}-${segment.userId}`}

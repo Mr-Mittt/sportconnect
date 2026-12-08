@@ -97,7 +97,6 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 32 | [HF-28](MVP/HF-28_E2E_FLAKE_GROUP_SETTINGS_RULES_TEXTAREA_EMPTY_AFTER_THE_SAVE_ON_BLUR.md) | `group-settings.spec.ts` (Permission / rules save on blur): the Rules textarea is empty where it should hold "No slide tackles.", intermittent (2 of 8 alone on the committed state), cause not found; same family as HF-26 and HF-27 | `TODO` |
 | 33 | [HF-29](MVP/HF-29_E2E_FOUR_SPECS_FAIL_IN_A_SLOW_FULL_RUN_AND_PASS_ALONE_NOT_REPRODUCED.md) | Four e2e specs (`group-errors` ×2, `session-results`, `session-ranked-games`) failed in a slow full run (28.6 minutes, 273 of 277 passed) and pass alone (17 of 17): likely machine load, not reproduced; find the cause if it happens again | `TODO` |
 | 34 | [CLIENT-SESSION-74](MVP/CLIENT-SESSION-74_RESULT_SCOREBOARD_NAME_AND_POINTS_PLACEHOLDER_CUT_OFF.md) | Session results: the scoreboard cuts "(You)" at 375 and the score box cuts the "Points" placeholder at 768 | `TODO` |
-| 36 | [CLIENT-SHARE-2](MVP/CLIENT-SHARE-2_COPY_LINK_AND_OPEN_APP_LINKS_IN_THE_APP.md) | Copy link on posts, sessions and boards (share sheet on phones) and our own links typed in posts, comments and chat open inside the app | `TODO` |
 | 37 | [CLIENT-SHARE-3](MVP/CLIENT-SHARE-3_LINK_PREVIEW_CARD_IMAGE.md) | A proper 1200x630 link-preview card image (replaces `earth.png`, which B12 uses for now) and a Vietnamese variant decision | `TODO` |
 
 #### Removed / Deferred
@@ -156,6 +155,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 81 | [CLIENT-SHARE-2](MVP/CLIENT-SHARE-2_COPY_LINK_AND_OPEN_APP_LINKS_IN_THE_APP.md) | Copy link on posts, sessions and boards (share sheet on phones) and our own links typed in posts, comments and chat open inside the app | `DONE` (2026-12-08) |
 | 80 | [CLIENT-SHARE-1](MVP/CLIENT-SHARE-1_PUBLIC_VIEW_OF_A_SHARED_POST_SESSION_AND_BOARD.md) | Public view of a shared post, session and region/country board: public shell, "Login required" gate on every action, neutral not-available page (supersedes ANON-1) | `DONE` (2026-12-08) |
 | 79 | [BASELINE-UPDATE-2](MVP/BASELINE-UPDATE-2_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) | Visual baselines for the release: 144 regenerated (143 net), specs adjusted for the 375px sport dropdown, dialogs centered below `md`, and the multi-date focus-ring race fixed; the diff run on `master` is green | `DONE` |
 | 78 | [CLIENT-MOBILE-SUPPORT-2](MVP/CLIENT-MOBILE-SUPPORT-2_MOBILE_TOPBAR_SPORT_SWITCHER_FRIENDS_LAYOUT_AND_SAFARI_ZOOM.md) | Mobile: icon-only sport switcher dropdown in the TopBar (replaces the pill row), Friends page as one searchable dropdown with the chat composer pinned to the bottom, and no Safari input zoom (`maximum-scale=1`, accessibility trade-off recorded) | `DONE` (2026-12-07) |
