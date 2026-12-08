@@ -12,11 +12,23 @@ public final class SharePreviewHtml {
 
     public static final String SITE_NAME = "YourSport";
 
+    /** The card image of every share page for now (CLIENT-SHARE-3 replaces it); an absolute address is built on the base URL. */
+    public static final String IMAGE_PATH = "/earth.png";
+    public static final String GENERIC_DESCRIPTION = "Find playing partners, join sessions and share your game on YourSport.";
+
     private SharePreviewHtml() {
     }
 
     /** A preview card. {@code url} and {@code imageUrl} must already be absolute. */
     public record Card(String title, String description, String url, String imageUrl) {
+    }
+
+    /**
+     * The one generic card (the app's name and pitch, nothing of any item). Every share page answers it for anything a
+     * stranger may not read, so the answers of all pages are identical and say nothing about whether an item exists.
+     */
+    public static Card genericCard(PublicBaseUrl base) {
+        return new Card(SITE_NAME, GENERIC_DESCRIPTION, base.root(), base.absolute(IMAGE_PATH));
     }
 
     public static String render(Card card) {

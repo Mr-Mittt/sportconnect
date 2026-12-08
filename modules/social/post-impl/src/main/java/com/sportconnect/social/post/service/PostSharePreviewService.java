@@ -26,10 +26,6 @@ import org.springframework.stereotype.Service;
 public class PostSharePreviewService {
 
     static final int DESCRIPTION_MAX = 200;
-    static final String IMAGE_PATH = "/earth.png";
-    static final String GENERIC_TITLE = SharePreviewHtml.SITE_NAME;
-    static final String GENERIC_DESCRIPTION =
-            "Find playing partners, join sessions and share your game on YourSport.";
     static final String POST_FALLBACK_TEXT = "See this post on YourSport.";
     static final String AUTHOR_FALLBACK = "A YourSport member";
 
@@ -70,12 +66,11 @@ public class PostSharePreviewService {
                 (name.isEmpty() ? AUTHOR_FALLBACK : name) + " on " + SharePreviewHtml.SITE_NAME,
                 text.isEmpty() ? POST_FALLBACK_TEXT : text,
                 publicBaseUrl.absolute("/posts/" + post.getId()),
-                publicBaseUrl.absolute(IMAGE_PATH));
+                publicBaseUrl.absolute(SharePreviewHtml.IMAGE_PATH));
     }
 
     private SharePreviewHtml.Card genericCard() {
-        return new SharePreviewHtml.Card(
-                GENERIC_TITLE, GENERIC_DESCRIPTION, publicBaseUrl.root(), publicBaseUrl.absolute(IMAGE_PATH));
+        return SharePreviewHtml.genericCard(publicBaseUrl);
     }
 
     private static Long parse(String raw) {

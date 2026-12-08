@@ -15,6 +15,7 @@ dependencies {
     implementation project(':modules:social:post-api')
     implementation project(':modules:user:user-api')
     implementation project(':modules:sport:sport-api')
+    implementation project(':modules:reference:reference-api')
     implementation project(':modules:location:location-api')
 
     // Spring Boot
