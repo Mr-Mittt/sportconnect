@@ -12,3 +12,11 @@ Decide and build: where the limit lives (Caddy, Spring, or both), the key (clien
 **Out of scope:** authenticated endpoints; bot detection or CAPTCHA.
 
 **Tests:** to be set at pickup; a real-concurrency or load check is needed (the H2 tests cannot prove a limiter).
+
+## Held (owner, 2026-12-08)
+
+Picked up and put back to `TODO` the same day: there are not many users yet, so the owner will consider it later. Nothing was built. Pickup notes from the scoping talk, so it does not start cold:
+- **Scope question still open:** only the anonymous public reads and previews (the original ticket), or an app-wide mechanism with tiers (anonymous per address, signed-in per user id, `/api/auth/*` per address). The app-wide mechanism could also close A5 (login and registration are Keycloak's now, so only our callback and refresh remain).
+- **Where:** stock `caddy:2` has no rate-limit module, so a Caddy limiter means a custom `xcaddy` image on the box. A Spring filter with Redis through `CacheGuard` (fail open) needs no new image, knows the user and the endpoint, and is testable in CI; it does not cover the chat service or Keycloak. Candidate: Spring first, a Caddy flood limit only if traffic shows the server needs shielding.
+- **Candidate numbers (not agreed):** anonymous reads 60 per minute per address, previews 120 per minute (crawlers share addresses), `429` with `Retry-After`; signed-in users not limited by this ticket. The client's retry line would be a client ticket to file at pickup.
+- **Test note:** the H2 tests cannot prove a limiter; plan a real two-thread test against one key.
