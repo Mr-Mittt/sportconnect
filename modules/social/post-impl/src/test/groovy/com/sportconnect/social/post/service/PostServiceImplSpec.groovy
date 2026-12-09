@@ -379,6 +379,90 @@ class PostServiceImplSpec extends Specification {
         })
     }
 
+    // ── B28: a group post's sport is the group's ─────────────────────────────
+
+    def "B28 createSystemPost stamps the group's sport"() {
+        when:
+        postService.createSystemPost(groupId, userId, "Alice joined the group", SystemCode.GROUP_MEMBER_JOINED, [name: "Alice"])
+
+        then:
+        1 * groupService.getGroupSportId(groupId) >> 7L
+        1 * postRepository.save({ Post p -> p.postType == PostType.GROUP_SYSTEM && p.sportId == 7L })
+    }
+
+    def "B28 createSystemPost of a group with no sport stores no sport"() {
+        when:
+        postService.createSystemPost(groupId, userId, "x", SystemCode.GROUP_MEMBER_JOINED, [name: "A"])
+
+        then:
+        1 * groupService.getGroupSportId(groupId) >> null
+        1 * postRepository.save({ Post p -> p.sportId == null })
+    }
+
+    def "B28 createPost #type takes the group's sport and ignores the one the request carries"() {
+        given:
+        def request = CreatePostRequest.builder().content("c").postType(type).groupId(groupId).sportId(9L).build()
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        groupService.isGroupMember(groupId, userId) >> true
+        groupService.canManagePosts(groupId, userId) >> true
+        1 * groupService.getGroupSportId(groupId) >> 7L
+        1 * postRepository.save({ Post p -> p.postType == type && p.sportId == 7L }) >> savedPost(type, groupId)
+        stubCounts()
+
+        where:
+        type << [PostType.GROUP_POST, PostType.GROUP_BROADCAST]
+    }
+
+    def "B28 createPost USER_FEED still takes the request's sport and never asks the group"() {
+        given:
+        def request = CreatePostRequest.builder().content("c").sportId(9L).build()
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 9L) >> true
+        0 * groupService.getGroupSportId(_)
+        1 * postRepository.save({ Post p -> p.postType == PostType.USER_FEED && p.sportId == 9L }) >> savedPost()
+        stubCounts()
+    }
+
+    def "B28 updatePost keeps a group post's stamped sport whatever the request carries"() {
+        given:
+        def post = savedPost(PostType.GROUP_POST, groupId)
+        post.sportId = 7L
+
+        when:
+        postService.updatePost(postId, userId, CreatePostRequest.builder().content("edited").sportId(sent).build())
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.save({ Post p -> p.sportId == 7L && p.content == "edited" }) >> post
+        stubCounts()
+
+        where:
+        sent << [null, 9L]
+    }
+
+    def "B28 updatePost still lets a USER_FEED post change its sport"() {
+        given:
+        def post = savedPost()
+        post.sportId = 7L
+
+        when:
+        postService.updatePost(postId, userId, CreatePostRequest.builder().content("edited").sportId(9L).build())
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 9L) >> true
+        1 * postRepository.save({ Post p -> p.sportId == 9L }) >> post
+        stubCounts()
+    }
+
     // ── createSessionPost (SESSION-10/A17) ────────────────────────────────────
 
     def "createPost rejects caller-supplied SESSION_POST postType"() {

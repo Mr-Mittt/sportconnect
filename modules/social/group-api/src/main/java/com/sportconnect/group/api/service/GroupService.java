@@ -233,6 +233,14 @@ public interface GroupService {
      */
     UUID getGroupOwnerId(Long groupId);
 
+    /**
+     * B28 — the group's sport, which post-impl stamps on every {@code GROUP_POST}, {@code GROUP_BROADCAST} and {@code GROUP_SYSTEM}
+     * post it writes, so a group post's sport is the group's and never what a client sent. One ids-only read, no entity load.
+     * {@code null} when the group has no sport (the column is nullable, though a group is created with one and nothing changes it
+     * afterwards) and for an unknown id: the caller must already have established that the group exists.
+     */
+    Long getGroupSportId(Long groupId);
+
     boolean canManageMembers(Long groupId, UUID userId);
     
     boolean canManagePosts(Long groupId, UUID userId);

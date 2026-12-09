@@ -21,6 +21,10 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
 
     Optional<Group> findByIdAndIsActiveTrue(Long id);
 
+    /** B28: just the group's sport (a projection, never the entity); empty only for an unknown id, a null column is a null value. */
+    @Query("SELECT g.sportId FROM Group g WHERE g.id = :id")
+    List<Long> findSportIdById(@Param("id") Long id);
+
     /**
      * Existence-only lifecycle check, deliberately distinct from {@link #findByIdAndIsActiveTrue}
      * — used by {@code isGroupActive}/{@code isGroupOwner}/{@code isGroupAdmin}/

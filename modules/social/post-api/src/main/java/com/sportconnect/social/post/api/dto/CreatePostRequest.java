@@ -27,6 +27,11 @@ public class CreatePostRequest {
 
     private String locationName;
 
+    /**
+     * The sport the post is about: read for a {@code USER_FEED} post only (the author needs an active profile for it).
+     * B28: a {@code GROUP_POST} or {@code GROUP_BROADCAST} takes the group's sport on the server and ignores this field, and
+     * an edit never changes a group post's sport; a client should not send it for a group post.
+     */
     private Long sportId;
 
     private Long groupId;
