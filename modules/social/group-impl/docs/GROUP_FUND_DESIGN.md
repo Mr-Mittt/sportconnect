@@ -1,7 +1,7 @@
 # Group fund — design (v1)
 
-**Status:** planned, approved by the owner 2026-12-09 (`/feature` session). **No ticket is filed yet**: the chain is in
-`documentation/md/NEXT_TOPICS.md` § Group fund. Module: `modules/social/group-impl`, client `client/src/features/groups`.
+**Status:** planned, approved by the owner 2026-12-09 (`/feature` session). Tickets filed 2026-12-09: B29, B30, B31, CLIENT-GROUP-FUND-1 to 3 and B32 (V1);
+the chain and its review gates are in `documentation/md/NEXT_TOPICS.md` § Group fund. Module: `modules/social/group-impl`, client `client/src/features/groups`.
 
 ## What it is
 

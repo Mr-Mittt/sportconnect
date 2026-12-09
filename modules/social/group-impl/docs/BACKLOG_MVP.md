@@ -23,6 +23,9 @@
 | 2 | [B24](MVP/B24_GROUP_INVITE_AND_ADD_MUST_REFUSE_DEACTIVATED_ACCOUNTS.md) | Group `createInvitation` and `addMember` check only a friendship row, so a deactivated friend can be invited or added: refuse a deactivated target (coded, proposal `404 USER_NOT_FOUND` like `sendFriendRequest`); also decide the accept/approve paths (the deactivated-accounts rule, NEXT_TOPICS) | `TODO` |
 | 3 | [B27](MVP/B27_REMOVE_GET_GROUPS_PUBLIC_REPLACED_BY_SUGGESTED.md) | Remove `GET /api/groups/public` (and its service method, query, DTO, tests): `GET /api/groups/suggested` replaced it and the Join Group dialog no longer calls it; only after the client that dropped the call is out | `TODO` |
 | 4 | [B28](MVP/B28_SHOW_GROUP_SYSTEM_POSTS_IN_THE_GROUP_FEED.md) | Show a group's system posts (B9: member joined) in the group feed, to every member; check what the group feed returns and what the client renders for `GROUP_SYSTEM` | `TODO` |
+| 5 | [B29](MVP/B29_GROUP_FUND_SETTINGS_AND_DATA_MODEL.md) | Group fund: settings and data model (tables, enable and disable, Treasurer pick and change with the task migration, leave and remove guards, state endpoint); **review gate after it** | `TODO` |
+| 6 | [B30](MVP/B30_GROUP_FUND_TASKS.md) | Group fund: tasks (InFlow, OutFlow request, direct expense, every action, lists and history, the stored balance, compare-and-set, two-thread race IT; depends on B29) | `TODO` |
+| 7 | [B31](MVP/B31_GROUP_FUND_NOTIFICATIONS_AND_THE_GROUP_OUTBOX.md) | Group fund: notifications and the group outbox (outbox table, relay job, `group.fund.task.*`, notification consumer; depends on B30, shares B21's table); **review gate after it** | `TODO` |
 
 ---
 

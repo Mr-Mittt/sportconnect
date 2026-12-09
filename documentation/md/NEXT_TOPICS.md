@@ -160,27 +160,23 @@ the owner can change the Treasurer at any time and the old one's `OPEN` and `DON
 is refused while a member has an `OPEN` or `DONE` task (never for `VERIFIED`); there is **no `CLOSED` status** and the balance is
 **stored** (an atomic SQL increment in the verify transaction, never read-modify-write); a task is visible only to its author and assignee.
 
-**Planned ticket chain** (**none filed yet**: file each with `/ticket` in this order; the ids are proposals, take the next free number
-at filing time, B29 and up in the group backlog; the group backlog's B28 and the client's 77 to 79 are already taken by the
-production enhancement topic below):
+**Ticket chain** (all `TODO`, **filed 2026-12-09**, in this order; the group-impl ones also in `docs/BACKLOG_MVP.md`, B32 in `docs/BACKLOG_V1.md`):
 
-| # | Proposed ticket | Backlog | What | Gate |
+| # | Ticket | Backlog | What | Gate |
 |---|---|---|---|---|
-| 1 | `B29` Group fund: settings and data model | group-impl MVP | `group_funds` and `group_fund_tasks` tables, enable and disable, Treasurer pick and change with the task migration, the leave and remove guards, the state endpoint | **review gate: data model** |
-| 2 | `B30` Group fund: tasks | group-impl MVP | create InFlow, OutFlow and direct expense, every action (done, decline, verify, reject, cancel, remind), edit, the lists and the history, the compare-and-set transitions, the stored balance, the `ResourceGate`, ITs including the two-thread race on PostgreSQL | |
-| 3 | `B31` Group fund: notifications | group-impl MVP (+ a notification-impl consumer) | the group's first outbox table and relay job (the Post outbox pattern, builds on or replaces the outbox half of B21), the `group.fund.task.*` events, the consumer; add the rows to `BACKGROUND_JOBS.md` and `NOTIFICATION_USE_CASES.md` | **review gate: async work** |
-| 4 | `CLIENT-GROUP-FUND-1` | client MVP | the `fund` tab (visibility rule), the Settings section (switch with confirmation, Treasurer picker, opening balance), the state | |
-| 5 | `CLIENT-GROUP-FUND-2` | client MVP | the Fund tab: balance, history, Treasurer dialogs (InFlow, expense), the member request dialog, "Your tasks" and "Your requests" with filters and per-task actions | |
-| 6 | `CLIENT-GROUP-FUND-3` | client MVP | notification rendering, `GROUP_FUND_*` error copy (en/vi, `errors:codes`), the leave and remove dialogs' new errors | |
-| 7 | `GROUP-FUND-NEXT` | group-impl V1 | the "next consider" ticket: session-linked tasks, recurring fees, receipts and attachments, export, payment and bank links, split options, an event log, per-country currency, deleting a group with a non-zero fund | |
+| 1 | [`B29`](../../modules/social/group-impl/docs/MVP/B29_GROUP_FUND_SETTINGS_AND_DATA_MODEL.md) | group-impl MVP | `group_funds` and `group_fund_tasks` tables, enable and disable, Treasurer pick and change with the task migration, the leave and remove guards, the state endpoint | **review gate: data model** |
+| 2 | [`B30`](../../modules/social/group-impl/docs/MVP/B30_GROUP_FUND_TASKS.md) | group-impl MVP | create InFlow, OutFlow and direct expense, every action (done, decline, verify, reject, cancel, remind), edit, the lists and the history, the compare-and-set transitions, the stored balance, the `ResourceGate`, ITs including the two-thread race on PostgreSQL | |
+| 3 | [`B31`](../../modules/social/group-impl/docs/MVP/B31_GROUP_FUND_NOTIFICATIONS_AND_THE_GROUP_OUTBOX.md) | group-impl MVP (+ a notification-impl consumer) | the group's first outbox table and relay job (the Post outbox pattern, shared with B21), the `group.fund.task.*` events, the consumer; rows in `BACKGROUND_JOBS.md` and `NOTIFICATION_USE_CASES.md` | **review gate: async work** |
+| 4 | [`CLIENT-GROUP-FUND-1`](../../client/docs/MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md) | client MVP | the `fund` tab (visibility rule), the Settings section (switch with confirmation, Treasurer picker, opening balance), the state | |
+| 5 | [`CLIENT-GROUP-FUND-2`](../../client/docs/MVP/CLIENT-GROUP-FUND-2_FUND_TASKS_HISTORY_AND_DIALOGS.md) | client MVP | the Fund tab: balance, history, Treasurer dialogs (InFlow, expense), the member request dialog, "Your tasks" and "Your requests" with filters and per-task actions | |
+| 6 | [`CLIENT-GROUP-FUND-3`](../../client/docs/MVP/CLIENT-GROUP-FUND-3_FUND_NOTIFICATIONS_AND_LEAVE_REMOVE_ERRORS.md) | client MVP | notification rendering and the leave and remove dialogs' new `GROUP_FUND_*` errors (en/vi, `errors:codes`) | |
+| 7 | `B32` (in [`BACKLOG_V1.md`](../../modules/social/group-impl/docs/BACKLOG_V1.md)) | group-impl V1 | the "next consider" collector: session-linked tasks, recurring fees, receipts and attachments, export, payment and bank links, split options, an event log, per-country currency, deleting a group with a non-zero fund | |
 
 Tickets 1 and 2 land together, the client tickets follow, and the release is server then client together. A change to
 `leaveMember`, `removeMember` or the error codes is an API contract change: run the consumer census at filing (the members tab and the
 leave dialog in the client).
 
-**Candidates with no ticket yet:**
-1. The seven tickets above (none is filed).
-2. Whether B31 builds the group outbox itself or waits for B21; decide at filing (B21's join-request and invitation events want the same table).
+**Candidates with no ticket yet:** none. Open for B31's pickup: whether it builds the group outbox itself or reuses B21's (B21's join-request and invitation events want the same table).
 
 ---
 

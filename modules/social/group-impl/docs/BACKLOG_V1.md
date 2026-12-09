@@ -22,6 +22,7 @@
 |---|---|---|---|
 | 1 | A1 | Migrate Group/GroupMember ids to Snowflake IDs | `TODO` |
 | 2 | B10 | Group type change flow (upgrade/downgrade) | `TODO` |
+| 3 | B32 | Group fund, next round: session-linked tasks, recurring fees, receipts, export, payment links, split options, an event log, per-country currency | `TODO` |
 
 ---
 
@@ -114,3 +115,13 @@ no way to move to `STANDARD` (100) or `PREMIUM` (500). `GroupType` entity/reposi
 ## Removed / Deferred
 
 *(none yet)*
+
+---
+
+### B32 · Group fund, next round (the things left out of v1)
+
+**Status:** `TODO` · **Type:** New Feature · **Filed:** 2026-12-09, from the `/feature` session "group fund" (design: `modules/social/group-impl/docs/GROUP_FUND_DESIGN.md`) · **Depends on:** B29, B30, B31 and the three client tickets (CLIENT-GROUP-FUND-1 to 3) shipped and used for a while.
+
+A "next consider" collector, not a build order: decide with the owner, from real use, which of these is worth a ticket of its own, and split it out then. The candidates, all cut from v1 on purpose: **tasks linked to a session** (a fee or an expense tied to one session); **recurring fees** (a monthly dues task created by the server); **receipts and attachments** on a task; **export** of the history; **payment or bank links**; **split options** (an amount shared among all members, or a different amount per member; v1 gives each assignee the same amount); an **event log** of every action on a task (v1 keeps only the last author and assignee action and comment); **per-country currency** (`currency` on the country, v1 is VND for every group); **deleting a group** or an owner leaving with a non-zero fund.
+
+**Out of scope here:** anything not in the list above.

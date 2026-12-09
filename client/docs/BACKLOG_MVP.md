@@ -102,6 +102,9 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 39 | [CLIENT-SESSION-77](MVP/CLIENT-SESSION-77_LEADERBOARD_TIES_SHARE_A_PLACE_THE_NEXT_PLACE_IS_THE_NEXT_NUMBER.md) | Leaderboards: after a tie the next place is the next number (1, 1, 2), not the row position (1, 1, 3); where the fix lives (server rank or client) is to be decided | `TODO` |
 | 40 | [CLIENT-SESSION-78](MVP/CLIENT-SESSION-78_RENDER_THE_SESSION_ANNOUNCEMENT_POST_IN_THE_HOME_FEED.md) | Render the session announcement post in the Home feed and open the session on click (depends on SESSION-100) | `TODO` |
 | 41 | [CLIENT-SESSION-79](MVP/CLIENT-SESSION-79_SESSION_DIALOG_ENHANCEMENTS_COLLECTOR.md) | Session dialog enhancements (collector): collapse runs of system comments, record row actions in a three-dot menu, collapsed ONGOING Result shows only players with records, no scoreboard in a SCHEDULED session, composer scroll to the middle on focus | `TODO` |
+| 42 | [CLIENT-GROUP-FUND-1](MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md) | Group fund: the Fund tab (visibility by role and state) and the Settings section (switch with confirmation, Treasurer picker, opening balance); depends on B29 | `TODO` |
+| 43 | [CLIENT-GROUP-FUND-2](MVP/CLIENT-GROUP-FUND-2_FUND_TASKS_HISTORY_AND_DIALOGS.md) | Group fund: balance, history, the Treasurer's and the member's dialogs, "Your tasks" and "Your requests" with filters and row actions; depends on B30 and CLIENT-GROUP-FUND-1 | `TODO` |
+| 44 | [CLIENT-GROUP-FUND-3](MVP/CLIENT-GROUP-FUND-3_FUND_NOTIFICATIONS_AND_LEAVE_REMOVE_ERRORS.md) | Group fund: notification text and the leave and remove errors (`GROUP_FUND_*`, en/vi); depends on B31 and B29 | `TODO` |
 
 #### Removed / Deferred
 
