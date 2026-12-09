@@ -62,6 +62,8 @@ public class PostGate implements ResourceGate<Post> {
             case USER_FEED -> isOwnerOrPublicOrFriend(post, viewerId);
             case GROUP_POST, GROUP_BROADCAST, GROUP_SYSTEM ->
                     viewerId != null && groupService.isGroupMember(post.getGroupId(), viewerId);
+            // SESSION-100: a public announcement, like a public USER_FEED post, is visible to any reader (the session decides what a click shows)
+            case SESSION_ANNOUNCEMENT -> true;
             case SESSION_POST, SEASON_POST -> false;
         };
     }

@@ -48,6 +48,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     
     Optional<Post> findByIdAndIsActiveTrue(Long id);
 
+    /** SESSION-100: whether a session already has its announcement post. */
+    boolean existsBySourceSessionId(Long sourceSessionId);
+
     List<Post> findByIdInAndIsActiveTrue(List<Long> ids);
     
     @Query("SELECT p FROM Post p WHERE p.isActive = true AND p.visibility = 'public' AND p.postType = com.sportconnect.social.post.api.dto.PostType.USER_FEED ORDER BY p.createdAt DESC")
@@ -69,7 +72,8 @@ public interface PostRepository extends JpaRepository<Post, Long> {
                 OR (p.userId IN :friendIds AND p.postType = com.sportconnect.social.post.api.dto.PostType.USER_FEED
                     AND p.visibility IN ('public', 'friends'))
                 OR (p.groupId IN :groupIds AND p.postType = com.sportconnect.social.post.api.dto.PostType.GROUP_POST)
-                OR (:filterCommunity = true AND p.postType = com.sportconnect.social.post.api.dto.PostType.USER_FEED
+                OR (:filterCommunity = true AND p.postType IN (com.sportconnect.social.post.api.dto.PostType.USER_FEED,
+                        com.sportconnect.social.post.api.dto.PostType.SESSION_ANNOUNCEMENT)
                     AND p.visibility = 'public' AND p.sportId IS NOT NULL
                     AND (:communityCountryId = 0L OR p.targetCountryId = :communityCountryId)
                     AND (p.targetRegionId = :communityRegionId OR (:communityCountryId <> 0L AND p.targetRegionId IS NULL)))

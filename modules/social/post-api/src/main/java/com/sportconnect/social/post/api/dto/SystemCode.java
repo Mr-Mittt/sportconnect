@@ -66,5 +66,7 @@ public enum SystemCode {
     GROUP_SEASON_CREATED,
     GROUP_SEASON_STARTED,
     GROUP_SEASON_FINALISED,
-    GROUP_SEASON_CANCELLED
+    GROUP_SEASON_CANCELLED,
+    /** SESSION-100: the {@code SESSION_ANNOUNCEMENT} post of a scheduled public session; params {@code sessionId} and {@code title} (baked in at write time). */
+    SESSION_ANNOUNCED
 }

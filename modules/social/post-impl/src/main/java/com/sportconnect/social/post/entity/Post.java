@@ -63,6 +63,10 @@ public class Post {
     @Column(name = "system_params", columnDefinition = "jsonb")
     private Map<String, String> systemParams;
 
+    /** SESSION-100: the session a {@code SESSION_ANNOUNCEMENT} post announces (an id, no join); unique, so a session is announced once. Null for every other post. */
+    @Column(name = "source_session_id")
+    private Long sourceSessionId;
+
     @Column(columnDefinition = "TEXT", nullable = false)
     private String content;
 

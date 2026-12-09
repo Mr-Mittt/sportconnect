@@ -136,7 +136,7 @@ public class CommentServiceImpl implements CommentService {
      * that leaves nobody). Nothing for a {@code GROUP_SYSTEM} post.
      */
     private void recordCommentEvents(Post post, CreatedComment created, UUID actorId) {
-        if (post.getPostType() == PostType.GROUP_SYSTEM) {
+        if (post.getPostType() == PostType.GROUP_SYSTEM || post.getPostType() == PostType.SESSION_ANNOUNCEMENT) {
             return;
         }
         Comment comment = created.comment();
@@ -162,7 +162,8 @@ public class CommentServiceImpl implements CommentService {
      * one's own comment, nor under a {@code GROUP_SYSTEM} post. The session and season bypass likes stay silent here.
      */
     private void recordCommentLikeEvent(Post post, Comment comment, UUID actorId, boolean created) {
-        if (comment.getUserId().equals(actorId) || post.getPostType() == PostType.GROUP_SYSTEM) {
+        if (comment.getUserId().equals(actorId) || post.getPostType() == PostType.GROUP_SYSTEM
+                || post.getPostType() == PostType.SESSION_ANNOUNCEMENT) {
             return;
         }
         if (created) {
