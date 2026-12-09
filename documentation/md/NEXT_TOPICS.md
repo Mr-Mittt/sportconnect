@@ -198,7 +198,7 @@ except SESSION-100 and CLIENT-SESSION-78, which are a pair.
 | [`CLIENT-SESSION-79`](../../client/docs/MVP/CLIENT-SESSION-79_SESSION_DIALOG_ENHANCEMENTS_COLLECTOR.md) | client MVP | Session dialog collector: collapse runs of system comments, record row actions in a three-dot menu, the collapsed ONGOING Result section lists only players with records, no scoreboard in a SCHEDULED session, composer scroll to the middle on focus. |
 
 **Open points to settle at pickup:** SESSION-100: skip or cap recurrence-generated public group sessions; announcing a session that becomes
-public later is out of scope. B28: whether the fix is on the server, the client or both. CLIENT-SESSION-77: whether the medals follow
+public later is out of scope. B28: **done 2026-12-09** (server stamps the group's sport, client stops sending it). CLIENT-SESSION-77: whether the medals follow
 the new rank and which boards change.
 
 **Candidates with no ticket yet:** none.

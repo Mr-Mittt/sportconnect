@@ -337,4 +337,7 @@
     <!-- NTF-9: one row per key for the like notification types (partial unique index; reopened when read) -->
     <include file="db/changelog/changes/V125__notifications_like_rows_unique.sql" relativeToChangelogFile="false"/>
 
+    <!-- B28: group posts take the group's sport (backfill of the rows written before the rule) -->
+    <include file="db/changelog/changes/V126__group_posts_take_the_group_sport.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

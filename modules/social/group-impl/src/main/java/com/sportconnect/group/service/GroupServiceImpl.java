@@ -1177,6 +1177,14 @@ public class GroupServiceImpl implements GroupService {
         return resolveGroupOwnerId(groupId);
     }
 
+    /** {@inheritDoc} One projection read ({@code GroupRepository.findSportIdById}); the list form lets a null column come back as a value. */
+    @Override
+    @Transactional(readOnly = true)
+    public Long getGroupSportId(Long groupId) {
+        List<Long> sportIds = groupRepository.findSportIdById(groupId);
+        return sportIds.isEmpty() ? null : sportIds.get(0);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public boolean canManageMembers(Long groupId, UUID userId) {

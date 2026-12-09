@@ -46,7 +46,7 @@ public class PostController {
     private final PostService postService;
     private final CommentService commentService;
 
-    @Operation(summary = "Create a post", description = "USER_FEED, GROUP_POST, or GROUP_BROADCAST depending on postType/groupId — see request schema. GROUP_BROADCAST is owner/admin-only and limited to one active broadcast per group.")
+    @Operation(summary = "Create a post", description = "USER_FEED, GROUP_POST, or GROUP_BROADCAST depending on postType/groupId — see request schema. GROUP_BROADCAST is owner/admin-only and limited to one active broadcast per group. A group post's sport is the group's (B28): the request's sportId is ignored for GROUP_POST and GROUP_BROADCAST.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Post created"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Validation failed, invalid postType/groupId combination, or broadcast end time not in the future (POST_TYPE_NOT_CREATABLE, POST_GROUP_NOT_ALLOWED, POST_GROUP_ID_REQUIRED, POST_BROADCAST_END_TIME_PAST); 400 also POST_SPORT_PROFILE_REQUIRED (the sport needs the author's active profile) and POST_TARGET_NOT_ALLOWED (a country/region target only on a public USER_FEED post with a sport), plus the reference codes REGION_COUNTRY_REQUIRED, COUNTRY_UNKNOWN, REGION_UNKNOWN; 403 POST_GROUP_MEMBER_REQUIRED or POST_BROADCAST_ADMIN_REQUIRED; 409 POST_BROADCAST_ALREADY_ACTIVE"),

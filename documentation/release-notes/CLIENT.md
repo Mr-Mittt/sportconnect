@@ -7,14 +7,16 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
-
-### Applied automatically
+- A group's system posts (a member joined, session and season announcements) show in the group's Posts tab under a sport pill (B28). The client no longer sends a `sportId` when it creates a group post or broadcast or edits a broadcast: the server stamps the group's sport. `GROUP_SYSTEM` is added to the mirrored `PostType`.
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous client still works with the new server (the server ignores a `sportId` sent for a group post); the system posts are hidden under a sport pill again.
 
 ### Depends on
+- server >= 0.6.0
 
 ## 0.4.0 — 2026-12-09
 

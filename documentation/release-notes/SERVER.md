@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- A group's system posts (a member joined, the group-session and season posts) show in the group's Posts tab under a sport pill (B28). The server now stamps the **group's sport** on every `GROUP_POST`, `GROUP_BROADCAST` and `GROUP_SYSTEM` post it writes and ignores the `sportId` a request carries for a group post; editing a group post no longer changes its sport. System posts used to be written with no sport, so the tab hid them under a sport pill. The Home feed does not list them, as before. New `GroupService.getGroupSportId`.
 
 ### Applied automatically
+- V126 sets `posts.sport_id` to the group's sport on every existing `GROUP_POST`, `GROUP_BROADCAST` and `GROUP_SYSTEM` row, when the server starts: a missing sport is filled and a sport that differs from the group's is overwritten. One idempotent statement. Checked in a rolled-back transaction on the dev database: 69 system posts change, no other group post.
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous release still works against the migrated data, but a group post's old sport value (where it differed from the group's) is not restored, and the group system posts keep the sport V126 gave them.
 
 ### Depends on
+- none
 
 ## 0.5.0 — 2026-12-09
 

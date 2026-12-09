@@ -1463,6 +1463,11 @@ export const groupHandlers: HttpHandler[] = [
   }),
 ];
 
+/** B28: a group's sport as the session's group list knows it, for the post handlers (the real server stamps it on a group post). */
+export function groupSportIdInSession(sessionId: string, groupId: number): number | null {
+  return groupsSessions.get(sessionId).userGroupsState.find((group) => group.id === groupId)?.sportId ?? null;
+}
+
 /** Test-only reset — used by the mock server's `/__mock/sessions/:id/reset`. */
 export function resetGroupHandlersState(sessionId: string): void {
   groupsSessions.reset(sessionId);

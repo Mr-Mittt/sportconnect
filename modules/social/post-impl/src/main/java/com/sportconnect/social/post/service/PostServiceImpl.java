@@ -144,13 +144,18 @@ public class PostServiceImpl implements PostService {
             }
         }
 
+        // B28: a group post's sport is the group's, read here, never what the request carries (the client stopped sending it).
+        Long sportId = postType == PostType.GROUP_POST || postType == PostType.GROUP_BROADCAST
+                ? groupService.getGroupSportId(groupId)
+                : request.getSportId();
+
         Post post = Post.builder()
                 .userId(userId)
                 .groupId(groupId)
                 .postType(postType)
                 .content(request.getContent())
                 .locationName(request.getLocationName())
-                .sportId(request.getSportId())
+                .sportId(sportId)
                 .targetCountryId(request.getTargetCountryId())
                 .targetRegionId(request.getTargetRegionId())
                 .visibility(request.getVisibility() != null ? request.getVisibility() : "public")
@@ -193,6 +198,7 @@ public class PostServiceImpl implements PostService {
                 .userId(authorUserId)
                 .groupId(groupId)
                 .postType(PostType.GROUP_SYSTEM)
+                .sportId(groupService.getGroupSportId(groupId))
                 .content(content)
                 .systemCode(systemCode)
                 .systemParams(systemParams)
@@ -448,7 +454,10 @@ public class PostServiceImpl implements PostService {
         }
         post.setContent(request.getContent());
         post.setLocationName(request.getLocationName());
-        post.setSportId(request.getSportId());
+        // B28: a group post keeps the group's sport it was stamped with; only a USER_FEED post takes the request's.
+        if (post.getPostType() == PostType.USER_FEED) {
+            post.setSportId(request.getSportId());
+        }
 
         if (request.getVisibility() != null) {
             post.setVisibility(request.getVisibility());

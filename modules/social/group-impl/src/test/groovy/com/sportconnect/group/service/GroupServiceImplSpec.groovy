@@ -4387,4 +4387,28 @@ class GroupServiceImplSpec extends Specification {
         1 * groupRepository.findPublicActiveGroupIds([1L, 2L, 3L]) >> [1L, 3L]
         ids == [1L, 3L]
     }
+
+    // ── B28: the group's sport ────────────────────────────────────────────────
+
+    def "B28 getGroupSportId returns the group's sport from one projection read"() {
+        when:
+        def sportId = groupService.getGroupSportId(5L)
+
+        then:
+        1 * groupRepository.findSportIdById(5L) >> [7L]
+        0 * groupRepository.findById(_)
+        sportId == 7L
+    }
+
+    def "B28 getGroupSportId is null for a group with no sport and for an unknown id"() {
+        when:
+        def noSport = groupService.getGroupSportId(5L)
+        def unknown = groupService.getGroupSportId(6L)
+
+        then:
+        1 * groupRepository.findSportIdById(5L) >> [null]
+        1 * groupRepository.findSportIdById(6L) >> []
+        noSport == null
+        unknown == null
+    }
 }
