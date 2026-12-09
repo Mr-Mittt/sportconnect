@@ -1,6 +1,6 @@
 # B28 · Show a group's system posts in the group feed
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-09)
 **Type:** Enhancement
 **Depends on:** none (B9 already creates the posts)
 **Filed:** 2026-12-09, owner: "show group system post". Filed from a `/ticket` session; the scope below is the owner's one-line answer, to be checked against the code at pickup.
@@ -26,3 +26,15 @@ What is known today, without having run it: the feed query in `PostRepository` (
 **Consequences found:** `updatePost` copies `request.getSportId()` onto the post for every editable type, so a group post's sport must stay as stored; `requireValidSportAndTarget` returns early for a non-`USER_FEED` post, so a group post has never needed the member's own sport profile and the derivation changes nothing there; `groups.sport_id` is required on create (`@NotNull`) and no update path exists, so a group's sport does not change today; the two session-module callers of `createSystemPost` (`SeasonAnnouncer`, `GroupSessionConfigServiceImpl`) go through the same post-impl method and need no change; existing rows need a backfill (system posts have `NULL`).
 
 **Out of scope:** the Home feed and the combined view; a group changing its sport later; any change to what a system post says.
+
+## Implementation summary (2026-12-09)
+
+**Root cause.** The group feed already returned system posts; the client's sport-pill filter hid every post with `sportId === null`, and system posts were written with no sport.
+
+**Server** (commit `5956fa9`). `GroupService.getGroupSportId(groupId)` (one projection read, `GroupRepository.findSportIdById`). `PostServiceImpl.createPost` stamps it on `GROUP_POST` and `GROUP_BROADCAST` and ignores the request's `sportId`; `createSystemPost` stamps it on `GROUP_SYSTEM` (covers the welcome post, `SeasonAnnouncer` and the group-session config); `updatePost` changes the sport of a `USER_FEED` post only. Migration `V126__group_posts_take_the_group_sport.sql` sets `posts.sport_id` from `groups.sport_id` for every group-typed post, overwriting mismatches (idempotent). Checked in a rolled-back transaction on the dev Postgres: 69 `GROUP_SYSTEM` rows change, none of the 5 `GROUP_POST` or 2 `GROUP_BROADCAST`.
+
+**Client** (commit `ce56bc3`). `useGroupsPageData` no longer sends `sportId` on create or on a broadcast update; `PostType` gains `GROUP_SYSTEM`.
+
+**Tests.** Spock: `PostServiceImplSpec` (6 new B28 cases), `GroupServiceImplSpec` (2); IT `GroupPostSportIntegrationTest` (5: group post and broadcast ignore a wrong sport, edit keeps it, system post carries it and is in the group feed and not the Home feed, non-member 403); three mutations killed (create uses request sport, system post without sport, update copies request sport). Client: 113 Vitest files / 1038 tests in `features/groups`, `features/feed` and the store pass; `tsc` clean. Owner checked the group tab in the browser. **Not run:** Playwright e2e (no spec mentions the sent sport), visual baselines (no screenshot is expected to change), the V126 statement on H2 (PostgreSQL-only SQL).
+
+**Not changing / known.** A group's sport cannot change today; a future ticket that allows it must decide what happens to the stamped posts. Release: server first, client `Depends on: server >= 0.6.0` (version assumed, confirm at `/release`).
