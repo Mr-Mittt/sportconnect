@@ -143,3 +143,66 @@ only with the current password (`VERIFICATION_EMAIL_UNAVAILABLE`); a phone code 
 4. Notification fan-out writing rows for deactivated recipients (wasted rows only?).
 5. Group `transferOwnership`, `updateMemberRole`, `removeMember` targets; `@[Name](userId)` tags once they notify (NOTIF-12).
 6. A sweep of every other endpoint that takes a user id, in every module and the Go services.
+
+---
+
+## Group fund (planned 2026-12-09)
+
+**The topic.** A group can switch on a **group fund**: a Treasurer (any member, chosen by the owner) collects money from members
+(InFlow tasks) and pays it out; any member can ask the fund for money (OutFlow request, always to the Treasurer). The balance is a
+stored column moved only when a task is verified. VND only. Scoped over a long `/feature` session on 2026-12-09 (a "session task" idea
+was cut down to this). The full approved design, rules, data model, concurrency guards and endpoints:
+[`GROUP_FUND_DESIGN.md`](../../modules/social/group-impl/docs/GROUP_FUND_DESIGN.md).
+
+**Owner decisions that shaped it** (not obvious from the code): only the Treasurer creates InFlows and may self-verify entries (a
+message is required), so the fund's power sits with one named, accountable person and the history is always visible to every member;
+the owner can change the Treasurer at any time and the old one's `OPEN` and `DONE` tasks migrate to the new one; leaving or removal
+is refused while a member has an `OPEN` or `DONE` task (never for `VERIFIED`); there is **no `CLOSED` status** and the balance is
+**stored** (an atomic SQL increment in the verify transaction, never read-modify-write); a task is visible only to its author and assignee.
+
+**Planned ticket chain** (**none filed yet**: file each with `/ticket` in this order; the ids are proposals, take the next free number
+at filing time, B29 and up in the group backlog; the group backlog's B28 and the client's 77 to 79 are already taken by the
+production enhancement topic below):
+
+| # | Proposed ticket | Backlog | What | Gate |
+|---|---|---|---|---|
+| 1 | `B29` Group fund: settings and data model | group-impl MVP | `group_funds` and `group_fund_tasks` tables, enable and disable, Treasurer pick and change with the task migration, the leave and remove guards, the state endpoint | **review gate: data model** |
+| 2 | `B30` Group fund: tasks | group-impl MVP | create InFlow, OutFlow and direct expense, every action (done, decline, verify, reject, cancel, remind), edit, the lists and the history, the compare-and-set transitions, the stored balance, the `ResourceGate`, ITs including the two-thread race on PostgreSQL | |
+| 3 | `B31` Group fund: notifications | group-impl MVP (+ a notification-impl consumer) | the group's first outbox table and relay job (the Post outbox pattern, builds on or replaces the outbox half of B21), the `group.fund.task.*` events, the consumer; add the rows to `BACKGROUND_JOBS.md` and `NOTIFICATION_USE_CASES.md` | **review gate: async work** |
+| 4 | `CLIENT-GROUP-FUND-1` | client MVP | the `fund` tab (visibility rule), the Settings section (switch with confirmation, Treasurer picker, opening balance), the state | |
+| 5 | `CLIENT-GROUP-FUND-2` | client MVP | the Fund tab: balance, history, Treasurer dialogs (InFlow, expense), the member request dialog, "Your tasks" and "Your requests" with filters and per-task actions | |
+| 6 | `CLIENT-GROUP-FUND-3` | client MVP | notification rendering, `GROUP_FUND_*` error copy (en/vi, `errors:codes`), the leave and remove dialogs' new errors | |
+| 7 | `GROUP-FUND-NEXT` | group-impl V1 | the "next consider" ticket: session-linked tasks, recurring fees, receipts and attachments, export, payment and bank links, split options, an event log, per-country currency, deleting a group with a non-zero fund | |
+
+Tickets 1 and 2 land together, the client tickets follow, and the release is server then client together. A change to
+`leaveMember`, `removeMember` or the error codes is an API contract change: run the consumer census at filing (the members tab and the
+leave dialog in the client).
+
+**Candidates with no ticket yet:**
+1. The seven tickets above (none is filed).
+2. Whether B31 builds the group outbox itself or waits for B21; decide at filing (B21's join-request and invitation events want the same table).
+
+---
+
+## Production enhancement (noted 2026-12-09)
+
+**The topic.** Five tickets filed together on 2026-12-09 on the branch `docs/production-enhancement` (not yet committed or merged),
+after the 0.5.0 / 0.4.0 / 0.3.0 release: leaderboard ranking after a tie, group system posts in the group feed, a public session
+announced to its region's Home feed (a server and a client ticket), and a collector of session dialog polish. They are independent
+except SESSION-100 and CLIENT-SESSION-78, which are a pair.
+
+**Tickets** (all `TODO`):
+
+| Ticket | Backlog | What |
+|---|---|---|
+| [`CLIENT-SESSION-77`](../../client/docs/MVP/CLIENT-SESSION-77_LEADERBOARD_TIES_SHARE_A_PLACE_THE_NEXT_PLACE_IS_THE_NEXT_NUMBER.md) | client MVP | After a tie the next place is the next number (1, 1, 2), not the row position (1, 1, 3). The client renders the server's `entry.rank`, so where the fix lives (server rank or client) is decided at pickup, after a consumer census of `rank` and `prevRank`. |
+| [`B28`](../../modules/social/group-impl/docs/MVP/B28_SHOW_GROUP_SYSTEM_POSTS_IN_THE_GROUP_FEED.md) | group-impl MVP | Show a group's system posts (B9: member joined, and the session module's group posts) in the group feed to every member; check what the group feed returns and what the client renders for `GROUP_SYSTEM` (the client has no handling of the type today). |
+| [`SESSION-100`](../../modules/session/docs/MVP/SESSION-100_ANNOUNCE_A_PUBLIC_SESSION_WITH_A_REGION_AND_SPORT_SYSTEM_POST.md) | session MVP | A public session with open slots creates a region and sport system post (a new post type, reusing the feed's `targetRegionId`, `targetCountryId` and `sportId`); opening it opens the session. The post content is decided at implementation. |
+| [`CLIENT-SESSION-78`](../../client/docs/MVP/CLIENT-SESSION-78_RENDER_THE_SESSION_ANNOUNCEMENT_POST_IN_THE_HOME_FEED.md) | client MVP | Render that post as an announcement card and open the session on click (depends on SESSION-100). |
+| [`CLIENT-SESSION-79`](../../client/docs/MVP/CLIENT-SESSION-79_SESSION_DIALOG_ENHANCEMENTS_COLLECTOR.md) | client MVP | Session dialog collector: collapse runs of system comments, record row actions in a three-dot menu, the collapsed ONGOING Result section lists only players with records, no scoreboard in a SCHEDULED session, composer scroll to the middle on focus. |
+
+**Open points to settle at pickup:** SESSION-100: skip or cap recurrence-generated public group sessions; announcing a session that becomes
+public later is out of scope. B28: whether the fix is on the server, the client or both. CLIENT-SESSION-77: whether the medals follow
+the new rank and which boards change.
+
+**Candidates with no ticket yet:** none.
