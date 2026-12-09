@@ -249,3 +249,12 @@ Who is told, and what the notification does:
 - A deactivated recipient is not notified (a notification reaches the person: CLAUDE.md § Account lifecycle).
 - **A session is liked** (`session.like.created` / `session.like.removed`, SESSION-96): the session's creator, same like rules as a post like (one notification per session, the count goes up and down, a read one is reopened); not the creator's own like. **A session comment is liked** (`session.comment_like.created` / `.removed`): the comment's author. Both are written by session-impl.
 - Not notified: a like or comment on a season thread; a like or comment on a session thread through post-impl (the session side writes its own events: SESSION-96, `session.comment.created` already exists for comments); a comment or post that is deleted afterwards does not recall a notification already sent.
+
+## SESSION-99 (group session Done and Re-open, 2026-12-09): candidate triggers, none built
+**Status:** `OPEN` (not decided at filing)
+**Source:** `/ticket` session "Group session: owner/admin can mark session Done ... Re-open" (SESSION-99, client pair CLIENT-SESSION-76).
+
+There is no notification feature yet; the session thread gets a system comment on each action. Candidate notifications for the day it exists:
+- a session marked **Done** (to the players of the session, whose statistics now count and whose records are locked);
+- a session **re-opened** (to the players: their counted statistics were taken back and the records can change again).
+Open: whether either tells only the players or every member of the group, and whether a Re-open after a long time (past the 24-hour guard) deserves a different text.
