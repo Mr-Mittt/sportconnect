@@ -16,6 +16,17 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Depends on
 
+## 0.3.0 — 2026-12-09
+
+### Changes
+- No change to the chat service code or image since 0.2.2: the only commits under `services/chat` add docs (CHAT-23 deactivated-account ticket, CHAT-24 stats-cards design, a line in `services/chat/CLAUDE.md`). Version raised to keep the three images in step.
+
+### Manual actions on the box
+- none
+
+### Rollback
+- none (nothing was migrated or changed; 0.2.2 behaves the same).
+
 ## 0.2.2 — 2026-11-03
 
 ### Changes
