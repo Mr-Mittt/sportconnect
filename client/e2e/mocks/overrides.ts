@@ -51,6 +51,8 @@ export interface SessionOverrides {
   resultsRecords: boolean;
   /** CLIENT-SESSION-54: with `resultsRecords`, the sports have statistics on (`GET /sports`) and the session also holds a PREPARED ranked game the friend prepared with the caller in it (the caller can confirm it). */
   resultsRanked: boolean;
+  /** CLIENT-SESSION-78: `GET /posts/feed` also holds a `SESSION_ANNOUNCEMENT` post (host: the friend, title "Friday doubles") pointing at session 1, so the Home feed's announcement card is reachable. Off by default: the shared feed fixture keeps its 3 posts. */
+  sessionAnnouncement: boolean;
 }
 
 function defaultOverrides(): SessionOverrides {
@@ -72,6 +74,7 @@ function defaultOverrides(): SessionOverrides {
     resultsOngoing: false,
     resultsRecords: false,
     resultsRanked: false,
+    sessionAnnouncement: false,
   };
 }
 

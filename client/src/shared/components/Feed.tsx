@@ -5,6 +5,7 @@ import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { Skeleton } from '@/shared/ui/skeleton';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { PostCard } from './PostCard';
+import { SessionAnnouncementCard } from './SessionAnnouncementCard';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
 interface FeedProps {
@@ -57,6 +58,8 @@ interface FeedProps {
    * group-scoped destination to send the user to), so the group name there
    * just renders as static text via PostCard's own no-op fallback. */
   onGroupClick?: (groupId: number, sportId: number) => void;
+  /** CLIENT-SESSION-78: opens a session from its announcement post. Home passes it; a caller without it (group, profile, hashtag feeds) shows the post as a plain `PostCard`. */
+  onOpenSession?: (sessionId: number) => void;
   /** CLIENT-I18N-4: i18next `"namespace:key.path"` prefix overriding this component's default
    * copy (`sharedComponents.feed.*`) for a specific caller. No current caller passes this —
    * `emptyMessage` above stays the mechanism for per-caller empty-state text, unaffected by this. */
@@ -118,6 +121,7 @@ export function Feed({
   groupsById = {},
   showGroupName = true,
   onGroupClick,
+  onOpenSession,
   i18nOverridePrefix,
 }: FeedProps) {
   const t = useOverridableText('sharedComponents', i18nOverridePrefix);
@@ -202,6 +206,17 @@ export function Feed({
         const sport = sportKey !== undefined ? sportsByKey[sportKey] : null;
         const groupId = post.groupId;
         const group = showGroupName && groupId !== null ? (groupsById[groupId] ?? null) : null;
+        const announcedSessionId = Number(post.systemParams?.sessionId);
+        if (post.postType === 'SESSION_ANNOUNCEMENT' && onOpenSession !== undefined && Number.isInteger(announcedSessionId) && announcedSessionId > 0) {
+          return (
+            <SessionAnnouncementCard
+              key={post.id}
+              post={post}
+              sessionId={announcedSessionId}
+              onOpenSession={onOpenSession}
+            />
+          );
+        }
         return (
           <PostCard
             key={post.id}

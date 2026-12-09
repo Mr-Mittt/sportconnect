@@ -15,6 +15,9 @@
     "unlike": "Unlike",
     "viewComments": "View comments"
   },
+  "sessionAnnouncementCard": {
+    "openSession": "Open session: {{title}}"
+  },
   "commentSection": {
     "unknownUser": "Unknown User",
     "dialogTitle": "Comments on {{name}}'s post",

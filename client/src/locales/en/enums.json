@@ -33,6 +33,7 @@
     "accept": "Accept"
   },
   "systemEntries": {
+    "SESSION_ANNOUNCED": "New session: {{title}}",
     "SESSION_JOINED": "{{name}} joined the session",
     "SESSION_LEFT": "{{name}} left the session",
     "SESSION_STARTED": "The session has started",

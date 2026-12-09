@@ -14,8 +14,8 @@
 //   group-impl A1 (each with its own client change).
 import type { ApiResponse } from '@/shared/types/api';
 
-/** `GROUP_SYSTEM` (B9, B28): a server-written group post (a member joined, a session or season announcement), shown in the group's Posts tab. `SEASON_POST` (SESSION-55) anchors a season's thread: it is in no feed (a feed never receives one) and is never shown as a post; mirrored so an unknown value cannot slip through. */
-export type PostType = 'USER_FEED' | 'GROUP_POST' | 'GROUP_BROADCAST' | 'GROUP_SYSTEM' | 'SEASON_POST';
+/** `SESSION_ANNOUNCEMENT` (SESSION-100, CLIENT-SESSION-78): a server-written post announcing a public session in the Home feed's community branch, with `systemCode` `SESSION_ANNOUNCED` and `systemParams` `{ sessionId, title }`; never editable or deletable, rendered by `SessionAnnouncementCard`. `GROUP_SYSTEM` (B9, B28): a server-written group post (a member joined, a session or season announcement), shown in the group's Posts tab. `SEASON_POST` (SESSION-55) anchors a season's thread: it is in no feed (a feed never receives one) and is never shown as a post; mirrored so an unknown value cannot slip through. */
+export type PostType = 'USER_FEED' | 'GROUP_POST' | 'GROUP_BROADCAST' | 'GROUP_SYSTEM' | 'SEASON_POST' | 'SESSION_ANNOUNCEMENT';
 
 // Swagger docs this as exactly these 3 values (CreatePostRequest.visibility);
 // the backend field itself is a plain String, not a Java enum.

@@ -50,6 +50,7 @@
 | 29 | [SESSION-86](MVP/SESSION-86_SEASON_KPI_AND_RECAP.md) | Season KPI (a games-per-player target with progress) and the season recap (most points, most games, who reached the target), split off SESSION-55; client part in CLIENT-SESSION-43 | `TODO` |
 | 30 | [SESSION-89](MVP/SESSION-89_DECLINE_A_RANKED_GAME.md) | A named player can decline a prepared or proposed ranked game (the client's red cross and "Next time, bro"; confirm is the only answer today) | `TODO` |
 | 31 | [SESSION-101](MVP/SESSION-101_ANNOUNCE_PUBLIC_GROUP_SESSIONS_WHEN_A_GROUP_CAN_MAKE_ONE_PUBLIC.md) | Announce a public group session in the Home feed, once a group can make a session public (generated sessions: skip, cap or announce; becoming public later); follow-up of SESSION-100 | `TODO` |
+| 32 | [SESSION-102](MVP/SESSION-102_BATCH_READ_OF_THE_SESSION_ANNOUNCEMENT_CARD_FIELDS.md) | Batch read of the session announcement card fields (status, location, time, slots, fee) for many session ids, no N+1; server half of CLIENT-SESSION-80 | `TODO` |
 
 ---
 

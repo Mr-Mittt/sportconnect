@@ -168,6 +168,19 @@ function cursorFeedResponse(all: Post[], params: URLSearchParams) {
   return { content, topId: nextTop, bottomId: nextBottom, hasMore };
 }
 
+/** CLIENT-SESSION-78: what the server writes for a public session's announcement (SESSION-100), the friend as host, sport Pickleball (3) like session 1. */
+const mockSessionAnnouncementPost: Post = {
+  ...mockBasketballPost,
+  id: '900',
+  postType: 'SESSION_ANNOUNCEMENT',
+  content: 'New session: Friday doubles',
+  hashtags: [],
+  likeCount: 0,
+  commentCount: 0,
+  systemCode: 'SESSION_ANNOUNCED',
+  systemParams: { sessionId: '1', title: 'Friday doubles' },
+};
+
 export const feedHandlers: HttpHandler[] = [
   http.get('/api/posts/feed', ({ request }) => {
     const unauthorized = requireAuth(request);
@@ -179,7 +192,8 @@ export const feedHandlers: HttpHandler[] = [
     if (getOverrides(sessionId).feedError) {
       return HttpResponse.json(apiError('Simulated feed failure'), { status: 500 });
     }
-    const posts = getOverrides(sessionId).feedEmpty ? [] : feedSessions.get(sessionId).postsState;
+    const stored = getOverrides(sessionId).feedEmpty ? [] : feedSessions.get(sessionId).postsState;
+    const posts = getOverrides(sessionId).sessionAnnouncement ? [...stored, mockSessionAnnouncementPost] : stored;
     return HttpResponse.json(
       apiResponse(cursorFeedResponse(posts, new URL(request.url).searchParams), 'Feed retrieved successfully'),
     );

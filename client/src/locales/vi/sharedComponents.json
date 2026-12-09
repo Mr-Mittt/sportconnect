@@ -15,6 +15,9 @@
     "unlike": "Bỏ thích",
     "viewComments": "Xem bình luận"
   },
+  "sessionAnnouncementCard": {
+    "openSession": "Mở buổi chơi: {{title}}"
+  },
   "commentSection": {
     "unknownUser": "Người dùng không xác định",
     "dialogTitle": "Bình luận về bài viết của {{name}}",

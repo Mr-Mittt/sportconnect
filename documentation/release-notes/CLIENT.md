@@ -8,6 +8,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Changes
 - A group's system posts (a member joined, session and season announcements) show in the group's Posts tab under a sport pill (B28). The client no longer sends a `sportId` when it creates a group post or broadcast or edits a broadcast: the server stamps the group's sport. `GROUP_SYSTEM` is added to the mirrored `PostType`.
+- A public session's announcement post (`SESSION_ANNOUNCEMENT`, SESSION-100) shows in the Home feed as a card with the host, the sport and "New session: {title}" (en/vi), no options, like or comment menu, a copy-link button, and a click opens the session; other feeds show it as a plain post (CLIENT-SESSION-78). `SESSION_ANNOUNCEMENT` is added to the mirrored `PostType`.
 
 ### Manual actions on the box
 - none
@@ -16,7 +17,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - The previous client still works with the new server (the server ignores a `sportId` sent for a group post); the system posts are hidden under a sport pill again.
 
 ### Depends on
-- server >= 0.6.0
+- server >= 0.6.0; release together with the server's SESSION-100 (the announcement posts), or the client shows them as plain posts until then
 
 ## 0.4.0 — 2026-12-09
 
