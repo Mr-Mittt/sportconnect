@@ -229,10 +229,7 @@ describe('useGroupsPageData', () => {
 
   it('createPost sends the selected groupId, postType: GROUP_POST, and the group\'s own sportId when a group is selected', async () => {
     useGroupsPageStore.setState({ activeSport: 'all', selectedGroupId: 7 });
-    // sportId 6 (basketball) — real bug found live: this used to be omitted
-    // entirely (-> null server-side) even though the selected group has a
-    // definite, known sport. Feed's own sport filter silently hid these
-    // posts under any pill except "All" as a result.
+    // B28: the client no longer sends the group's sport; the server stamps it on every group post.
     mockGet({
       '/groups/user/user-1': page([group({ id: 7, sportId: 6 })]),
       '/posts/group/7': cursorPage([]),
@@ -251,7 +248,6 @@ describe('useGroupsPageData', () => {
         content: 'hello group',
         groupId: 7,
         postType: 'GROUP_POST',
-        sportId: 6,
       }),
     );
   });
@@ -276,7 +272,6 @@ describe('useGroupsPageData', () => {
         content: 'court booked',
         groupId: 7,
         postType: 'GROUP_BROADCAST',
-        sportId: 6,
       }),
     );
   });
@@ -325,7 +320,7 @@ describe('useGroupsPageData', () => {
     );
   });
 
-  it('updateBroadcast PUTs the existing broadcast, echoing back its locationName/sportId/visibility', async () => {
+  it('updateBroadcast PUTs the existing broadcast, echoing back its locationName/visibility and no sportId (B28)', async () => {
     useGroupsPageStore.setState({ activeSport: 'all', selectedGroupId: 7 });
     const activeBroadcast = post({
       id: '30',
@@ -354,7 +349,6 @@ describe('useGroupsPageData', () => {
       expect(putSpy).toHaveBeenCalledWith('/posts/30', {
         content: 'New message',
         locationName: 'Riverside Courts',
-        sportId: 5,
         visibility: 'public',
       }),
     );
