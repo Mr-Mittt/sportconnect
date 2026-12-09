@@ -182,23 +182,21 @@ leave dialog in the client).
 
 ## Production enhancement (noted 2026-12-09)
 
-**The topic.** Five tickets filed together on 2026-12-09 on the branch `docs/production-enhancement` (not yet committed or merged),
-after the 0.5.0 / 0.4.0 / 0.3.0 release: leaderboard ranking after a tie, group system posts in the group feed, a public session
+**The topic.** Five tickets (four now) filed together on 2026-12-09 on the branch `docs/production-enhancement` (not yet committed or merged),
+after the 0.5.0 / 0.4.0 / 0.3.0 release: group system posts in the group feed, a public session
 announced to its region's Home feed (a server and a client ticket), and a collector of session dialog polish. They are independent
-except SESSION-100 and CLIENT-SESSION-78, which are a pair.
+except SESSION-100 and CLIENT-SESSION-78, which are a pair. **CLIENT-SESSION-77** (leaderboard ties, 1, 1, 2) was taken out of this topic on 2026-12-09 (owner: it can wait); it stays a `TODO` ticket in the client backlog.
 
-**Tickets** (all `TODO`):
+**Tickets** (B28 is done, the rest `TODO`):
 
 | Ticket | Backlog | What |
 |---|---|---|
-| [`CLIENT-SESSION-77`](../../client/docs/MVP/CLIENT-SESSION-77_LEADERBOARD_TIES_SHARE_A_PLACE_THE_NEXT_PLACE_IS_THE_NEXT_NUMBER.md) | client MVP | After a tie the next place is the next number (1, 1, 2), not the row position (1, 1, 3). The client renders the server's `entry.rank`, so where the fix lives (server rank or client) is decided at pickup, after a consumer census of `rank` and `prevRank`. |
 | [`B28`](../../modules/social/group-impl/docs/MVP/B28_SHOW_GROUP_SYSTEM_POSTS_IN_THE_GROUP_FEED.md) | group-impl MVP | Show a group's system posts (B9: member joined, and the session module's group posts) in the group feed to every member; check what the group feed returns and what the client renders for `GROUP_SYSTEM` (the client has no handling of the type today). |
 | [`SESSION-100`](../../modules/session/docs/MVP/SESSION-100_ANNOUNCE_A_PUBLIC_SESSION_WITH_A_REGION_AND_SPORT_SYSTEM_POST.md) | session MVP | A public session with open slots creates a region and sport system post (a new post type, reusing the feed's `targetRegionId`, `targetCountryId` and `sportId`); opening it opens the session. The post content is decided at implementation. |
 | [`CLIENT-SESSION-78`](../../client/docs/MVP/CLIENT-SESSION-78_RENDER_THE_SESSION_ANNOUNCEMENT_POST_IN_THE_HOME_FEED.md) | client MVP | Render that post as an announcement card and open the session on click (depends on SESSION-100). |
 | [`CLIENT-SESSION-79`](../../client/docs/MVP/CLIENT-SESSION-79_SESSION_DIALOG_ENHANCEMENTS_COLLECTOR.md) | client MVP | Session dialog collector: collapse runs of system comments, record row actions in a three-dot menu, the collapsed ONGOING Result section lists only players with records, no scoreboard in a SCHEDULED session, composer scroll to the middle on focus. |
 
 **Open points to settle at pickup:** SESSION-100: skip or cap recurrence-generated public group sessions; announcing a session that becomes
-public later is out of scope. B28: **done 2026-12-09** (server stamps the group's sport, client stops sending it). CLIENT-SESSION-77: whether the medals follow
-the new rank and which boards change.
+public later is out of scope. B28: **done 2026-12-09** (server stamps the group's sport, client stops sending it).
 
 **Candidates with no ticket yet:** none.
