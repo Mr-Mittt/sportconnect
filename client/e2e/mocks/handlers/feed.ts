@@ -20,6 +20,7 @@ import { hoursFromNow } from '../../../src/shared/lib/mockClock.ts';
 import { consumeCreatePostFailOnce, getOverrides } from '../overrides.ts';
 import { createSessionStore, sessionIdFromRequest } from '../sessionStore.ts';
 import { deleteSessionCommentIfPresent } from './sessions.ts';
+import { groupSportIdInSession } from './groups.ts';
 
 function apiResponse<T>(data: T, message = 'Success'): ApiResponse<T> {
   return { success: true, message, data, timestamp: new Date().toISOString() };
@@ -343,8 +344,11 @@ export const feedHandlers: HttpHandler[] = [
       updatedAt: new Date().toISOString(),
       postType,
       groupId: body.groupId ?? null,
-      // The sport the composer tagged (the page's active pill), else the fixture's: a new post stays visible under its own pill.
-      sportId: body.sportId ?? mockPost.sportId,
+      // B28, like the real server: a group post takes its group's sport and ignores the request's; a personal post keeps the sport the composer tagged (the page's active pill), else the fixture's, so it stays visible under its own pill.
+      sportId:
+        (postType === 'GROUP_POST' || postType === 'GROUP_BROADCAST') && body.groupId != null
+          ? (groupSportIdInSession(sessionId, body.groupId) ?? mockPost.sportId)
+          : (body.sportId ?? mockPost.sportId),
       targetCountryId: body.targetCountryId ?? null,
       targetRegionId: body.targetRegionId ?? null,
       visibility: body.visibility ?? 'public',
