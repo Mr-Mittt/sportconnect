@@ -1,0 +1,24 @@
+# B30 · Group fund: tasks
+
+**Status:** `TODO`
+**Type:** New Feature
+**Depends on:** B29
+**Filed:** 2026-12-09, from the `/feature` session "group fund" (chain in `documentation/md/NEXT_TOPICS.md` § Group fund). The approved design is [`GROUP_FUND_DESIGN.md`](../GROUP_FUND_DESIGN.md).
+
+## What it does
+
+The fund's money flow, on the tables of B29. Endpoints under `/api/groups/{groupId}/fund`, all authenticated:
+
+- `POST /inflows` (Treasurer only): a list of assignees (members, active only, `getActiveUserIds`), one task each with the same `amount`, an optional message and a deadline (default: end of the current month in `Asia/Ho_Chi_Minh`). The Treasurer may be in the list: that row is created `VERIFIED` and `is_direct`.
+- `POST /outflows` (any member): a request, the assignee is the Treasurer.
+- `POST /expenses` (Treasurer only): a direct expense, `VERIFIED` on creation, no assignee, a message is required.
+- `POST /tasks/{id}/{done|decline|verify|reject|cancel|remind}` and `PUT /tasks/{id}` (edit amount, message and deadline, only while `OPEN`), with the rules of the design: assignee marks `DONE` or `DECLINED`; the author verifies (from `DONE`, or an InFlow directly from `OPEN`, or a `DECLINED` one which moves no money), rejects (`DONE` or `DECLINED` back to `OPEN`) or cancels; `VERIFIED` and `CANCELLED` are final. Each action stores the last author or assignee action and comment.
+- `GET /tasks?as=assignee|author&status=...` (paged; visible only to the task's author and assignee) and `GET /history` (verified entries, any member, paged).
+
+**The stored balance** moves in the verify transaction by one atomic `UPDATE group_funds SET balance = balance + :delta` (never read-modify-write); a verified decline moves 0. Every transition is one compare-and-set update (`status = :expected` and the actor's own `author_id` / `assignee_id` and the fund enabled), the loser gets a coded 409. A `ResourceGate<Task>` (available: group active and fund enabled; visible: author or assignee). The caller's current role is checked on every action. New coded `GROUP_FUND_*` errors in `ERROR_CODES.md`.
+
+**Account lifecycle:** a deactivated caller is refused; a deactivated person's tasks stay visible with the real name (`getUserSummariesByIds`, no active filter), they are left out of a new InFlow's assignees.
+
+**Out of scope:** notifications (B31), the client, session-linked tasks, receipts, recurring fees, split options, an event log.
+
+**Tests:** Spock for the rules; ITs through the real pipeline for every role gate and the visibility rule (another owner or admin sees nothing), the disabled fund refusing every action, and `balance == opening_balance + Σ counted verified` after a mixed sequence; a **real two-thread race on PostgreSQL** (two verifies of one task count once; a Treasurer change racing a verify); name as not run: two real server instances, and the small race of a task created for a member being removed at that moment (benign, the Treasurer can cancel it). Release notes: `SERVER.md`.

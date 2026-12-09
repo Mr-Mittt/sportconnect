@@ -258,3 +258,9 @@ There is no notification feature yet; the session thread gets a system comment o
 - a session marked **Done** (to the players of the session, whose statistics now count and whose records are locked);
 - a session **re-opened** (to the players: their counted statistics were taken back and the records can change again).
 Open: whether either tells only the players or every member of the group, and whether a Re-open after a long time (past the 24-hour guard) deserves a different text.
+
+## Group fund (planned 2026-12-09, B31 builds it, client text CLIENT-GROUP-FUND-3)
+**Status:** `DECIDED` (owner, at the design session); not built
+**Source:** `/feature` session "group fund", design in `modules/social/group-impl/docs/GROUP_FUND_DESIGN.md`.
+
+Every step of a fund task tells the **other person** (no limit, remind included): a task **assigned** (an InFlow to its assignee), **done** or **declined** (to the author), **verified** (to the assignee, the author when a member verifies their own request), **rejected** and **cancelled** (to the other party), **reminded** (to the assignee: the Treasurer for a member's request). A deactivated recipient is not notified. Open: whether a member whose task is closed by the Treasurer change (it moves to the new Treasurer) should be told; not decided.
