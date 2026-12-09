@@ -9,7 +9,10 @@ writes a fresh template and uses the section as the release PR description. Vers
 ### Changes
 - A group's system posts (a member joined, the group-session and season posts) show in the group's Posts tab under a sport pill (B28). The server now stamps the **group's sport** on every `GROUP_POST`, `GROUP_BROADCAST` and `GROUP_SYSTEM` post it writes and ignores the `sportId` a request carries for a group post; editing a group post no longer changes its sport. System posts used to be written with no sport, so the tab hid them under a sport pill. The Home feed does not list them, as before. New `GroupService.getGroupSportId`.
 
+- A scheduled public standalone session is announced in other users' Home feed (SESSION-100): when a session becomes `SCHEDULED` (created complete, or moved there by `schedule`), a `SESSION_ANNOUNCEMENT` post aimed at the session's region (its location's, else the host's own; none known means no post) and sport is created after the session commits, on a background thread, only while the session is public, has an open slot and its host is active. It reaches the Home feed of users viewing that region (community feed) and sport. It cannot be created, edited or deleted through the posts API. A failure or a crash loses that one announcement (no retry, logged only) and never affects the session. New `PostService.createSessionAnnouncementPost`.
+
 ### Applied automatically
+- V127 adds `posts.source_session_id` with a unique index and lets `chk_post_type` accept `SESSION_ANNOUNCEMENT`; additive, nothing is rewritten. Checked in a rolled-back transaction on the dev database.
 - V126 sets `posts.sport_id` to the group's sport on every existing `GROUP_POST`, `GROUP_BROADCAST` and `GROUP_SYSTEM` row, when the server starts: a missing sport is filled and a sport that differs from the group's is overwritten. One idempotent statement. Checked in a rolled-back transaction on the dev database: 69 system posts change, no other group post.
 
 ### Manual actions on the box
