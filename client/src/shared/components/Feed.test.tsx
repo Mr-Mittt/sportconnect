@@ -114,6 +114,22 @@ describe('Feed', () => {
     expect(screen.getAllByRole('article')).toHaveLength(2);
   });
 
+  // B28: the server stamps the group's sport on a group's system post, so it passes the sport filter like any group post; one with no sport (how they were written before) is hidden under a pill.
+  it('a GROUP_SYSTEM post that carries the group sport shows under that sport pill and under "all", and one with no sport does not', () => {
+    const system = (id: string, sportId: number | null): Post => ({
+      ...makePost(id, sportId, 'Owner'),
+      postType: 'GROUP_SYSTEM',
+      groupId: 7,
+    });
+    const withSport = [...posts, system('20', 6)];
+    const { rerender } = render(<Feed {...baseProps} posts={withSport} activeSport="basketball" />);
+    expect(screen.getAllByRole('article')).toHaveLength(2); // Priya's basketball post + the system post
+    rerender(<Feed {...baseProps} posts={withSport} activeSport="all" />);
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+    rerender(<Feed {...baseProps} posts={[...posts, system('21', null)]} activeSport="basketball" />);
+    expect(screen.getAllByRole('article')).toHaveLength(1); // only Priya's: the sport-less system post is hidden
+  });
+
   it('renders loading skeletons while isLoading (not the empty-state message)', () => {
     render(<Feed {...baseProps} posts={[]} activeSport="all" isLoading />);
     expect(screen.queryByText('No posts yet for this sport.')).not.toBeInTheDocument();
