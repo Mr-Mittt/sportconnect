@@ -85,6 +85,16 @@ class PostGateSpec extends Specification {
         postGate.isVisibleTo(p, viewerId)
     }
 
+    def "SESSION-100 a SESSION_ANNOUNCEMENT post is visible to any viewer, signed in or not, like a public post"() {
+        given:
+        def p = post(PostType.SESSION_ANNOUNCEMENT, "public")
+
+        expect:
+        postGate.isAvailable(p)
+        postGate.isVisibleTo(p, viewerId)
+        postGate.isVisibleTo(p, null)
+    }
+
     def "USER_FEED public post is visible to an unauthenticated viewer"() {
         given:
         def p = post(PostType.USER_FEED, "public")

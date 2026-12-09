@@ -253,12 +253,14 @@ CREATE TABLE IF NOT EXISTS posts (
     post_type VARCHAR(20) NOT NULL DEFAULT 'USER_FEED',
     system_code VARCHAR(40),
     system_params JSON,
+    source_session_id BIGINT,
     last_interaction_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
     broadcast_end_time TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE,
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_posts_source_session_id ON posts (source_session_id);
 
 -- Create comments table
 CREATE TABLE IF NOT EXISTS comments (

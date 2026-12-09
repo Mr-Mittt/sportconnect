@@ -356,6 +356,7 @@ public class SessionServiceImpl implements SessionService {
             }
         }
 
+        requestAnnouncement(saved);
         log.info("Created session {} (type={}, group={})", saved.getId(), saved.getSessionType(), saved.getGroupId());
         return toResponse(saved, userId);
     }
@@ -852,7 +853,22 @@ public class SessionServiceImpl implements SessionService {
                     Map.of("missing", missing));
         }
         session.setStatus(SessionStatus.SCHEDULED);
-        return toResponse(sessionRepository.save(session), userId);
+        Session scheduled = sessionRepository.save(session);
+        requestAnnouncement(scheduled);
+        return toResponse(scheduled, userId);
+    }
+
+    /**
+     * SESSION-100: asks for the announcement post of a session that is now {@code SCHEDULED}, standalone and public. Only publishes
+     * an event; {@link SessionAnnouncementListener} runs after this transaction commits, on another thread, and a failure there
+     * never reaches the session. A {@code PREPARING} session is never announced: it gets here when {@link #scheduleSession}
+     * moves it.
+     */
+    private void requestAnnouncement(Session session) {
+        if (session.getStatus() == SessionStatus.SCHEDULED && session.getGroupId() == null
+                && Boolean.TRUE.equals(session.getIsPublic())) {
+            eventPublisher.publishEvent(new SessionAnnouncementRequested(session.getId()));
+        }
     }
 
     /** SESSION-46 - what a session still lacks before it can be {@code SCHEDULED}: {@code location},

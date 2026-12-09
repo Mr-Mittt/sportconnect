@@ -188,6 +188,69 @@ class SessionServiceImplSpec extends Specification {
         result.isPublic == false
     }
 
+    // ── SESSION-100: the announcement is requested only for a SCHEDULED, standalone, public session ────────
+
+    def "SESSION-100 createSession of a complete public standalone session requests its announcement"() {
+        given:
+        def userId = UUID.randomUUID()
+        def request = CreateSessionRequest.builder().title("Test session").sportId(1L).locationId(1L)
+                .scheduledStart(Instant.now().plusSeconds(86400)).build()
+        def saved = Session.builder().id(7L).sessionType(SessionType.STANDALONE).createdBy(userId).sportId(1L)
+                .locationId(1L).scheduledStart(request.scheduledStart).status(SessionStatus.SCHEDULED).isPublic(true).build()
+
+        when:
+        sessionService.createSession(userId, request)
+
+        then:
+        1 * locationService.getLocation(1L) >> basketballLocation
+        1 * sessionRepository.save(_ as Session) >> saved
+        1 * eventPublisher.publishEvent({ it instanceof SessionAnnouncementRequested && it.sessionId() == 7L })
+        interaction { stubBatchEnrichment() }
+    }
+
+    def "SESSION-100 createSession requests no announcement for a #why session"() {
+        given:
+        def userId = UUID.randomUUID()
+        def request = CreateSessionRequest.builder().title("Test session").sportId(1L).locationId(1L)
+                .scheduledStart(Instant.now().plusSeconds(86400)).build()
+        def saved = Session.builder().id(7L).sessionType(SessionType.STANDALONE).createdBy(userId).sportId(1L)
+                .groupId(groupId).locationId(1L).scheduledStart(request.scheduledStart).status(status).isPublic(isPublic).build()
+
+        when:
+        sessionService.createSession(userId, request)
+
+        then:
+        1 * locationService.getLocation(1L) >> basketballLocation
+        1 * sessionRepository.save(_ as Session) >> saved
+        0 * eventPublisher.publishEvent({ it instanceof SessionAnnouncementRequested })
+        interaction { stubBatchEnrichment() }
+
+        where:
+        why         | status                   | isPublic | groupId
+        'PREPARING' | SessionStatus.PREPARING  | true     | null
+        'private'   | SessionStatus.SCHEDULED  | false    | null
+        'group'     | SessionStatus.SCHEDULED  | false    | 5L
+    }
+
+    def "SESSION-100 scheduleSession requests the announcement of a public standalone session that becomes SCHEDULED"() {
+        given:
+        def userId = UUID.randomUUID()
+        def start = Instant.parse("2026-12-01T10:00:00Z")
+        def session = preparingSession(userId, [locationId: 1L, feeType: FeeType.FREE, scheduledEndAt: start.plusSeconds(3600), isPublic: isPublic])
+
+        when:
+        sessionService.scheduleSession(1L, userId)
+
+        then:
+        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.save(_ as Session) >> session
+        (isPublic ? 1 : 0) * eventPublisher.publishEvent({ it instanceof SessionAnnouncementRequested && it.sessionId() == 1L })
+        interaction { stubBatchEnrichment() }
+
+        where:
+        isPublic << [true, false]
+    }
+
     def "createSession keeps a standalone session public when isPublic is omitted or true"() {
         given:
         def userId = UUID.randomUUID()

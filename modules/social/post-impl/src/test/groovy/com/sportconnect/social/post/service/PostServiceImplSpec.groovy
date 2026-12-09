@@ -463,6 +463,62 @@ class PostServiceImplSpec extends Specification {
         stubCounts()
     }
 
+    // ── SESSION-100: the announcement of a scheduled public session ───────────────────
+
+    def "SESSION-100 createSessionAnnouncementPost stores a public post aimed at the region and sport, with the session id"() {
+        when:
+        def created = postService.createSessionAnnouncementPost(userId, 7L, 3L, 1L, 21L, "Friday hoops")
+
+        then:
+        1 * postRepository.existsBySourceSessionId(7L) >> false
+        1 * postRepository.saveAndFlush({ Post p ->
+            p.postType == PostType.SESSION_ANNOUNCEMENT && p.userId == userId && p.sportId == 3L && p.targetCountryId == 1L &&
+                    p.targetRegionId == 21L && p.sourceSessionId == 7L && p.visibility == "public" && p.groupId == null &&
+                    p.systemCode == SystemCode.SESSION_ANNOUNCED && p.systemParams == [sessionId: "7", title: "Friday hoops"]
+        }) >> { args -> args[0] }
+        created
+    }
+
+    def "SESSION-100 a session that already has its announcement gets no second post"() {
+        when:
+        def created = postService.createSessionAnnouncementPost(userId, 7L, 3L, 1L, 21L, "Friday hoops")
+
+        then:
+        1 * postRepository.existsBySourceSessionId(7L) >> true
+        0 * postRepository.saveAndFlush(_)
+        !created
+    }
+
+    def "SESSION-100 createPost refuses a SESSION_ANNOUNCEMENT post"() {
+        when:
+        postService.createPost(userId, CreatePostRequest.builder().content("x").postType(PostType.SESSION_ANNOUNCEMENT).build())
+
+        then:
+        def e = thrown(BadRequestException)
+        e.errorCode == "POST_TYPE_NOT_CREATABLE"
+        0 * postRepository.save(_)
+    }
+
+    def "SESSION-100 a SESSION_ANNOUNCEMENT post can be neither edited nor deleted, not even by its author"() {
+        given:
+        def post = savedPost(PostType.SESSION_ANNOUNCEMENT)
+
+        when:
+        postService.updatePost(postId, userId, CreatePostRequest.builder().content("edited").build())
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        thrown(BadRequestException)
+
+        when:
+        postService.deletePost(postId, userId)
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        thrown(BadRequestException)
+        0 * postRepository.save(_)
+    }
+
     // ── createSessionPost (SESSION-10/A17) ────────────────────────────────────
 
     def "createPost rejects caller-supplied SESSION_POST postType"() {

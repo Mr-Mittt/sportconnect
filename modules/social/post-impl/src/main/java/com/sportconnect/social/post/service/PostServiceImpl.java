@@ -112,7 +112,7 @@ public class PostServiceImpl implements PostService {
         if (postType == PostType.GROUP_SYSTEM) {
             throw new BadRequestException("POST_TYPE_NOT_CREATABLE", "GROUP_SYSTEM posts cannot be created directly", Map.of("postType", "GROUP_SYSTEM"));
         }
-        if (postType != null && postType.isThreadAnchor()) {
+        if (postType != null && (postType.isThreadAnchor() || postType == PostType.SESSION_ANNOUNCEMENT)) {
             throw new BadRequestException("POST_TYPE_NOT_CREATABLE", postType + " posts cannot be created directly", Map.of("postType", postType.name()));
         }
         if (postType == PostType.USER_FEED && groupId != null) {
@@ -206,6 +206,30 @@ public class PostServiceImpl implements PostService {
                 .build();
         postRepository.save(post);
         log.info("Created GROUP_SYSTEM post for group {} authored by {}", groupId, authorUserId);
+    }
+
+    @Override
+    @Transactional
+    public boolean createSessionAnnouncementPost(UUID authorUserId, Long sessionId, Long sportId, Long countryId, Long regionId,
+                                                 String title) {
+        if (postRepository.existsBySourceSessionId(sessionId)) {
+            return false;
+        }
+        // saveAndFlush: the unique key on source_session_id fires here, inside this call, when two calls for one session race.
+        postRepository.saveAndFlush(Post.builder()
+                .userId(authorUserId)
+                .postType(PostType.SESSION_ANNOUNCEMENT)
+                .sportId(sportId)
+                .targetCountryId(countryId)
+                .targetRegionId(regionId)
+                .sourceSessionId(sessionId)
+                .content("New session: " + title)
+                .systemCode(SystemCode.SESSION_ANNOUNCED)
+                .systemParams(Map.of("sessionId", String.valueOf(sessionId), "title", title))
+                .visibility("public")
+                .build());
+        log.info("Created SESSION_ANNOUNCEMENT post for session {} authored by {}", sessionId, authorUserId);
+        return true;
     }
 
     @Override
@@ -435,6 +459,9 @@ public class PostServiceImpl implements PostService {
         if (post.getPostType() == PostType.GROUP_SYSTEM) {
             throw new BadRequestException("POST_TYPE_NOT_EDITABLE", "GROUP_SYSTEM posts cannot be edited", Map.of("postType", "GROUP_SYSTEM"));
         }
+        if (post.getPostType() == PostType.SESSION_ANNOUNCEMENT) {
+            throw new BadRequestException("POST_TYPE_NOT_EDITABLE", "SESSION_ANNOUNCEMENT posts cannot be edited", Map.of("postType", "SESSION_ANNOUNCEMENT"));
+        }
         if (post.getPostType().isThreadAnchor()) {
             throw new BadRequestException("POST_TYPE_NOT_EDITABLE", post.getPostType() + " posts cannot be edited", Map.of("postType", post.getPostType().name()));
         }
@@ -479,6 +506,9 @@ public class PostServiceImpl implements PostService {
 
         if (post.getPostType() == PostType.GROUP_SYSTEM) {
             throw new BadRequestException("POST_TYPE_NOT_DELETABLE", "GROUP_SYSTEM posts cannot be deleted", Map.of("postType", "GROUP_SYSTEM"));
+        }
+        if (post.getPostType() == PostType.SESSION_ANNOUNCEMENT) {
+            throw new BadRequestException("POST_TYPE_NOT_DELETABLE", "SESSION_ANNOUNCEMENT posts cannot be deleted", Map.of("postType", "SESSION_ANNOUNCEMENT"));
         }
         if (post.getPostType().isThreadAnchor()) {
             throw new BadRequestException("POST_TYPE_NOT_DELETABLE", post.getPostType() + " posts cannot be deleted", Map.of("postType", post.getPostType().name()));
@@ -566,7 +596,8 @@ public class PostServiceImpl implements PostService {
      * the member who joined).
      */
     private void recordLikeEvent(Post post, UUID actorId, boolean created) {
-        if (post.getUserId().equals(actorId) || post.getPostType() == PostType.GROUP_SYSTEM) {
+        if (post.getUserId().equals(actorId) || post.getPostType() == PostType.GROUP_SYSTEM
+                || post.getPostType() == PostType.SESSION_ANNOUNCEMENT) {
             return;
         }
         if (created) {

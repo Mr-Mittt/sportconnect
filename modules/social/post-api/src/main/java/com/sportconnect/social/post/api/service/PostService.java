@@ -30,6 +30,18 @@ public interface PostService {
                           Map<String, String> systemParams);
 
     /**
+     * SESSION-100: creates the {@code SESSION_ANNOUNCEMENT} post of a scheduled public session, authored by its host, public,
+     * tagged with the session's {@code sportId} and aimed at {@code countryId}/{@code regionId} (both required: it reaches the Home
+     * feed through the community branch). Stores {@code sessionId} and {@code title} as the params of
+     * {@code SystemCode.SESSION_ANNOUNCED}, next to an English sentence. At most one per session: a second call for the same
+     * {@code sessionId} creates nothing and returns {@code false} (a unique key backs this when two calls race). Not reachable
+     * through {@code POST /api/posts} (the type is not creatable). No access check of its own: {@code session-impl} has decided.
+     *
+     * @return {@code true} when a post was created, {@code false} when one already existed for the session
+     */
+    boolean createSessionAnnouncementPost(UUID authorUserId, Long sessionId, Long sportId, Long countryId, Long regionId, String title);
+
+    /**
      * Creates a {@code SESSION_POST} directly, bypassing {@link #createPost}'s validation. Not
      * reachable via the public {@code POST /api/posts} endpoint — {@code createPost} rejects
      * caller-supplied {@code postType == SESSION_POST} outright, same spoofing guard as {@code
