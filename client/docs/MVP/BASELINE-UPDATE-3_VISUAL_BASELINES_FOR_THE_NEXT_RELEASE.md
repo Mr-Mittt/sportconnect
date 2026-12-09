@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-3 · Update the visual baselines for the next release
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-09)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-08, at the close of [BASELINE-UPDATE-2](BASELINE-UPDATE-2_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -24,7 +24,9 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 - Run the visual specs locally with `--update-snapshots` first (then restore the images): one spec that cannot finish its steps means CI uploads no artifact.
 - The browser clock is frozen but the mock server uses the real date. A state that draws a mock date built from today must hide that text in its spec (`visibility: hidden`), and move the mock date to prove it.
 - After Escape closes a Radix popover, focus returns to its trigger and draws a focus ring: wait for `toBeFocused()` before blurring (BASELINE-UPDATE-2, multi-date).
-- `session-detail-preparing-768` has varied by 1px of scroll between runs; if it fails, set the scroll position in the spec.
+- `session-detail-preparing-768` and `-1280` have varied by 1px of scroll between runs (a CI artifact differed on both in BASELINE-UPDATE-3; the committed images still passed the next run). If it fails, set the scroll position in the spec.
+- A spec that opens a shared link must sign in at Home first: `seedAuthenticatedSession(page, '/posts/ID')` does that since CLIENT-SHARE-1.
+- Derive the expected set from the specs' screenshot names and what each opens (grep the spec for the modal it clicks), not from component names: the first derivation here missed `profile-place-board` and wrongly listed `groups-owner-posts`.
 - Windows cannot produce a valid baseline: the local `--update-snapshots` run is a dry run only, restore the images afterwards.
 
 **Out of scope:** regenerating on Windows; a new visual state.
@@ -39,4 +41,10 @@ Before dispatching `client-visual`, `app-home-feed`, `app-groups`, `app-profile`
 
 `client-visual` was dispatched on `feature/baseline-update-3-visual-baselines` with `update-baselines=true`; the artifact was applied with `/updatebaseline`. SHA-256 against the committed set: 264 baselines, 26 differed, 238 byte-identical. **24 applied** (commit `07a185c`) and they are exactly the table above. The other 2, `session-detail-preparing-768` and `-1280`, differed by a 1px shift of the whole window body (the known scroll variance, now seen at 1280 too) and were deliberately **not** applied (owner's decision). Visual check of the new images: the link icon sits after the comment count on the post cards, next to the like heart in the post window, and beside the place name in the board window; nothing else moved.
 
-**Still open:** a `client-visual` run without `update-baselines` must pass on this branch before the ticket is closed. If `session-detail-preparing` fails there, the variance needs a fix in its spec (wait for the scroll to settle) and not a new baseline.
+**Verification:** the `client-visual` run without `update-baselines` passed (owner's word, 2026-12-09), `session-detail-preparing` included, and PR #511 was merged (`51f181c`). The 1px variance did not fail that run; if it does later, set the scroll position in the spec.
+
+**E2E:** none to write; the `client-visual` runs are the check. The dry run (66 + 9 specs) also exposed the `seedAuthenticatedSession` shared-link fix above.
+
+**Visual-regression expectation:** met: exactly the 24 files of the table changed.
+
+**Next:** [BASELINE-UPDATE-4](BASELINE-UPDATE-4_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) filed.
