@@ -89,7 +89,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: infra/scripts/server-image-plan.sh
 
-      - name: Version-only change? (a release PR: no code changed, so the PR build is skipped)
+      - name: Version-only change? (a release PR - no code changed, so the PR build is skipped)
         id: scope
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
