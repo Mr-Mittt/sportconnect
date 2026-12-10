@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-4 · Update the visual baselines for the next release
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-10)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-09, at the close of [BASELINE-UPDATE-3](BASELINE-UPDATE-3_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -12,7 +12,15 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
-| `session-detail-*` (every state: already-joined, approval-queue, cancelled, discussion, invited, not-joined, preparing, requested; 375, 768, 1280), `session-results-section-*`, `session-results-dialog-*`, `post-modal-*` (draft, empty, populated; 375, 768, 1280). To confirm in the `client-visual` run: any other spec that opens the session detail or the post modal (`app-home-feed`, `app-groups`, `app-profile`, `app-discover-modal`, `app-notification-bell`) | CLIENT-SESSION-79 | The session detail and post modals are 80vh tall (were 72) and 10% wider from 768 to 1280 px; the session header has a location line with a pin, touching the status line; Information starts open for a viewer who is not JOINED (summary only); the Result rows carry a three-dot menu inside the right side (players block centred); runs of system comments collapse; replies form one block, replies of one person share an avatar and a header; the record dialog is taller and wider to follow. Derived from the diff, not rendered. |
+| `session-detail-{not-joined,already-joined,invited,requested,approval-queue,discussion,cancelled,preparing}-{375,768,1280}` (24), `session-results-{section,dialog}-{375,768,1280}` (6), `post-modal-{empty,populated,draft}-{375,768,1280}` (9): **39 files**. Derived 2026-12-10 from the specs' screenshot names: `app-home-feed`, `app-groups`, `app-profile`, `app-discover-modal`, `app-notification-bell` do not open the session detail or the post modal, so none of their baselines is expected to change | CLIENT-SESSION-79 | The session detail and post modals are 80vh tall (were 72) and 10% wider from 768 to 1280 px; the session header has a location line with a pin, touching the status line; Information starts open for a viewer who is not JOINED (summary only); the Result rows carry a three-dot menu inside the right side (players block centred); runs of system comments collapse; replies form one block, replies of one person share an avatar and a header; the record dialog is taller and wider to follow. |
+
+**Also checked, no baseline change (2026-12-10):** CLIENT-SESSION-78 (the announcement card is behind a mock override that is off by default), B28 (mock sport stamp on a group post), HF-31, the `PopoverAnchor` export and the locale edits draw nothing in a baselined state.
+
+**Total expected: 39 files changed; every other baseline (about 225) must come back byte-identical.**
+
+## Dry run (2026-12-10)
+
+`app-session-detail-modal`, `app-session-results` and `app-post-modal` were run locally with `--update-snapshots` (Windows images discarded). **`session-results-section` could not finish its steps** (3 timeouts): the spec hides the summary's `Duration:` and `Ends:` rows, but since CLIENT-SESSION-79 a JOINED viewer's Information starts collapsed with no summary, so those locators match nothing. Fixed in `e2e/visual/app-session-results.spec.ts` (hide only what is drawn); 6 passed. The five specs listed above also ran: 63 passed. Without the fix CI would have uploaded no artifact.
 
 ## Learned in earlier baseline tickets
 
@@ -27,3 +35,15 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 **Out of scope:** regenerating on Windows; a new visual state.
 
 **Tests:** none to write; the `client-visual` run is the check.
+
+## Executed (2026-12-10)
+
+`client-visual` was dispatched on `feature/baseline-update-4-visual-baselines` with `update-baselines=true`; the artifact was applied with `/updatebaseline`. SHA-256 against the committed set: 264 baselines, **39 differed, 225 byte-identical, none new or missing**. The 39 are exactly the table above, `session-detail-preparing-768` and `-1280` included (no 1px variance this time), so all 39 were applied (commit `e68ce91`). Visual check of the new images (1280): the location line with a pin under the status, Information collapsed for a joined viewer, the three-dot row menus in the Result section with system comments merged, the copy-link icon and grouped replies in the post window, the taller record dialog; nothing else moved.
+
+**Verification:** the `client-visual` run without `update-baselines` on this branch passed (owner's word, 2026-12-10).
+
+**E2E:** none to write; the `client-visual` runs are the check. The dry run fixed `app-session-results.spec.ts` (see above).
+
+**Visual-regression expectation:** met: exactly the 39 files of the table changed.
+
+**Next:** [BASELINE-UPDATE-5](BASELINE-UPDATE-5_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) filed.

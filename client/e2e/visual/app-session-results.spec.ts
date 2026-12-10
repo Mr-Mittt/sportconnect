@@ -37,11 +37,13 @@ for (const width of breakpoints) {
     const detail = await openDetail(page, mockSessionId, width);
     // The mock ends this ONGOING session at the real "now + 1 hour", so the header's times and the summary's Duration and Ends
     // differ on every run. Hidden, not masked: a mask box would follow the text's width.
+    // CLIENT-SESSION-79: a JOINED viewer's Information starts collapsed with no summary, so Duration and Ends may be absent: hide only what is drawn.
     for (const moving of [
       detail.getByText(/^\s*· .*–/),
       detail.getByText('Duration:', { exact: true }).locator('..'),
       detail.getByText('Ends:', { exact: true }).locator('..'),
     ]) {
+      if ((await moving.count()) === 0) continue;
       await moving.evaluate((element) => Object.assign((element as unknown as { style: object }).style, { visibility: 'hidden' }));
     }
     await page.evaluate('document.activeElement && document.activeElement.blur()');
