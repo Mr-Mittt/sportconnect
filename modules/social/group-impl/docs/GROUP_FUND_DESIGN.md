@@ -64,7 +64,7 @@ InFlow assignee list (`getActiveUserIds`).
 - `group_funds`: `group_id` (unique), `enabled`, `treasurer_id`, `currency` (`'VND'`, frozen at the first enable), `opening_balance`,
   **`balance`** (stored, starts at the opening balance), timestamps. One row per group, created on the first enable.
 - `group_fund_tasks`: `id`, `group_id`, `kind` (`IN`/`OUT`), `author_id`, `assignee_id` (null for a direct expense), `amount`, `message`,
-  `deadline` (`DATE`), `status`, the two action/comment pairs, `is_direct`, `verified_at`, timestamps. Check: `is_direct` implies
+  `deadline` (`TIMESTAMPTZ`, an instant; owner 2026-12-10, was a `DATE`), `status`, the two action/comment pairs, `is_direct`, `verified_at`, timestamps. Check: `is_direct` implies
   `status = 'VERIFIED'` and a message. Indexes: `(assignee_id, status)`, `(author_id, status)`, partial `(group_id, verified_at DESC) WHERE status = 'VERIFIED'`.
   Rows are never deleted (money records): no retention rule.
 

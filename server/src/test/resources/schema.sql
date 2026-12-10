@@ -784,7 +784,7 @@ CREATE TABLE IF NOT EXISTS group_fund_tasks (
     assignee_id UUID,
     amount BIGINT NOT NULL,
     message VARCHAR(500),
-    deadline DATE,
+    deadline TIMESTAMP WITH TIME ZONE,
     status VARCHAR(10) NOT NULL,
     author_action VARCHAR(10),
     author_comment VARCHAR(500),

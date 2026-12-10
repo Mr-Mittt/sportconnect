@@ -32,7 +32,7 @@ CREATE TABLE group_fund_tasks (
     assignee_id UUID,
     amount BIGINT NOT NULL,
     message VARCHAR(500),
-    deadline DATE,
+    deadline TIMESTAMPTZ,
     status VARCHAR(10) NOT NULL,
     author_action VARCHAR(10),
     author_comment VARCHAR(500),

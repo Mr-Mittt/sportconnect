@@ -17,7 +17,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -55,7 +54,7 @@ public class GroupFundTask {
 
     private String message;
 
-    private LocalDate deadline;
+    private Instant deadline;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
