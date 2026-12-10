@@ -105,6 +105,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 44 | [CLIENT-GROUP-FUND-3](MVP/CLIENT-GROUP-FUND-3_FUND_NOTIFICATIONS_AND_LEAVE_REMOVE_ERRORS.md) | Group fund: notification text and the leave and remove errors (`GROUP_FUND_*`, en/vi); depends on B31 and B29 | `TODO` |
 | 45 | [CLIENT-SESSION-80](MVP/CLIENT-SESSION-80_SESSION_ANNOUNCEMENT_CARD_DETAILS.md) | Session announcement card details: location, time, slots and fee in the owner's en/vi wording, from the SESSION-102 batch read (depends on CLIENT-SESSION-78) | `TODO` |
 | 46 | [HF-30](MVP/HF-30_E2E_FLAKE_POST_TAGS_UNSENT_COMMENT_ESCAPE_CLOSES_WITHOUT_ASKING.md) | `post-tags.spec.ts` "closing over an unsent comment asks": Escape sometimes closes the post modal without asking "Leave without posting?" (intermittent, also with the committed comment files) | `TODO` |
+| 47 | [HF-31](MVP/HF-31_E2E_FLAKE_PROFILE_POST_CURSOR_PICKLEBALL_EMPTY_UNTIL_OLDER_PAGE_NOT_REPRODUCED.md) | `profile-post-cursor.spec.ts` step "Pickleball: empty until the older page is loaded by cursor" failed once in CI; 6 of 6 pass locally (not reproduced) | `DONE` (2026-12-10) |
 
 #### Removed / Deferred
 

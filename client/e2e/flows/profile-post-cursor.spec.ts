@@ -10,6 +10,16 @@ import { expect, test } from '../mocks/test.ts';
  */
 test('Profile posts: Load more reads the next cursor page (B10/FEED-17)', async ({ page, mockSessionId }) => {
   await seedPaginatedFeedOnNextLoad(mockSessionId);
+  // HF-31: an empty Pickleball view puts the scroll sentinel on screen, which fetches the older page at once; on a fast machine it
+  // answered before the "still empty" check ran. The older page's request (the one with a cursor) is held until that check is done.
+  let releaseOlderPage: () => void = () => {};
+  const olderPageHeld = new Promise<void>((resolve) => {
+    releaseOlderPage = resolve;
+  });
+  await page.route(/\/api\/posts[^?]*\?.*bottomId=/, async (route) => {
+    await olderPageHeld;
+    await route.continue();
+  });
   await seedAuthenticatedSession(page, '/profile');
 
   await test.step('the newest 20 (Badminton) render from the first page', async () => {
@@ -19,6 +29,7 @@ test('Profile posts: Load more reads the next cursor page (B10/FEED-17)', async 
   await test.step('Pickleball: empty until the older page is loaded by cursor', async () => {
     await page.getByRole('button', { name: 'Pickleball', exact: true }).click();
     await expect(page.getByText('Pickup game this weekend')).not.toBeVisible();
+    releaseOlderPage();
 
     // The scroll sentinel fires the same fetch as the button and can win the race: click only while the button is still there.
     await expect(async () => {
