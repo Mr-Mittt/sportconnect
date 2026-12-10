@@ -20,8 +20,9 @@ every member while the fund is enabled.
 **Treasurer.**
 - Is the only one who creates **InFlow** tasks: for one or several members (the server splits it into one task per assignee, same
   amount each), with an optional message and a deadline (default: end of the current month). The Treasurer may include themself;
-  that row is **verified on creation**.
-- Records a **direct expense** (an OutFlow with no assignee, **verified on creation**). Every self-verified entry needs a message.
+  that row is a normal task with author and assignee the same person: created `OPEN`, then verified by hand straight from `OPEN`
+  (owner, 2026-12-10: no auto-verify, no `DONE` step, the verify comment is optional).
+- Records a **direct expense** (an OutFlow with no assignee, **verified on creation**); it needs a message.
 - Edits (any non-final status; an amount or deadline change on a `DONE` or `DECLINED` task resets it to `OPEN`, owner 2026-12-10), cancels, reminds and verifies InFlows; marks members' requests `DONE` or `DECLINED`.
 - Cannot leave or be removed. Only the **owner or an admin** change the Treasurer, at any time; every `OPEN` and `DONE` task the old Treasurer
   holds (InFlow author, OutFlow assignee) moves to the new one in the same transaction. A deactivated Treasurer is replaced the same way.

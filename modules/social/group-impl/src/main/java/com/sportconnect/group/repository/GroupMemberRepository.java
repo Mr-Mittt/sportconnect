@@ -62,6 +62,10 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
     @Query("SELECT gm.groupId FROM GroupMember gm, Group g WHERE gm.userId = :userId AND gm.groupId = g.id AND g.isActive = true")
     List<Long> findActiveGroupIdsByUserId(@Param("userId") UUID userId);
 
+    /** B30: which of these users are members of the group (one query, ids only). */
+    @Query("SELECT gm.userId FROM GroupMember gm WHERE gm.groupId = :groupId AND gm.userId IN :userIds")
+    List<UUID> findMemberUserIds(@Param("groupId") Long groupId, @Param("userIds") java.util.Collection<UUID> userIds);
+
     /** SESSION-GL-64: just the user ids of a group's members (one query, no entity load). */
     @Query("SELECT gm.userId FROM GroupMember gm WHERE gm.groupId = :groupId")
     List<UUID> findUserIdsByGroupId(@Param("groupId") Long groupId);
