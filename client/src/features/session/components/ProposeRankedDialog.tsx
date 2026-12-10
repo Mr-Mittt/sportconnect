@@ -96,7 +96,7 @@ function ProposeBody({
   };
 
   const side = (team: TeamIndex) => (
-    <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-2sm font-medium">
+    <div className="flex min-w-0 flex-col items-center justify-center gap-y-0.5 text-2sm font-medium">
       {(read?.teams[team].players ?? []).map((id) => (
         <span key={id} data-testid="propose-player" className="truncate">
           {nameOf(id)}
@@ -136,7 +136,12 @@ function ProposeBody({
   );
 
   return (
-    <DialogContent centered className="max-w-[26rem] p-4" aria-describedby={undefined}>
+    <DialogContent
+      centered
+      // CLIENT-SESSION-79: as wide as the record dialog (its width and its steps at 768 and 1280); a double game stacks its players.
+      className="w-[calc(100%-2rem-6px)] max-w-[calc(35rem-6px)] p-4 md:max-w-[calc(38.5rem-6px)] min-[1281px]:max-w-[calc(35rem-6px)]"
+      aria-describedby={undefined}
+    >
       <DialogTitle className="mb-2 text-center text-2sm font-semibold">
         {t('result.ranking.propose.title')}
       </DialogTitle>

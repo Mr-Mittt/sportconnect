@@ -81,6 +81,7 @@
     "error": "Couldn't load comments.",
     "empty": "No comments yet. Be the first to comment!",
     "viewMore": "View more comments",
+    "runExpand": "Show all {{count}} updates",
     "placeholder": "Add a comment…",
     "addLabel": "Add a comment",
     "post": "Post comment",
@@ -216,6 +217,7 @@
     "defaultTitle": "Session",
     "error": "Couldn't load this session.",
     "getDirections": "Get Directions",
+    "locationPending": "Location pending",
     "unknownUser": "unknown",
     "cancelledBy": "Cancelled by {{name}}",
     "cancelledByOn": "Cancelled by {{name}} on {{time}}",
@@ -644,6 +646,7 @@
       "expand": "Expand {{title}}"
     },
     "copyId": "Copy result id",
+    "rowMenu": "Result actions",
     "myRecords": "My results",
     "myRecordsEmpty": "None of the results include you."
   }

@@ -1433,7 +1433,7 @@ Second test (CLIENT-GL-39, record commands in the thread; `resultsRecords` seeds
 | 1b. keyboard and bold | `:` → Down focuses the first hint, Down the second, Up, Up back to the box; Tab from the box → the three hints, then Send; `:add ` → only `:add` is bold (part 4) | The hints are keyboard stops before Send in the tab order, and the typed part of a template is bold. |
 | 2. invalid command | `:add @Nobody 21 vs 15` (a name typed, not picked) → one caller-only line "Your update is invalid. Follow the hint, [...] is optional.", the text stays in the box, nothing is posted | A refused command keeps its text and posts no comment; a player is a picked chip (CLIENT-GL-50), a typed name is not one. |
 | 3. valid `:add` | Type `:add @Jord` + Enter (picks the chip), `21 vs 15 @Priy` + Enter, Enter → two chips, the box clears, "Results (3)", no comment with that text | The same change set as the dialog reaches the mock server; a command is never a comment. |
-| 4. copy id, `:del` | The copy button puts the real record id on the clipboard (digits), `:del <id>` → "Results (2)" | The id the button gives is the one `:del` takes. |
+| 4. copy id, `:del` | The row menu's Copy result id item puts the real record id on the clipboard (digits), `:del <id>` → "Results (2)" | The id the button gives is the one `:del` takes. |
 | 5. notices reset | `:del 99999` → the same generic line; close the modal, open it again → no notice | The caller-only line lives only while the modal is open. |
 
 The "my results" switch, the `Results (mine/all)` title and the whole-row highlight of an edited result have no e2e step (every seeded game has both players, and the highlight is a class); Vitest covers them.
@@ -1573,10 +1573,10 @@ Windows noise) → waits for `document.fonts.ready` → full-page screenshot com
 
 | Step | What it does | Why it exists |
 |---|---|---|
-| 1. groups | "Results (3)", "Ranked games (1)" above "Normal games (2)"; the Confirm button is there | Two groups, ranked first, counted in the heading. |
+| 1. groups | "Results (3)", "Ranked games (1)" above "Normal games (2)"; the Confirm item is in the ranked row's three-dot menu (CLIENT-SESSION-79) | Two groups, ranked first, counted in the heading. |
 | 2. folding | Expand the section: each group has a Collapse header; fold and unfold the ranked one | Foldable groups, open by default. |
-| 3. confirm | Confirm this ranked game → the centred dialog ("Priya Shah proposes a ranked game", Wait, Let's go) → Let's go → the button is gone; Game details lists both conditions green and no warning | The confirmation dialog, the verify call and the conditions list. |
-| 4. propose | Propose as a ranked game on a normal game → the dialog (players read-only) → Propose → "Ranked games (2)", "Normal games (1)" | The propose call and the move between groups. |
+| 3. confirm | Row menu → Confirm this ranked game → the centred dialog ("Priya Shah proposes a ranked game", Wait, Let's go) → Let's go → the menu no longer has Confirm; its Game details item opens the popover with both conditions green and no warning | The confirmation dialog, the verify call and the conditions list. |
+| 4. propose | Row menu → Propose as a ranked game on a normal game → the dialog (players read-only) → Propose → "Ranked games (2)", "Normal games (1)" | The propose call and the move between groups. |
 | 5. record dialog | Update → the same two group headers and an unticked Ranked game checkbox | The dialog's groups and the new-row checkbox. |
 
 ### `e2e/flows/profile-statistics.spec.ts` (CLIENT-SESSION-41, 1 `test()`: 5 steps)

@@ -13,15 +13,6 @@ import type { RecordData } from '../resultTypes';
 
 const ROW_GRID = 'grid items-center gap-1.5 px-1.5';
 const COLUMNS = 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]';
-/** The same columns plus a trailing one for a row's action buttons: one button wide, or (CLIENT-SESSION-54) three when a row can carry the ranking buttons. */
-const COLUMNS_WITH_ACTION = {
-  1: 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_1.5rem]',
-  3: 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_4.5rem]',
-} as const;
-
-/** How many buttons wide the trailing action column is. */
-export type ActionSlots = keyof typeof COLUMNS_WITH_ACTION;
-
 /**
  * The Winner / Loser labels above the list, in the schema's tones, aligned like the teams below them: the left label
  * right-aligned over the left team, the right label left-aligned over the right team (same grid as a record line).
@@ -29,14 +20,9 @@ export type ActionSlots = keyof typeof COLUMNS_WITH_ACTION;
 export function RecordListHeader({
   schema,
   text,
-  withAction = false,
-  actionSlots = 1,
 }: {
   schema: RecordSchema;
   text: { teamWinner: string; teamLoser: string };
-  /** The rows below carry a trailing action button: keep the columns lined up. */
-  withAction?: boolean;
-  actionSlots?: ActionSlots;
 }) {
   const order = teamDisplayOrder(schema);
   const label = (index: TeamIndex, align: 'text-right' | 'text-left') => (
@@ -53,18 +39,13 @@ export function RecordListHeader({
   );
   return (
     <div
-      className={cn(
-        ROW_GRID,
-        withAction ? COLUMNS_WITH_ACTION[actionSlots] : COLUMNS,
-        'border-hairline border-transparent',
-      )}
+      className={cn(ROW_GRID, COLUMNS, 'border-hairline border-transparent')}
       data-testid="record-list-header"
       aria-hidden="true"
     >
       {label(order[0], 'text-right')}
       <span className="invisible">–</span>
       {label(order[1], 'text-left')}
-      {withAction && <span />}
     </div>
   );
 }
@@ -76,9 +57,11 @@ interface RecordCardProps {
   locale: 'en' | 'vi';
   /** Copy for the "Former player" fallback. */
   text: { formerPlayer: string };
-  /** A trailing button for this row (CLIENT-GL-39: copy the record id); the list header gets `withAction` too. */
+  /**
+   * The row's action menu. CLIENT-SESSION-79: it sits inside the right side's cell (at its far right), not in a column of its own,
+   * so the two sides stay equal and the players block is centred in the row.
+   */
   action?: ReactNode;
-  actionSlots?: ActionSlots;
   /** CLIENT-SESSION-54: both sides in grey (a ranked game with no score yet: nobody has won). */
   neutral?: boolean;
   /** CLIENT-SESSION-54: drawn like a deleted row (grey, struck through): a ranked game that will never be counted. */
@@ -105,7 +88,6 @@ export function RecordCard({
   locale,
   text,
   action,
-  actionSlots = 1,
   neutral = false,
   deleted = false,
   title: rowTitle,
@@ -164,7 +146,7 @@ export function RecordCard({
       className={cn(
         deleted && 'bg-surface-1 text-text-muted line-through',
         'grid items-center gap-1.5 rounded-lg border-hairline border-border bg-surface-2 px-1.5 py-1.5 text-2xs',
-        action === undefined ? COLUMNS : COLUMNS_WITH_ACTION[actionSlots],
+        COLUMNS,
       )}
       data-testid="record-card"
       data-deleted={deleted || undefined}
@@ -180,8 +162,8 @@ export function RecordCard({
       <span className="flex min-w-0 items-baseline justify-start gap-1.5" data-side="right">
         {score(order[1])}
         {team(order[1])}
+        {action !== undefined && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
       </span>
-      {action}
     </li>
   );
 }

@@ -166,8 +166,8 @@ export function CommentSection({
     <Dialog open={isOpen} onOpenChange={(open) => !open && closeGuard.requestClose()}>
       <DialogContent
         fixedHeight
-        fixedHeightVh={72}
-        className="max-w-[35rem]"
+        fixedHeightVh={80}
+        className="max-w-[35rem] md:max-w-[38.5rem] min-[1281px]:max-w-[35rem]"
         data-unsent-scope="comment-modal"
         // The caret goes to the comment box, not to the first button (owner, 2026-11-16).
         onOpenAutoFocus={(event) => {

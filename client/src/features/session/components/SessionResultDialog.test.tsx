@@ -356,10 +356,10 @@ describe('SessionResultDialog', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('is smaller than the session detail: 72vh minus its title bar and composer, so both stay in view', () => {
+  it('is smaller than the session detail: 80vh minus its title bar and composer, so both stay in view', () => {
     renderDialog();
     const box = document.querySelector('[data-slot="dialog-content"]') as HTMLElement;
-    expect(box.style.height).toContain('72vh');
+    expect(box.style.height).toContain('80vh');
     expect(box.style.height).toContain('4.75rem');
     expect(box.style.height).toContain('4.25rem');
   });

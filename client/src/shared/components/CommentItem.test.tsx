@@ -94,7 +94,7 @@ describe('CommentItem', () => {
     expect(screen.getByRole('button', { name: 'Comment options' })).toBeInTheDocument();
   });
 
-  it('options menu: Delete reports the comment, Edit is present but disabled (no backend endpoint yet)', async () => {
+  it('options menu: Delete reports the comment, and there is no Edit item (no backend endpoint yet)', async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
     const comment = makeComment({ userId: 'user-marcus' });
@@ -111,8 +111,9 @@ describe('CommentItem', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Comment options' }));
 
-    const editItem = await screen.findByText('Edit');
-    expect(editItem.closest('[role="menuitem"]')).toHaveAttribute('data-disabled');
+    // No Edit item while no API edits a comment (CLIENT-SESSION-79): Delete is the only action.
+    expect(await screen.findByText('Delete')).toBeInTheDocument();
+    expect(screen.queryByText('Edit')).not.toBeInTheDocument();
 
     await user.click(screen.getByText('Delete'));
     expect(onDelete).toHaveBeenCalledWith(comment);

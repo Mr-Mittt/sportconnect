@@ -269,8 +269,9 @@ describe('SessionDetailModal', () => {
     // CLIENT-SESSION-10: header status row always shows weekday + date + time (design reference),
     // distinct from formatStartTime's relative "Today"/"Tomorrow" shorthand used elsewhere.
     expect(screen.getByText(/Sat, Aug 1 · 19:00/)).toBeInTheDocument();
-    // Collapsed Where summary: "Location: Riverside Courts".
-    expect(screen.getByText('Riverside Courts')).toBeInTheDocument();
+    // CLIENT-SESSION-79: the place is the header's second line, with a map pin; the Information summary repeats it too.
+    expect(screen.getByTestId('session-header-location')).toHaveTextContent('Riverside Courts');
+    expect(screen.getByTestId('session-header-location').querySelector('svg')).not.toBeNull();
     expect(screen.queryByText('Casual 5v5, all levels welcome.')).not.toBeInTheDocument();
     // The creator line is just the creator; the approval mode is next to the Join button (see below).
     expect(screen.getByText('Created by Jordan Lee')).toBeInTheDocument();
@@ -325,10 +326,12 @@ describe('SessionDetailModal', () => {
     render(<SessionDetailModal {...baseProps} canManage session={hostPreparing} />);
     await openWhere();
     expect(screen.getByText('12 River Rd')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Get Directions/ })).toHaveAttribute(
-      'href',
-      'https://www.google.com/maps/dir/?api=1&destination=21.0285,105.8542',
-    );
+    // The header's location line and the Where section both carry the link.
+    const links = screen.getAllByRole('link', { name: /Get Directions/ });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=21.0285,105.8542');
+    }
   });
 
   it('omits Get Directions when the location has no coordinates', async () => {
@@ -340,6 +343,7 @@ describe('SessionDetailModal', () => {
       />,
     );
     await openWhere();
+    // Neither the header's location line nor the Where section has the link.
     expect(screen.queryByRole('link', { name: /Get Directions/ })).not.toBeInTheDocument();
   });
 
@@ -1372,7 +1376,7 @@ describe('SessionDetailModal', () => {
       expect(toggles()).toHaveLength(5);
     });
 
-    it('a viewer gets the read-only mode: one collapsed "Information" section, no per-field sections, no Edit — even while Preparing', () => {
+    it('a viewer gets the read-only mode: one "Information" section (open: the viewer is not JOINED), no per-field sections, no Edit — even while Preparing', () => {
       render(
         <SessionDetailModal
           {...baseProps}
@@ -1382,15 +1386,15 @@ describe('SessionDetailModal', () => {
       );
       expect(toggles()).toHaveLength(0);
       expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-      expect(informationToggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(informationToggle()).toHaveAttribute('aria-expanded', 'true');
       for (const name of sectionNames) expect(screen.queryByText(name, { exact: true })).not.toBeInTheDocument();
-      // Collapsed: the one chip and the whole `field: value` summary.
+      // Open: the one chip and the whole `field: value` summary.
       expect(screen.getByText(/^Missing: location, duration$/)).toBeInTheDocument();
       expect(screen.getByText('Title:').parentElement).toHaveTextContent('Title: Sunday pickup run');
       expect(screen.getByText('Location:')).toBeInTheDocument();
     });
 
-    it('collapsed Information breaks the line for each group', () => {
+    it('Information (open for a viewer who is not JOINED) breaks the line for each group', () => {
       render(<SessionDetailModal {...baseProps} session={makeSession({ scheduledEndAt: '2026-08-01T20:30:00' })} />);
       const lineOf = (label: string) => screen.getByText(`${label}:`).parentElement?.parentElement as HTMLElement;
       // Same line within a group, a different line from the next group.
@@ -1402,14 +1406,34 @@ describe('SessionDetailModal', () => {
       expect(new Set(lines).size).toBe(5);
     });
 
-    it('expanding Information lists every field as its own row, with no sub-headings', () => {
-      render(<SessionDetailModal {...baseProps} session={makeSession({ scheduledEndAt: '2026-08-01T20:30:00' })} />);
+    it('CLIENT-SESSION-79: Information starts open for a viewer who is not JOINED and shows the summary, one line per group', () => {
+      for (const callerParticipation of [null, makeCallerParticipation('LEFT'), makeCallerParticipation('INVITED')]) {
+        const { unmount } = render(
+          <SessionDetailModal {...baseProps} session={makeSession({ callerParticipation, scheduledEndAt: '2026-08-01T20:30:00' })} />,
+        );
+        expect(informationToggle()).toHaveAttribute('aria-expanded', 'true');
+        for (const label of ['Sport', 'Title', 'Starts', 'Ends', 'Location', 'Taken', 'Auto approve', 'Fee']) {
+          expect(screen.getByText(`${label}:`)).toBeInTheDocument();
+        }
+        unmount();
+      }
+    });
+
+    it('CLIENT-SESSION-79: Information starts collapsed for a JOINED viewer and shows nothing, then the summary once opened', () => {
+      render(
+        <SessionDetailModal {...baseProps} session={makeSession({ callerParticipation: makeCallerParticipation('JOINED') })} />,
+      );
+      expect(informationToggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('Title:')).not.toBeInTheDocument();
+      expect(screen.queryByText('Location:')).not.toBeInTheDocument();
       fireEvent.click(informationToggle());
       expect(informationToggle()).toHaveAttribute('aria-expanded', 'true');
-      for (const label of ['Sport', 'Title', 'Starts', 'Duration', 'Ends', 'Location', 'Note', 'Taken', 'Open', 'Mood', 'Auto approve', 'Fee', 'Fee note']) {
-        expect(screen.getAllByText(label, { exact: true }).length).toBeGreaterThan(0);
-      }
-      expect(screen.getByText('Free')).toBeInTheDocument();
+      expect(screen.getByText('Title:').parentElement).toHaveTextContent('Title: Sunday pickup run');
+    });
+
+    it('CLIENT-SESSION-79: the header shows "Location pending" when the session has no place yet', () => {
+      render(<SessionDetailModal {...baseProps} session={makeSession({ status: 'PREPARING', location: null })} />);
+      expect(screen.getByTestId('session-header-location')).toHaveTextContent('Location pending');
     });
 
     it('Players is its own read-only section: collapsed by default with the avatar preview, expanded shows the roster', () => {

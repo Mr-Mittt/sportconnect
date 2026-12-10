@@ -12,7 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
-| none yet | | |
+| `session-detail-*` (every state: already-joined, approval-queue, cancelled, discussion, invited, not-joined, preparing, requested; 375, 768, 1280), `session-results-section-*`, `session-results-dialog-*`, `post-modal-*` (draft, empty, populated; 375, 768, 1280). To confirm in the `client-visual` run: any other spec that opens the session detail or the post modal (`app-home-feed`, `app-groups`, `app-profile`, `app-discover-modal`, `app-notification-bell`) | CLIENT-SESSION-79 | The session detail and post modals are 80vh tall (were 72) and 10% wider from 768 to 1280 px; the session header has a location line with a pin, touching the status line; Information starts open for a viewer who is not JOINED (summary only); the Result rows carry a three-dot menu inside the right side (players block centred); runs of system comments collapse; replies form one block, replies of one person share an avatar and a header; the record dialog is taller and wider to follow. Derived from the diff, not rendered. |
 
 ## Learned in earlier baseline tickets
 

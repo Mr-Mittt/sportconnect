@@ -81,6 +81,7 @@
     "error": "Không thể tải bình luận.",
     "empty": "Chưa có bình luận nào. Hãy là người đầu tiên bình luận!",
     "viewMore": "Xem thêm bình luận",
+    "runExpand": "Hiện cả {{count}} cập nhật",
     "placeholder": "Thêm bình luận…",
     "addLabel": "Thêm bình luận",
     "post": "Đăng bình luận",
@@ -216,6 +217,7 @@
     "defaultTitle": "Buổi chơi",
     "error": "Không thể tải buổi chơi này.",
     "getDirections": "Chỉ đường",
+    "locationPending": "Địa điểm chưa xác định",
     "unknownUser": "không rõ",
     "cancelledBy": "Bị hủy bởi {{name}}",
     "cancelledByOn": "Bị hủy bởi {{name}} vào {{time}}",
@@ -644,6 +646,7 @@
       "expand": "Mở rộng {{title}}"
     },
     "copyId": "Sao chép id kết quả",
+    "rowMenu": "Thao tác với kết quả",
     "myRecords": "Kết quả của tôi",
     "myRecordsEmpty": "Không có kết quả nào có bạn."
   }

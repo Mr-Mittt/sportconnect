@@ -53,7 +53,7 @@ function renderActions(props: Partial<React.ComponentProps<typeof RankedRowActio
         names={names}
         currentUserId="b"
         canConfirm
-        copy={<span>copy</span>}
+        copy={{ recordId: 9, label: 'Copy result id' }}
         {...props}
       />
     </QueryClientProvider>,
@@ -61,7 +61,13 @@ function renderActions(props: Partial<React.ComponentProps<typeof RankedRowActio
   return { queryClient };
 }
 
-const confirmButton = () => screen.queryByRole('button', { name: 'Confirm this ranked game' });
+// CLIENT-SESSION-79: the row's actions are items of one three-dot menu.
+const menuButton = () => screen.getByRole('button', { name: 'Result actions' });
+const openMenu = async (user = userEvent.setup()) => {
+  await user.click(menuButton());
+};
+const confirmButton = () => screen.queryByRole('menuitem', { name: 'Confirm this ranked game' });
+const detailsItem = () => screen.getByRole('menuitem', { name: 'Game details' });
 
 describe('RankedRowActions', () => {
   let post: ReturnType<typeof vi.spyOn>;
@@ -71,8 +77,9 @@ describe('RankedRowActions', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('who gets the confirm button', () => {
-    it('a named player who has not confirmed, on a prepared or a proposed game', () => {
+    it('a named player who has not confirmed, on a prepared or a proposed game', async () => {
       renderActions();
+      await openMenu();
       expect(confirmButton()).toBeInTheDocument();
     });
 
@@ -82,26 +89,31 @@ describe('RankedRowActions', () => {
       ['cannot edit (not joined, or the window is closed)', { canConfirm: false }],
       ['is anonymous', { currentUserId: undefined }],
       ['sees a verified game (nobody left to confirm)', { record: rankedGame('VERIFIED', ['a']) }],
-    ])('nobody who %s', (_label, props) => {
+    ])('nobody who %s', async (_label, props) => {
       renderActions(props as Partial<React.ComponentProps<typeof RankedRowActions>>);
+      await openMenu();
       expect(confirmButton()).toBeNull();
     });
 
-    it('never shows the red cross while the server cannot decline (SESSION-89)', () => {
+    it('never shows the red cross while the server cannot decline (SESSION-89)', async () => {
       renderActions();
-      expect(screen.queryByRole('button', { name: 'Decline this ranked game' })).toBeNull();
+      await openMenu();
+      expect(screen.queryByRole('menuitem', { name: 'Decline this ranked game' })).toBeNull();
     });
   });
 
-  it('keeps the details button and the copy button for everyone', () => {
+  it('keeps the details item and the copy item for everyone', async () => {
     renderActions({ currentUserId: 'z', canConfirm: false });
-    expect(screen.getByRole('button', { name: 'Game details' })).toBeInTheDocument();
-    expect(screen.getByText('copy')).toBeInTheDocument();
+    await openMenu();
+    expect(detailsItem()).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Copy result id' })).toBeInTheDocument();
   });
 
   describe('the details popover', () => {
     const open = async () => {
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Game details' }));
+      const user = userEvent.setup();
+      await openMenu(user);
+      await user.click(detailsItem());
       return screen.findByTestId('ranked-details');
     };
     const unscored = (status: RankingStatus, confirmedBy: string[]): SessionRecord => ({
@@ -125,7 +137,7 @@ describe('RankedRowActions', () => {
         const details = await open();
         const heading = within(details).getByRole('heading', { name: 'Ranked game' });
         expect(heading.querySelector('svg')).toBeNull(); // no icon on the title
-        expect(screen.getByRole('button', { name: 'Game details' })).toBeInTheDocument();
+        expect(menuButton()).toBeInTheDocument();
         const items = within(within(details).getByTestId('ranked-conditions'))
           .getAllByRole('listitem')
           .map((li) => li.textContent);
@@ -136,7 +148,7 @@ describe('RankedRowActions', () => {
     it('waiting for confirmations: a warning on the title and on "All players confirmed (1/4)", a check on "Has score"', async () => {
       renderActions();
       const details = await open();
-      expect(screen.getByRole('button', { name: 'Game details' })).toHaveAttribute(
+      expect(menuButton()).toHaveAttribute(
         'data-warning',
         'true',
       );
@@ -154,7 +166,7 @@ describe('RankedRowActions', () => {
     it('missing score: a warning on the title and on "Has score", even when everyone confirmed', async () => {
       renderActions({ record: unscored('PREPARED', ['a', 'b', 'c', 'd']) });
       const details = await open();
-      expect(screen.getByRole('button', { name: 'Game details' })).toHaveAttribute(
+      expect(menuButton()).toHaveAttribute(
         'data-warning',
         'true',
       );
@@ -168,10 +180,7 @@ describe('RankedRowActions', () => {
     it('everything met: both conditions are green checks and the title has no warning', async () => {
       renderActions({ record: rankedGame('VERIFIED', ['a', 'b', 'c', 'd']) });
       const details = await open();
-      expect(screen.getByRole('button', { name: 'Game details' })).toHaveAttribute(
-        'data-warning',
-        'false',
-      );
+      expect(menuButton()).not.toHaveAttribute('data-warning');
       expect(condition(details, /All players confirmed \(4\/4\)/)).toHaveAttribute(
         'data-met',
         'true',
@@ -179,16 +188,16 @@ describe('RankedRowActions', () => {
       expect(condition(details, /Has score/)).toHaveAttribute('data-met', 'true');
     });
 
-    it('the (i) button on the row is a warning while a condition is unmet, and the info icon once all are met', () => {
+    it('the menu button carries an amber dot and the details item a warning icon while a condition is unmet; the info icon once all are met', async () => {
       renderActions();
-      const waiting = screen.getByRole('button', { name: 'Game details' });
-      expect(waiting.querySelector('svg')).toHaveClass('tabler-icon-alert-triangle');
-      expect(waiting).toHaveClass('text-amber-800');
+      expect(menuButton()).toHaveAttribute('data-warning', 'true');
+      await openMenu();
+      expect(detailsItem().querySelector('svg')).toHaveClass('tabler-icon-alert-triangle');
       cleanup();
       renderActions({ record: rankedGame('VERIFIED', ['a', 'b', 'c', 'd']) });
-      const done = screen.getByRole('button', { name: 'Game details' });
-      expect(done.querySelector('svg')).toHaveClass('tabler-icon-info-circle');
-      expect(done).not.toHaveClass('text-amber-800');
+      expect(menuButton()).not.toHaveAttribute('data-warning');
+      await openMenu();
+      expect(detailsItem().querySelector('svg')).toHaveClass('tabler-icon-info-circle');
     });
 
     it('still lists who confirmed and who waits, under the conditions', async () => {
@@ -204,7 +213,9 @@ describe('RankedRowActions', () => {
   describe('the confirmation dialog', () => {
     it('shows who proposes, the players, who confirmed and who is still thinking', async () => {
       renderActions();
-      await userEvent.setup().click(confirmButton()!);
+      const opener = userEvent.setup();
+      await openMenu(opener);
+      await opener.click(confirmButton()!);
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByText('Alice proposes a ranked game')).toBeInTheDocument();
       expect(within(dialog).getByTestId('ranked-dialog-players')).toHaveTextContent(
@@ -222,6 +233,7 @@ describe('RankedRowActions', () => {
     it('Wait closes it and sends nothing', async () => {
       renderActions();
       const user = userEvent.setup();
+      await openMenu(user);
       await user.click(confirmButton()!);
       await user.click(await screen.findByRole('button', { name: 'Wait' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -233,6 +245,7 @@ describe('RankedRowActions', () => {
       post.mockResolvedValue({ data: { data: verified } });
       const { queryClient } = renderActions();
       const user = userEvent.setup();
+      await openMenu(user);
       await user.click(confirmButton()!);
       await user.click(await screen.findByRole('button', { name: "Let's go" }));
       await waitFor(() => expect(post).toHaveBeenCalledWith('/sessions/7/records/5/verify'));
@@ -255,6 +268,7 @@ describe('RankedRowActions', () => {
       );
       renderActions();
       const user = userEvent.setup();
+      await openMenu(user);
       await user.click(confirmButton()!);
       await user.click(await screen.findByRole('button', { name: "Let's go" }));
       const alert = await screen.findByRole('alert');

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
@@ -244,6 +244,14 @@ describe('SessionResultDialog: ranked and normal groups (CLIENT-SESSION-54)', ()
       expect(hint).toHaveClass('italic', 'text-2xs', 'text-amber-800');
       expect(screen.getAllByTestId('ranked-only-hint')).toHaveLength(1);
       expect(hint.closest('tbody')).toBeNull();
+    });
+
+    it('shows no scoreboard before the start, even for a game that has a score (CLIENT-SESSION-79); a started session does', () => {
+      renderDialog([normal], 'a', true);
+      expect(screen.queryByTestId('result-scoreboard')).not.toBeInTheDocument();
+      cleanup();
+      renderDialog([normal], 'a', false);
+      expect(screen.getByTestId('result-scoreboard')).toBeInTheDocument();
     });
 
     it('sends the add as a ranked game without the user ticking anything', async () => {

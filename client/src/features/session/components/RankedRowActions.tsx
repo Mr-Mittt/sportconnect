@@ -1,9 +1,9 @@
 import { IconAlertTriangle, IconCheck, IconInfoCircle, IconX } from '@tabler/icons-react';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { cn } from '@/shared/lib/utils';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { Popover, PopoverAnchor, PopoverContent } from '@/shared/ui/popover';
 import { useVerifyRecord } from '../hooks/useRankingActions';
 import { readTeams } from '../recordData';
 import type { RecordSchema } from '../recordSchema';
@@ -16,9 +16,8 @@ import {
 import type { PlayerNames } from '../resultDisplay';
 import type { SessionRecord } from '../resultTypes';
 import { ConfirmRankedDialog } from './ConfirmRankedDialog';
-
-const ICON_BUTTON =
-  'flex size-6 cursor-pointer items-center justify-center rounded-md text-text-muted hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent';
+import { copyRecordIdAction, type CopyRecordId, type RowAction } from './rowActions';
+import { RowActionsMenu } from './RowActionsMenu';
 
 interface RankedRowActionsProps {
   i18nOverridePrefix?: string;
@@ -29,8 +28,8 @@ interface RankedRowActionsProps {
   currentUserId?: string;
   /** `ResultAccess.canConfirm`: a named player may confirm now. */
   canConfirm: boolean;
-  /** The trailing copy-id button (or nothing). */
-  copy?: ReactNode;
+  /** The menu's copy-id item (or nothing). */
+  copy?: CopyRecordId;
 }
 
 /**
@@ -52,6 +51,7 @@ export function RankedRowActions({
   const t = useOverridableText('session', i18nOverridePrefix);
   const verify = useVerifyRecord();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const nameOf = (id: string) => names.get(id)?.name ?? t('result.formerPlayer');
   const players = namedPlayers(record, schema);
@@ -89,46 +89,49 @@ export function RankedRowActions({
     setDialogOpen(true);
   };
 
+  // CLIENT-SESSION-79: the row's actions are one three-dot menu. The details popover opens under the button.
+  const actions: RowAction[] = [];
+  if (confirmable) {
+    actions.push({
+      key: 'confirm',
+      label: t('result.ranking.confirmButton'),
+      icon: <IconCheck className="size-3.5" aria-hidden="true" />,
+      tone: 'success',
+      opensOverlay: true,
+      onSelect: openDialog,
+    });
+    if (RANKING_DECLINE_AVAILABLE) {
+      actions.push({
+        key: 'decline',
+        label: t('result.ranking.declineButton'),
+        icon: <IconX className="size-3.5" aria-hidden="true" />,
+        tone: 'danger',
+        opensOverlay: true,
+      onSelect: openDialog,
+      });
+    }
+  }
+  actions.push({
+    key: 'details',
+    label: t('result.ranking.detailsButton'),
+    icon: counts ? (
+      <IconInfoCircle className="size-3.5" aria-hidden="true" />
+    ) : (
+      <IconAlertTriangle className="size-3.5 text-amber-800" aria-hidden="true" />
+    ),
+    opensOverlay: true,
+      onSelect: () => setDetailsOpen(true),
+  });
+  if (copy !== undefined) actions.push(copyRecordIdAction(copy));
+
   return (
     <span className="flex items-center justify-end gap-0.5" data-testid="ranked-row-actions">
-      {confirmable && (
-        <button
-          type="button"
-          aria-label={t('result.ranking.confirmButton')}
-          title={t('result.ranking.confirmButton')}
-          onClick={openDialog}
-          className={cn(ICON_BUTTON, 'text-text-success hover:bg-bg-success')}
-        >
-          <IconCheck className="size-3.5" aria-hidden="true" />
-        </button>
-      )}
-      {confirmable && RANKING_DECLINE_AVAILABLE && (
-        <button
-          type="button"
-          aria-label={t('result.ranking.declineButton')}
-          title={t('result.ranking.declineButton')}
-          onClick={openDialog}
-          className={cn(ICON_BUTTON, 'text-text-danger hover:bg-bg-danger')}
-        >
-          <IconX className="size-3.5" aria-hidden="true" />
-        </button>
-      )}
-      <Popover>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            aria-label={t('result.ranking.detailsButton')}
-            title={t('result.ranking.detailsButton')}
-            data-warning={!counts}
-            className={cn(ICON_BUTTON, counts ? 'text-text-secondary' : 'text-amber-800')}
-          >
-            {counts ? (
-              <IconInfoCircle className="size-3.5" aria-hidden="true" />
-            ) : (
-              <IconAlertTriangle className="size-3.5" aria-hidden="true" />
-            )}
-          </button>
-        </PopoverTrigger>
+      <Popover open={detailsOpen} onOpenChange={setDetailsOpen}>
+        <PopoverAnchor asChild>
+          <span className="flex">
+            <RowActionsMenu i18nOverridePrefix={i18nOverridePrefix} actions={actions} warning={!counts} />
+          </span>
+        </PopoverAnchor>
         <PopoverContent
           align="end"
           sideOffset={4}
@@ -187,7 +190,6 @@ export function RankedRowActions({
           </ul>
         </PopoverContent>
       </Popover>
-      {copy}
       <ConfirmRankedDialog
         i18nOverridePrefix={i18nOverridePrefix}
         open={dialogOpen}
