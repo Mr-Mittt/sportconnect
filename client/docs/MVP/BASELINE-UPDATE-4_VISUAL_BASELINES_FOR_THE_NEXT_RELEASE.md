@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-4 · Update the visual baselines for the next release
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-10)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-09, at the close of [BASELINE-UPDATE-3](BASELINE-UPDATE-3_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -40,8 +40,10 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 `client-visual` was dispatched on `feature/baseline-update-4-visual-baselines` with `update-baselines=true`; the artifact was applied with `/updatebaseline`. SHA-256 against the committed set: 264 baselines, **39 differed, 225 byte-identical, none new or missing**. The 39 are exactly the table above, `session-detail-preparing-768` and `-1280` included (no 1px variance this time), so all 39 were applied (commit `e68ce91`). Visual check of the new images (1280): the location line with a pin under the status, Information collapsed for a joined viewer, the three-dot row menus in the Result section with system comments merged, the copy-link icon and grouped replies in the post window, the taller record dialog; nothing else moved.
 
-**Verification:** pending: the `client-visual` run without `update-baselines` on this branch must pass (owner), then close this ticket and file `BASELINE-UPDATE-5`.
+**Verification:** the `client-visual` run without `update-baselines` on this branch passed (owner's word, 2026-12-10).
 
 **E2E:** none to write; the `client-visual` runs are the check. The dry run fixed `app-session-results.spec.ts` (see above).
 
 **Visual-regression expectation:** met: exactly the 39 files of the table changed.
+
+**Next:** [BASELINE-UPDATE-5](BASELINE-UPDATE-5_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) filed.
