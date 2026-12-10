@@ -7,8 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
-- A group's system posts (a member joined, the group-session and season posts) show in the group's Posts tab under a sport pill (B28). The server now stamps the **group's sport** on every `GROUP_POST`, `GROUP_BROADCAST` and `GROUP_SYSTEM` post it writes and ignores the `sportId` a request carries for a group post; editing a group post no longer changes its sport. System posts used to be written with no sport, so the tab hid them under a sport pill. The Home feed does not list them, as before. New `GroupService.getGroupSportId`.
 
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.6.0 — 2026-12-10
+
+### Changes
+- A group's system posts (a member joined, the group-session and season posts) show in the group's Posts tab under a sport pill (B28). The server now stamps the **group's sport** on every `GROUP_POST`, `GROUP_BROADCAST` and `GROUP_SYSTEM` post it writes and ignores the `sportId` a request carries for a group post; editing a group post no longer changes its sport. System posts used to be written with no sport, so the tab hid them under a sport pill. The Home feed does not list them, as before. New `GroupService.getGroupSportId`.
 - A scheduled public standalone session is announced in other users' Home feed (SESSION-100): when a session becomes `SCHEDULED` (created complete, or moved there by `schedule`), a `SESSION_ANNOUNCEMENT` post aimed at the session's region (its location's, else the host's own; none known means no post) and sport is created after the session commits, on a background thread, only while the session is public, has an open slot and its host is active. It reaches the Home feed of users viewing that region (community feed) and sport. It cannot be created, edited or deleted through the posts API. A failure or a crash loses that one announcement (no retry, logged only) and never affects the session. New `PostService.createSessionAnnouncementPost`.
 
 ### Applied automatically
@@ -20,9 +31,6 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Rollback
 - The previous release still works against the migrated data, but a group post's old sport value (where it differed from the group's) is not restored, and the group system posts keep the sport V126 gave them.
-
-### Depends on
-- none
 
 ## 0.5.0 — 2026-12-09
 
