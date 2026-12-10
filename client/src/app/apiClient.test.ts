@@ -5,7 +5,9 @@ import {
   attachAcceptLanguageHeader,
   attachAuthHeader,
   handleResponseError,
+  isAccessTokenExpired,
   isDefiniteRefusal,
+  refreshExpiredAccessToken,
   refreshSession,
 } from './apiClient';
 import { useAuthStore } from './authStore';
@@ -337,5 +339,64 @@ describe('isDefiniteRefusal', () => {
   it('is false when there was no response at all', () => {
     expect(isDefiniteRefusal(new Error('network error'))).toBe(false);
     expect(isDefiniteRefusal({ isAxiosError: true })).toBe(false);
+  });
+});
+
+// CLIENT-SESSION-81: an expired token is renewed before the request leaves, because a public read answers 403, not 401, to it.
+function jwtExpiring(inSeconds: number): string {
+  const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  return `${encode({ alg: 'none' })}.${encode({ exp: Math.floor(Date.now() / 1000) + inSeconds })}.sig`;
+}
+
+describe('refreshExpiredAccessToken (CLIENT-SESSION-81)', () => {
+  afterEach(() => {
+    useAuthStore.getState().clearSession();
+    vi.restoreAllMocks();
+  });
+
+  it('reads the expiry of a JWT and never calls anything else expired', () => {
+    expect(isAccessTokenExpired(jwtExpiring(-60))).toBe(true);
+    expect(isAccessTokenExpired(jwtExpiring(2))).toBe(true);
+    expect(isAccessTokenExpired(jwtExpiring(300))).toBe(false);
+    expect(isAccessTokenExpired('not-a-jwt')).toBe(false);
+    expect(isAccessTokenExpired('a.b.c')).toBe(false);
+    expect(isAccessTokenExpired(null)).toBe(false);
+  });
+
+  it('refreshes first when the held token is expired, so the request leaves with the new one', async () => {
+    const fresh = jwtExpiring(300);
+    useAuthStore.getState().setSession(fixtureUser, jwtExpiring(-60));
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValueOnce(fakeRefreshResponse(fresh));
+    const config = await refreshExpiredAccessToken(fakeRequest('/sessions/5'));
+    expect(post).toHaveBeenCalledWith('/auth/refresh');
+    expect(useAuthStore.getState().accessToken).toBe(fresh);
+    expect(attachAuthHeader(config).headers.get('Authorization')).toBe(`Bearer ${fresh}`);
+  });
+
+  it('is wired into the client before the Authorization header is attached: a real request leaves with the renewed token', async () => {
+    const fresh = jwtExpiring(300);
+    useAuthStore.getState().setSession(fixtureUser, jwtExpiring(-60));
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce(fakeRefreshResponse(fresh));
+    let sent: unknown = null;
+    await apiClient.get('/sessions/5', {
+      adapter: async (config) => {
+        sent = config.headers.get('Authorization');
+        return { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+      },
+    });
+    expect(sent).toBe(`Bearer ${fresh}`);
+  });
+
+  it('does nothing for a live token, the refresh call itself, or when the refresh fails (the request goes on)', async () => {
+    const post = vi.spyOn(apiClient, 'post');
+    useAuthStore.getState().setSession(fixtureUser, jwtExpiring(300));
+    await refreshExpiredAccessToken(fakeRequest('/sessions/5'));
+    useAuthStore.getState().setSession(fixtureUser, jwtExpiring(-60));
+    await refreshExpiredAccessToken(fakeRequest('/auth/refresh'));
+    expect(post).not.toHaveBeenCalled();
+
+    post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 503 } });
+    await expect(refreshExpiredAccessToken(fakeRequest('/sessions/5'))).resolves.toBeDefined();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });

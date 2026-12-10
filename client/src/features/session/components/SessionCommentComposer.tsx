@@ -10,6 +10,7 @@ import { isEmptyDraft, serialize, trimSegments } from '@/shared/lib/mentionMarku
 import { matchesName } from '@/shared/lib/nameMatch';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import type { RecordCommandsData } from '../hooks/useRecordCommands';
+import { commandNameOf, playerIdsOfCurrentGame } from '../recordCommand';
 import { coveredHintParts, matchingHints, type CommandHint } from '../recordCommandHints';
 
 /** CLIENT-SESSION-75: a large group can name hundreds; a command's `@` list shows this many matches, or every joined match when there are more. */
@@ -104,7 +105,9 @@ export function SessionCommentComposer({
   useEffect(() => () => onDraftChange?.('comment', false), [onDraftChange]);
 
   const commandMode = commands !== undefined && draft.plain.startsWith(':');
-  const hints = commands === undefined ? [] : matchingHints(draft.plain, commands.hints);
+  // Once a game ends (a line break or `;`, CLIENT-SESSION-81) the one-game templates would only mislead: no hints.
+  const hints =
+    commands === undefined || /[\n;]/.test(draft.plain) ? [] : matchingHints(draft.plain, commands.hints);
 
   // A normal comment searches the thread's people; a command filters its own list here and asks the server nothing.
   const onQueryChange = mentionSource?.onQueryChange;
@@ -115,7 +118,8 @@ export function SessionCommentComposer({
 
   const options = useMemo<MentionOptionItem[]>(() => {
     if (query === null) return [];
-    const tagged = new Set(draft.segments.flatMap((segment) => (segment.kind === 'mention' ? [segment.userId] : [])));
+    // In a `:add` text each game starts a new list (CLIENT-SESSION-81): only the people of the game being typed are left out.
+    const tagged = playerIdsOfCurrentGame(draft.segments, commandMode && commandNameOf(draft.plain) === 'add');
     if (commandMode && commands !== undefined) {
       const matches = commands.mentions.filter((player) => !tagged.has(player.id) && matchesName(player.name, query));
       // `mentions` holds the joined players first, so the cut never drops one of them.
@@ -129,7 +133,7 @@ export function SessionCommentComposer({
         }));
     }
     return (mentionSource?.options ?? []).filter((person) => !tagged.has(person.id));
-  }, [query, commandMode, commands, mentionSource, draft.segments, t]);
+  }, [query, commandMode, commands, mentionSource, draft.segments, draft.plain, t]);
 
   const submitComment = () => {
     const segments = trimSegments(draft.segments);
@@ -195,6 +199,8 @@ export function SessionCommentComposer({
           onChange={setDraft}
           onSubmit={submitComment}
           pasteResolvePeople={pasteResolvePeople}
+          commandWords={commands !== undefined}
+          emptyLabel={commandMode ? t('comments.command.notFound') : undefined}
           focusOnMount={focusOnOpen}
         />
       </div>

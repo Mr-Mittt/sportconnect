@@ -88,13 +88,15 @@
     "command": {
       "hintsLabel": "Lệnh ghi kết quả",
       "mentionLabel": "Người chơi",
+      "notFound": "Không tìm thấy",
       "labels": {
         "player": "người chơi",
         "score": "điểm",
         "id": "id"
       },
       "invalid": "Lệnh cập nhật không hợp lệ. Soạn theo gợi ý, phần trong [...] là tùy chọn.",
-      "invalidRepeated": "Lệnh cập nhật không hợp lệ. Soạn theo gợi ý, phần trong [...] là tùy chọn. ({{count}})"
+      "invalidRepeated": "Lệnh cập nhật không hợp lệ. Soạn theo gợi ý, phần trong [...] là tùy chọn. ({{count}})",
+      "tooMany": "Quá nhiều ván trong một tin nhắn: tối đa {{count}}."
     },
     "tagLabel": "Người có thể gắn thẻ"
   },

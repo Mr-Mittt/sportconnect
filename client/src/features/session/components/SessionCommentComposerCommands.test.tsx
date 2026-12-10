@@ -284,4 +284,39 @@ describe('SessionCommentComposer record commands', () => {
       expect(hintButtons()[0]).toHaveTextContent(':add @player1 [@player2] [score] vs [score] @player1 [@player2]');
     });
   });
+
+  it('lists a person again in the next game of a :add text but not twice in the same game (CLIENT-SESSION-81)', async () => {
+    const { user, input } = setup();
+    await user.type(input, ':add An');
+    await user.keyboard('{Enter}');
+    // the same game: An is tagged, so the list for "A" no longer offers An
+    await user.type(input, 'A');
+    expect(screen.queryByRole('option', { name: /^An$/ })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    // a new game after `;`: An is offered again
+    await user.type(input, ';A');
+    expect(screen.getByRole('option', { name: /^An$/ })).toBeInTheDocument();
+  });
+
+  it('shows one disabled "Not found" row when no player matches the word, and picks nothing on Enter (CLIENT-SESSION-81)', async () => {
+    const { user, input, run } = setup();
+    await user.type(input, ':add Zed');
+    const row = screen.getByRole('option', { name: 'Not found' });
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    // Enter does not pick the row: it sends the text as a command, which the box keeps because it is not valid
+    await user.keyboard('{Enter}');
+    expect(run).toHaveBeenCalledTimes(1);
+    // a word that matches somebody shows the people, not the row
+    await user.clear(input);
+    await user.type(input, ':add An');
+    expect(screen.queryByRole('option', { name: 'Not found' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+  });
+
+  it('shows no "Not found" row in a normal comment', async () => {
+    const { user, input } = setup();
+    await user.type(input, 'hello @Zed');
+    expect(screen.queryByRole('option', { name: 'Not found' })).not.toBeInTheDocument();
+  });
 });

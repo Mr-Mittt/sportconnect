@@ -88,13 +88,15 @@
     "command": {
       "hintsLabel": "Record commands",
       "mentionLabel": "Players",
+      "notFound": "Not found",
       "labels": {
         "player": "player",
         "score": "score",
         "id": "id"
       },
       "invalid": "Your update is invalid. Follow the hint, [...] is optional.",
-      "invalidRepeated": "Your update is invalid. Follow the hint, [...] is optional. ({{count}})"
+      "invalidRepeated": "Your update is invalid. Follow the hint, [...] is optional. ({{count}})",
+      "tooMany": "Too many games in one message: at most {{count}}."
     },
     "tagLabel": "People you can tag"
   },

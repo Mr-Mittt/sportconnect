@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSessionSeasonAreaData } from '@/features/groups/seasons/useSessionSeasonAreaData';
 import { useAuthStore } from '@/app/authStore';
 import { useUserGroups } from '@/features/feed/hooks/useUserGroups';
@@ -63,6 +63,29 @@ export function useSessionDetailModalData(sessionId: number | null, closeDetail?
 
   const sessionQuery = useSession(sessionId ?? undefined, isDetailOpen);
   const participantsQuery = useSessionParticipants(sessionId ?? undefined, isDetailOpen);
+
+  // CLIENT-SESSION-81: a read that failed with the old token is read again once a new token is held (the session read is
+  // public, so an expired token gets a 403 and no silent refresh: the "You don't have access" that never went away).
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const failedWithToken = useRef<string | null>(null);
+  const { isError: isSessionError, refetch: refetchSession } = sessionQuery;
+  const { isError: isParticipantsError, refetch: refetchParticipants } = participantsQuery;
+  const anyReadFailed = isSessionError || isParticipantsError;
+  useEffect(() => {
+    if (!anyReadFailed) {
+      failedWithToken.current = null;
+      return;
+    }
+    const held = accessToken ?? '';
+    if (failedWithToken.current === null) {
+      failedWithToken.current = held;
+      return;
+    }
+    if (failedWithToken.current === held) return;
+    failedWithToken.current = held;
+    if (isSessionError) void refetchSession();
+    if (isParticipantsError) void refetchParticipants();
+  }, [accessToken, anyReadFailed, isSessionError, isParticipantsError, refetchSession, refetchParticipants]);
 
   const groupsQuery = useUserGroups(currentUserId);
   const groups = useMemo(() => groupsQuery.data?.content ?? [], [groupsQuery.data]);

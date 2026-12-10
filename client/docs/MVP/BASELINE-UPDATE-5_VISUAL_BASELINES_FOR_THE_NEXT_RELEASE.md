@@ -12,7 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
-| _none yet_ | | |
+| **none** (derived 2026-12-10 from the diff) | CLIENT-SESSION-81 | No visual spec types a record command or an `@` into the session comment box, so the players list, the "Not found" row and the multi-line `:add` box are never drawn; the post modal's comment box has `commandWords` off and the same classes; the new locale keys, the token refresh and the games parser draw nothing. |
 
 ## Learned in earlier baseline tickets
 
