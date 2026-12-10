@@ -9,11 +9,12 @@ import type { SessionRecord } from '../resultTypes';
 import { readTeams } from '../recordData';
 import { buildScoreboard } from '../scoreboard';
 import { showableRecords } from '../showableRecords';
-import { CopyRecordIdButton } from './CopyRecordIdButton';
 import { ResultScoreboard } from './ResultScoreboard';
 import { RecordCard, RecordListHeader } from './RecordCard';
 import { RecordGroups } from './RecordGroups';
 import { RankedRowActions } from './RankedRowActions';
+import { copyRecordIdAction } from './rowActions';
+import { RowActionsMenu } from './RowActionsMenu';
 import { ProposeRankedAction } from './ProposeRankedAction';
 import { isRankedGame } from '../resultTypes';
 import { countsForScoreboard, isNeverCounted, isUnscoredRankedGame } from '../rankedGame';
@@ -46,6 +47,10 @@ interface SessionResultSectionProps {
   sessionId: number;
   /** The sport's statistics switch is on: ranked games carry their confirm and details buttons. */
   rankingEnabled?: boolean;
+  /** CLIENT-SESSION-79: a SCHEDULED session has no scoreboard anywhere (nothing has been played): none in the section. */
+  hideScoreboard?: boolean;
+  /** CLIENT-SESSION-79: an ONGOING session's collapsed scoreboard lists only players with a counted game; open lists every player. */
+  recordedPlayersOnlyWhenCollapsed?: boolean;
   onUpdate: () => void;
 }
 
@@ -73,6 +78,8 @@ export function SessionResultSection({
   playerIds,
   sessionId,
   rankingEnabled = false,
+  hideScoreboard = false,
+  recordedPlayersOnlyWhenCollapsed = false,
   onUpdate,
 }: SessionResultSectionProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
@@ -100,8 +107,24 @@ export function SessionResultSection({
   const emptyText = mineOnly && saved.length > 0 ? t('result.myRecordsEmpty') : t('result.empty');
   // The scoreboard counts every game except a PREPARED one (still waiting for confirmations).
   const counted = saved.filter(countsForScoreboard);
-  const scoreboard =
-    schema.scoreboard.enabled && counted.length > 0 ? (
+  // CLIENT-SESSION-79: who has a counted game; the collapsed ONGOING scoreboard lists only them.
+  const recordedIds = new Set<string>();
+  for (const record of counted) {
+    readTeams(record.data, schema)?.teams.forEach((team) => team.players.forEach((id) => recordedIds.add(id)));
+  }
+  const buildScoreboardNode = (collapsed: boolean) => {
+    if (hideScoreboard || !schema.scoreboard.enabled || counted.length === 0) return null;
+    const rows = buildScoreboard({
+      schema,
+      records: counted,
+      joinedIds: playerIds,
+      names,
+      formerPlayerLabel: t('result.formerPlayer'),
+    });
+    const shownRows =
+      collapsed && recordedPlayersOnlyWhenCollapsed ? rows.filter((row) => recordedIds.has(row.userId)) : rows;
+    if (shownRows.length === 0) return null;
+    return (
       <ResultScoreboard
         i18nOverridePrefix={i18nOverridePrefix}
         schema={schema}
@@ -109,17 +132,15 @@ export function SessionResultSection({
         currentUserId={currentUserId}
         open={scoreboardOpen}
         onOpenChange={setScoreboardOpen}
-        rows={buildScoreboard({
-          schema,
-          records: counted,
-          joinedIds: playerIds,
-          names,
-          formerPlayerLabel: t('result.formerPlayer'),
-        })}
+        rows={shownRows}
       />
-    ) : null;
+    );
+  };
+  const scoreboard = buildScoreboardNode(false);
+  const collapsedScoreboard = buildScoreboardNode(true);
+  // CLIENT-SESSION-79: copy-id is an item of the row's three-dot menu.
   const copyButton = (record: SessionRecord) =>
-    canEdit ? <CopyRecordIdButton recordId={record.id} label={t('result.copyId')} /> : undefined;
+    canEdit ? { recordId: record.id, label: t('result.copyId') } : undefined;
   // A ranked game's row gets the confirm and details buttons (ranking on); every other row only the copy button.
   const rowAction = (record: SessionRecord) =>
     rankingEnabled && !isRankedGame(record) ? (
@@ -146,7 +167,10 @@ export function SessionResultSection({
         copy={copyButton(record)}
       />
     ) : (
-      copyButton(record)
+      <RowActionsMenu
+        i18nOverridePrefix={i18nOverridePrefix}
+        actions={canEdit ? [copyRecordIdAction({ recordId: record.id, label: t('result.copyId') })] : []}
+      />
     );
   const renderRows = (list: typeof shown) => (
     <ol className="flex flex-col gap-1.5">
@@ -158,7 +182,6 @@ export function SessionResultSection({
           names={youNames}
           locale={locale}
           text={{ formerPlayer: t('result.formerPlayer') }}
-          actionSlots={rankingEnabled ? 3 : 1}
           neutral={isUnscoredRankedGame(record, schema)}
           deleted={isNeverCounted(record, schema, windowClosed)}
           title={t('result.ranking.notCounted')}
@@ -173,8 +196,6 @@ export function SessionResultSection({
     <div className="flex flex-col gap-1">
       <RecordListHeader
         schema={schema}
-        withAction={canEdit}
-        actionSlots={rankingEnabled ? 3 : 1}
         text={{ teamWinner: t('result.teamWinner'), teamLoser: t('result.teamLoser') }}
       />
       <RecordGroups
@@ -206,7 +227,7 @@ export function SessionResultSection({
         // Collapsed (owner, 2026-11-13): an empty section says so, a section with records shows the 3 latest and a line
         // saying it is a short list; opening it shows them all.
         summary={
-          isLoading || isError ? undefined : shown.length === 0 && scoreboard === null ? (
+          isLoading || isError ? undefined : shown.length === 0 && collapsedScoreboard === null ? (
             <EmptyHint size="2xs">{emptyText}</EmptyHint>
           ) : (
             <div className="flex flex-col gap-2">
@@ -215,7 +236,7 @@ export function SessionResultSection({
               ) : (
                 renderGroups(true)
               )}
-              {scoreboard}
+              {collapsedScoreboard}
             </div>
           )
         }

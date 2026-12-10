@@ -11,6 +11,7 @@ import {
   IconLogout,
   IconUserPlus,
   IconUsers,
+  IconMapPin,
   IconX,
   type Icon,
 } from '@tabler/icons-react';
@@ -46,6 +47,7 @@ import type { LocationPickerProps } from '@/features/location/components/Locatio
 import type { Location } from '@/shared/types/location';
 import type { Session, SessionParticipant, SessionStatus, SessionShareData, UpdateSessionPayload } from '../types';
 import type { MentionSource } from '@/shared/components/MentionInput';
+import { directionsUrl } from '@/shared/lib/mapsLinks';
 import { SessionCommentSection } from './SessionCommentSection';
 import {
   ConfirmCancelRequestDialog,
@@ -744,8 +746,8 @@ export function SessionDetailModal({
       >
         <DialogContent
           fixedHeight
-          fixedHeightVh={72}
-          className="max-w-[35rem]"
+          fixedHeightVh={80}
+          className="max-w-[35rem] md:max-w-[38.5rem] min-[1281px]:max-w-[35rem]"
           data-unsent-scope="session-modal"
           // The caret goes to the comment box, not to the first button (owner, 2026-11-16).
           onOpenAutoFocus={(event) => {
@@ -775,7 +777,9 @@ export function SessionDetailModal({
               </div>
               <DialogClose aria-label={t('common.close')} className="justify-self-end" />
             </div>
+            {/* CLIENT-SESSION-79: the status line and the location line touch (no gap between them). */}
             {session !== undefined && (
+              <div className="flex flex-col">
               <div className="flex flex-wrap items-center gap-x-1.5 text-2sm">
                 <span
                   className={cn(
@@ -806,10 +810,29 @@ export function SessionDetailModal({
                   </>
                 )}
               </div>
+              <div className="flex flex-wrap items-center gap-x-1.5 text-2sm text-text-secondary" data-testid="session-header-location">
+                <IconMapPin className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+                <span title={session.location?.address ?? undefined}>
+                  {session.location?.name ?? t('detail.locationPending')}
+                </span>
+                {session.location != null &&
+                  session.location.latitude != null &&
+                  session.location.longitude != null && (
+                    <a
+                      href={directionsUrl(session.location.latitude, session.location.longitude)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-2sm font-medium text-text-accent hover:underline"
+                    >
+                      {t('detail.getDirections')}
+                    </a>
+                  )}
+              </div>
+              </div>
             )}
           </div>
 
-          <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-1 py-1">
+          <div data-thread-scroll className="flex flex-1 flex-col gap-1 overflow-y-auto px-1 py-1">
             {isLoading && <p className="text-2sm text-text-muted">{t('common.loading')}</p>}
             {isError && loadCategory === 'NOT_FOUND' && (
               <ResourceUnavailable
@@ -901,6 +924,7 @@ export function SessionDetailModal({
                   sessionAttributeSchema={sessionAttributeSchema}
                   refBaseSchema={refBaseSchema}
                   refChoiceSource={refChoiceSource}
+                  informationOpenByDefault={session.callerParticipation?.status !== 'JOINED'}
                 />
 
                 {/* CLIENT-SESSION-37: read-only mode — Players is a collapsed section like Session information. */}
@@ -1018,6 +1042,8 @@ export function SessionDetailModal({
                     playerIds={result.playerIds}
                     sessionId={session.id}
                     rankingEnabled={result.rankingEnabled}
+                    hideScoreboard={session.status === 'SCHEDULED'}
+                    recordedPlayersOnlyWhenCollapsed={session.status === 'ONGOING'}
                     onUpdate={() => setIsResultDialogOpen(true)}
                   />
                 )}

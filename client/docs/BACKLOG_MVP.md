@@ -100,11 +100,12 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 37 | [CLIENT-SHARE-3](MVP/CLIENT-SHARE-3_LINK_PREVIEW_CARD_IMAGE.md) | A proper 1200x630 link-preview card image (replaces `earth.png`, which B12 uses for now) and a Vietnamese variant decision | `TODO` |
 | 38 | [CLIENT-SESSION-76](MVP/CLIENT-SESSION-76_GROUP_SESSION_DONE_AND_RE_OPEN_BUTTONS.md) | Group session: Done and Re-open buttons for the owner and admins (hidden for a sport with statistics off), read-only Result while Done, en/vi copy, system comments and error codes; client pair of session SESSION-99, release with it | `TODO` |
 | 39 | [CLIENT-SESSION-77](MVP/CLIENT-SESSION-77_LEADERBOARD_TIES_SHARE_A_PLACE_THE_NEXT_PLACE_IS_THE_NEXT_NUMBER.md) | Leaderboards: after a tie the next place is the next number (1, 1, 2), not the row position (1, 1, 3); where the fix lives (server rank or client) is to be decided | `TODO` |
-| 41 | [CLIENT-SESSION-79](MVP/CLIENT-SESSION-79_SESSION_DIALOG_ENHANCEMENTS_COLLECTOR.md) | Session dialog enhancements (collector): collapse runs of system comments, record row actions in a three-dot menu, collapsed ONGOING Result shows only players with records, no scoreboard in a SCHEDULED session, composer scroll to the middle on focus | `TODO` |
 | 42 | [CLIENT-GROUP-FUND-1](MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md) | Group fund: the Fund tab (visibility by role and state) and the Settings section (switch with confirmation, Treasurer picker, opening balance); depends on B29 | `TODO` |
 | 43 | [CLIENT-GROUP-FUND-2](MVP/CLIENT-GROUP-FUND-2_FUND_TASKS_HISTORY_AND_DIALOGS.md) | Group fund: balance, history, the Treasurer's and the member's dialogs, "Your tasks" and "Your requests" with filters and row actions; depends on B30 and CLIENT-GROUP-FUND-1 | `TODO` |
 | 44 | [CLIENT-GROUP-FUND-3](MVP/CLIENT-GROUP-FUND-3_FUND_NOTIFICATIONS_AND_LEAVE_REMOVE_ERRORS.md) | Group fund: notification text and the leave and remove errors (`GROUP_FUND_*`, en/vi); depends on B31 and B29 | `TODO` |
 | 45 | [CLIENT-SESSION-80](MVP/CLIENT-SESSION-80_SESSION_ANNOUNCEMENT_CARD_DETAILS.md) | Session announcement card details: location, time, slots and fee in the owner's en/vi wording, from the SESSION-102 batch read (depends on CLIENT-SESSION-78) | `TODO` |
+| 46 | [HF-30](MVP/HF-30_E2E_FLAKE_POST_TAGS_UNSENT_COMMENT_ESCAPE_CLOSES_WITHOUT_ASKING.md) | `post-tags.spec.ts` "closing over an unsent comment asks": Escape sometimes closes the post modal without asking "Leave without posting?" (intermittent, also with the committed comment files) | `TODO` |
+| 47 | [HF-31](MVP/HF-31_E2E_FLAKE_PROFILE_POST_CURSOR_PICKLEBALL_EMPTY_UNTIL_OLDER_PAGE_NOT_REPRODUCED.md) | `profile-post-cursor.spec.ts` step "Pickleball: empty until the older page is loaded by cursor" failed once in CI; 6 of 6 pass locally (not reproduced) | `DONE` (2026-12-10) |
 
 #### Removed / Deferred
 
@@ -162,6 +163,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 84 | [CLIENT-SESSION-79](MVP/CLIENT-SESSION-79_SESSION_DIALOG_ENHANCEMENTS_COLLECTOR.md) | Session dialog enhancements (collector): collapse runs of system comments, record row actions in a three-dot menu, collapsed ONGOING Result shows only players with records, no scoreboard in a SCHEDULED session, composer scroll to the middle on focus | `DONE` (2026-12-10) |
 | 83 | [CLIENT-SESSION-78](MVP/CLIENT-SESSION-78_RENDER_THE_SESSION_ANNOUNCEMENT_POST_IN_THE_HOME_FEED.md) | Render the session announcement post in the Home feed as a title-only card and open the session on click (details: CLIENT-SESSION-80) | `DONE` (2026-12-10) |
 | 82 | [BASELINE-UPDATE-3](MVP/BASELINE-UPDATE-3_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) | Visual baselines for the release: 24 regenerated for the Copy link icon (post cards, post window, board window); `session-detail-preparing` variance not applied; the diff run is green | `DONE` (2026-12-09) |
 | 81 | [CLIENT-SHARE-2](MVP/CLIENT-SHARE-2_COPY_LINK_AND_OPEN_APP_LINKS_IN_THE_APP.md) | Copy link on posts, sessions and boards (share sheet on phones) and our own links typed in posts, comments and chat open inside the app | `DONE` (2026-12-08) |

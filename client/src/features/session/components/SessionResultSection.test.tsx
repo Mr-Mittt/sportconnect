@@ -81,6 +81,13 @@ async function open() {
 
 const card = () => screen.getByTestId('record-card');
 
+/** CLIENT-SESSION-79: a row's actions are the items of its three-dot menu; this opens the menu of the n-th row. */
+async function openRowMenu(index: number, user = userEvent.setup()) {
+  const cards = screen.getAllByTestId('record-card');
+  await user.click(within(cards[index]).getByRole('button', { name: 'Result actions' }));
+  return user;
+}
+
 describe('SessionResultSection', () => {
   it('is collapsed by default, counts the records it can show, and previews them while collapsed', async () => {
     renderSection();
@@ -101,9 +108,11 @@ describe('SessionResultSection', () => {
     it('has no record number, the left group (team 1, score 1) right-aligned, the dash, and the right group (score 2, team 2) left-aligned', async () => {
       renderSection();
       await open();
-      const [left, dash, right, action] = Array.from(card().children) as HTMLElement[];
+      // CLIENT-SESSION-79: three cells; the action menu sits inside the right side, at its far right, so both sides are equal.
+      const [left, dash, right] = Array.from(card().children) as HTMLElement[];
+      expect(card().children).toHaveLength(3);
       expect(card()).not.toHaveTextContent('#');
-      expect(action).toContainElement(screen.getByRole('button', { name: 'Copy result id' }));
+      expect(right).toContainElement(screen.getByRole('button', { name: 'Result actions' }));
       expect(left).toHaveTextContent('Alice Nguyen21');
       expect(left.className).toContain('justify-end');
       expect(dash).toHaveTextContent('–');
@@ -114,9 +123,11 @@ describe('SessionResultSection', () => {
         'winner',
         'score',
       ]);
-      expect(Array.from(right.children).map((c) => c.getAttribute('data-team') ?? 'score')).toEqual(
-        ['score', 'loser'],
-      );
+      expect(
+        Array.from(right.children)
+          .slice(0, 2)
+          .map((c) => c.getAttribute('data-team') ?? 'score'),
+      ).toEqual(['score', 'loser']);
     });
 
     it('has no Won / Lost label, and the winner and loser take the schema tones (tokens, never hex)', async () => {
@@ -232,9 +243,10 @@ describe('SessionResultSection', () => {
 
     it('uses the same grid as a record line, so they sit over the teams', () => {
       renderSection();
-      expect(labels().className).toContain('grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_1.5rem]');
+      // CLIENT-SESSION-79: no column of its own for the action, so the players block is centred.
+      expect(labels().className).toContain('grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]');
       expect(screen.getByTestId('record-card').className).toContain(
-        'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_1.5rem]',
+        'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
       );
     });
 
@@ -330,27 +342,37 @@ describe('SessionResultSection', () => {
       expect(screen.getByRole('button', { name: 'Collapse Normal games (4)' })).toBeInTheDocument();
     });
 
-    it('a ranked game gets the details button only when the sport has ranking on, a normal game never', async () => {
+    it('a ranked game gets the details item only when the sport has ranking on, a normal game never', async () => {
       const games = [ranked(game(1, ['a'], ['b']), 'PROPOSED'), game(2, ['c'], ['d'])];
       renderSection({ records: games, rankingEnabled: true, currentUserId: 'b' });
       await open();
-      expect(screen.getAllByRole('button', { name: 'Game details' })).toHaveLength(1);
-      expect(screen.getAllByRole('button', { name: 'Confirm this ranked game' })).toHaveLength(1);
+      const user = await openRowMenu(0);
+      expect(screen.getByRole('menuitem', { name: 'Game details' })).toBeInTheDocument();
+      expect(screen.getAllByRole('menuitem', { name: 'Confirm this ranked game' })).toHaveLength(1);
+      await user.keyboard('{Escape}');
+      await openRowMenu(1, user);
+      expect(screen.queryByRole('menuitem', { name: 'Game details' })).toBeNull();
       cleanup();
       renderSection({ records: games, rankingEnabled: false, currentUserId: 'b' });
       await open();
-      expect(screen.queryByRole('button', { name: 'Game details' })).toBeNull();
+      await openRowMenu(0);
+      expect(screen.queryByRole('menuitem', { name: 'Game details' })).toBeNull();
     });
 
     it('a normal game gets the propose trophy for a named player only when the sport has ranking on', async () => {
       const games = [game(1, ['a'], ['b']), game(2, ['c'], ['d'])];
       renderSection({ records: games, rankingEnabled: true, currentUserId: 'a' });
       await open();
-      expect(screen.getAllByRole('button', { name: 'Propose as a ranked game' })).toHaveLength(1);
+      const user = await openRowMenu(0);
+      expect(screen.getByRole('menuitem', { name: 'Propose as a ranked game' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await openRowMenu(1, user);
+      expect(screen.queryByRole('menuitem', { name: 'Propose as a ranked game' })).toBeNull();
       cleanup();
       renderSection({ records: games, rankingEnabled: false, currentUserId: 'a' });
       await open();
-      expect(screen.queryByRole('button', { name: 'Propose as a ranked game' })).toBeNull();
+      await openRowMenu(0);
+      expect(screen.queryByRole('menuitem', { name: 'Propose as a ranked game' })).toBeNull();
     });
 
     it('a ranked game with no score yet is grey on both sides; a proposed or scored game keeps the winner and loser colours', () => {
@@ -446,16 +468,15 @@ describe('SessionResultSection', () => {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
       renderSection({ records: [game(41, ['a'], ['b']), game(57, ['c'], ['d'])] });
       await user.click(screen.getByRole('button', { name: /Results/ }));
-      const buttons = screen.getAllByRole('button', { name: 'Copy result id' });
-      expect(buttons).toHaveLength(2);
-      await user.click(buttons[1]);
+      await openRowMenu(1, user);
+      await user.click(screen.getByRole('menuitem', { name: 'Copy result id' }));
       expect(writeText).toHaveBeenCalledWith('57');
     });
 
-    it('shows no copy button to a caller who cannot edit', async () => {
+    it('shows no row menu to a caller who cannot edit, when the row has no other action', async () => {
       renderSection({ canEdit: false });
       await open();
-      expect(screen.queryByRole('button', { name: 'Copy result id' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Result actions' })).toBeNull();
     });
   });
 
@@ -763,5 +784,48 @@ describe('SessionResultSection scoreboard folding and place (CLIENT-GL-49)', () 
     await userEvent.setup().click(screen.getByRole('switch', { name: /my/i }));
     expect(screen.getAllByText('None of the results include you.').length).toBeGreaterThan(0);
     expect(screen.getByTestId('result-scoreboard')).toBeInTheDocument();
+  });
+});
+
+describe('SessionResultSection scoreboard by session status (CLIENT-SESSION-79)', () => {
+  // Alice, Bob and Carol played; Dan and Eve are JOINED (playerIds) but have no record.
+  const played = [game(1, ['a'], ['b'], [21, 18]), game(2, ['a'], ['c'], [21, 10])];
+  const rowNames = () =>
+    screen.queryAllByTestId('scoreboard-row').map((row) => row.querySelector('th')?.textContent ?? '');
+
+  it('a collapsed ONGOING section lists only the players with a counted game; opened it lists every joined player', async () => {
+    renderSection({ records: played, recordedPlayersOnlyWhenCollapsed: true });
+    const collapsed = rowNames().join(' | ');
+    expect(collapsed).toContain('Alice');
+    expect(collapsed).toContain('Bob');
+    expect(collapsed).toContain('Carolina');
+    expect(collapsed).not.toContain('Dan');
+    expect(collapsed).not.toContain('Eve');
+    await open();
+    const expanded = rowNames().join(' | ');
+    expect(expanded).toContain('Dan');
+    expect(expanded).toContain('Eve');
+  });
+
+  it('without the ONGOING rule (a COMPLETED session) the collapsed scoreboard lists every joined player', () => {
+    renderSection({ records: played });
+    expect(rowNames().join(' | ')).toContain('Eve');
+  });
+
+  it('a collapsed ONGOING section whose games are all PREPARED has no scoreboard, only the empty hint rule of CLIENT-GL-38', () => {
+    renderSection({
+      records: [ranked(game(1, ['a'], ['b']), 'PREPARED')],
+      recordedPlayersOnlyWhenCollapsed: true,
+    });
+    expect(screen.queryByTestId('result-scoreboard')).not.toBeInTheDocument();
+  });
+
+  it('a SCHEDULED session has no scoreboard, collapsed or opened, even for a game with a score', async () => {
+    renderSection({ records: played, hideScoreboard: true });
+    expect(screen.queryByTestId('result-scoreboard')).not.toBeInTheDocument();
+    await open();
+    expect(screen.queryByTestId('result-scoreboard')).not.toBeInTheDocument();
+    // the list of games itself is untouched
+    expect(screen.getAllByTestId('record-card')).toHaveLength(2);
   });
 });

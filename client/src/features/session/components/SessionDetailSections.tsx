@@ -594,17 +594,20 @@ interface InformationSectionProps {
   session: Session;
   missing: MissingField[];
   schema: ResolvedSportAttributeSchema | null | undefined;
+  /** Where the section starts: open for a viewer who is not JOINED, closed for a JOINED one (CLIENT-SESSION-79). */
+  defaultOpen: boolean;
 }
 
 /**
  * CLIENT-SESSION-37: the read-only mode's one section. Everything the six editable sections show (Overview,
- * When, Where, Who, Cost and the sport's Session detail) as flat fields, no sub-headings: collapsed (the
- * default) it is the `field: value` summary, one line per group, expanded one label/value row per field. Same bordered card,
- * border flick and amber "Missing: ..." chip as the other modes' sections.
+ * When, Where, Who, Cost and the sport's Session detail) as flat fields, no sub-headings. CLIENT-SESSION-79: collapsed it shows
+ * nothing; open it shows the `field: value` summary, one line per group (the label/value layout is gone, the place and its
+ * directions link are in the modal's header). Starts open unless the viewer is JOINED. Same bordered card, border flick and
+ * amber "Missing: ..." chip as the other modes' sections.
  */
-function InformationSection({ i18nOverridePrefix, session, missing, schema }: InformationSectionProps) {
+function InformationSection({ i18nOverridePrefix, session, missing, schema, defaultOpen }: InformationSectionProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const duration = sessionDuration(session);
   const durationText = duration === '' ? null : t('detail.summary.minutes', { count: Number(duration) });
   const location = session.location;
@@ -649,56 +652,12 @@ function InformationSection({ i18nOverridePrefix, session, missing, schema }: In
       onOpenChange={setOpen}
       missing={missing}
       scrollIntoViewOnOpen
-      summary={
-        <div className="flex flex-col gap-0.5">
-          {summaryGroups.map((items) => (
-            <SectionSummary key={items[0].label} items={items} />
-          ))}
-        </div>
-      }
     >
-      <ViewRow label={t('detail.summary.sport')}>{session.sportName}</ViewRow>
-      <ViewRow label={t('detail.summary.title')}>{session.title ?? '...'}</ViewRow>
-      <ViewRow label={t('detail.summary.starts')}>{formatSessionHeaderDateTime(session.scheduledStart, null)}</ViewRow>
-      <ViewRow label={t('detail.summary.duration')}>{durationText ?? '...'}</ViewRow>
-      <ViewRow label={t('detail.summary.ends')}>
-        {sessionEndText(session) ?? '...'}
-      </ViewRow>
-      <ViewRow label={t('detail.summary.location')}>
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {/* SESSION-24: null on a PREPARING session created without a location. */}
-            <span>{location?.name ?? t('card.locationPending')}</span>
-            {location !== null && location.latitude !== null && location.longitude !== null && (
-              <a
-                href={directionsUrl(location.latitude, location.longitude)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-2sm font-medium text-text-accent hover:underline"
-              >
-                {t('detail.getDirections')}
-              </a>
-            )}
-          </div>
-          {location?.address !== null && location?.address !== undefined && (
-            <div className="text-2xs text-text-muted">{location.address}</div>
-          )}
-        </div>
-      </ViewRow>
-      <ViewRow label={t('detail.summary.note')}>{session.locationNote ?? '...'}</ViewRow>
-      <SlotRows session={session} t={t} />
-      <ViewRow label={t('detail.summary.mood')}>
-        <MoodBadge mood={session.gameMood} />
-      </ViewRow>
-      <ViewRow label={t('detail.summary.autoApprove')}>{session.autoApprove ? yes : no}</ViewRow>
-      {session.groupId === null && <ViewRow label={t('detail.summary.visibility')}>{visibilityText(session, t)}</ViewRow>}
-      <ViewRow label={t('detail.summary.fee')}>{fee ?? '...'}</ViewRow>
-      <ViewRow label={t('detail.summary.feeNote')}>{session.feeNote ?? '...'}</ViewRow>
-      {attributes.map((entry) => (
-        <ViewRow key={entry.label} label={entry.label}>
-          {entry.text ?? '...'}
-        </ViewRow>
-      ))}
+      <div className="flex flex-col gap-0.5">
+        {summaryGroups.map((items) => (
+          <SectionSummary key={items[0].label} items={items} />
+        ))}
+      </div>
     </SessionFormSection>
   );
 }
@@ -725,6 +684,8 @@ interface SessionDetailSectionsProps {
   sessionAttributeSchema?: ResolvedSportAttributeSchema | null;
   refBaseSchema?: ResolvedSportAttributeSchema | null;
   refChoiceSource?: Record<string, unknown> | null;
+  /** CLIENT-SESSION-79: the read-only Information section starts open (a viewer who is not JOINED) or closed (JOINED). */
+  informationOpenByDefault?: boolean;
 }
 
 /**
@@ -754,6 +715,7 @@ export function SessionDetailSections({
   sessionAttributeSchema,
   refBaseSchema,
   refChoiceSource,
+  informationOpenByDefault = true,
 }: SessionDetailSectionsProps) {
   const [editing, setEditing] = useState<SectionKey | null>(null);
   // Bumped when an edit starts: the editing section remounts, so its draft is built from the session as
@@ -806,7 +768,7 @@ export function SessionDetailSections({
   // Unique per section (sibling keys must be): `where-view`, then `where-edit-3` while it is edited.
   const keyFor = (key: SectionKey) => `${key}-${editing === key ? `edit-${editGeneration}` : 'view'}`;
 
-  // CLIENT-SESSION-37: read-only mode (not the host of a PREPARING session): one collapsed section.
+  // CLIENT-SESSION-37: read-only mode (not the host of a PREPARING session): one section (CLIENT-SESSION-79: open unless JOINED).
   if (!canEdit) {
     return (
       <InformationSection
@@ -814,6 +776,7 @@ export function SessionDetailSections({
         session={session}
         missing={missing}
         schema={sessionAttributeSchema}
+        defaultOpen={informationOpenByDefault}
       />
     );
   }

@@ -1,12 +1,17 @@
-import type { Ref } from 'react';
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import type { Comment } from '@/features/feed/types';
 import { CommentItem } from '@/shared/components/CommentItem';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 import type { MentionSource } from '@/shared/components/MentionInput';
 import { SystemNoticeLine } from '@/shared/components/SystemNoticeLine';
+import { systemEntryText } from '@/shared/lib/systemEntryText';
+import { composerScrollDelta } from '../composerScroll';
+import { groupSystemRuns } from '../systemRuns';
 import type { RecordCommandNotice } from '../hooks/useRecordCommands';
 import { SessionCommentComposer, type ComposerCommands } from './SessionCommentComposer';
+
+const RUN_CLICK_SCROLL_GRACE_MS = 300;
 
 interface SessionCommentSectionProps {
   /** i18next `"namespace:key.path"` prefix that overrides this component's copy (see `useOverridableText`). */
@@ -84,14 +89,71 @@ export function SessionCommentSection({
   i18nOverridePrefix,
 }: SessionCommentSectionProps) {
   const t = useOverridableText('session', i18nOverridePrefix);
+  const sectionRef = useRef<HTMLElement>(null);
+  // CLIENT-SESSION-79: the runs of system comments the viewer opened (keyed by the run's oldest comment); any scroll of the
+  // thread closes them all again. A scroll that the click itself causes (the content grows) is not the viewer's.
+  const [expandedRuns, setExpandedRuns] = useState<ReadonlySet<number>>(new Set());
+  const lastToggleAt = useRef(0);
+  const items = useMemo(() => groupSystemRuns(comments), [comments]);
+  // CLIENT-SESSION-79: a composer the viewer focuses in the lower half of the dialog scrolls to the middle. The focus the modal
+  // gives it by itself on open (`composerFocusRef`) is skipped, so opening a session never scrolls; a tap or click before the
+  // focus (`pointerDown`) always counts.
+  const composerRef = useRef<HTMLDivElement>(null);
+  const skipAutoFocus = useRef(composerFocusRef !== undefined);
+  const pointerDown = useRef(false);
+  const centerComposer = () => {
+    if (skipAutoFocus.current && !pointerDown.current) {
+      skipAutoFocus.current = false;
+      return;
+    }
+    skipAutoFocus.current = false;
+    pointerDown.current = false;
+    const body = composerRef.current?.closest('[data-thread-scroll]');
+    if (!body || !composerRef.current) return;
+    const delta = composerScrollDelta(
+      body.getBoundingClientRect(),
+      composerRef.current.getBoundingClientRect(),
+      body.scrollHeight > body.clientHeight,
+    );
+    if (delta > 0) body.scrollBy({ top: delta, behavior: 'smooth' });
+  };
+  const hasExpandedRun = expandedRuns.size > 0;
+  useEffect(() => {
+    if (!hasExpandedRun) return;
+    const body = sectionRef.current?.closest('[data-thread-scroll]');
+    if (!body) return;
+    const collapse = () => {
+      if (Date.now() - lastToggleAt.current < RUN_CLICK_SCROLL_GRACE_MS) return;
+      setExpandedRuns(new Set());
+    };
+    body.addEventListener('scroll', collapse, { passive: true });
+    return () => body.removeEventListener('scroll', collapse);
+  }, [hasExpandedRun]);
   if (isForbidden) return null;
+
+  const renderComment = (comment: Comment) => (
+    <CommentItem
+      key={comment.id}
+      comment={comment}
+      currentUserId={currentUserId}
+      currentUser={currentUser}
+      onToggleLike={onToggleCommentLike}
+      onDelete={onDeleteComment}
+      onReply={onAddReply}
+      isSubmittingReply={isPosting}
+      mentionSource={mentionSource}
+      onDraftChange={onDraftChange}
+    />
+  );
 
   return (
     <section
+      ref={sectionRef}
       aria-label={t('comments.title')}
       className="border-hairline-t flex flex-col gap-2 border-border pt-3"
     >
       {/* The composer is the first thing of the thread (owner, 2026-11-14), not pinned in the footer. */}
+      <div ref={composerRef} onPointerDownCapture={() => { pointerDown.current = true; }} onFocusCapture={centerComposer}>
       <SessionCommentComposer
         currentUser={currentUser}
         onAddComment={onAddComment}
@@ -103,6 +165,7 @@ export function SessionCommentSection({
         onDraftChange={onDraftChange}
         i18nOverridePrefix={i18nOverridePrefix}
       />
+      </div>
       {notices.length > 0 && (
         <div className="flex flex-col" data-testid="command-notices">
           {notices.map((notice) => (
@@ -121,20 +184,29 @@ export function SessionCommentSection({
       )}
       {!isLoading && !isError && comments.length > 0 && (
         <div className="flex flex-col gap-3">
-          {comments.map((comment) => (
-            <CommentItem
-              key={comment.id}
-              comment={comment}
-              currentUserId={currentUserId}
-              currentUser={currentUser}
-              onToggleLike={onToggleCommentLike}
-              onDelete={onDeleteComment}
-              onReply={onAddReply}
-              isSubmittingReply={isPosting}
-              mentionSource={mentionSource}
-              onDraftChange={onDraftChange}
-            />
-          ))}
+          {items.map((item) => {
+            if (item.kind === 'comment') return renderComment(item.comment);
+            if (expandedRuns.has(item.key)) {
+              return <div key={`run-${item.key}`}>{item.comments.map(renderComment)}</div>;
+            }
+            return (
+              <button
+                key={`run-${item.key}`}
+                type="button"
+                data-testid="system-run"
+                aria-label={t('comments.runExpand', { count: item.comments.length })}
+                onClick={() => {
+                  lastToggleAt.current = Date.now();
+                  setExpandedRuns((open) => new Set(open).add(item.key));
+                }}
+                className="cursor-pointer rounded-md hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+              >
+                <SystemNoticeLine
+                  text={`${systemEntryText(item.newest.systemCode, item.newest.systemParams, item.newest.content)} (+${item.hiddenCount})`}
+                />
+              </button>
+            );
+          })}
           {hasMore && (
             <button
               type="button"

@@ -3,7 +3,6 @@ import {
   IconDotsVertical,
   IconHeart,
   IconHeartFilled,
-  IconPencil,
   IconSend,
   IconTrash,
   IconX,
@@ -26,10 +25,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
+import { groupReplies } from '@/shared/lib/groupReplies';
 import { PostText } from './PostText';
 
 interface CommentItemProps {
   comment: Comment;
+  /** CLIENT-SESSION-79: later replies of the same user written within 30 s of this one; their texts stack under this header, with no like of their own. */
+  followUps?: Comment[];
+  /** CLIENT-SESSION-79: a continuation line of a group of replies from one user: no avatar (its place stays empty). */
+  hideAvatar?: boolean;
   currentUserId: string | undefined;
   /** The reply composer's avatar. */
   currentUser?: { fullName: string; avatarUrl: string | null };
@@ -97,6 +101,8 @@ function newestFirst(replies: Comment[]): Comment[] {
 
 export function CommentItem({
   comment,
+  followUps = [],
+  hideAvatar = false,
   currentUserId,
   currentUser,
   onToggleLike,
@@ -180,6 +186,14 @@ export function CommentItem({
     );
   }
 
+  // A post comment (hashtags clickable) draws chips and hashtags; a session comment draws chips only.
+  const renderText = (text: string) =>
+    onHashtagClick !== undefined ? (
+      <PostText text={text} onHashtagClick={onHashtagClick} className="text-2sm text-text-primary" />
+    ) : (
+      <MentionText text={text} className="text-2sm text-text-primary" />
+    );
+
   const submitReply = () => {
     if (replyIsEmpty) return;
     onReply(comment.id, mentionSource === undefined ? replyContent.trim() : serialize(trimSegments(replyDraft.segments)));
@@ -189,12 +203,16 @@ export function CommentItem({
   return (
     <div>
       <div className="flex items-start gap-2">
-        <Avatar className="size-7 shrink-0">
-          {comment.userAvatarUrl !== null && <AvatarImage src={comment.userAvatarUrl} alt="" />}
-          <AvatarFallback className="bg-surface-1 text-2xs text-text-primary">
-            {initialsFor(comment.userFullName)}
-          </AvatarFallback>
-        </Avatar>
+        {hideAvatar ? (
+          <span className="size-7 shrink-0" aria-hidden="true" />
+        ) : (
+          <Avatar className="size-7 shrink-0">
+            {comment.userAvatarUrl !== null && <AvatarImage src={comment.userAvatarUrl} alt="" />}
+            <AvatarFallback className="bg-surface-1 text-2xs text-text-primary">
+              {initialsFor(comment.userFullName)}
+            </AvatarFallback>
+          </Avatar>
+        )}
         <div className="min-w-0 flex-1">
           <div className="rounded-lg bg-surface-1 px-2.5 py-1.5">
             <div className="flex items-center gap-1.5">
@@ -233,10 +251,6 @@ export function CommentItem({
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent className="w-36">
-                    <DropdownMenuItem disabled className="cursor-not-allowed opacity-50">
-                      <IconPencil className="size-3.5" aria-hidden="true" />
-                      {t('commentItem.edit')}
-                    </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => onDelete(comment)}
                       className="text-text-danger"
@@ -248,19 +262,36 @@ export function CommentItem({
                 </DropdownMenu>
               )}
             </div>
-            {/* A post comment (hashtags clickable) draws chips and hashtags; a session comment draws chips only. */}
-            {onHashtagClick !== undefined ? (
-              <PostText
-                text={comment.content}
-                onHashtagClick={onHashtagClick}
-                className="text-2sm text-text-primary"
-              />
-            ) : (
-              <MentionText text={comment.content} className="text-2sm text-text-primary" />
-            )}
+            {renderText(comment.content)}
+            {/* CLIENT-SESSION-79: the later replies of this burst, oldest first, under the same header. They have no heart; the
+                caller's own keep a delete in a small options button. */}
+            {followUps.map((followUp) => (
+              <div key={followUp.id} className="mt-1 flex items-start gap-1" data-testid="reply-follow-up">
+                <div className="min-w-0 flex-1">{renderText(followUp.content)}</div>
+                {followUp.userId === currentUserId && (
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={t('commentItem.commentOptions')}
+                        className="cursor-pointer rounded p-0.5 text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+                      >
+                        <IconDotsVertical className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-36">
+                      <DropdownMenuItem onSelect={() => onDelete(followUp)} className="text-text-danger">
+                        <IconTrash className="size-3.5" aria-hidden="true" />
+                        {t('commentItem.delete')}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
+            ))}
           </div>
-          <div className="mt-1 flex items-center gap-3 px-1">
-            {canReply && (
+          {canReply && (
+            <div className="mt-1 flex items-center gap-3 px-1">
               <button
                 type="button"
                 onClick={() => gate.guard(() => setShowReplyBox((open) => !open))()}
@@ -268,11 +299,15 @@ export function CommentItem({
               >
                 {t('commentItem.reply')}
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
+          {/* CLIENT-SESSION-79: the reply box and every reply are one block; the composer's avatar and the replies' avatars share
+              its left edge (no indent of their own). */}
+          {(showReplyBox || comment.replies.length > 0) && (
+          <div className="mt-2 flex flex-col" data-testid="replies-block">
           {showReplyBox && (
-            <div className="mt-1.5 flex items-center gap-2">
+            <div className={cn('flex items-center gap-2', comment.replies.length > 0 && 'mb-2')}>
               <Avatar className="size-7 shrink-0">
                 {currentUser?.avatarUrl != null && (
                   <AvatarImage src={currentUser.avatarUrl} alt="" />
@@ -354,23 +389,29 @@ export function CommentItem({
           )}
 
           {comment.replies.length > 0 && (
-            <div className="mt-2 flex flex-col gap-2 pl-3">
-              {newestFirst(comment.replies).map((reply) => (
-                <CommentItem
-                  key={reply.id}
-                  comment={reply}
-                  currentUserId={currentUserId}
-                  currentUser={currentUser}
-                  onToggleLike={onToggleLike}
-                  onDelete={onDelete}
-                  onReply={onReply}
-                  isSubmittingReply={isSubmittingReply}
-                  onHashtagClick={onHashtagClick}
-                  i18nOverridePrefix={i18nOverridePrefix}
-                  mentionSource={mentionSource}
-                />
-              ))}
+            <div className="flex flex-col">
+              {groupReplies(newestFirst(comment.replies)).flatMap((group) =>
+                group.lines.map((line, index) => (
+                  <CommentItem
+                    key={line.head.id}
+                    comment={line.head}
+                    followUps={line.followUps}
+                    hideAvatar={index > 0}
+                    currentUserId={currentUserId}
+                    currentUser={currentUser}
+                    onToggleLike={onToggleLike}
+                    onDelete={onDelete}
+                    onReply={onReply}
+                    isSubmittingReply={isSubmittingReply}
+                    onHashtagClick={onHashtagClick}
+                    i18nOverridePrefix={i18nOverridePrefix}
+                    mentionSource={mentionSource}
+                  />
+                )),
+              )}
             </div>
+          )}
+          </div>
           )}
         </div>
       </div>

@@ -86,15 +86,15 @@ export function SessionResultDialog(props: SessionResultDialogProps) {
         if (!open) requestClose();
       }}
     >
-      {/* Same box as the session detail underneath (72vh, same anchoring), minus its title bar and its comment composer,
+      {/* Same box as the session detail underneath (80vh, same anchoring), minus its title bar and its comment composer,
           so both stay in view and the dialog follows the viewport when it is resized. */}
       <DialogContent
         fixedHeight
-        fixedHeightVh={72}
+        fixedHeightVh={80}
         insetTop={DETAIL_TITLE_BAR}
         insetBottom={DETAIL_COMPOSER}
         // 3px narrower on each side than the session detail underneath (owner, 2026-11-30): 6px off the width at every size
-        className="w-[calc(100%-2rem-6px)] max-w-[calc(35rem-6px)]"
+        className="w-[calc(100%-2rem-6px)] max-w-[calc(35rem-6px)] md:max-w-[calc(38.5rem-6px)] min-[1281px]:max-w-[calc(35rem-6px)]"
         aria-describedby={undefined}
       >
         <DialogTitle className="shrink-0 border-b-hairline border-border px-4 py-2">
@@ -543,7 +543,7 @@ function ResultDialogBody({
             {t('result.dialog.limitReached', { max: schema.maxRecords })}
           </p>
         )}
-        {schema.scoreboard.enabled && liveRecords.length > 0 && (
+        {schema.scoreboard.enabled && !rankedOnly && liveRecords.length > 0 && (
           <div className="pt-1.5">
             <ResultScoreboard
               i18nOverridePrefix={i18nOverridePrefix}

@@ -277,7 +277,7 @@ describe('MatchesPage', () => {
 
     await user.click(screen.getByRole('button', { name: /Sunday pickup run — View details/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Riverside Courts')).toBeInTheDocument();
+    expect(await within(dialog).findByTestId('session-header-location')).toHaveTextContent('Riverside Courts');
   });
 
   it('clicking a Discover card opens the detail dialog', async () => {
@@ -288,7 +288,7 @@ describe('MatchesPage', () => {
 
     await user.click(screen.getByRole('button', { name: /Sunday pickup run — View details/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Riverside Courts')).toBeInTheDocument();
+    expect(await within(dialog).findByTestId('session-header-location')).toHaveTextContent('Riverside Courts');
   });
 
   it('pre-opens the detail dialog from the ?session= deep link', async () => {
@@ -296,7 +296,7 @@ describe('MatchesPage', () => {
     render(<MatchesPage />, { wrapper: wrapperFor('/matches?session=1') });
 
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Riverside Courts')).toBeInTheDocument();
+    expect(await within(dialog).findByTestId('session-header-location')).toHaveTextContent('Riverside Courts');
   });
 
   it('the "Hide my sessions" toggle collapses the whole panel — both Upcoming and History', async () => {

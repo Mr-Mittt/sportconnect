@@ -54,7 +54,7 @@ function renderAction(props: Partial<React.ComponentProps<typeof ProposeRankedAc
         locale="en"
         currentUserId="b"
         canEdit
-        copy={<span>copy</span>}
+        copy={{ recordId: 9, label: 'Copy result id' }}
         {...props}
       />
     </QueryClientProvider>,
@@ -62,7 +62,16 @@ function renderAction(props: Partial<React.ComponentProps<typeof ProposeRankedAc
   return { queryClient };
 }
 
-const trophy = () => screen.queryByRole('button', { name: 'Propose as a ranked game' });
+// CLIENT-SESSION-79: the trophy is an item of the row's three-dot menu.
+const openMenu = async (user = userEvent.setup()) => {
+  await user.click(screen.getByRole('button', { name: 'Result actions' }));
+};
+const trophy = () => screen.queryByRole('menuitem', { name: 'Propose as a ranked game' });
+/** Opens the menu and chooses the trophy item: the propose dialog opens. */
+const openPropose = async (user = userEvent.setup()) => {
+  await openMenu(user);
+  await user.click(trophy()!);
+};
 const scoreInputs = () => screen.getAllByRole('spinbutton');
 
 function reject(code: string, status = 409) {
@@ -80,36 +89,39 @@ describe('ProposeRankedAction', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('who gets the trophy', () => {
-    it('a named player who can edit', () => {
+    it('a named player who can edit', async () => {
       renderAction();
+      await openMenu();
       expect(trophy()).toBeInTheDocument();
-      expect(screen.getByText('copy')).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Copy result id' })).toBeInTheDocument();
     });
 
     it.each([
       ['is not named in the game', { currentUserId: 'z' }],
       ['cannot edit', { canEdit: false }],
       ['is anonymous', { currentUserId: undefined }],
-    ])('nobody who %s', (_label, props) => {
+    ])('nobody who %s', async (_label, props) => {
       renderAction(props as Partial<React.ComponentProps<typeof ProposeRankedAction>>);
+      await openMenu();
       expect(trophy()).toBeNull();
     });
 
-    it('a game with sides of different size gets a disabled crossed trophy that says why', () => {
+    it('a game with sides of different size gets a disabled crossed trophy that says why', async () => {
       renderAction({ record: normalGame(['a', 'b'], ['c']) });
+      await openMenu();
       expect(trophy()).toBeNull();
       expect(
-        screen.getByRole('button', {
+        screen.getByRole('menuitem', {
           name: 'Cannot be a ranked game: the two sides do not have the same number of players',
         }),
-      ).toBeDisabled();
+      ).toHaveAttribute('data-disabled');
     });
   });
 
   describe('the propose dialog', () => {
     it('shows the players read-only and the score editable, saved with the proposal', async () => {
       renderAction();
-      await userEvent.setup().click(trophy()!);
+      await openPropose();
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByText('Propose as a ranked game')).toBeInTheDocument();
       expect(
@@ -130,7 +142,7 @@ describe('ProposeRankedAction', () => {
       post.mockResolvedValue({ data: { data: proposed } });
       const { queryClient } = renderAction();
       const user = userEvent.setup();
-      await user.click(trophy()!);
+      await openPropose(user);
       const [first] = scoreInputs();
       await user.clear(first);
       await user.type(first, '22');
@@ -154,7 +166,7 @@ describe('ProposeRankedAction', () => {
     it('refuses equal scores in a sport that allows no draws, with its own message, without calling the server', async () => {
       renderAction({ record: normalGame(['a', 'b'], ['c', 'd'], [21, 21]) });
       const user = userEvent.setup();
-      await user.click(trophy()!);
+      await openPropose(user);
       await user.click(screen.getByRole('button', { name: 'Propose' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         "The scores can't be equal: this sport has no draws.",
@@ -165,7 +177,7 @@ describe('ProposeRankedAction', () => {
     it('refuses a game with no score without calling the server', async () => {
       renderAction({ record: normalGame(['a', 'b'], ['c', 'd'], [null, null]) });
       const user = userEvent.setup();
-      await user.click(trophy()!);
+      await openPropose(user);
       await user.click(screen.getByRole('button', { name: 'Propose' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Enter the score of both teams.');
       expect(post).not.toHaveBeenCalled();
@@ -192,7 +204,7 @@ describe('ProposeRankedAction', () => {
       post.mockRejectedValue(reject(code));
       renderAction();
       const user = userEvent.setup();
-      await user.click(trophy()!);
+      await openPropose(user);
       await user.click(screen.getByRole('button', { name: 'Propose' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(text);
       expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -201,7 +213,7 @@ describe('ProposeRankedAction', () => {
     it('Cancel closes without sending anything', async () => {
       renderAction();
       const user = userEvent.setup();
-      await user.click(trophy()!);
+      await openPropose(user);
       await user.click(screen.getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(post).not.toHaveBeenCalled();
@@ -210,13 +222,13 @@ describe('ProposeRankedAction', () => {
     it('starts from the stored score every time it opens (an unsent edit is dropped)', async () => {
       renderAction();
       const user = userEvent.setup();
-      await user.click(trophy()!);
+      await openPropose(user);
       const [first] = scoreInputs();
       await user.clear(first);
       await user.type(first, '30');
       await user.click(screen.getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      await user.click(trophy()!);
+      await openPropose(user);
       expect((scoreInputs()[0] as HTMLInputElement).value).toBe('21');
     });
   });
