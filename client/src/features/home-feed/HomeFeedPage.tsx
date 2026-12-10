@@ -314,6 +314,7 @@ export function HomeFeedPage() {
               isLoadMoreError={isLoadMorePostsError}
               groupsById={data.groupsById}
               onGroupClick={goToGroup}
+              onOpenSession={discoverModalData.onViewDetails}
             />
           </div>
           <div className="flex min-w-0 flex-col gap-3.5">

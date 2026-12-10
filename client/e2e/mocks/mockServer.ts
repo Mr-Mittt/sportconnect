@@ -177,6 +177,7 @@ const OVERRIDE_NAMES: ReadonlySet<keyof SessionOverrides> = new Set([
   'resultsOngoing',
   'resultsRecords',
   'resultsRanked',
+  'sessionAnnouncement',
 ]);
 
 /**

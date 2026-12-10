@@ -218,6 +218,7 @@ e2e/
   flows/                     # `e2e` project specs
     smoke.spec.ts
     home-feed-journey.spec.ts
+    home-feed-session-announcement.spec.ts
     a11y.spec.ts
     auth-journey.spec.ts
     feed-groups-journey.spec.ts # FEED-10, CLIENT-MODAL-1
@@ -465,6 +466,14 @@ Uses the **default** 3-post fixture set (`mockPost`/`mockGroupPost`/`mockBasketb
 | `tabbing out of the Time filter's Hour input keeps the popover open with results on screen` | Routes `/sessions/discover` with `startTime`/`startTimeFilter` stripped so results stay **non-empty** → "Join a match" → Time → Before → fills Hour `05` → **Tab** → asserts the Minute input is focused, the Hour value stuck, and the trigger reads `Before 05:MM` | **CLIENT-SESSION-29 (2026-09-24), found by CI + a real-browser repro after several wrong theories.** During Tab `document.activeElement` is briefly `<body>`; the Hour commit changes the discover filters and (no `placeholderData`) synchronously removes the non-empty card grid inside that window, so the Dialog's `FocusScope` focuses its own container, which the nested Popover read as focus outside itself and dismissed. Fixed in `DiscoverTimeFilter` (parent update wrapped in `startTransition`) and shared `PopoverContent` (ignores focus landing on the Dialog's own container). Every earlier local run passed because the mock's own time filter *empties* the list at that moment, leaving nothing to remove — this test forces the condition. Verified to **fail without the fix** |
 | `Escape closes only the open Time/Location popover, then a second Escape closes the "Join a match" modal` | Selects the Badminton pill → "Join a match" → Time → asserts the popover's Before button is visible → **Escape** → popover gone **and dialog still visible** → same for the Location filter (search input) → a third Escape (no popover open) closes the dialog | **CLIENT-SESSION-27 (2026-09-24).** Radix `react-dialog`/`react-menu` resolved `react-dismissable-layer` 1.1.15 while `react-popover` resolved 1.1.19; the layer stack is a module-level context, so two copies = two independent stacks, each layer thought it was the highest and both answered the same Escape. Fixed by `pnpm.overrides` in `client/package.json` pinning one copy — a dependency-graph regression, no component code changed. Verified to **fail without the fix** (dialog gone after the first Escape) |
 | `every "Join a match" filter popover stays inside the dialog @ 375px` / `@ 320px` (one `test()` per width) | Sets the viewport → Badminton pill → "Join a match" → for each of Time / Location / Status / Fee: opens the popover, `expect.poll`s until its bounding box lies within the dialog's box (±0.5px), then closes it with Escape and asserts the dialog is still open | **CLIENT-SESSION-32 (2026-09-24).** `DialogContent` is `overflow-hidden` and a nested popover portals into it (CLIENT-SESSION-29), but Radix Popper collided against the viewport only, so at 375px the Location popover (`w-72`) fit the viewport yet ran 16px past the 343px dialog and was clipped. Fixed at the shared `PopoverContent` (`collisionBoundary` = the dialog's Content node, `collisionPadding` 8, `max-w-[var(--radix-popover-content-available-width)]`). 320px additionally exercises the `max-w` cap (there `w-72` exceeds the whole 288px dialog; Time's `w-auto` popover already overhung). Verified to **fail without the fix** at both widths. jsdom has no layout — real-browser only |
+
+### `e2e/flows/home-feed-session-announcement.spec.ts` (CLIENT-SESSION-78, one `test()`)
+
+Adds a `SESSION_ANNOUNCEMENT` post to the Home feed with `overrides.sessionAnnouncement` (`seedSessionAnnouncementOnNextLoad`), so the shared 3-post fixture other specs count is untouched.
+
+| Test | What it checks | Notes |
+|---|---|---|
+| `a session announcement card opens the session` | Pickleball pill → the card ("New session: Friday doubles", host Priya Shah) shows no Like, View comments or Post options button but keeps Copy link → clicking "Open session: Friday doubles" opens the session dialog | the card shows the title only; the details are CLIENT-SESSION-80 |
 
 ### `e2e/flows/a11y.spec.ts` (HF-8 + GRP-3 + FRIEND-1 + PROFILE-7 + ACCOUNT-1, several independent `test()`s)
 

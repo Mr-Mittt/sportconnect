@@ -1252,6 +1252,11 @@ export async function seedHistoryVolumeOnNextLoad(sessionId: string): Promise<vo
  * CLIENT-GL-38 — makes `GET /sessions/1` (the Pickleball fixture the caller is JOINED to) ONGOING with an end
  * time an hour from now, so the detail's Result section and the record dialog can be exercised.
  */
+/** CLIENT-SESSION-78 — the Home feed also holds a session announcement post pointing at session 1 (`overrides.sessionAnnouncement`). */
+export async function seedSessionAnnouncementOnNextLoad(sessionId: string): Promise<void> {
+  await postAdmin(sessionId, 'override/sessionAnnouncement');
+}
+
 export async function seedResultsOngoingOnNextLoad(sessionId: string): Promise<void> {
   await postAdmin(sessionId, 'override/resultsOngoing');
 }

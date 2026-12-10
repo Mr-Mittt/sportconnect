@@ -33,6 +33,7 @@
     "accept": "Đồng ý"
   },
   "systemEntries": {
+    "SESSION_ANNOUNCED": "Buổi chơi mới: {{title}}",
     "SESSION_JOINED": "{{name}} đã tham gia buổi chơi",
     "SESSION_LEFT": "{{name}} đã rời buổi chơi",
     "SESSION_STARTED": "Buổi chơi đã bắt đầu",
