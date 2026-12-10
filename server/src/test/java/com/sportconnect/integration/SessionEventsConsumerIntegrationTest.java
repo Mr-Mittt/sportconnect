@@ -516,6 +516,13 @@ class SessionEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
 
         publish("session.like.created", "it-test:" + UUID.randomUUID(),
                 SessionLikedEvent.builder().sessionId(77L).actorId(likerA).recipientUserId(creatorId).build());
+        // B is published only once A is recorded: the actor list is newest first, so the assertion below depends on the
+        // order the two were consumed in, and the broker does not keep it when a first attempt fails and is redelivered.
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            List<Notification> first = likeRows(creatorId);
+            assertThat(first).hasSize(1);
+            assertThat(first.get(0).getActorCount()).isEqualTo(1);
+        });
         publish("session.like.created", "it-test:" + UUID.randomUUID(),
                 SessionLikedEvent.builder().sessionId(77L).actorId(likerB).recipientUserId(creatorId).build());
         await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
