@@ -332,4 +332,57 @@ describe('useRecordCommands', () => {
     rerender({ id: 9 });
     expect(result.current?.notices).toEqual([]);
   });
+
+  it('sends the valid games of a :add text as one change set and drops an invalid game without a word (CLIENT-SESSION-81)', async () => {
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue(reply({}));
+    const { result } = renderHook(() => useRecordCommands(9, resultData()), { wrapper });
+    let outcome: ReturnType<NonNullable<typeof result.current>['run']> | undefined;
+    act(() => {
+      outcome = result.current?.run(cmd(':add @Bao 21 vs 15 @An;\n@Bao hello 21 vs 15 @An;\n@Bao 15 vs 21 @An'));
+    });
+    expect(outcome).toEqual({ handled: true, accepted: true });
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    const body = post.mock.calls[0][1] as { add: Array<{ playerIds: string[] }>; update: unknown[]; delete: unknown[] };
+    expect(body.add.map((game) => game.playerIds)).toEqual([
+      ['u-bao', 'u-an'],
+      ['u-an', 'u-bao'],
+    ]);
+    expect(body.update).toEqual([]);
+    expect(body.delete).toEqual([]);
+    await waitFor(() => expect(result.current?.isRunning).toBe(false));
+    expect(result.current?.notices).toEqual([]);
+  });
+
+  it('says the update is invalid when no game of the text is valid, and sends nothing', () => {
+    const post = vi.spyOn(apiClient, 'post');
+    const { result } = renderHook(() => useRecordCommands(9, resultData()), { wrapper });
+    act(() => {
+      result.current?.run(cmd(':add @Bao 21;\n@Bao hello'));
+    });
+    expect(post).not.toHaveBeenCalled();
+    expect(result.current?.notices.map((notice) => notice.text)).toEqual([INVALID]);
+  });
+
+  it('refuses a text of more than 50 games and sends nothing', () => {
+    const post = vi.spyOn(apiClient, 'post');
+    const { result } = renderHook(() => useRecordCommands(9, resultData()), { wrapper });
+    const games = Array.from({ length: 51 }, () => '@Bao 21 vs 15 @An').join(';');
+    let outcome: ReturnType<NonNullable<typeof result.current>['run']> | undefined;
+    act(() => {
+      outcome = result.current?.run(cmd(`:add ${games}`));
+    });
+    expect(outcome).toEqual({ handled: true, accepted: false });
+    expect(post).not.toHaveBeenCalled();
+    expect(result.current?.notices.map((notice) => notice.text)).toEqual(['Too many games in one message: at most 50.']);
+  });
+
+  it('keeps :upd to one record: a semicolon in it is no game separator', () => {
+    const post = vi.spyOn(apiClient, 'post');
+    const { result } = renderHook(() => useRecordCommands(9, resultData()), { wrapper });
+    act(() => {
+      result.current?.run(cmd(':upd 7 @Bao 21 vs 15 @An; @Bao 15 vs 21 @An'));
+    });
+    expect(post).not.toHaveBeenCalled();
+    expect(result.current?.notices.map((notice) => notice.text)).toEqual([INVALID]);
+  });
 });

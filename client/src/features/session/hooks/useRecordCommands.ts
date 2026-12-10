@@ -6,8 +6,11 @@ import type { Segment } from '@/shared/lib/mentionMarkup';
 import {
   commandNameOf,
   commandText,
+  MAX_GAMES_PER_MESSAGE,
   mentionPlayers,
   parseCommand,
+  splitAddGames,
+  type CommandOperation,
   type MentionPlayer,
 } from '../recordCommand';
 import { buildCommandHints, type CommandHint } from '../recordCommandHints';
@@ -144,34 +147,40 @@ export function useRecordCommands(
     (draft: Segment[]) => {
       // The players are read from the chips' ids (CLIENT-GL-50); a name typed without being picked is no player.
       const text = commandText(draft);
-      if (!available || schema === null || commandNameOf(text) === null) {
+      const name = commandNameOf(text);
+      if (!available || schema === null || name === null) {
         return { handled: false, accepted: false };
       }
-      const parsed = parseCommand(text, { schema, players, records: records ?? [] });
-      if (!parsed.ok) {
+      // CLIENT-SESSION-81: a `:add` text may hold several games (a line break or `;` between them). A game that does not
+      // parse is dropped without a word; the others go out in one change set. `:upd` and `:del` stay one record.
+      const context = { schema, players, records: records ?? [] };
+      const operations: CommandOperation[] = (name === 'add' ? splitAddGames(text) : [text]).flatMap((game) => {
+        const parsed = parseCommand(game, context);
+        return parsed.ok ? [parsed.operation] : [];
+      });
+      if (operations.length === 0) {
         // Whatever is wrong, one line: the hint under the box already shows the shape of a command.
         pushInvalid(invalidStreak + 1);
         setInvalidStreak(invalidStreak + 1);
         return { handled: true, accepted: false };
       }
+      if (operations.length > MAX_GAMES_PER_MESSAGE) {
+        push(t('comments.command.tooMany', { count: MAX_GAMES_PER_MESSAGE }));
+        return { handled: true, accepted: false };
+      }
       setInvalidStreak(0);
-      const { operation } = parsed;
       const changes: RecordChangeSetRequest = {
-        add:
+        add: operations.flatMap((operation) =>
           operation.kind === 'add'
-            ? [
-                {
-                  clientRef: crypto.randomUUID(),
-                  playerIds: operation.playerIds,
-                  data: operation.data,
-                },
-              ]
+            ? [{ clientRef: crypto.randomUUID(), playerIds: operation.playerIds, data: operation.data }]
             : [],
-        update:
+        ),
+        update: operations.flatMap((operation) =>
           operation.kind === 'upd'
             ? [{ id: operation.id, playerIds: operation.playerIds, data: operation.data }]
             : [],
-        delete: operation.kind === 'del' ? [operation.id] : [],
+        ),
+        delete: operations.flatMap((operation) => (operation.kind === 'del' ? [operation.id] : [])),
       };
       mutation.mutate(
         { sessionId: sessionId as number, changes },

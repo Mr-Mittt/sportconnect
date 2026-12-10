@@ -7,14 +7,21 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- A group session opened just as the sign-in token expired no longer shows "You don't have access" for good (CLIENT-SESSION-81). The client renews an expired token before a request leaves (the session read is public, so an expired token got a 403 and never the 401 that starts the silent refresh), and a session or players read that failed under the old token is read again once a new one is held.
+- Record commands in a session's comment box (CLIENT-SESSION-81): after `:add`, or `:upd` and its record id, the word being typed opens the players list without `@` (type `:add H`, pick Huy, type `K`); a word that matches nobody shows one "Not found" row (en/vi).
+- `:add` takes several games in one message: Shift+Enter or a typed `;` starts a new game (the `;` stays), the players list starts again for each game, an invalid game is dropped without a word and the valid ones are saved in one request (at most 50). `:upd` stays one record.
 
 ### Applied automatically
+- none
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous client still works against the same server; the expired-token 403 and the one-game-per-message commands come back.
 
 ### Depends on
+- none
 
 ## 0.5.0 — 2026-12-10
 

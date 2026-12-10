@@ -179,3 +179,75 @@ describe('MentionInput: the list opens at the caret', () => {
     expect(list.style.left).toBe('');
   });
 });
+
+// CLIENT-SESSION-81: the record command words and lines. jsdom has no caret movement over a chip: proven in Playwright.
+describe('MentionInput: commandWords', () => {
+  function setupCommand() {
+    const onQueryChange = vi.fn();
+    const onSubmit = vi.fn();
+    const drafts: MentionDraft[] = [];
+    render(
+      <MentionInput
+        ariaLabel="Box"
+        placeholder="Type"
+        maxLength={200}
+        options={people}
+        pickerLabel="People"
+        onQueryChange={onQueryChange}
+        onChange={(draft) => drafts.push(draft)}
+        onSubmit={onSubmit}
+        commandWords
+      />,
+    );
+    return { box: screen.getByRole('textbox', { name: 'Box' }), onQueryChange, onSubmit, drafts, user: userEvent.setup() };
+  }
+
+  it('opens the list for the word typed after :add, without an @, and not for the command word, a number or vs', async () => {
+    const { box, onQueryChange, user } = setupCommand();
+    await user.type(box, ':add');
+    expect(onQueryChange).not.toHaveBeenCalledWith(':add');
+    await user.type(box, ' H');
+    expect(onQueryChange).toHaveBeenLastCalledWith('H');
+    await user.type(box, 'uy 21 ');
+    expect(onQueryChange).toHaveBeenLastCalledWith(null);
+    await user.type(box, 'v');
+    expect(onQueryChange).toHaveBeenLastCalledWith('v');
+    await user.type(box, 's');
+    expect(onQueryChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps an @name with a space as one search (the command word does not cut it at the space)', async () => {
+    const { box, onQueryChange, user } = setupCommand();
+    await user.type(box, ':add @Priya Sh');
+    expect(onQueryChange).toHaveBeenLastCalledWith('Priya Sh');
+    await user.type(box, 'ah 21 H');
+    expect(onQueryChange).toHaveBeenLastCalledWith('H');
+  });
+
+  it('does not open it in a text that is not :add or :upd', async () => {
+    const { box, onQueryChange, user } = setupCommand();
+    await user.type(box, 'hello H');
+    expect(onQueryChange).not.toHaveBeenCalledWith('H');
+    await user.clear(box);
+    await user.type(box, ':del H');
+    expect(onQueryChange).not.toHaveBeenCalledWith('H');
+  });
+
+  it('in a :add text Shift+Enter adds a line, a typed ; stays and adds a line, and Enter still sends', async () => {
+    const { box, onSubmit, drafts, user } = setupCommand();
+    await user.type(box, ':add 21');
+    await user.keyboard('{Shift>}{Enter}{/Shift}15;21');
+    expect(drafts.at(-1)?.stored).toBe(':add 21\n15;\n21');
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds no line in a text that is not :add (Shift+Enter sends like Enter, ; is just a character)', async () => {
+    const { box, onSubmit, drafts, user } = setupCommand();
+    await user.type(box, 'hi;');
+    expect(drafts.at(-1)?.stored).toBe('hi;');
+    await user.keyboard('{Shift>}{Enter}{/Shift}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+});

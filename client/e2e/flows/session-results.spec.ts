@@ -244,3 +244,58 @@ test('Session results — record commands in the thread: hints, invalid, add, co
     await expect(page.getByTestId('command-notices')).toHaveCount(0);
   });
 });
+
+test('Session results — :add without @ and with several games in one message (CLIENT-SESSION-81)', async ({
+  page,
+  mockSessionId,
+}) => {
+  test.setTimeout(90000);
+  await seedResultsRecordsOnNextLoad(mockSessionId);
+  await seedAuthenticatedSession(page, '/matches');
+  await page.getByRole('button', { name: 'Pickleball' }).click();
+  await page.getByRole('button', { name: /Sunday pickup run — View details/ }).click();
+  const detail = page.getByRole('dialog', { name: 'Sunday pickup run' });
+  const composer = detail.getByRole('textbox', { name: 'Add a comment' });
+  const players = detail.getByRole('listbox', { name: 'Players' });
+  await expect(detail.getByRole('button', { name: /Results \(2\)/ })).toBeVisible();
+
+  await test.step('1. the list opens for the word after :add with no @, and Enter picks a chip', async () => {
+    await composer.click();
+    await composer.pressSequentially(':add Jord');
+    await expect(players.getByRole('option', { name: /Jordan Lee/ })).toBeVisible();
+    await composer.press('Enter');
+    await expect(composer.getByRole('img', { name: 'Mention: Jordan Lee' })).toBeVisible();
+    await composer.pressSequentially('21 vs 15 Priy');
+    await expect(players.getByRole('option', { name: /Priya Shah/ })).toBeVisible();
+    await composer.press('Enter');
+    await expect(composer.getByRole('img')).toHaveCount(2);
+  });
+
+  await test.step('2. a typed ; stays and starts a new game, whose list offers the same people again', async () => {
+    await composer.pressSequentially(';');
+    await expect(composer).toContainText(';');
+    await composer.pressSequentially('Jord');
+    await expect(players.getByRole('option', { name: /Jordan Lee/ })).toBeVisible();
+    await composer.press('Enter');
+    await composer.pressSequentially('15 vs 21 Priy');
+    await composer.press('Enter');
+    await expect(composer.getByRole('img')).toHaveCount(4);
+  });
+
+  await test.step('3. a word that matches nobody shows one "Not found" row, and Shift+Enter adds a game line', async () => {
+    await composer.press('Shift+Enter');
+    await composer.pressSequentially('Zed');
+    await expect(players.getByRole('option', { name: 'Not found' })).toBeVisible();
+    await expect(players.getByRole('option')).toHaveCount(1);
+    await composer.pressSequentially(' 21');
+    await expect(players).toHaveCount(0);
+  });
+
+  await test.step('4. Enter sends: the two valid games are saved, the third (an unpicked name) is dropped without a word', async () => {
+    await composer.press('Enter');
+    await expect(composer).toHaveText('');
+    await expect(detail.getByRole('button', { name: /Results \(4\)/ })).toBeVisible();
+    await expect(detail.getByTestId('command-notices')).toHaveCount(0);
+  });
+});
+

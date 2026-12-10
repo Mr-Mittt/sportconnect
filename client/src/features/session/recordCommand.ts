@@ -53,6 +53,36 @@ export function commandText(segments: Segment[]): string {
 
 export type CommandName = 'add' | 'upd' | 'del';
 
+/** CLIENT-SESSION-81: the most games one `:add` message may carry (the server takes 50 operations in a change set). */
+export const MAX_GAMES_PER_MESSAGE = 50;
+
+/**
+ * CLIENT-SESSION-81: the people already tagged in the game being typed, the one after the last line break or `;` of a
+ * `:add` text (the whole text for any other). The `@` list leaves them out; a person of an earlier game is listed again.
+ */
+export function playerIdsOfCurrentGame(segments: Segment[], severalGames: boolean): Set<string> {
+  let ids = new Set<string>();
+  for (const segment of segments) {
+    if (segment.kind === 'mention') ids.add(segment.userId);
+    else if (severalGames && /[\n;]/.test(segment.text)) ids = new Set();
+  }
+  return ids;
+}
+
+/**
+ * CLIENT-SESSION-81: the games of a `:add` text, each as a text of its own that starts with `:add`. The first game
+ * follows the command word, every later one a line break or a `;` (a chip token never holds either: its name is
+ * URI-encoded). A blank piece (a trailing `;`, an empty line) is dropped, and a later piece that repeats `:add` loses it.
+ */
+export function splitAddGames(text: string): string[] {
+  return text
+    .slice(':add'.length)
+    .split(/[\n;]/)
+    .map((piece) => piece.trim().replace(/^:add(?=\s|$)/, '').trim())
+    .filter((piece) => piece !== '')
+    .map((piece) => `:add ${piece}`);
+}
+
 export const COMMAND_NAMES: readonly CommandName[] = ['add', 'upd', 'del'];
 
 /** The command a text starts with: the first word has to be exactly `:add`, `:upd` or `:del`. `null` = a normal comment. */

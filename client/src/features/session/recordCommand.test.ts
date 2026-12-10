@@ -1,3 +1,4 @@
+import type { Segment } from '@/shared/lib/mentionMarkup';
 import { describe, expect, it } from 'vitest';
 import badminton from './recordSchema/badminton-record-schema-v1.json';
 import { parseRecordSchema, type RecordSchema } from './recordSchema';
@@ -6,8 +7,7 @@ import {
   commandText,
   mentionPlayers,
   parseCommand,
-  type CommandContext,
-} from './recordCommand';
+  type CommandContext, splitAddGames, playerIdsOfCurrentGame } from './recordCommand';
 
 const schema = parseRecordSchema(badminton) as RecordSchema;
 
@@ -319,5 +319,54 @@ describe('parseCommand :upd and :del', () => {
       issues: [{ code: 'EXTRA_TEXT', text: 'now' }],
     });
     expect(parse(':upd 7 @Bao 21 vs @An', context())).toMatchObject({ ok: false });
+  });
+});
+
+describe('splitAddGames (CLIENT-SESSION-81)', () => {
+  it('splits a :add text into one :add text per game at a line break or a semicolon', () => {
+    expect(splitAddGames(':add @Bao 21 vs 15 @An; @Bao 15 vs 21 @An\n@Bao 21 vs 19 @An')).toEqual([
+      ':add @Bao 21 vs 15 @An',
+      ':add @Bao 15 vs 21 @An',
+      ':add @Bao 21 vs 19 @An',
+    ]);
+  });
+
+  it('keeps one game as it is, drops blank pieces and a repeated command word', () => {
+    expect(splitAddGames(':add @Bao 21 vs 15 @An')).toEqual([':add @Bao 21 vs 15 @An']);
+    expect(splitAddGames(':add @Bao 21 vs 15 @An;\n\n; :add @Bao 15 vs 21 @An;')).toEqual([
+      ':add @Bao 21 vs 15 @An',
+      ':add @Bao 15 vs 21 @An',
+    ]);
+    expect(splitAddGames(':add')).toEqual([]);
+  });
+
+  it('never splits inside a tag chip (its name is URI-encoded)', () => {
+    const text = commandText([
+      { kind: 'text', text: ':add ' },
+      { kind: 'mention', userId: 'u-1', name: 'A;B\nC' },
+      { kind: 'text', text: ' 21 vs 15 ' },
+      { kind: 'mention', userId: 'u-2', name: 'An' },
+    ]);
+    expect(splitAddGames(text)).toHaveLength(1);
+  });
+});
+
+describe('playerIdsOfCurrentGame (CLIENT-SESSION-81)', () => {
+  const draft: Segment[] = [
+    { kind: 'text', text: ':add ' },
+    { kind: 'mention', userId: 'u-1', name: 'Bao' },
+    { kind: 'text', text: ' 21 vs 15 ' },
+    { kind: 'mention', userId: 'u-2', name: 'An' },
+    { kind: 'text', text: ';\n' },
+    { kind: 'mention', userId: 'u-3', name: 'Binh' },
+  ];
+
+  it('holds only the people after the last game separator of a :add text', () => {
+    expect([...playerIdsOfCurrentGame(draft, true)]).toEqual(['u-3']);
+    expect([...playerIdsOfCurrentGame(draft.slice(0, 4), true)]).toEqual(['u-1', 'u-2']);
+  });
+
+  it('holds everyone when the text is not several games', () => {
+    expect([...playerIdsOfCurrentGame(draft, false)]).toEqual(['u-1', 'u-2', 'u-3']);
   });
 });

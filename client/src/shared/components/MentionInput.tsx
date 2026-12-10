@@ -81,6 +81,18 @@ interface MentionInputProps {
    */
   multiline?: boolean;
   /**
+   * CLIENT-SESSION-81, the session thread's record commands: in a text that starts with `:add` or `:upd`, the word being
+   * typed (after a blank, a line break or a tag) opens the list as `@` does, without the `@` (the first letter is the
+   * query; a number, `vs` and a word with `@` never open it), and in a `:add` text Shift+Enter or a typed `;` starts a
+   * new line (one game per line; Enter still sends). Any other text behaves exactly as before.
+   */
+  commandWords?: boolean;
+  /**
+   * CLIENT-SESSION-81: when set, a word the list was opened for that matches nobody shows this one disabled row instead
+   * of no list ("Not found"). For an owner that filters locally: one that searches the server would flash it while it loads.
+   */
+  emptyLabel?: string;
+  /**
    * The post box's own look (the one the plain textarea had before tagging): no border, no tinted background, one row
    * high until the text needs more. Without it the box is the tinted, bordered comment box.
    */
@@ -98,6 +110,14 @@ interface ActiveMention {
 }
 
 const MAX_QUERY_LENGTH = 40;
+/** CLIENT-SESSION-81: a record command that names players (`:del` names none) / the one that takes several games. */
+const COMMAND_WITH_PLAYERS = /^:(add|upd)(?=\s|$)/;
+const COMMAND_ADD = /^:add(?=\s|$)/;
+
+/** A word the command list opens for: something a name can start with (not a score, `vs`, a tag word or a separator). */
+function isPlayerWord(word: string): boolean {
+  return word !== '' && !/^[\d:;,]/.test(word) && !/[@;]/.test(word) && word.toLowerCase() !== 'vs';
+}
 const COUNTER_FROM = 0.8;
 
 function readNodes(parent: Node): Segment[] {
@@ -138,6 +158,8 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
     onBlur,
     focusOnMount = false,
     multiline = false,
+    commandWords = false,
+    emptyLabel,
     bare = false,
     className,
   },
@@ -156,6 +178,8 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
   }, []);
   const [active, setActive] = useState(0);
   const [length, setLength] = useState(0);
+  // The box holds a `:add` text (commandWords): several lines are possible, so it may grow like the post box.
+  const [addMode, setAddMode] = useState(false);
   // Holds something that is not sent yet (what "Keep editing" returns the focus to, `focusFirstUnsent`).
   const [unsent, setUnsent] = useState(false);
   const lastQuery = useRef<string | null>(null);
@@ -194,13 +218,29 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
     const node = range.startContainer;
     if (node.nodeType !== Node.TEXT_NODE) return null;
     const before = (node as Text).data.slice(0, range.startOffset);
+    if (commandWords) {
+      const wordStart = Math.max(before.lastIndexOf(' '), before.lastIndexOf('\n'), before.lastIndexOf('\u00a0')) + 1;
+      const word = before.slice(wordStart);
+      // An `@name` still being typed (a name may hold a space) stays the `@` search; once a score, `;` or a new line follows it,
+      // the word being typed is a command word again.
+      const lastAt = before.lastIndexOf('@');
+      const openAt = lastAt >= 0 && (lastAt === 0 || /\s/.test(before[lastAt - 1])) && !/[\d;\n]/.test(before.slice(lastAt + 1));
+      if (!word.startsWith('@') && !openAt) {
+        if (!isPlayerWord(word) || word.length > MAX_QUERY_LENGTH) return null;
+        const head = document.createRange();
+        head.selectNodeContents(root);
+        head.setEnd(range.startContainer, range.startOffset);
+        if (!COMMAND_WITH_PLAYERS.test(plainText(readNodes(head.cloneContents())))) return null;
+        return { node: node as Text, at: wordStart, end: range.startOffset, query: word };
+      }
+    }
     const at = before.lastIndexOf('@');
     if (at < 0) return null;
     if (at > 0 && !/\s/.test(before[at - 1])) return null;
     const query = before.slice(at + 1);
     if (query.length > MAX_QUERY_LENGTH) return null;
     return { node: node as Text, at, end: range.startOffset, query };
-  }, []);
+  }, [commandWords]);
 
   const updateQuery = useCallback(() => {
     const next = activeMention();
@@ -245,10 +285,11 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
       draft = readDraft();
     }
     setLength(draft.stored.length);
+    setAddMode(commandWords && COMMAND_ADD.test(draft.plain));
     setUnsent(!isEmptyDraft(draft.segments));
     onChange(draft);
     return draft;
-  }, [maxLength, nodesFor, onChange, readDraft]);
+  }, [commandWords, maxLength, nodesFor, onChange, readDraft]);
 
   useImperativeHandle(
     ref,
@@ -278,19 +319,19 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
   }, [focusOnMount]);
 
   /** A line break at the caret (a selection is replaced); refused at the limit like any typed character. */
-  const insertNewline = useCallback(() => {
+  const insertNewline = useCallback((prefix = '') => {
     const root = rootRef.current;
     const selection = window.getSelection();
     if (root === null || selection === null || selection.rangeCount === 0) return;
     const range = selection.getRangeAt(0);
     if (!root.contains(range.startContainer)) return;
     range.deleteContents();
-    if (storedLength(readNodes(root)) + 1 > maxLength) return;
+    if (storedLength(readNodes(root)) + prefix.length + 1 > maxLength) return;
     // A zero-width character follows the break: without content after it, a browser puts the caret before a trailing
     // line break, and the next word would land in front of it. `readNodes` drops the character.
-    const node = document.createTextNode('\n\u200b');
+    const node = document.createTextNode(`${prefix}\n\u200b`);
     range.insertNode(node);
-    caretAfter(node, 1);
+    caretAfter(node, prefix.length + 1);
     root.normalize();
     setClosed(false);
     setActive(0);
@@ -313,11 +354,17 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
       if (input.isComposing || input.inputType !== 'insertText' || input.data === null) return;
       const selection = window.getSelection();
       if (selection === null || !selection.isCollapsed) return;
+      // CLIENT-SESSION-81: in a `:add` text a typed `;` ends a game: it stays and a new line starts.
+      if (commandWords && input.data === ';' && COMMAND_ADD.test(plainText(readNodes(root)))) {
+        input.preventDefault();
+        insertNewline(';');
+        return;
+      }
       if (storedLength(readNodes(root)) + input.data.length > maxLength) input.preventDefault();
     };
     root.addEventListener('beforeinput', block);
     return () => root.removeEventListener('beforeinput', block);
-  }, [maxLength, multiline, insertNewline]);
+  }, [commandWords, maxLength, multiline, insertNewline]);
 
   // The caret moved by mouse or keys: the `@` word it is in may have changed.
   useEffect(() => {
@@ -332,6 +379,9 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
   const listed = mention !== null && !closed ? options : [];
   const activeIndex = Math.min(active, Math.max(listed.length - 1, 0));
   const open = listed.length > 0;
+  // Nothing matches the word typed: one disabled row says so (it is no option to pick: Enter, Tab and the arrows ignore it).
+  const showEmpty =
+    emptyLabel !== undefined && !open && mention !== null && !closed && mention.query !== '' && options.length === 0;
 
   const pick = (person: MentionOptionItem) => {
     const root = rootRef.current;
@@ -377,6 +427,11 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
         updateQuery();
         return;
       }
+    }
+    if (event.key === 'Enter' && event.shiftKey && commandWords && COMMAND_ADD.test(readDraft().plain)) {
+      event.preventDefault();
+      insertNewline();
+      return;
     }
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -451,7 +506,7 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
         tabIndex={0}
         suppressContentEditableWarning
         aria-label={ariaLabel}
-        aria-multiline={multiline}
+        aria-multiline={multiline || addMode}
         aria-autocomplete="list"
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open ? `${listId}-${activeIndex}` : undefined}
@@ -484,7 +539,7 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
           bare
             ? 'bg-transparent py-2 text-sm'
             : 'rounded-lg border-hairline border-border bg-surface-1 px-3 py-1.5 text-2sm focus-visible:ring-2 focus-visible:ring-border-accent',
-          multiline ? 'max-h-60 overflow-y-auto' : 'overflow-hidden',
+          multiline || addMode ? 'max-h-60 overflow-y-auto' : 'overflow-hidden',
           multiline && !bare && 'min-h-20',
         )}
       />
@@ -493,7 +548,7 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
           {t('mention.lengthCounter', { count: length, max: maxLength })}
         </p>
       )}
-      {open && (
+      {(open || showEmpty) && (
         <ul
           id={listId}
           role="listbox"
@@ -504,8 +559,20 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
             'absolute z-20 flex max-h-40 w-max max-w-72 min-w-32 flex-col overflow-y-auto rounded-md border-hairline border-border-strong bg-surface-2 py-0.5 shadow-md',
             anchor === null && 'top-full left-0 mt-1',
           )}
-          style={listStyle(anchor, listed.length)}
+          style={listStyle(anchor, Math.max(listed.length, 1))}
         >
+          {showEmpty && (
+            <li role="presentation">
+              <div
+                role="option"
+                aria-selected="false"
+                aria-disabled="true"
+                className="px-2 py-1.5 text-left text-2xs text-text-muted"
+              >
+                {emptyLabel}
+              </div>
+            </li>
+          )}
           {listed.map((person, index) => (
             <li key={person.id} role="presentation">
               <button

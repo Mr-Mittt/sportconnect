@@ -22,6 +22,45 @@ export function attachAuthHeader(config: InternalAxiosRequestConfig): InternalAx
   return config;
 }
 
+/** How early before its `exp` a token counts as expired (a request must not leave with a token that dies on the way). */
+const EXPIRY_SKEW_MS = 5_000;
+
+/**
+ * CLIENT-SESSION-81: true when `token` is a JWT whose `exp` has passed (or is about to). A token that is not a JWT, or
+ * has no numeric `exp`, is never "expired" here: the server and the 401 handler stay the judge of it.
+ */
+export function isAccessTokenExpired(token: string | null, now: number = Date.now()): boolean {
+  const payload = token?.split('.')[1];
+  if (payload === undefined) return false;
+  try {
+    const exp = (JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: unknown }).exp;
+    return typeof exp === 'number' && exp * 1000 <= now + EXPIRY_SKEW_MS;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * CLIENT-SESSION-81: renews an expired access token before the request leaves. A public read (a session, a post, a
+ * board) treats a stale token as no token at all and answers 403 for what only a member may see, never the 401 the
+ * silent refresh waits for: the group session detail then showed "You don't have access" with a perfectly good session
+ * cookie. Exported separately, like `attachAuthHeader`, so it can be tested directly. A failed refresh does not stop the
+ * request: it goes on with what it has and the 401 handler takes over as before.
+ */
+export async function refreshExpiredAccessToken(
+  config: InternalAxiosRequestConfig,
+): Promise<InternalAxiosRequestConfig> {
+  if (NO_RETRY_URLS.includes(config.url ?? '')) return config;
+  if (isAccessTokenExpired(useAuthStore.getState().accessToken)) {
+    try {
+      await refreshSession();
+    } catch {
+      // refreshSession already ended the session on a definite refusal; the request carries no token then.
+    }
+  }
+  return config;
+}
+
 /**
  * CLIENT-I18N-1 (`I18N_READINESS.md` I18N-2): sends the in-app locale as `Accept-Language` so
  * server-side, locale-resolved responses (A13's attribute-schema labels) follow the UI's chosen
@@ -56,6 +95,9 @@ export function createAuthenticatedClient(baseURL: string): AxiosInstance {
 
   client.interceptors.request.use(attachAuthHeader);
   client.interceptors.request.use(attachAcceptLanguageHeader);
+  // Added last, so it runs first (axios runs request interceptors in reverse order): the token is renewed before
+  // `attachAuthHeader` reads it.
+  client.interceptors.request.use(refreshExpiredAccessToken);
   client.interceptors.response.use(
     (response) => response,
     (error: AxiosError) => handleResponseError(error, client),
