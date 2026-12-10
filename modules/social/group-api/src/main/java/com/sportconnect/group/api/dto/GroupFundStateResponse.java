@@ -19,7 +19,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GroupFundStateResponse {
-    /** The fund has been switched on at least once (a row exists), whatever its current switch. The first enable needs the owner and a Treasurer. */
+    /** The fund has been switched on at least once (a row exists), whatever its current switch. The first enable (owner or admin) needs a Treasurer. */
     private boolean setUp;
     private boolean enabled;
     private UUID treasurerId;

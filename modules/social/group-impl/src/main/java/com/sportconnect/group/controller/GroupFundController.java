@@ -46,11 +46,11 @@ public class GroupFundController {
     }
 
     @Operation(summary = "Switch the group fund on or off",
-            description = "The first enable is owner only and needs treasurerId (an active member); openingBalance is optional (0 to 10^12). Later enables and disables are the owner's or an admin's, keep the Treasurer, the balance and the tasks, and ignore treasurerId and openingBalance.")
+            description = "Owner or admin. The first enable needs treasurerId (an active member); openingBalance is optional (0 to 10^12). Later enables and disables keep the Treasurer, the balance and the tasks, and ignore treasurerId and openingBalance.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The new state"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Validation failed, or no Treasurer on the first enable (GROUP_FUND_TREASURER_REQUIRED)"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not owner or admin (GROUP_ADMIN_REQUIRED), or not the owner on the first enable (GROUP_OWNER_REQUIRED)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not owner or admin (GROUP_ADMIN_REQUIRED)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Group not found, or the Treasurer is not an active member (GROUP_MEMBER_NOT_FOUND)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Disable before any setup (GROUP_FUND_NOT_SET_UP)")
     })
@@ -64,10 +64,10 @@ public class GroupFundController {
                 groupFundService.updateFund(groupId, SecurityUtils.extractUserId(authentication), request)));
     }
 
-    @Operation(summary = "Change the Treasurer", description = "Owner only, at any time. The old Treasurer's OPEN and DONE tasks move to the new one in the same transaction.")
+    @Operation(summary = "Change the Treasurer", description = "Owner or admin, at any time. The old Treasurer's OPEN and DONE tasks move to the new one in the same transaction.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The new state"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not the owner (GROUP_OWNER_REQUIRED)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not owner or admin (GROUP_ADMIN_REQUIRED)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Group not found, or the new Treasurer is not an active member (GROUP_MEMBER_NOT_FOUND)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The fund has not been set up (GROUP_FUND_NOT_SET_UP)")
     })

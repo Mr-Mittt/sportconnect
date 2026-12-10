@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /**
  * B29: switch the group fund on or off. {@code treasurerId} and {@code openingBalance} are read only on the <b>first</b> enable
- * (owner only); once the fund exists they are ignored, the Treasurer changes through {@link ChangeGroupFundTreasurerRequest}.
+ * (owner or admin); once the fund exists they are ignored, the Treasurer changes through {@link ChangeGroupFundTreasurerRequest}.
  */
 @Data
 @Builder

@@ -22,14 +22,14 @@ public interface GroupFundService {
     GroupFundStateResponse getState(Long groupId, UUID callerId);
 
     /**
-     * Switches the fund on or off. The <b>first</b> enable is owner only and needs {@code treasurerId} (an active member) and may
-     * set {@code openingBalance}; any later enable or disable is the owner's or an admin's, keeps the Treasurer, the balance and
-     * every task, and ignores the two extra fields.
+     * Switches the fund on or off (owner or admin). The <b>first</b> enable needs {@code treasurerId} (an active member) and may
+     * set {@code openingBalance}; any later enable or disable keeps the Treasurer, the balance and every task, and ignores the
+     * two extra fields.
      */
     GroupFundStateResponse updateFund(Long groupId, UUID callerId, UpdateGroupFundRequest request);
 
     /**
-     * Owner only, at any time (also when the current Treasurer is deactivated). Makes an active member the Treasurer and, in the
+     * Owner or admin, at any time (also when the current Treasurer is deactivated). Makes an active member the Treasurer and, in the
      * same transaction, hands the old Treasurer's {@code OPEN} and {@code DONE} tasks (the InFlows they authored, the OutFlow
      * requests assigned to them) to the new one, last-action columns kept. The new Treasurer may already be the author or the
      * assignee of such a task: author equal to assignee is a valid case.

@@ -72,8 +72,8 @@ PUT    /api/groups/{groupId}/settings
 
 // Group fund (B29) - settings only; the tasks are B30. 404 GROUP_NOT_FOUND is checked before any 403
 GET    /api/groups/{groupId}/fund                          any member: state {setUp, enabled, treasurerId, treasurerName, currency, openingBalance, balance, ownerOrAdmin, treasurer}; a plain member sees only enabled=false for a disabled fund
-PUT    /api/groups/{groupId}/fund                          {enabled, treasurerId?, openingBalance?}: the FIRST enable is owner only and needs an active-member Treasurer; later on/off is owner or admin and ignores the two extra fields
-PUT    /api/groups/{groupId}/fund/treasurer                owner only, any time: moves the old Treasurer's OPEN and DONE tasks to the new one in the same transaction
+PUT    /api/groups/{groupId}/fund                          {enabled, treasurerId?, openingBalance?}: owner or admin; the FIRST enable needs an active-member Treasurer, later on/off ignores the two extra fields
+PUT    /api/groups/{groupId}/fund/treasurer                owner or admin, any time: moves the old Treasurer's OPEN and DONE tasks to the new one in the same transaction
 
 // Permission checks
 GET    /api/groups/{groupId}/permissions/is-owner

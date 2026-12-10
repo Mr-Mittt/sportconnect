@@ -186,15 +186,23 @@ class GroupFundIntegrationTest extends BaseIT {
     // -- enable, disable ----------------------------------------------------
 
     @Test
-    void theFirstEnableIsOwnerOnly_anAdminAndAMemberAreRefused_andNothingIsCreated() throws Exception {
-        putFund(groupId, adminId, Map.of("enabled", true, "treasurerId", memberId))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("GROUP_OWNER_REQUIRED"));
+    void theFirstEnableIsForOwnerOrAdmin_aMemberAndAStrangerAreRefused_andNothingIsCreated() throws Exception {
         putFund(groupId, memberId, Map.of("enabled", true, "treasurerId", memberId))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("GROUP_ADMIN_REQUIRED"));
         putFund(groupId, strangerId, Map.of("enabled", true, "treasurerId", memberId))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("GROUP_ADMIN_REQUIRED"));
 
         assertThat(groupFundRepository.findByGroupId(groupId)).isEmpty();
+    }
+
+    @Test
+    void anAdminCanSetTheFundUpToo() throws Exception {
+        putFund(groupId, adminId, Map.of("enabled", true, "treasurerId", memberId, "openingBalance", 40))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(true))
+                .andExpect(jsonPath("$.data.treasurerId").value(memberId.toString()))
+                .andExpect(jsonPath("$.data.balance").value(40));
+        assertThat(groupFundRepository.findByGroupId(groupId)).isPresent();
     }
 
     @Test
@@ -270,15 +278,18 @@ class GroupFundIntegrationTest extends BaseIT {
     // -- the Treasurer change ----------------------------------------------
 
     @Test
-    void onlyTheOwnerChangesTheTreasurer() throws Exception {
+    void onlyAnOwnerOrAdminChangesTheTreasurer() throws Exception {
         seedFund(true, memberId, 0L);
 
-        putTreasurer(groupId, adminId, otherMemberId).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("GROUP_OWNER_REQUIRED"));
-        putTreasurer(groupId, memberId, otherMemberId).andExpect(status().isForbidden());
-        putTreasurer(groupId, strangerId, otherMemberId).andExpect(status().isForbidden());
-
+        putTreasurer(groupId, memberId, otherMemberId).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("GROUP_ADMIN_REQUIRED"));
+        putTreasurer(groupId, strangerId, otherMemberId).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("GROUP_ADMIN_REQUIRED"));
         assertThat(groupFundRepository.findByGroupId(groupId).orElseThrow().getTreasurerId()).isEqualTo(memberId);
+
+        putTreasurer(groupId, adminId, otherMemberId).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.treasurerId").value(otherMemberId.toString()));
+        assertThat(groupFundRepository.findByGroupId(groupId).orElseThrow().getTreasurerId()).isEqualTo(otherMemberId);
     }
 
     @Test

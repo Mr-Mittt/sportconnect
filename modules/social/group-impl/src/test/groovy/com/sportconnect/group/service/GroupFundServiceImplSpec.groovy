@@ -184,17 +184,17 @@ class GroupFundServiceImplSpec extends Specification {
         1 * fundRepository.save({ GroupFund f -> f.openingBalance == 0L && f.balance == 0L }) >> { GroupFund f -> f }
     }
 
-    def "the first enable by an admin is refused: owner only"() {
+    def "the first enable by an admin works like the owner's"() {
         given:
         fundRepository.findByGroupId(groupId) >> Optional.empty()
 
         when:
-        service.updateFund(groupId, adminId, new UpdateGroupFundRequest(enabled: true, treasurerId: treasurerId))
+        def state = service.updateFund(groupId, adminId,
+                new UpdateGroupFundRequest(enabled: true, treasurerId: treasurerId, openingBalance: 10L))
 
         then:
-        def e = thrown(ForbiddenException)
-        e.errorCode == "GROUP_OWNER_REQUIRED"
-        0 * fundRepository.save(_)
+        1 * fundRepository.save({ GroupFund f -> f.treasurerId == treasurerId && f.balance == 10L }) >> { GroupFund f -> f }
+        state.enabled
     }
 
     def "the first enable without a Treasurer is a 400 GROUP_FUND_TREASURER_REQUIRED"() {
@@ -320,14 +320,32 @@ class GroupFundServiceImplSpec extends Specification {
         0 * fundRepository.save(_)
     }
 
-    def "only the owner changes the Treasurer: an admin is refused GROUP_OWNER_REQUIRED"() {
+    def "an admin changes the Treasurer too"() {
+        given:
+        fundRepository.findByGroupIdForUpdate(groupId) >> Optional.of(fund())
+
         when:
-        service.changeTreasurer(groupId, adminId, new ChangeGroupFundTreasurerRequest(treasurerId: memberId))
+        def state = service.changeTreasurer(groupId, adminId, new ChangeGroupFundTreasurerRequest(treasurerId: memberId))
+
+        then:
+        1 * taskRepository.moveAuthored(*_) >> 0
+        1 * taskRepository.moveAssigned(*_) >> 0
+        1 * fundRepository.save({ GroupFund f -> f.treasurerId == memberId }) >> { GroupFund f -> f }
+        state.treasurerId == memberId
+    }
+
+    def "a plain member and a non-member cannot change the Treasurer"() {
+        when:
+        service.changeTreasurer(groupId, (who == "member" ? memberId : strangerId),
+                new ChangeGroupFundTreasurerRequest(treasurerId: treasurerId))
 
         then:
         def e = thrown(ForbiddenException)
-        e.errorCode == "GROUP_OWNER_REQUIRED"
+        e.errorCode == "GROUP_ADMIN_REQUIRED"
         0 * taskRepository._
+
+        where:
+        who << ["member", "stranger"]
     }
 
     def "the new Treasurer must be an active member"() {

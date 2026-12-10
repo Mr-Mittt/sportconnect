@@ -87,9 +87,6 @@ public class GroupFundServiceImpl implements GroupFundService {
             if (!enable) {
                 throw new ConflictException("GROUP_FUND_NOT_SET_UP", "The group fund has not been set up yet", null);
             }
-            if (!isOwner(caller)) {
-                throw new ForbiddenException("GROUP_OWNER_REQUIRED", "Only the group owner can set up the group fund", null);
-            }
             if (request.getTreasurerId() == null) {
                 throw new BadRequestException("GROUP_FUND_TREASURER_REQUIRED", "Choose a Treasurer to set up the group fund", null);
             }
@@ -102,7 +99,7 @@ public class GroupFundServiceImpl implements GroupFundService {
                     .openingBalance(opening)
                     .balance(opening)
                     .build());
-            log.info("Group {} fund set up by owner {}: Treasurer {}, opening balance {}", groupId, callerId, fund.getTreasurerId(), opening);
+            log.info("Group {} fund set up by {}: Treasurer {}, opening balance {}", groupId, callerId, fund.getTreasurerId(), opening);
         } else if (fund.isEnabled() != enable) {
             fund.setEnabled(enable);
             groupFundRepository.save(fund);
@@ -116,8 +113,8 @@ public class GroupFundServiceImpl implements GroupFundService {
     public GroupFundStateResponse changeTreasurer(Long groupId, UUID callerId, ChangeGroupFundTreasurerRequest request) {
         requireActiveGroup(groupId);
         GroupMember caller = groupMemberRepository.findByGroupIdAndUserId(groupId, callerId).orElse(null);
-        if (!isOwner(caller)) {
-            throw new ForbiddenException("GROUP_OWNER_REQUIRED", "Only the group owner can change the Treasurer", null);
+        if (!isOwnerOrAdmin(caller)) {
+            throw new ForbiddenException("GROUP_ADMIN_REQUIRED", "Only group owner or admin can change the Treasurer", null);
         }
         UUID newId = request.getTreasurerId();
         // Lock order: the new Treasurer's member row (the leave guard's lock), then the fund row.
@@ -132,7 +129,7 @@ public class GroupFundServiceImpl implements GroupFundService {
             int movedOut = groupFundTaskRepository.moveAssigned(groupId, GroupFundTaskKind.OUT, oldId, newId, BLOCKING_STATUSES, now);
             fund.setTreasurerId(newId);
             groupFundRepository.save(fund);
-            log.info("Group {} fund Treasurer changed {} -> {} by owner {} ({} InFlows and {} OutFlow requests moved)",
+            log.info("Group {} fund Treasurer changed {} -> {} by {} ({} InFlows and {} OutFlow requests moved)",
                     groupId, oldId, newId, callerId, movedIn, movedOut);
         }
         return buildState(groupId, callerId, caller, fund);
@@ -156,7 +153,7 @@ public class GroupFundServiceImpl implements GroupFundService {
                         "The Treasurer of the group fund cannot be removed. Change the Treasurer first.", null);
             }
             throw new ConflictException("GROUP_FUND_TREASURER_CANNOT_LEAVE",
-                    "The Treasurer of the group fund cannot leave. Ask the owner to change the Treasurer first.", null);
+                    "The Treasurer of the group fund cannot leave. Ask the owner or an admin to change the Treasurer first.", null);
         }
         if (groupFundTaskRepository.existsTaskOfUser(groupId, memberId, BLOCKING_STATUSES)) {
             throw new ConflictException("GROUP_FUND_MEMBER_HAS_OPEN_TASKS",
@@ -180,10 +177,6 @@ public class GroupFundServiceImpl implements GroupFundService {
         if (!active.contains(userId)) {
             throw new NotFoundException("GROUP_MEMBER_NOT_FOUND", "Member not found", null);
         }
-    }
-
-    private boolean isOwner(GroupMember member) {
-        return member != null && hasRole(member, "group_owner");
     }
 
     private boolean isOwnerOrAdmin(GroupMember member) {
