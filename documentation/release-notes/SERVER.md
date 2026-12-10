@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- The group fund's settings (group-impl B29): `GET /api/groups/{id}/fund` (any member; the state, with the caller's `ownerOrAdmin` and `treasurer` flags), `PUT /api/groups/{id}/fund` (switch on or off: the first enable is owner only and names an active member as Treasurer with an optional opening balance, later switches are the owner's or an admin's) and `PUT /api/groups/{id}/fund/treasurer` (owner only; the old Treasurer's `OPEN` and `DONE` tasks move to the new one in the same transaction). No task can be created yet (B30), so nothing visible changes for members. **`DELETE /api/groups/{id}/leave` and `DELETE /api/groups/{id}/members/{userId}` can now answer `409`** with `GROUP_FUND_TREASURER_CANNOT_LEAVE`, `GROUP_FUND_TREASURER_CANNOT_BE_REMOVED` or `GROUP_FUND_MEMBER_HAS_OPEN_TASKS` for a group whose fund is set up; the client shows these unlocalised until CLIENT-GROUP-FUND-3. New `GroupFundService`.
 
 ### Applied automatically
+- V128 creates `group_funds` and `group_fund_tasks` when the server starts; additive, nothing existing is rewritten, both tables start empty.
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous release still runs against the migrated database (the two tables are simply unused). Drop them only after a rollback that will not return, and only if empty; a fund that was set up would lose its Treasurer and balance.
 
 ### Depends on
+- Nothing before it. B30 (tasks) and B31 (notifications) follow; the client work is CLIENT-GROUP-FUND-1 to 3, and the release is server then client together.
 
 ## 0.6.0 — 2026-12-10
 

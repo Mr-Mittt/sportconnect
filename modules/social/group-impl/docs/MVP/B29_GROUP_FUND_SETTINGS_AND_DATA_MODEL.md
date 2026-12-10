@@ -1,6 +1,7 @@
 # B29 · Group fund: settings and data model
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-10)
+**Summary:** [B29_GROUP_FUND_SETTINGS_AND_DATA_MODEL_SUMMARY.md](B29_GROUP_FUND_SETTINGS_AND_DATA_MODEL_SUMMARY.md)
 **Type:** New Feature
 **Depends on:** none. Followed by B30 (tasks) and B31 (notifications). **Review gate:** stop and review with the owner after this ticket, before B30 builds on the data model.
 **Filed:** 2026-12-09, from the `/feature` session "group fund" (chain in `documentation/md/NEXT_TOPICS.md` § Group fund). The approved design is [`GROUP_FUND_DESIGN.md`](../GROUP_FUND_DESIGN.md).

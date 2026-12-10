@@ -22,6 +22,7 @@ import com.sportconnect.group.api.dto.PinnedPostResponse;
 import com.sportconnect.group.api.dto.UpdateGroupGeneralDataRequest;
 import com.sportconnect.group.api.dto.UpdateGroupRequest;
 import com.sportconnect.group.api.dto.UpdateGroupSettingsRequest;
+import com.sportconnect.group.api.service.GroupFundService;
 import com.sportconnect.group.api.service.GroupService;
 import com.sportconnect.group.entity.Group;
 import com.sportconnect.group.entity.GroupInvitation;
@@ -100,6 +101,7 @@ public class GroupServiceImpl implements GroupService {
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
     private final ReferenceService referenceService;
+    private final GroupFundService groupFundService;
 
     // services/chat (the first non-Java service in this repo) consumes this stream to keep its
     // own local authorization cache in sync — see services/chat/docs/SYNC_DESIGN.md for the full
@@ -133,8 +135,10 @@ public class GroupServiceImpl implements GroupService {
             GroupInvitationInviterRepository invitationInviterRepository,
             StringRedisTemplate stringRedisTemplate,
             ObjectMapper objectMapper,
-            ReferenceService referenceService) {
+            ReferenceService referenceService,
+            GroupFundService groupFundService) {
         this.referenceService = referenceService;
+        this.groupFundService = groupFundService;
         this.groupRepository = groupRepository;
         this.groupMemberRepository = groupMemberRepository;
         this.joinRequestRepository = joinRequestRepository;
@@ -604,6 +608,9 @@ public class GroupServiceImpl implements GroupService {
             throw new BadRequestException("GROUP_OWNER_CANNOT_BE_REMOVED", "Cannot remove group owner", null);
         }
 
+        // B29: the fund's Treasurer and a member with open fund tasks cannot be removed
+        groupFundService.requireMemberMayLeave(groupId, targetUserId, true);
+
         // Remove membership
         groupMemberRepository.deleteByGroupIdAndUserId(groupId, targetUserId);
         publishDomainEvent("group.member_removed", Map.of(
@@ -757,6 +764,9 @@ public class GroupServiceImpl implements GroupService {
         if (isGroupOwner(groupId, userId)) {
             throw new BadRequestException("GROUP_OWNER_CANNOT_LEAVE", "Owner cannot leave group. Transfer ownership first.", null);
         }
+
+        // B29: the fund's Treasurer and a member with open fund tasks cannot leave
+        groupFundService.requireMemberMayLeave(groupId, userId, false);
 
         // Remove membership
         groupMemberRepository.deleteByGroupIdAndUserId(groupId, userId);

@@ -10,3 +10,5 @@ Render the `group.fund.task.*` notification types (assigned, done, declined, ver
 **Out of scope:** the fund screens (CLIENT-GROUP-FUND-1 and 2), push or email.
 
 **Tests:** Vitest for each notification type's text in both languages and for the two errors in both dialogs; a mutation check; scoped e2e with MSW; update `client/docs/E2E_OVERVIEW.md`; visual baselines derived at pickup.
+
+**Delta from B29 (2026-12-10):** the exact codes are `GROUP_FUND_TREASURER_CANNOT_LEAVE` (leave), `GROUP_FUND_TREASURER_CANNOT_BE_REMOVED` (removal) and `GROUP_FUND_MEMBER_HAS_OPEN_TASKS` (both), all `409`, returned by `DELETE /api/groups/{id}/leave` and `DELETE /api/groups/{id}/members/{userId}` only for a group whose fund is set up (a disabled fund still counts). The members-tab removal and `useLeaveGroup` show them unlocalised until this ticket. The Settings-screen codes (`GROUP_FUND_TREASURER_REQUIRED`, `GROUP_FUND_NOT_SET_UP`) belong to CLIENT-GROUP-FUND-1.
