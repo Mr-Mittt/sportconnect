@@ -3,6 +3,8 @@ package com.sportconnect.notification.consumer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sportconnect.group.api.event.GroupFundEventTypes;
 import com.sportconnect.group.api.event.GroupFundTaskEvent;
+import com.sportconnect.group.api.event.GroupMembershipEvent;
+import com.sportconnect.group.api.event.GroupMembershipEventTypes;
 import com.sportconnect.notification.config.GroupEventsRabbitConfig;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
@@ -13,8 +15,9 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
 /**
- * B31's {@code group.fund.task.*} consumer on {@code sportconnect.events}, next to {@link PostEventsConsumer}. Deserializes the payload
- * and hands it to {@link GroupEventProcessor}.
+ * The {@code group.*} consumer on {@code sportconnect.events}, next to {@link PostEventsConsumer}: the fund task keys (B31, payload
+ * {@link GroupFundTaskEvent}) and the join request and invitation keys (B21, payload {@link GroupMembershipEvent}). Deserializes the
+ * payload and hands a {@link ParsedGroupEvent} to {@link GroupEventProcessor}.
  *
  * <p>A message that cannot be parsed, has an unknown routing key or lacks a group or recipient is logged and dropped (returning
  * normally acks it): redelivery would never fix it. Any other exception from the processor propagates so RabbitMQ requeues the message.
@@ -24,7 +27,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class GroupEventsConsumer {
 
-    static final Set<String> KNOWN_KEYS = Set.of(
+    static final Set<String> MEMBERSHIP_KEYS = Set.of(
+            GroupMembershipEventTypes.JOIN_REQUEST_CREATED, GroupMembershipEventTypes.JOIN_REQUEST_APPROVED,
+            GroupMembershipEventTypes.JOIN_REQUEST_REJECTED, GroupMembershipEventTypes.INVITATION_CREATED,
+            GroupMembershipEventTypes.INVITATION_PENDING_APPROVAL, GroupMembershipEventTypes.INVITATION_ACCEPTED,
+            GroupMembershipEventTypes.INVITATION_DECLINED, GroupMembershipEventTypes.INVITATION_DECLINED_BY_OWNER);
+
+    static final Set<String> FUND_KEYS = Set.of(
             GroupFundEventTypes.TASK_ASSIGNED, GroupFundEventTypes.TASK_DONE, GroupFundEventTypes.TASK_DECLINED,
             GroupFundEventTypes.TASK_VERIFIED, GroupFundEventTypes.TASK_REJECTED, GroupFundEventTypes.TASK_CANCELLED,
             GroupFundEventTypes.TASK_REMINDED, GroupFundEventTypes.TASK_TRANSFERRED);
@@ -38,13 +47,18 @@ public class GroupEventsConsumer {
         String messageId = message.getMessageProperties().getMessageId();
         String body = new String(message.getBody(), StandardCharsets.UTF_8);
 
-        GroupFundTaskEvent event;
+        ParsedGroupEvent event;
         try {
-            if (!KNOWN_KEYS.contains(routingKey)) {
+            if (FUND_KEYS.contains(routingKey)) {
+                GroupFundTaskEvent e = objectMapper.readValue(body, GroupFundTaskEvent.class);
+                event = new ParsedGroupEvent(routingKey, e.getGroupId(), e.getActorId(), e.getRecipientUserId(), null);
+            } else if (MEMBERSHIP_KEYS.contains(routingKey)) {
+                GroupMembershipEvent e = objectMapper.readValue(body, GroupMembershipEvent.class);
+                event = new ParsedGroupEvent(routingKey, e.getGroupId(), e.getActorId(), e.getRecipientUserId(), e.getMessage());
+            } else {
                 throw new IllegalArgumentException("Unrecognized routing key: " + routingKey);
             }
-            event = objectMapper.readValue(body, GroupFundTaskEvent.class);
-            if (event.getGroupId() == null || event.getRecipientUserId() == null) {
+            if (event.groupId() == null || event.recipientId() == null) {
                 throw new IllegalArgumentException("Missing groupId or recipientUserId");
             }
         } catch (Exception e) {
@@ -52,6 +66,6 @@ public class GroupEventsConsumer {
             return;
         }
 
-        groupEventProcessor.process(messageId, routingKey, event);
+        groupEventProcessor.process(messageId, event);
     }
 }

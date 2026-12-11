@@ -1,6 +1,5 @@
 package com.sportconnect.notification.consumer;
 
-import com.sportconnect.group.api.event.GroupFundTaskEvent;
 import com.sportconnect.notification.api.dto.NotificationRecordResult;
 import com.sportconnect.notification.api.service.NotificationService;
 import com.sportconnect.notification.push.NotificationLiveUpdateEvent;
@@ -35,23 +34,23 @@ public class GroupEventProcessor {
      * Inserts the dedup marker first (a redelivered message id inserts 0 rows and is skipped), drops an event whose recipient is its own
      * actor, keeps the recipient only if the account is active (one {@code UserService.getActiveUserIds} call: a deactivated person is a
      * new interaction we skip, CLAUDE.md § Account lifecycle), records the notification typed by the routing key on
-     * {@code GROUP} + the group id, and publishes a live-update event after commit.
+     * {@code GROUP} + the group id (carrying the event's message, the invitee's reason for a declined invitation), and publishes a live-update event after commit.
      */
     @Transactional
-    public void process(String messageId, String routingKey, GroupFundTaskEvent event) {
+    public void process(String messageId, ParsedGroupEvent event) {
         if (processedMessageRepository.insertIfAbsent(messageId) == 0) {
             log.debug("Skipping already-processed group event: messageId={}", messageId);
             return;
         }
-        UUID recipient = event.getRecipientUserId();
-        if (recipient.equals(event.getActorId())) {
+        UUID recipient = event.recipientId();
+        if (recipient.equals(event.actorId())) {
             return;
         }
         if (!userService.getActiveUserIds(List.of(recipient)).contains(recipient)) {
             return;
         }
         NotificationRecordResult result = notificationService.recordEvent(
-                recipient, routingKey, ENTITY_TYPE_GROUP, event.getGroupId().toString(), event.getActorId());
+                recipient, event.type(), ENTITY_TYPE_GROUP, event.groupId().toString(), event.actorId(), event.message());
         eventPublisher.publishEvent(new NotificationLiveUpdateEvent(recipient, result.notificationId(), result.unreadCount()));
     }
 }

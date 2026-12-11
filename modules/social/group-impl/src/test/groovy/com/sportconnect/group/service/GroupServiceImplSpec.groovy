@@ -54,6 +54,7 @@ class GroupServiceImplSpec extends Specification {
     StringRedisTemplate stringRedisTemplate = Mock()
     // B29: the leave and remove guard of the group fund
     GroupFundService groupFundService = Mock()
+    GroupMembershipEventPublisher membershipEvents = Mock()
     // B25: the timezone of region 1; every response now carries a derived timezone.
     ReferenceService referenceService = Mock {
         getRegionTimezones(_) >> [(1L): 'Asia/Ho_Chi_Minh']
@@ -81,7 +82,8 @@ class GroupServiceImplSpec extends Specification {
             stringRedisTemplate,
             objectMapper,
             referenceService,
-            groupFundService)
+            groupFundService,
+            membershipEvents)
 
     // A7: createGroup now resolves the sport before the profile gate, so every createGroup
     // test has to stub SportService. Two fixtures cover the only distinction that matters.

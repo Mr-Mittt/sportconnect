@@ -3,6 +3,12 @@ package com.sportconnect.integration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sportconnect.group.api.event.GroupFundEventTypes;
 import com.sportconnect.group.api.event.GroupFundTaskEvent;
+import com.sportconnect.group.api.event.GroupMembershipEvent;
+import com.sportconnect.group.api.event.GroupMembershipEventTypes;
+import com.sportconnect.group.entity.Group;
+import com.sportconnect.group.repository.GroupRepository;
+import com.sportconnect.notification.api.service.NotificationService;
+import org.springframework.data.domain.PageRequest;
 import com.sportconnect.notification.entity.Notification;
 import com.sportconnect.notification.repository.NotificationRepository;
 import com.sportconnect.user.entity.User;
@@ -35,6 +41,8 @@ class GroupEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private NotificationRepository notificationRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private GroupRepository groupRepository;
+    @Autowired private NotificationService notificationService;
 
     private UUID actorId;
     private UUID otherActorId;
@@ -50,6 +58,7 @@ class GroupEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
     @AfterEach
     void cleanup() {
         notificationRepository.deleteAll();
+        groupRepository.deleteAll();
         userRepository.deleteAll();
     }
 
@@ -113,5 +122,77 @@ class GroupEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
         List<Notification> reminded = forRecipient(recipientId, "group.fund.task.reminded");
         assertThat(reminded).hasSize(1);
         assertThat(reminded.get(0).getActorCount()).isEqualTo(1);
+    }
+
+    private void publishMembership(String routingKey, GroupMembershipEvent payload) throws Exception {
+        String body = objectMapper.writeValueAsString(payload);
+        rabbitTemplate.convertAndSend(EXCHANGE, routingKey, body, message -> {
+            message.getMessageProperties().setMessageId(UUID.randomUUID().toString());
+            return message;
+        });
+    }
+
+    @Test
+    void everyJoinRequestAndInvitationKeyIsBoundAndBecomesANotificationOnTheGroup() throws Exception {
+        List<String> keys = List.of(GroupMembershipEventTypes.JOIN_REQUEST_CREATED, GroupMembershipEventTypes.JOIN_REQUEST_APPROVED,
+                GroupMembershipEventTypes.JOIN_REQUEST_REJECTED, GroupMembershipEventTypes.INVITATION_CREATED,
+                GroupMembershipEventTypes.INVITATION_PENDING_APPROVAL, GroupMembershipEventTypes.INVITATION_ACCEPTED,
+                GroupMembershipEventTypes.INVITATION_DECLINED, GroupMembershipEventTypes.INVITATION_DECLINED_BY_OWNER);
+        for (String key : keys) {
+            publishMembership(key, GroupMembershipEvent.builder().groupId(7L).actorId(actorId).recipientUserId(recipientId).build());
+        }
+
+        await().atMost(15, TimeUnit.SECONDS).untilAsserted(() -> {
+            for (String key : keys) {
+                List<Notification> rows = forRecipient(recipientId, key);
+                assertThat(rows).as(key).hasSize(1);
+                assertThat(rows.get(0).getEntityType()).isEqualTo("GROUP");
+                assertThat(rows.get(0).getEntityId()).isEqualTo("7");
+            }
+        });
+    }
+
+    @Test
+    void theInviteesReasonRidesOnTheNotification() throws Exception {
+        publishMembership(GroupMembershipEventTypes.INVITATION_DECLINED, GroupMembershipEvent.builder()
+                .groupId(7L).actorId(actorId).recipientUserId(recipientId).invitationId(4L).message("not for me").build());
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            List<Notification> rows = forRecipient(recipientId, GroupMembershipEventTypes.INVITATION_DECLINED);
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).getMessage()).isEqualTo("not for me");
+        });
+    }
+
+    @Test
+    void aGroupNotificationIsTitledWithTheGroupName_evenForTheFundTypes() throws Exception {
+        Long groupId = groupRepository.save(Group.builder().countryId(1L).regionId(1L)
+                .groupName("Sunday Smashers").createdBy(actorId).isActive(true).build()).getId();
+        publishMembership(GroupMembershipEventTypes.JOIN_REQUEST_APPROVED,
+                GroupMembershipEvent.builder().groupId(groupId).actorId(actorId).recipientUserId(recipientId).build());
+        publish(GroupFundEventTypes.TASK_DONE, event(actorId, recipientId, groupId), UUID.randomUUID().toString());
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() ->
+                assertThat(notificationService.getNotifications(recipientId, PageRequest.of(0, 20)).getContent()).hasSize(2));
+
+        assertThat(notificationService.getNotifications(recipientId, PageRequest.of(0, 20)).getContent())
+                .allSatisfy(n -> assertThat(n.getEntityTitle()).isEqualTo("Sunday Smashers"));
+    }
+
+    @Test
+    void aMembershipEventToAnActorWhoIsTheRecipientOrADeactivatedUserIsDropped() throws Exception {
+        UUID deactivated = createUser("gone", false);
+        publishMembership(GroupMembershipEventTypes.INVITATION_CREATED,
+                GroupMembershipEvent.builder().groupId(7L).actorId(actorId).recipientUserId(deactivated).build());
+        publishMembership(GroupMembershipEventTypes.INVITATION_CREATED,
+                GroupMembershipEvent.builder().groupId(7L).actorId(recipientId).recipientUserId(recipientId).build());
+        // a later message proves the queue drained past both
+        publishMembership(GroupMembershipEventTypes.JOIN_REQUEST_REJECTED,
+                GroupMembershipEvent.builder().groupId(7L).actorId(actorId).recipientUserId(recipientId).build());
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() ->
+                assertThat(forRecipient(recipientId, GroupMembershipEventTypes.JOIN_REQUEST_REJECTED)).hasSize(1));
+        assertThat(forRecipient(deactivated, GroupMembershipEventTypes.INVITATION_CREATED)).isEmpty();
+        assertThat(forRecipient(recipientId, GroupMembershipEventTypes.INVITATION_CREATED)).isEmpty();
     }
 }

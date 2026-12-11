@@ -264,3 +264,20 @@ Open: whether either tells only the players or every member of the group, and wh
 **Source:** `/feature` session "group fund", design in `modules/social/group-impl/docs/GROUP_FUND_DESIGN.md`.
 
 Every step of a fund task tells the **other person** (no limit, remind included): a task **assigned** (an InFlow to its assignee), **done** or **declined** (to the author), **verified** (to the assignee, the author when a member verifies their own request), **rejected** and **cancelled** (to the other party), **reminded** (to the assignee: the Treasurer for a member's request). A deactivated recipient is not notified. Decided at the B31 pickup (owner, 2026-12-11): an **author edit tells nobody** (owner, 2026-12-11: first decided to notify, then reversed; the amount and the message are instead frozen once the task is no longer `OPEN`), a **Treasurer change** tells the new Treasurer with one `transferred` event carrying the count of tasks that moved (`OPEN`, `DONE` and `DECLINED`), and tells nobody else; a member whose task moved gets nothing (their task keeps its meaning). A member's own request to the fund also sends `assigned` (to the Treasurer). The recipient is always the other party of the actor; nothing is sent to a person for their own action, so a self task and a direct expense send nothing. The bell points at the group (`entityType` GROUP), one row per group and type.
+
+## Group join requests and invitations (built 2026-12-11, group-impl B21, client text CLIENT-GROUP-NOTIF-1)
+**Status:** `BUILT` (server side): the eight keys below are written to the group outbox and recorded as notifications on `GROUP` + the group id (one row per recipient, type and group, aggregating). Client text and click targets: CLIENT-GROUP-NOTIF-1.
+**Source:** the B21 ticket (filed 2026-08-16 from the notification-module vision session), scope locked at the 2026-12-11 pickup.
+
+| Key | To | When |
+|---|---|---|
+| `group.join_request.created` | owner and every admin | someone asks to join |
+| `group.join_request.approved` | the requester | accepted by a reviewer, or automatically (an invitation or an approval met the request) |
+| `group.join_request.rejected` | the requester | declined |
+| `group.invitation.created` | the invitee | the invitation becomes `pending_user` (an owner or admin invited, an admin added them, or an approval) |
+| `group.invitation.pending_approval` | owner and every admin | a member's invitation waits for approval (new key, not in the original ticket) |
+| `group.invitation.accepted` | every inviter | the invitee joined (also when their own join request met the invitation) |
+| `group.invitation.declined` | every inviter | the invitee said no; their reason is the notification message |
+| `group.invitation.declined_by_owner` | every inviter | an owner or admin declined before it reached the invitee (new key) |
+
+Not notified, on purpose: cancelling a request or an invitation, a second member inviting someone already invited, the actor's own action, removal, leave, role change, ownership transfer. Open: whether a removal or a role change should tell the member (not decided; add a row here when it is).

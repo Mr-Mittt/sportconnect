@@ -36,6 +36,11 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
     )
     Page<GroupMember> findByUserIdAndGroupIsActiveTrue(@Param("userId") UUID userId, Pageable pageable);
 
+    /** B21: the owner and every admin of the group, one ids-only query (who is told of a join request or an invitation to approve). */
+    @Query("SELECT gm.userId FROM GroupMember gm, GroupRole r WHERE gm.groupId = :groupId AND gm.roleId = r.id "
+            + "AND r.roleName IN ('group_owner', 'group_admin')")
+    List<UUID> findManagerUserIds(@Param("groupId") Long groupId);
+
     @Query("SELECT gm FROM GroupMember gm WHERE gm.groupId = :groupId AND gm.roleId = :roleId")
     List<GroupMember> findByGroupIdAndRoleId(@Param("groupId") Long groupId, @Param("roleId") Integer roleId);
 

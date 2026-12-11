@@ -106,6 +106,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 34 | [CLIENT-SESSION-80](MVP/CLIENT-SESSION-80_SESSION_ANNOUNCEMENT_CARD_DETAILS.md) | Session announcement card details: location, time, slots and fee in the owner's en/vi wording, from the SESSION-102 batch read (depends on CLIENT-SESSION-78) | `TODO` |
 | 35 | [HF-30](MVP/HF-30_E2E_FLAKE_POST_TAGS_UNSENT_COMMENT_ESCAPE_CLOSES_WITHOUT_ASKING.md) | `post-tags.spec.ts` "closing over an unsent comment asks": Escape sometimes closes the post modal without asking "Leave without posting?" (intermittent, also with the committed comment files) | `TODO` |
 | 36 | [HF-31](MVP/HF-31_E2E_FLAKE_PROFILE_POST_CURSOR_PICKLEBALL_EMPTY_UNTIL_OLDER_PAGE_NOT_REPRODUCED.md) | `profile-post-cursor.spec.ts` step "Pickleball: empty until the older page is loaded by cursor" failed once in CI; 6 of 6 pass locally (not reproduced) | `DONE` (2026-12-10) |
+| 37 | [CLIENT-GROUP-NOTIF-1](MVP/CLIENT-GROUP-NOTIF-1_JOIN_REQUEST_AND_INVITATION_NOTIFICATIONS.md) | Group join request and invitation notifications: text and click target for the eight `group.join_request.*` / `group.invitation.*` types, the group name from `entityTitle` (also for the fund types), en/vi; client pair of group B21 | `TODO` |
 
 #### Removed / Deferred
 

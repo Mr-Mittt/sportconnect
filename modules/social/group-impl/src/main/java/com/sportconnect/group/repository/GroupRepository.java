@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -146,4 +147,8 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
     /** B26: of the given ids, those of public and active groups (an ids-only query). */
     @Query("SELECT g.id FROM Group g WHERE g.id IN :groupIds AND g.isActive = true AND g.isPrivate = false")
     List<Long> findPublicActiveGroupIds(@Param("groupIds") List<Long> groupIds);
+
+    /** B21: id and name of the given groups, active or not (a notification about a deleted group still names it). */
+    @Query("SELECT new com.sportconnect.group.repository.GroupNameRow(g.id, g.groupName) FROM Group g WHERE g.id IN :groupIds")
+    List<GroupNameRow> findNamesByIds(@Param("groupIds") Collection<Long> groupIds);
 }

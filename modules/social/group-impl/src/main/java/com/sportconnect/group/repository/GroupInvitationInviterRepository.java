@@ -19,6 +19,10 @@ public interface GroupInvitationInviterRepository extends JpaRepository<GroupInv
 
     long countByInvitationId(Long invitationId);
 
+    /** B21: every person recorded as an inviter of the invitation (the original one and the co-inviters), one ids-only query. */
+    @Query("SELECT gii.inviterId FROM GroupInvitationInviter gii WHERE gii.invitationId = :invitationId")
+    List<UUID> findInviterIds(@Param("invitationId") Long invitationId);
+
     @Modifying
     @Query("DELETE FROM GroupInvitationInviter gii WHERE gii.invitationId = :invitationId AND gii.inviterId = :inviterId")
     void deleteByInvitationIdAndInviterId(@Param("invitationId") Long invitationId, @Param("inviterId") UUID inviterId);

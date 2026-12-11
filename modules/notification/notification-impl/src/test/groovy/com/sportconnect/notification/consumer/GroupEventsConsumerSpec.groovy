@@ -2,7 +2,7 @@ package com.sportconnect.notification.consumer
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sportconnect.group.api.event.GroupFundEventTypes
-import com.sportconnect.group.api.event.GroupFundTaskEvent
+import com.sportconnect.group.api.event.GroupMembershipEventTypes
 import org.springframework.amqp.core.Message
 import org.springframework.amqp.core.MessageProperties
 import spock.lang.Specification
@@ -38,12 +38,29 @@ class GroupEventsConsumerSpec extends Specification {
         consumer.onGroupEvent(msg(key, json()))
 
         then:
-        1 * processor.process("mid-1", key, { GroupFundTaskEvent e -> e.groupId == 7L && e.recipientUserId == recipient && e.actorId == actor })
+        1 * processor.process("mid-1", { ParsedGroupEvent e ->
+            e.type() == key && e.groupId() == 7L && e.recipientId() == recipient && e.actorId() == actor && e.message() == null })
 
         where:
         key << [GroupFundEventTypes.TASK_ASSIGNED, GroupFundEventTypes.TASK_DONE, GroupFundEventTypes.TASK_DECLINED,
                 GroupFundEventTypes.TASK_VERIFIED, GroupFundEventTypes.TASK_REJECTED, GroupFundEventTypes.TASK_CANCELLED,
                 GroupFundEventTypes.TASK_REMINDED, GroupFundEventTypes.TASK_TRANSFERRED]
+    }
+
+    def "#key (join request or invitation) is parsed from the membership payload, the invitee's reason riding as the message"() {
+        when:
+        consumer.onGroupEvent(msg(key, objectMapper.writeValueAsString([groupId: 7, actorId: actor, recipientUserId: recipient,
+                                                                        invitationId: 4, message: "not for me"])))
+
+        then:
+        1 * processor.process("mid-1", { ParsedGroupEvent e ->
+            e.type() == key && e.groupId() == 7L && e.recipientId() == recipient && e.actorId() == actor && e.message() == "not for me" })
+
+        where:
+        key << [GroupMembershipEventTypes.JOIN_REQUEST_CREATED, GroupMembershipEventTypes.JOIN_REQUEST_APPROVED,
+                GroupMembershipEventTypes.JOIN_REQUEST_REJECTED, GroupMembershipEventTypes.INVITATION_CREATED,
+                GroupMembershipEventTypes.INVITATION_PENDING_APPROVAL, GroupMembershipEventTypes.INVITATION_ACCEPTED,
+                GroupMembershipEventTypes.INVITATION_DECLINED, GroupMembershipEventTypes.INVITATION_DECLINED_BY_OWNER]
     }
 
     def "an unknown routing key, broken JSON or a payload without group or recipient is dropped, never requeued"() {

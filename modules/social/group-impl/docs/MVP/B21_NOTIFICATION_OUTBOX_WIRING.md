@@ -1,6 +1,6 @@
 # B21 · Notification outbox wiring
 
-**Status:** `TODO`
+**Status:** `DONE` 2026-12-11 (summary: [B21_NOTIFICATION_OUTBOX_WIRING_SUMMARY.md](B21_NOTIFICATION_OUTBOX_WIRING_SUMMARY.md))
 **Type:** New Feature
 **Depends on:** `modules/common`'s C3 (generic transactional-outbox mechanism)
 
@@ -17,6 +17,8 @@ the inviter). Routing keys: `group.join_request.created`, `group.join_request.ap
 `group.join_request.rejected`, `group.invitation.created`, `group.invitation.accepted`,
 `group.invitation.declined` (feeding `modules/notification`'s `sportconnect.events` consumer,
 NTF-2).
+
+**Scope change (2026-12-11, owner, at pickup):** two keys added, `group.invitation.pending_approval` (a member's invitation waits at `pending_owner`: to the owner and every admin) and `group.invitation.declined_by_owner` (an owner or admin declined it before the invitee saw it: to every inviter), because the original six leave those two events with nobody told. The recipient of an invitation's answer is **every inviter on it** (the original and the co-inviters, B14), not only the first. The invitee's reason for declining rides as the notification `message`. A notification row on a `GROUP` now carries the group's name as `entityTitle` (new `GroupService.getGroupNamesByIds`), which also names the B31 fund rows. The client side is filed as CLIENT-GROUP-NOTIF-1.
 
 **Out of scope:** the notification consumer/aggregation logic itself (`modules/notification`'s
 NTF-2); any UI change (a client ticket, once this and NTF-2/3 exist).

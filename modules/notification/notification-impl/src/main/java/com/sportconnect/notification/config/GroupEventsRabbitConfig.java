@@ -8,9 +8,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Declares the durable queue and binding for the {@code group.fund.task.*} half of the notification module's event intake (B31, producer:
- * group-impl's group outbox), next to {@link PostEventsRabbitConfig}. B21 widens the pattern when the join request and invitation events
- * arrive.
+ * Declares the durable queue and its bindings for the group half of the notification module's event intake (producer: group-impl's group
+ * outbox), next to {@link PostEventsRabbitConfig}: {@code group.fund.task.*} (B31), {@code group.join_request.*} and
+ * {@code group.invitation.*} (B21), one queue, one binding each.
  *
  * <p>The exchange itself is a real {@code @Bean} only in {@code session-impl}'s {@code SessionOutboxRabbitConfig}; the plain
  * {@link TopicExchange} below only builds this queue's {@link Binding}.
@@ -21,6 +21,8 @@ public class GroupEventsRabbitConfig {
     public static final String SPORTCONNECT_EVENTS_EXCHANGE = "sportconnect.events";
     public static final String GROUP_EVENTS_QUEUE = "notification.events.group";
     private static final String GROUP_FUND_ROUTING_PATTERN = "group.fund.task.*";
+    private static final String GROUP_JOIN_REQUEST_ROUTING_PATTERN = "group.join_request.*";
+    private static final String GROUP_INVITATION_ROUTING_PATTERN = "group.invitation.*";
 
     @Bean
     public Queue groupEventsQueue() {
@@ -29,7 +31,21 @@ public class GroupEventsRabbitConfig {
 
     @Bean
     public Binding groupEventsBinding(Queue groupEventsQueue) {
+        return bind(groupEventsQueue, GROUP_FUND_ROUTING_PATTERN);
+    }
+
+    @Bean
+    public Binding groupJoinRequestEventsBinding(Queue groupEventsQueue) {
+        return bind(groupEventsQueue, GROUP_JOIN_REQUEST_ROUTING_PATTERN);
+    }
+
+    @Bean
+    public Binding groupInvitationEventsBinding(Queue groupEventsQueue) {
+        return bind(groupEventsQueue, GROUP_INVITATION_ROUTING_PATTERN);
+    }
+
+    private static Binding bind(Queue queue, String pattern) {
         TopicExchange sportconnectEventsExchange = new TopicExchange(SPORTCONNECT_EVENTS_EXCHANGE, true, false);
-        return BindingBuilder.bind(groupEventsQueue).to(sportconnectEventsExchange).with(GROUP_FUND_ROUTING_PATTERN);
+        return BindingBuilder.bind(queue).to(sportconnectEventsExchange).with(pattern);
     }
 }
