@@ -23,7 +23,7 @@ every member while the fund is enabled.
   that row is a normal task with author and assignee the same person: created `OPEN`, then verified by hand straight from `OPEN`
   (owner, 2026-12-10: no auto-verify, no `DONE` step, the verify comment is optional).
 - Records a **direct expense** (an OutFlow with no assignee, **verified on creation**); it needs a message.
-- Edits (any non-final status; an amount or deadline change on a `DONE` or `DECLINED` task resets it to `OPEN`, owner 2026-12-10), cancels, reminds and verifies InFlows; marks members' requests `DONE` or `DECLINED`.
+- Edits (the amount and the message only while `OPEN`, the deadline in any non-final status and with no reset, owner 2026-12-11), cancels, reminds and verifies InFlows; marks members' requests `DONE` or `DECLINED`.
 - Cannot leave or be removed. Only the **owner or an admin** change the Treasurer, at any time; every `OPEN`, `DONE` and `DECLINED` task the old Treasurer
   holds (InFlow author, OutFlow assignee) moves to the new one in the same transaction. A deactivated Treasurer is replaced the same way.
 
@@ -84,7 +84,7 @@ so an IT asserts `balance == opening_balance + Σ counted verified` after a mixe
 - Known small race, not closable without a lock: a task created for a member who is being removed at the same moment. Benign (the
   Treasurer can cancel it); named, not proven by a test.
 - Cheat checks: only the Treasurer creates money in; a member's request needs the Treasurer to mark it done and the member to verify it;
-  edits allowed in any non-final status, but an amount or deadline change on a `DONE` or `DECLINED` task resets it to `OPEN` and clears the assignee's last action (so the amount cannot change between "done" and "verify" without the assignee agreeing); the Treasurer's own power is deliberate and leaves a trail
+  the amount and the message can be edited only while `OPEN` (so the amount cannot change between "done" and "verify" without the assignee agreeing; owner 2026-12-11, replacing the reset rule), the deadline in any non-final status; the Treasurer's own power is deliberate and leaves a trail
   (the always-visible history). Collusion of the Treasurer with others cannot be prevented by the app.
 
 ## Endpoints (all authenticated, deactivated callers refused, group must be active)
@@ -117,3 +117,6 @@ Group settings and their endpoints, `transferOwnership`, chat sync, posts, sessi
 
 ## Delta from B31 (2026-12-11)
 - A Treasurer change moves `DECLINED` tasks too (B29 moved only `OPEN` and `DONE`): a declined InFlow is still open to its author (verify with no money, or cancel), so it must not stay with the old Treasurer. The leave and remove guard still looks only at `OPEN` and `DONE` (`BLOCKING_STATUSES`); the move set is its own constant, `MOVABLE_STATUSES`. The new Treasurer is told with one `group.fund.task.transferred` event when at least one task moved.
+
+## Delta 2026-12-11 (B31, owner)
+- **Edit rule:** the amount and the message change only while the task is `OPEN` (`409 GROUP_FUND_TASK_EDIT_NOT_ALLOWED` otherwise); the deadline changes in any non-final status and never sends the task back to `OPEN`. The reset-to-`OPEN` rule of B30 is gone (a reject is the only way back). An edit sends **no notification**.

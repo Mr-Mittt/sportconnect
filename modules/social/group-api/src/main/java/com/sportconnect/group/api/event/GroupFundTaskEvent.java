@@ -27,8 +27,6 @@ public class GroupFundTaskEvent {
     private String kind;
     /** The task's amount at that moment; null for a transfer. */
     private Long amount;
-    /** Only {@link GroupFundEventTypes#TASK_EDITED}: true when the edit sent a {@code DONE} or {@code DECLINED} task back to {@code OPEN}. */
-    private Boolean reset;
     /** Only {@link GroupFundEventTypes#TASK_TRANSFERRED}: how many tasks moved to the new Treasurer. */
     private Integer movedCount;
 }

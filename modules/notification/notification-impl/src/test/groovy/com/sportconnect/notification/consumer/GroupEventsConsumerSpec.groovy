@@ -43,7 +43,7 @@ class GroupEventsConsumerSpec extends Specification {
         where:
         key << [GroupFundEventTypes.TASK_ASSIGNED, GroupFundEventTypes.TASK_DONE, GroupFundEventTypes.TASK_DECLINED,
                 GroupFundEventTypes.TASK_VERIFIED, GroupFundEventTypes.TASK_REJECTED, GroupFundEventTypes.TASK_CANCELLED,
-                GroupFundEventTypes.TASK_REMINDED, GroupFundEventTypes.TASK_EDITED, GroupFundEventTypes.TASK_TRANSFERRED]
+                GroupFundEventTypes.TASK_REMINDED, GroupFundEventTypes.TASK_TRANSFERRED]
     }
 
     def "an unknown routing key, broken JSON or a payload without group or recipient is dropped, never requeued"() {

@@ -80,15 +80,13 @@ public interface GroupFundTaskRepository extends JpaRepository<GroupFundTask, Lo
 
     /**
      * The author's edit. A {@code null} amount or deadline keeps the column; {@code :setMessage = 1} writes the message (a null one clears
-     * it); {@code :reset = 1} sends the task back to {@code OPEN} and clears the assignee's last action and comment. Two edits of
-     * different columns never overwrite each other (each writes only what it changes).
+     * it). The status never changes here: the service lets the amount and the message change only while the task is {@code OPEN}
+     * (the expected status is the one it read), and the deadline in any non-final status. Two edits of different columns never
+     * overwrite each other (each writes only what it changes).
      */
     String EDIT_SQL = "UPDATE group_fund_tasks SET amount = COALESCE(CAST(:amount AS BIGINT), amount), "
             + "deadline = COALESCE(CAST(:deadline AS TIMESTAMP WITH TIME ZONE), deadline), "
-            + "message = CASE WHEN :setMessage = 1 THEN CAST(:message AS VARCHAR(500)) ELSE message END, "
-            + "status = CASE WHEN :reset = 1 THEN 'OPEN' ELSE status END, "
-            + "assignee_action = CASE WHEN :reset = 1 THEN NULL ELSE assignee_action END, "
-            + "assignee_comment = CASE WHEN :reset = 1 THEN NULL ELSE assignee_comment END, updated_at = :now "
+            + "message = CASE WHEN :setMessage = 1 THEN CAST(:message AS VARCHAR(500)) ELSE message END, updated_at = :now "
             + "WHERE id = :id AND group_id = :groupId AND status = :expected AND author_id = :actor AND " + FUND_ENABLED;
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -117,8 +115,7 @@ public interface GroupFundTaskRepository extends JpaRepository<GroupFundTask, Lo
     @Query(value = EDIT_SQL, nativeQuery = true)
     int edit(@Param("id") Long id, @Param("groupId") Long groupId, @Param("expected") String expected,
              @Param("actor") UUID actor, @Param("amount") Long amount, @Param("deadline") Instant deadline,
-             @Param("setMessage") int setMessage, @Param("message") String message, @Param("reset") int reset,
-             @Param("now") Instant now);
+             @Param("setMessage") int setMessage, @Param("message") String message, @Param("now") Instant now);
 
     Optional<GroupFundTask> findByIdAndGroupId(Long id, Long groupId);
 

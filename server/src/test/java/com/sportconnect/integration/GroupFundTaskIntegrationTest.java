@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * B30 - the fund's money flow through the real pipeline (controller, {@code GroupFundTaskServiceImpl}, real repositories and their
  * native compare-and-set SQL on H2, {@code UserServiceImpl}). Covers who may create and act, visibility (an owner or admin who is
  * neither author nor assignee sees nothing), a disabled fund refusing everything, the balance rule
- * ({@code balance = opening + the sum of counted entries}), edits with their reset rule, reminders, and two-thread races.
+ * ({@code balance = opening + the sum of counted entries}), edits (amount and message only while OPEN), reminders, and two-thread races.
  *
  * <p>Not proven here: PostgreSQL's own execution of the SQL (see {@code GroupFundTaskPostgresRaceTest}) and two real instances.
  */
@@ -387,16 +387,34 @@ class GroupFundTaskIntegrationTest extends BaseIT {
     }
 
     @Test
-    void anEditOfAmountOnADoneTaskResetsItButAMessageOnlyEditKeepsTheStatus() throws Exception {
+    void theAmountAndTheMessageChangeOnlyWhileTheTaskIsOpen_theDeadlineAlsoLater_andNothingResetsTheTask() throws Exception {
         long id = createInflow(memberId, 100);
-        act(memberId, id, "done", Map.of("comment", "paid")).andExpect(status().isOk());
+        send(put("/api/groups/{g}/fund/tasks/{t}", groupId, id), treasurerId, Map.of("amount", 150, "message", "new text"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("OPEN"))
+                .andExpect(jsonPath("$.data.amount").value(150)).andExpect(jsonPath("$.data.message").value("new text"));
 
-        send(put("/api/groups/{g}/fund/tasks/{t}", groupId, id), treasurerId, Map.of("message", "new text"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DONE")).andExpect(jsonPath("$.data.message").value("new text"));
-        send(put("/api/groups/{g}/fund/tasks/{t}", groupId, id), treasurerId, Map.of("amount", 150))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("OPEN")).andExpect(jsonPath("$.data.amount").value(150))
-                .andExpect(jsonPath("$.data.assigneeAction").doesNotExist()).andExpect(jsonPath("$.data.assigneeComment").doesNotExist());
-        // the assignee cannot edit; a final task cannot be edited
+        act(memberId, id, "done", Map.of("comment", "paid")).andExpect(status().isOk());
+        // DONE: the amount and the message are what the assignee answered to, so they are frozen (owner, 2026-12-11)
+        for (Map<String, Object> body : List.<Map<String, Object>>of(Map.of("amount", 999), Map.of("message", "other"), Map.of("amount", 999, "message", "other"))) {
+            send(put("/api/groups/{g}/fund/tasks/{t}", groupId, id), treasurerId, body)
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("GROUP_FUND_TASK_EDIT_NOT_ALLOWED"));
+        }
+        // the deadline still moves, and the task keeps its status and the assignee's answer
+        Instant later = Instant.now().plus(40, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        send(put("/api/groups/{g}/fund/tasks/{t}", groupId, id), treasurerId, Map.of("deadline", later.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DONE"))
+                .andExpect(jsonPath("$.data.amount").value(150)).andExpect(jsonPath("$.data.assigneeAction").value("DONE"))
+                .andExpect(jsonPath("$.data.assigneeComment").value("paid"));
+        GroupFundTask stored = groupFundTaskRepository.findById(id).orElseThrow();
+        assertThat(stored.getDeadline()).isEqualTo(later);
+
+        // a declined task is frozen the same way
+        long declined = createInflow(otherMemberId, 70);
+        act(otherMemberId, declined, "decline", null).andExpect(status().isOk());
+        send(put("/api/groups/{g}/fund/tasks/{t}", groupId, declined), treasurerId, Map.of("amount", 1))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("GROUP_FUND_TASK_EDIT_NOT_ALLOWED"));
+
+        // the assignee cannot edit; the verify moves the amount the assignee answered to; a final task cannot be edited
         send(put("/api/groups/{g}/fund/tasks/{t}", groupId, id), memberId, Map.of("amount", 1)).andExpect(status().isForbidden());
         act(treasurerId, id, "verify", null).andExpect(status().isOk());
         assertThat(balance()).isEqualTo(10_150L);

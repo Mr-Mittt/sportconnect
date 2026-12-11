@@ -93,7 +93,7 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
                     .status(GroupFundTaskStatus.OPEN).build());
         }
         List<GroupFundTask> saved = taskRepository.saveAllAndFlush(tasks);
-        saved.forEach(task -> publish(GroupFundEventTypes.TASK_ASSIGNED, task, callerId, null));
+        saved.forEach(task -> publish(GroupFundEventTypes.TASK_ASSIGNED, task, callerId));
         log.info("Group {} fund: Treasurer {} created {} InFlow task(s) of {}", groupId, callerId, saved.size(), request.getAmount());
         return toResponses(saved, callerId);
     }
@@ -114,7 +114,7 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
                 .amount(request.getAmount()).message(clean(request.getMessage()))
                 .deadline(resolveDeadline(request.getDeadline(), now))
                 .status(GroupFundTaskStatus.OPEN).build());
-        publish(GroupFundEventTypes.TASK_ASSIGNED, saved, callerId, null);
+        publish(GroupFundEventTypes.TASK_ASSIGNED, saved, callerId);
         log.info("Group {} fund: member {} asked the fund for {}", groupId, callerId, request.getAmount());
         return toResponses(List.of(saved), callerId).get(0);
     }
@@ -158,7 +158,7 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
         GroupFundTask task = loadForAction(groupId, callerId, taskId, action);
         int rows = taskRepository.assigneeAct(taskId, groupId, callerId, toStatus.name(), storedAction, comment(request), Instant.now());
         requireUpdated(rows);
-        publish(action == Action.DONE ? GroupFundEventTypes.TASK_DONE : GroupFundEventTypes.TASK_DECLINED, task, callerId, null);
+        publish(action == Action.DONE ? GroupFundEventTypes.TASK_DONE : GroupFundEventTypes.TASK_DECLINED, task, callerId);
         log.info("Group {} fund task {}: {} by assignee {} ({} -> {})", groupId, taskId, action, callerId, task.getStatus(), toStatus);
         return reload(taskId, callerId);
     }
@@ -175,7 +175,7 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
         if (delta != 0) {
             moveBalance(groupId, delta, now);
         }
-        publish(GroupFundEventTypes.TASK_VERIFIED, task, callerId, null);
+        publish(GroupFundEventTypes.TASK_VERIFIED, task, callerId);
         log.info("Group {} fund task {}: verified by {} from {} (balance delta {})", groupId, taskId, callerId, task.getStatus(), delta);
         return reload(taskId, callerId);
     }
@@ -185,7 +185,7 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
     public GroupFundTaskResponse reject(Long groupId, UUID callerId, Long taskId, GroupFundTaskActionRequest request) {
         GroupFundTask task = loadForAction(groupId, callerId, taskId, Action.REJECT);
         requireUpdated(taskRepository.reject(taskId, groupId, task.getStatus().name(), callerId, comment(request), Instant.now()));
-        publish(GroupFundEventTypes.TASK_REJECTED, task, callerId, null);
+        publish(GroupFundEventTypes.TASK_REJECTED, task, callerId);
         log.info("Group {} fund task {}: rejected by {} (back to OPEN from {})", groupId, taskId, callerId, task.getStatus());
         return reload(taskId, callerId);
     }
@@ -195,7 +195,7 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
     public GroupFundTaskResponse cancel(Long groupId, UUID callerId, Long taskId, GroupFundTaskActionRequest request) {
         GroupFundTask task = loadForAction(groupId, callerId, taskId, Action.CANCEL);
         requireUpdated(taskRepository.cancel(taskId, groupId, task.getStatus().name(), callerId, comment(request), Instant.now()));
-        publish(GroupFundEventTypes.TASK_CANCELLED, task, callerId, null);
+        publish(GroupFundEventTypes.TASK_CANCELLED, task, callerId);
         log.info("Group {} fund task {}: cancelled by {} (from {})", groupId, taskId, callerId, task.getStatus());
         return reload(taskId, callerId);
     }
@@ -205,7 +205,7 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
     public GroupFundTaskResponse remind(Long groupId, UUID callerId, Long taskId) {
         GroupFundTask task = loadForAction(groupId, callerId, taskId, Action.REMIND);
         // no state change: the reminder is the event itself (B31), checked like any other action above
-        publish(GroupFundEventTypes.TASK_REMINDED, task, callerId, null);
+        publish(GroupFundEventTypes.TASK_REMINDED, task, callerId);
         log.info("Group {} fund task {}: reminder by {} (status {})", groupId, taskId, callerId, task.getStatus());
         return toResponses(List.of(task), callerId).get(0);
     }
@@ -230,13 +230,16 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
         if (newAmount == null && newDeadline == null && !setMessage) {
             return toResponses(List.of(task), callerId).get(0); // nothing changes: no write
         }
-        boolean reset = (task.getStatus() == GroupFundTaskStatus.DONE || task.getStatus() == GroupFundTaskStatus.DECLINED)
-                && (newAmount != null || newDeadline != null);
+        // owner, 2026-12-11: the amount and the message are what the assignee answered to, so they change only while the task is still
+        // OPEN; the deadline moves no money and may change in any non-final status, without sending the task back to OPEN
+        if ((newAmount != null || setMessage) && task.getStatus() != GroupFundTaskStatus.OPEN) {
+            throw new ConflictException("GROUP_FUND_TASK_EDIT_NOT_ALLOWED",
+                    "The amount and the message can only be changed while the task is still open", null);
+        }
         requireUpdated(taskRepository.edit(taskId, groupId, task.getStatus().name(), callerId, newAmount, newDeadline,
-                setMessage ? 1 : 0, newMessage, reset ? 1 : 0, now));
-        publish(GroupFundEventTypes.TASK_EDITED, task, callerId, reset, newAmount != null ? newAmount : task.getAmount());
-        log.info("Group {} fund task {}: edited by {} (amount {}, deadline {}, message {}, reset {})",
-                groupId, taskId, callerId, newAmount != null, newDeadline != null, setMessage, reset);
+                setMessage ? 1 : 0, newMessage, now));
+        log.info("Group {} fund task {}: edited by {} (amount {}, deadline {}, message {})",
+                groupId, taskId, callerId, newAmount != null, newDeadline != null, setMessage);
         return reload(taskId, callerId);
     }
 
@@ -321,18 +324,14 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
      * (the assignee when the author acts, the author when the assignee acts); nothing is written for a self task, a direct expense (no
      * assignee) or any case where the recipient would be the actor.
      */
-    private void publish(String eventType, GroupFundTask task, UUID actorId, Boolean reset) {
-        publish(eventType, task, actorId, reset, task.getAmount());
-    }
-
-    private void publish(String eventType, GroupFundTask task, UUID actorId, Boolean reset, long amount) {
+    private void publish(String eventType, GroupFundTask task, UUID actorId) {
         UUID recipient = actorId.equals(task.getAuthorId()) ? task.getAssigneeId() : task.getAuthorId();
         if (recipient == null || recipient.equals(actorId)) {
             return;
         }
         outbox.record(eventType, GroupFundTaskEvent.builder()
                 .groupId(task.getGroupId()).taskId(task.getId()).actorId(actorId).recipientUserId(recipient)
-                .kind(task.getKind().name()).amount(amount).reset(reset).build());
+                .kind(task.getKind().name()).amount(task.getAmount()).build());
     }
 
     private void requireUpdated(int rows) {

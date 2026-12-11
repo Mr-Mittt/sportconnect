@@ -181,12 +181,24 @@ class GroupFundTaskPostgresRaceTest {
         };
     }
 
-    private static Callable<Integer> editAmount(long id, String expected, long amount, boolean reset) {
+    private static Callable<Integer> editAmount(long id, String expected, long amount) {
         return () -> {
             try (Connection c = connect()) {
                 c.setAutoCommit(false);
                 int rows = run(c, GroupFundTaskRepository.EDIT_SQL, params("id", id, "groupId", GROUP, "expected", expected, "actor", AUTHOR,
-                        "amount", amount, "deadline", null, "setMessage", 0, "message", null, "reset", reset ? 1 : 0, "now", Instant.now()));
+                        "amount", amount, "deadline", null, "setMessage", 0, "message", null, "now", Instant.now()));
+                c.commit();
+                return rows;
+            }
+        };
+    }
+
+    private static Callable<Integer> editDeadline(long id, String expected) {
+        return () -> {
+            try (Connection c = connect()) {
+                c.setAutoCommit(false);
+                int rows = run(c, GroupFundTaskRepository.EDIT_SQL, params("id", id, "groupId", GROUP, "expected", expected, "actor", AUTHOR,
+                        "amount", null, "deadline", Instant.now().plusSeconds(86_400), "setMessage", 0, "message", null, "now", Instant.now()));
                 c.commit();
                 return rows;
             }
@@ -250,21 +262,17 @@ class GroupFundTaskPostgresRaceTest {
     }
 
     @Test
-    void anAmountEditAndAVerifyNeverMoveTheBalanceByAStaleAmount() throws Exception {
+    void aDeadlineEditAndAVerifyOfADoneTaskLeaveOneOutcome_andTheAmountNeverChanges() throws Exception {
         for (int round = 0; round < 40; round++) {
             long before = balance();
             long id = insertTask("DONE");
-            // the verify read amount 100 in status DONE; the edit changes the amount and sends the task back to OPEN
-            race(verify(id, "DONE", 100), editAmount(id, "DONE", 777, true));
-            String status = statusOf(id);
-            long amount = scalar("SELECT amount FROM group_fund_tasks WHERE id = " + id);
-            if ("VERIFIED".equals(status)) {
-                assertThat(amount).as("verified with the amount it read").isEqualTo(100);
-                assertThat(balance()).isEqualTo(before + 100);
-            } else {
-                assertThat(status).isEqualTo("OPEN");
-                assertThat(balance()).isEqualTo(before);
-            }
+            // owner 2026-12-11: a DONE task's amount is frozen (the service refuses it), the deadline still moves; the edit expects DONE,
+            // so once the verify wins its update matches nothing, and the task is verified with the amount it always had
+            List<Integer> rows = race(verify(id, "DONE", 100), editDeadline(id, "DONE"));
+            assertThat(rows.get(0)).isEqualTo(1);
+            assertThat(statusOf(id)).isEqualTo("VERIFIED");
+            assertThat(scalar("SELECT amount FROM group_fund_tasks WHERE id = " + id)).isEqualTo(100);
+            assertThat(balance()).isEqualTo(before + 100);
         }
     }
 
@@ -274,7 +282,7 @@ class GroupFundTaskPostgresRaceTest {
             long before = balance();
             long id = insertTask("OPEN");
             // the verify read amount 100 in status OPEN; a plain amount edit keeps the status OPEN, so only the amount guard separates them
-            race(verify(id, "OPEN", 100), editAmount(id, "OPEN", 777, false));
+            race(verify(id, "OPEN", 100), editAmount(id, "OPEN", 777));
             long amount = scalar("SELECT amount FROM group_fund_tasks WHERE id = " + id);
             if ("VERIFIED".equals(statusOf(id))) {
                 assertThat(balance()).as("the balance moved by the amount the verify read").isEqualTo(before + 100);

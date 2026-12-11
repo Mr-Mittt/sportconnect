@@ -27,7 +27,7 @@ public class GroupEventsConsumer {
     static final Set<String> KNOWN_KEYS = Set.of(
             GroupFundEventTypes.TASK_ASSIGNED, GroupFundEventTypes.TASK_DONE, GroupFundEventTypes.TASK_DECLINED,
             GroupFundEventTypes.TASK_VERIFIED, GroupFundEventTypes.TASK_REJECTED, GroupFundEventTypes.TASK_CANCELLED,
-            GroupFundEventTypes.TASK_REMINDED, GroupFundEventTypes.TASK_EDITED, GroupFundEventTypes.TASK_TRANSFERRED);
+            GroupFundEventTypes.TASK_REMINDED, GroupFundEventTypes.TASK_TRANSFERRED);
 
     private final ObjectMapper objectMapper;
     private final GroupEventProcessor groupEventProcessor;

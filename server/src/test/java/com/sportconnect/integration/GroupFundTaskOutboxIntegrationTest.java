@@ -22,6 +22,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -160,22 +162,12 @@ class GroupFundTaskOutboxIntegrationTest extends BaseIT {
         act(treasurerId, id, "remind").andExpect(status().isOk());
         assertLast("group.fund.task.reminded", memberId, treasurerId);
 
-        edit(treasurerId, id, Map.of("amount", 600)).andExpect(status().isOk());
-        assertLast("group.fund.task.edited", memberId, treasurerId);
-        assertThat(objectMapper.readTree(events().get(events().size() - 1).getPayload()).get("reset").asBoolean()).isFalse();
-
         act(memberId, id, "done").andExpect(status().isOk());
         assertLast("group.fund.task.done", treasurerId, memberId);
 
         act(memberId, id, "remind").andExpect(status().isOk());
         assertLast("group.fund.task.reminded", treasurerId, memberId);
 
-        edit(treasurerId, id, Map.of("amount", 700)).andExpect(status().isOk());
-        assertLast("group.fund.task.edited", memberId, treasurerId);
-        assertThat(objectMapper.readTree(events().get(events().size() - 1).getPayload()).get("reset").asBoolean())
-                .as("an amount edit on a DONE task sends it back to OPEN").isTrue();
-
-        act(memberId, id, "done").andExpect(status().isOk());
         act(treasurerId, id, "reject").andExpect(status().isOk());
         assertLast("group.fund.task.rejected", memberId, treasurerId);
 
@@ -215,16 +207,14 @@ class GroupFundTaskOutboxIntegrationTest extends BaseIT {
     }
 
     @Test
-    void anEditThatChangesNothingWritesNoEvent_andAMessageOnlyEditDoes() throws Exception {
+    void anEditNeverWritesAnEvent_whateverItChanges() throws Exception {
         long id = createInflow(memberId, 500);
         outboxRepository.deleteAll();
 
         edit(treasurerId, id, Map.of("amount", 500)).andExpect(status().isOk());
+        edit(treasurerId, id, Map.of("amount", 600, "message", "now with a message")).andExpect(status().isOk());
+        edit(treasurerId, id, Map.of("deadline", Instant.now().plus(30, ChronoUnit.DAYS).toString())).andExpect(status().isOk());
         assertThat(events()).isEmpty();
-
-        edit(treasurerId, id, Map.of("message", "now with a message")).andExpect(status().isOk());
-        assertThat(events()).hasSize(1);
-        assertLast("group.fund.task.edited", memberId, treasurerId);
     }
 
     @Test

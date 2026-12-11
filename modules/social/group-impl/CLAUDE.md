@@ -79,8 +79,8 @@ PUT    /api/groups/{groupId}/fund/treasurer                owner or admin, any t
 POST   /api/groups/{groupId}/fund/inflows                  Treasurer only: {assigneeIds, amount, message?, deadline?}, one OPEN task per assignee (the Treasurer may be one); default deadline = end of the month in Asia/Ho_Chi_Minh
 POST   /api/groups/{groupId}/fund/outflows                 any member: {amount, message?, deadline?}; the assignee is the Treasurer
 POST   /api/groups/{groupId}/fund/expenses                 Treasurer only: {amount, message}; VERIFIED on creation, balance drops in the same transaction
-POST   /api/groups/{groupId}/fund/tasks/{taskId}/{done|decline|verify|reject|cancel}   optional body {comment}; remind has no body (B31: every step, the edit and remind included, writes a `group.fund.task.*` outbox event for the other party)
-PUT    /api/groups/{groupId}/fund/tasks/{taskId}           author, any non-final status: {amount?, message?, deadline?}
+POST   /api/groups/{groupId}/fund/tasks/{taskId}/{done|decline|verify|reject|cancel}   optional body {comment}; remind has no body (B31: every step, remind included, writes a `group.fund.task.*` outbox event for the other party; an edit writes none)
+PUT    /api/groups/{groupId}/fund/tasks/{taskId}           author: {amount?, message?, deadline?}; amount and message only while OPEN (409 GROUP_FUND_TASK_EDIT_NOT_ALLOWED), deadline in any non-final status, no reset, no notification
 GET    /api/groups/{groupId}/fund/tasks?as=assignee|author&status=&page=&size=   the caller's own tasks only, default OPEN+DONE, newest first, size <= 50
 GET    /api/groups/{groupId}/fund/history?page=&size=      any member: verified entries, counted=false marks a declined task verified with no money
 

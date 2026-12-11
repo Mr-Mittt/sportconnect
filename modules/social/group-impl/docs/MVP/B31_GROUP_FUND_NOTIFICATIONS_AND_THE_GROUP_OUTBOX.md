@@ -23,3 +23,5 @@ Every step of a fund task tells the other person (owner decision: all of them, n
 **Decisions taken at pickup (owner, 2026-12-11):** B31 builds `group_outbox_events` and B21 reuses it; the notification points at the group (`entityType` GROUP, `entityId` the group id).
 
 3. **An author edit sends an event too** (owner, 2026-12-11, reversing the proposal to log it as open): `group.fund.task.edited`, to the assignee, written by `update` in the same transaction; the payload says whether the edit reset the task to `OPEN` (a new amount or deadline on `DONE`/`DECLINED`), so the text can tell the assignee their earlier answer was cleared. Eight keys in all (the seven in the first paragraph plus `transferred`) plus `edited`: nine.
+
+4. **No edit notification; the edit rule changes instead** (owner, 2026-12-11, reversing item 3): `group.fund.task.edited` and the `reset` flag are removed, so there are **eight** keys. In their place, the amount and the message of a task change only while it is `OPEN` (`409 GROUP_FUND_TASK_EDIT_NOT_ALLOWED`); the deadline changes in any non-final status with no reset. This also retires the B30 reset rule.

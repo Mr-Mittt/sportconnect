@@ -105,10 +105,10 @@ class GroupEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
         publish(GroupFundEventTypes.TASK_REMINDED, event(actorId, recipientId, 7L), sameId);
         publish(GroupFundEventTypes.TASK_REMINDED, event(actorId, recipientId, 7L), sameId);
         // a later, different message proves the queue has drained past both duplicates
-        publish(GroupFundEventTypes.TASK_EDITED, event(actorId, recipientId, 8L), UUID.randomUUID().toString());
+        publish(GroupFundEventTypes.TASK_CANCELLED, event(actorId, recipientId, 8L), UUID.randomUUID().toString());
 
         await().atMost(10, TimeUnit.SECONDS).untilAsserted(() ->
-                assertThat(forRecipient(recipientId, "group.fund.task.edited")).hasSize(1));
+                assertThat(forRecipient(recipientId, "group.fund.task.cancelled")).hasSize(1));
         assertThat(forRecipient(deactivated, "group.fund.task.assigned")).isEmpty();
         List<Notification> reminded = forRecipient(recipientId, "group.fund.task.reminded");
         assertThat(reminded).hasSize(1);

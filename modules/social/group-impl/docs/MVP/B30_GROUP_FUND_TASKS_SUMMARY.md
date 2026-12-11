@@ -43,3 +43,6 @@ Ticket: [B30](B30_GROUP_FUND_TASKS.md). Design: [`GROUP_FUND_DESIGN.md`](../GROU
 ## Not run
 
 Two real server instances (only two threads in one JVM on H2, and two connections racing on a real PostgreSQL); the benign race above; notifications (B31); the client (CLIENT-GROUP-FUND-2 and -3).
+
+## Delta from B31 (2026-12-11, owner)
+The edit rule above (any non-final status; a new amount or deadline on `DONE`/`DECLINED` resets the task) is replaced: the amount and the message change only while `OPEN` (`409 GROUP_FUND_TASK_EDIT_NOT_ALLOWED`), the deadline in any non-final status with no reset. The compare-and-set SQL lost its reset columns; the PostgreSQL test "verify vs amount edit from `DONE`" became "verify vs deadline edit of a `DONE` task" (the amount stays what the assignee answered to). One window remains by design: an assignee who marks a task done from a stale screen while the author edits the amount at the same moment.

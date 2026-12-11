@@ -63,7 +63,7 @@ class GroupEventProcessorSpec extends Specification {
 
     def "an event whose recipient is its own actor is dropped without any lookup"() {
         when:
-        processor.process("m1", "group.fund.task.edited", event(actor, actor))
+        processor.process("m1", "group.fund.task.cancelled", event(actor, actor))
 
         then:
         1 * processedMessageRepository.insertIfAbsent("m1") >> 1

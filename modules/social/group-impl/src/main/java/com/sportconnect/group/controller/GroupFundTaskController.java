@@ -125,7 +125,7 @@ public class GroupFundTaskController {
         return ok(taskService.remind(groupId, SecurityUtils.extractUserId(authentication), taskId));
     }
 
-    @Operation(summary = "Edit a task", description = "The author, in any non-final status. A new amount or deadline on a DONE or DECLINED task sends it back to OPEN and clears the assignee's last action; a message-only edit keeps the status. A null field is left as it is.")
+    @Operation(summary = "Edit a task", description = "The author. The amount and the message only while the task is OPEN (409 GROUP_FUND_TASK_EDIT_NOT_ALLOWED otherwise); the deadline in any non-final status. The status never changes. A null field is left as it is.")
     @PutMapping("/tasks/{taskId}")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<GroupFundTaskResponse>> update(

@@ -48,10 +48,10 @@ public interface GroupFundTaskService {
     /** The author cancels an {@code OPEN}, {@code DONE} or {@code DECLINED} task. */
     GroupFundTaskResponse cancel(Long groupId, UUID callerId, Long taskId, GroupFundTaskActionRequest request);
 
-    /** Checks that a reminder is allowed (author to assignee while {@code OPEN}, assignee to author while {@code DONE}) and returns the task; the notification comes with B31. */
+    /** Checks that a reminder is allowed (author to assignee while {@code OPEN}, assignee to author while {@code DONE}) and returns the task, and tells the other party (B31). */
     GroupFundTaskResponse remind(Long groupId, UUID callerId, Long taskId);
 
-    /** The author edits amount, message or deadline in any non-final status; see {@link UpdateGroupFundTaskRequest} for the reset rule. */
+    /** The author edits a task: amount and message only while {@code OPEN}, the deadline in any non-final status; see {@link UpdateGroupFundTaskRequest}. No notification. */
     GroupFundTaskResponse update(Long groupId, UUID callerId, Long taskId, UpdateGroupFundTaskRequest request);
 
     /**

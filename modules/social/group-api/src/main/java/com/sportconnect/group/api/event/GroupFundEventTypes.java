@@ -21,8 +21,6 @@ public final class GroupFundEventTypes {
     public static final String TASK_CANCELLED = "group.fund.task.cancelled";
     /** One party reminded the other: the author an {@code OPEN} task, the assignee a {@code DONE} one. */
     public static final String TASK_REMINDED = "group.fund.task.reminded";
-    /** The author edited the task (to the assignee); {@link GroupFundTaskEvent#getReset()} tells whether it went back to {@code OPEN}. */
-    public static final String TASK_EDITED = "group.fund.task.edited";
     /** The Treasurer changed and tasks moved to the new one (to the new Treasurer, with {@link GroupFundTaskEvent#getMovedCount()}). */
     public static final String TASK_TRANSFERRED = "group.fund.task.transferred";
 
