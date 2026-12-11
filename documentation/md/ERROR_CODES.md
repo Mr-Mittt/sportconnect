@@ -142,7 +142,7 @@ A11 also moved statuses: owner/admin/member/invitee permission failures went 400
 | `GROUP_NOT_FOUND` | 404 | none | Any group-scoped call for a group that does not exist or is no longer active (including cancelling a join request or invitation of a deleted group, moved from 400 by A11). |
 | `GROUP_INVITATION_NOT_FOUND` | 404 | none | Approve, decline, accept, reject or cancel of an invitation that does not exist. |
 | `GROUP_JOIN_REQUEST_NOT_FOUND` | 404 | none | Accept, decline or cancel of a join request that does not exist. |
-| `GROUP_MEMBER_NOT_FOUND` | 404 | none | Role change or ownership transfer targeting someone who is not a member. |
+| `GROUP_MEMBER_NOT_FOUND` | 404 | none | Role change or ownership transfer targeting someone who is not a member; naming a Treasurer who is not an active member (B29). |
 | `GROUP_POST_NOT_FOUND` | 404 | none | Pinning a post that does not exist. |
 | `GROUP_PRIVATE` | 403 | none | `GET /api/groups/{id}` for a private group by a non-member (moved from 400 by A11). |
 | `GROUP_ADMIN_REQUIRED` | 403 | none | A write or admin read needing owner or admin (update, add/remove member, accept/decline join requests, pin/unpin, approve/decline invitations, view invitations). Moved from 400 by A11. |
@@ -159,6 +159,18 @@ A11 also moved statuses: owner/admin/member/invitee permission failures went 400
 | `GROUP_JOIN_REQUEST_NOT_PENDING` | 409 | none | Accept, decline or cancel of a join request that is no longer pending. |
 | `GROUP_INVITATION_NOT_PENDING` | 409 | none | Approve, decline, accept, reject or cancel of an invitation that is not in the required state. |
 | `GROUP_POST_ALREADY_PINNED` | 409 | none | Pinning a post that is already pinned. |
+| `GROUP_FUND_TREASURER_CANNOT_LEAVE` | 409 | none | The group fund's Treasurer calls leave (B29). The owner must change the Treasurer first. |
+| `GROUP_FUND_TREASURER_CANNOT_BE_REMOVED` | 409 | none | Removing the group fund's Treasurer from the group (B29). |
+| `GROUP_FUND_MEMBER_HAS_OPEN_TASKS` | 409 | none | A member with an `OPEN` or `DONE` group fund task, as author or assignee, leaves or is removed (B29). |
+| `GROUP_FUND_TASK_STATE_CHANGED` | 409 | none | A fund task action (done, decline, verify, reject, cancel, edit) lost to another change, or the task is no longer in a status that allows it (B30). The client reloads the task. |
+| `GROUP_FUND_TREASURER_INACTIVE` | 409 | none | A member asks the fund for money (OutFlow) while the Treasurer's account is deactivated (B30). |
+| `GROUP_FUND_REMIND_NOT_ALLOWED` | 409 | none | Remind on a task that cannot be reminded now (not `OPEN` or `DONE`, or author equals assignee) (B30). |
+| `GROUP_FUND_NOT_ENABLED` | 404 | none | Any fund task read or write while the group's fund is disabled or was never set up (B30). |
+| `GROUP_FUND_TASK_NOT_FOUND` | 404 | none | A task id that does not exist in this group (B30). |
+| `GROUP_FUND_TASK_FORBIDDEN` | 403 | none | A task the caller is neither the author nor the assignee of (B30); owners and admins get no exception. |
+| `GROUP_FUND_TASK_ACTION_FORBIDDEN` | 403 | none | The caller is a party to the task but not the one this action belongs to, e.g. the author marks it done (B30). |
+| `GROUP_FUND_NOT_TREASURER` | 403 | none | Creating an InFlow or a direct expense as someone other than the Treasurer (B30). |
+| `GROUP_FUND_NOT_SET_UP` | 409 | none | Disabling the group fund or changing its Treasurer before the fund was ever enabled (B29). |
 | `GROUP_SPORT_PROFILE_REQUIRED` | 400 | none | Create a group without an active sport profile for the sport. |
 | `GROUP_GEO_REQUIRED` | 400 | none | Create a group with no country and region sent when the owner's profile has none (B25). |
 | `GROUP_GEO_INCOMPLETE` | 400 | none | Create or update a group sending only one of `countryId` and `regionId` (B25). A wrong pair is `COUNTRY_UNKNOWN` / `REGION_UNKNOWN` (reference). |
@@ -169,6 +181,11 @@ A11 also moved statuses: owner/admin/member/invitee permission failures went 400
 | `GROUP_MEMBER_CAPACITY_REACHED` | 400 | `{max}` | A join, invite acceptance or add-member that would exceed the group type's member cap. |
 | `GROUP_PIN_LIMIT_REACHED` | 400 | `{max: 10}` | Pinning an eleventh post. |
 | `GROUP_POST_NOT_PINNABLE` | 400 | none | Pinning a post from another group, or one that is not a `GROUP_POST`. |
+| `GROUP_FUND_ASSIGNEE_INVALID` | 400 | `{userIds}` | An InFlow names an assignee who is not an active member, or names one twice; the whole request is refused (B30). |
+| `GROUP_FUND_DEADLINE_IN_PAST` | 400 | none | A task created or edited with a deadline already past (B30). |
+| `GROUP_FUND_MESSAGE_REQUIRED` | 400 | none | A direct expense with no message (B30). |
+| `GROUP_FUND_FILTER_INVALID` | 400 | none | The task list's `as` is not `assignee` or `author`, or a `status` is unknown (B30). |
+| `GROUP_FUND_TREASURER_REQUIRED` | 400 | none | The first enable of the group fund names no Treasurer (B29). |
 | `GROUP_RECURRENCE_LOCATION_SPORT_MISMATCH` | 400 | none | Saving a group session recurrence configuration (`POST`/`PUT /api/sessions/group/{id}/recurrences`, SESSION-GROUP-4) whose location's sport differs from the group's. (Until GROUP-1 it was also returned by the removed `PUT /api/groups/{id}/recurrence`.) |
 
 Not coded by A11: the internal seed or data lookups (group owner role, member role, admin role, default group type, group type, group settings, group owner, current-owner membership), which use the category copy, and `Group has no sport set — cannot validate a sport-specific location` (defensive, effectively unreachable). `getGroup` of a missing group, and all other group lookups by id, use `GROUP_NOT_FOUND`.

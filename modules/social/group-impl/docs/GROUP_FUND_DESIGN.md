@@ -5,14 +5,14 @@ the chain and its review gates are in `documentation/md/NEXT_TOPICS.md` § Group
 
 ## What it is
 
-A group can switch on a **group fund**. A **Treasurer** (any member, chosen by the owner) collects money from members
+A group can switch on a **group fund**. A **Treasurer** (any member, chosen by the owner or an admin) collects money from members
 (**InFlow** tasks) and pays it out; any member can ask the fund for money (**OutFlow** request, always assigned to the
 Treasurer). The fund balance moves only when a task is **verified**. VND only for now (a constant, no per-country currency).
 
 ## Rules (owner decisions)
 
-**Settings.** `Group fund` on/off (owner or admin). The **first** enable needs the owner, who picks the Treasurer and may set an
-opening balance (default 0). Turning it off asks for a confirmation; everything stays stored, no task can be advanced and the fund
+**Settings.** `Group fund` on/off (owner or admin; owner decision 2026-12-10: an admin has every fund setting the owner has, the first
+enable and the Treasurer change included). The **first** enable picks the Treasurer and may set an opening balance (default 0). Turning it off asks for a confirmation; everything stays stored, no task can be advanced and the fund
 tasks disappear; the Fund tab then shows owners and admins a "currently disabled" note with a link to the setting. Turning it
 on again keeps the Treasurer and the balance. The old `Show transactions` setting is dropped: the history is always visible to
 every member while the fund is enabled.
@@ -20,10 +20,11 @@ every member while the fund is enabled.
 **Treasurer.**
 - Is the only one who creates **InFlow** tasks: for one or several members (the server splits it into one task per assignee, same
   amount each), with an optional message and a deadline (default: end of the current month). The Treasurer may include themself;
-  that row is **verified on creation**.
-- Records a **direct expense** (an OutFlow with no assignee, **verified on creation**). Every self-verified entry needs a message.
-- Edits (only while `OPEN`), cancels, reminds and verifies InFlows; marks members' requests `DONE` or `DECLINED`.
-- Cannot leave or be removed. Only the **owner** changes the Treasurer, at any time; every `OPEN` and `DONE` task the old Treasurer
+  that row is a normal task with author and assignee the same person: created `OPEN`, then verified by hand straight from `OPEN`
+  (owner, 2026-12-10: no auto-verify, no `DONE` step, the verify comment is optional).
+- Records a **direct expense** (an OutFlow with no assignee, **verified on creation**); it needs a message.
+- Edits (any non-final status; an amount or deadline change on a `DONE` or `DECLINED` task resets it to `OPEN`, owner 2026-12-10), cancels, reminds and verifies InFlows; marks members' requests `DONE` or `DECLINED`.
+- Cannot leave or be removed. Only the **owner or an admin** change the Treasurer, at any time; every `OPEN`, `DONE` and `DECLINED` task the old Treasurer
   holds (InFlow author, OutFlow assignee) moves to the new one in the same transaction. A deactivated Treasurer is replaced the same way.
 
 **Members.** Create an OutFlow request (fixed assignee: the Treasurer; amount, optional message, deadline default end of month);
@@ -64,7 +65,7 @@ InFlow assignee list (`getActiveUserIds`).
 - `group_funds`: `group_id` (unique), `enabled`, `treasurer_id`, `currency` (`'VND'`, frozen at the first enable), `opening_balance`,
   **`balance`** (stored, starts at the opening balance), timestamps. One row per group, created on the first enable.
 - `group_fund_tasks`: `id`, `group_id`, `kind` (`IN`/`OUT`), `author_id`, `assignee_id` (null for a direct expense), `amount`, `message`,
-  `deadline` (`DATE`), `status`, the two action/comment pairs, `is_direct`, `verified_at`, timestamps. Check: `is_direct` implies
+  `deadline` (`TIMESTAMPTZ`, an instant; owner 2026-12-10, was a `DATE`), `status`, the two action/comment pairs, `is_direct`, `verified_at`, timestamps. Check: `is_direct` implies
   `status = 'VERIFIED'` and a message. Indexes: `(assignee_id, status)`, `(author_id, status)`, partial `(group_id, verified_at DESC) WHERE status = 'VERIFIED'`.
   Rows are never deleted (money records): no retention rule.
 
@@ -83,12 +84,12 @@ so an IT asserts `balance == opening_balance + Σ counted verified` after a mixe
 - Known small race, not closable without a lock: a task created for a member who is being removed at the same moment. Benign (the
   Treasurer can cancel it); named, not proven by a test.
 - Cheat checks: only the Treasurer creates money in; a member's request needs the Treasurer to mark it done and the member to verify it;
-  edits only while `OPEN` (no changing the amount between "done" and "verify"); the Treasurer's own power is deliberate and leaves a trail
+  edits allowed in any non-final status, but an amount or deadline change on a `DONE` or `DECLINED` task resets it to `OPEN` and clears the assignee's last action (so the amount cannot change between "done" and "verify" without the assignee agreeing); the Treasurer's own power is deliberate and leaves a trail
   (the always-visible history). Collusion of the Treasurer with others cannot be prevented by the app.
 
 ## Endpoints (all authenticated, deactivated callers refused, group must be active)
 
-`/api/groups/{groupId}/fund`: `GET` state and balance; `PUT` enable/disable; `PUT /treasurer` (owner); `POST /inflows`, `POST /outflows`,
+`/api/groups/{groupId}/fund`: `GET` state and balance; `PUT` enable/disable; `PUT /treasurer` (owner or admin); `POST /inflows`, `POST /outflows`,
 `POST /expenses`; `POST /tasks/{id}/{done|decline|verify|reject|cancel|remind}`; `PUT /tasks/{id}` (edit while `OPEN`);
 `GET /tasks?as=assignee|author&status=…`; `GET /history`. New `GROUP_FUND_*` error codes (en/vi on the client), including
 `GROUP_FUND_TREASURER_CANNOT_LEAVE` and `GROUP_FUND_MEMBER_HAS_OPEN_TASKS` from `leaveMember` and `removeMember`.
@@ -102,7 +103,7 @@ Post outbox pattern) with `group.fund.task.{assigned,done,declined,verified,reje
 ## Client
 
 A `fund` tab in `GroupTabs` (all members when enabled; owner and admin only when disabled, with the note and a link to the setting); a
-Settings section "Group fund" (switch with a confirmation on turning off, Treasurer picker for the owner, opening balance on the first
+Settings section "Group fund" (switch with a confirmation on turning off, Treasurer picker for the owner or an admin, opening balance on the first
 enable); the Fund tab (balance, history, Treasurer actions, the request dialog, "Your tasks" and "Your requests"); mirrored enums and en/vi copy.
 
 ## Out of scope (the "next consider" ticket)
@@ -113,3 +114,6 @@ an event log; per-country currency; deleting a group with a non-zero fund.
 ## Not changing
 
 Group settings and their endpoints, `transferOwnership`, chat sync, posts, sessions, the reference module, `JwtAuthenticationFilter`.
+
+## Delta from B31 (2026-12-11)
+- A Treasurer change moves `DECLINED` tasks too (B29 moved only `OPEN` and `DONE`): a declined InFlow is still open to its author (verify with no money, or cancel), so it must not stay with the old Treasurer. The leave and remove guard still looks only at `OPEN` and `DONE` (`BLOCKING_STATUSES`); the move set is its own constant, `MOVABLE_STATUSES`. The new Treasurer is told with one `group.fund.task.transferred` event when at least one task moved.

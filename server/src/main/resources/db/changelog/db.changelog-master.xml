@@ -343,4 +343,10 @@
     <!-- SESSION-100: announcement post of a scheduled public session -->
     <include file="db/changelog/changes/V127__session_announcement_post.sql" relativeToChangelogFile="false"/>
 
+    <!-- B29: group fund tables -->
+    <include file="db/changelog/changes/V128__group_fund_tables.sql" relativeToChangelogFile="false"/>
+
+    <!-- B31: group outbox (fund task notifications; B21 reuses it) -->
+    <include file="db/changelog/changes/V129__create_group_outbox_events.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

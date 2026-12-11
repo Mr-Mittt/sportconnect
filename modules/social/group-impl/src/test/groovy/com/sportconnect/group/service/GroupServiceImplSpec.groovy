@@ -28,6 +28,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.redis.connection.stream.MapRecord
 import org.springframework.data.redis.core.StreamOperations
 import org.springframework.data.redis.core.StringRedisTemplate
+import com.sportconnect.group.api.service.GroupFundService
 import spock.lang.Specification
 import spock.lang.Subject
 
@@ -51,6 +52,8 @@ class GroupServiceImplSpec extends Specification {
     GroupInvitationRepository invitationRepository = Mock()
     GroupInvitationInviterRepository invitationInviterRepository = Mock()
     StringRedisTemplate stringRedisTemplate = Mock()
+    // B29: the leave and remove guard of the group fund
+    GroupFundService groupFundService = Mock()
     // B25: the timezone of region 1; every response now carries a derived timezone.
     ReferenceService referenceService = Mock {
         getRegionTimezones(_) >> [(1L): 'Asia/Ho_Chi_Minh']
@@ -77,7 +80,8 @@ class GroupServiceImplSpec extends Specification {
             invitationInviterRepository,
             stringRedisTemplate,
             objectMapper,
-            referenceService)
+            referenceService,
+            groupFundService)
 
     // A7: createGroup now resolves the sport before the profile gate, so every createGroup
     // test has to stub SportService. Two fixtures cover the only distinction that matters.
@@ -3495,6 +3499,93 @@ class GroupServiceImplSpec extends Specification {
         0 * groupMemberRepository.deleteByGroupIdAndUserId(_, _)
         def ex = thrown(BadRequestException)
         ex.errorCode == 'GROUP_OWNER_CANNOT_BE_REMOVED'
+    }
+
+    // ─── B29: the group fund's leave and remove guard ─────────────────────────
+
+    def "B29 leaveMember runs the fund guard as a leave, before the membership is deleted"() {
+        given:
+        def callerMember = GroupMember.builder()
+                .groupId(testGroup.id).userId(userId).roleId(memberRole.id).build()
+        groupRepository.existsById(testGroup.id) >> true
+        groupRoleRepository.findByRoleName("group_owner") >> Optional.of(ownerRole)
+        groupMemberRepository.findByGroupIdAndUserId(testGroup.id, userId) >> Optional.of(callerMember)
+
+        when:
+        groupService.leaveMember(testGroup.id, userId)
+
+        then:
+        1 * groupFundService.requireMemberMayLeave(testGroup.id, userId, false)
+
+        then:
+        1 * groupMemberRepository.deleteByGroupIdAndUserId(testGroup.id, userId)
+    }
+
+    def "B29 leaveMember keeps the member and publishes nothing when the fund guard refuses"() {
+        given:
+        def callerMember = GroupMember.builder()
+                .groupId(testGroup.id).userId(userId).roleId(memberRole.id).build()
+        groupRepository.existsById(testGroup.id) >> true
+        groupRoleRepository.findByRoleName("group_owner") >> Optional.of(ownerRole)
+        groupMemberRepository.findByGroupIdAndUserId(testGroup.id, userId) >> Optional.of(callerMember)
+        groupFundService.requireMemberMayLeave(testGroup.id, userId, false) >>
+                { throw new ConflictException("GROUP_FUND_TREASURER_CANNOT_LEAVE", "Treasurer", null) }
+
+        when:
+        groupService.leaveMember(testGroup.id, userId)
+
+        then:
+        def e = thrown(ConflictException)
+        e.errorCode == "GROUP_FUND_TREASURER_CANNOT_LEAVE"
+        0 * groupMemberRepository.deleteByGroupIdAndUserId(_, _)
+        0 * stringRedisTemplate.opsForStream()
+    }
+
+    def "B29 removeMember runs the fund guard as a removal, before the membership is deleted"() {
+        given:
+        def adminMember = GroupMember.builder()
+                .groupId(testGroup.id).userId(userId).roleId(adminRole.id).build()
+        def targetMember = GroupMember.builder()
+                .groupId(testGroup.id).userId(otherUserId).roleId(memberRole.id).build()
+        groupRepository.existsById(testGroup.id) >> true
+        groupRoleRepository.findByRoleName("group_owner") >> Optional.of(ownerRole)
+        groupRoleRepository.findByRoleName("group_admin") >> Optional.of(adminRole)
+        groupRoleRepository.findById(adminRole.id) >> Optional.of(adminRole)
+        groupMemberRepository.findByGroupIdAndUserId(testGroup.id, userId) >> Optional.of(adminMember)
+        groupMemberRepository.findByGroupIdAndUserId(testGroup.id, otherUserId) >> Optional.of(targetMember)
+
+        when:
+        groupService.removeMember(testGroup.id, userId, otherUserId)
+
+        then:
+        1 * groupFundService.requireMemberMayLeave(testGroup.id, otherUserId, { it == Boolean.TRUE })
+
+        then:
+        1 * groupMemberRepository.deleteByGroupIdAndUserId(testGroup.id, otherUserId)
+    }
+
+    def "B29 removeMember keeps the member when the fund guard refuses"() {
+        given:
+        def adminMember = GroupMember.builder()
+                .groupId(testGroup.id).userId(userId).roleId(adminRole.id).build()
+        def targetMember = GroupMember.builder()
+                .groupId(testGroup.id).userId(otherUserId).roleId(memberRole.id).build()
+        groupRepository.existsById(testGroup.id) >> true
+        groupRoleRepository.findByRoleName("group_owner") >> Optional.of(ownerRole)
+        groupRoleRepository.findByRoleName("group_admin") >> Optional.of(adminRole)
+        groupRoleRepository.findById(adminRole.id) >> Optional.of(adminRole)
+        groupMemberRepository.findByGroupIdAndUserId(testGroup.id, userId) >> Optional.of(adminMember)
+        groupMemberRepository.findByGroupIdAndUserId(testGroup.id, otherUserId) >> Optional.of(targetMember)
+        groupFundService.requireMemberMayLeave(testGroup.id, otherUserId, true) >>
+                { throw new ConflictException("GROUP_FUND_MEMBER_HAS_OPEN_TASKS", "open", null) }
+
+        when:
+        groupService.removeMember(testGroup.id, userId, otherUserId)
+
+        then:
+        def e = thrown(ConflictException)
+        e.errorCode == "GROUP_FUND_MEMBER_HAS_OPEN_TASKS"
+        0 * groupMemberRepository.deleteByGroupIdAndUserId(_, _)
     }
 
     // ─── leaveMember ──────────────────────────────────────────────────────────

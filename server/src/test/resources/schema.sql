@@ -669,6 +669,17 @@ CREATE TABLE IF NOT EXISTS post_outbox_events (
     sent_at TIMESTAMP WITH TIME ZONE
 );
 
+CREATE TABLE IF NOT EXISTS group_outbox_events (
+    id BIGSERIAL PRIMARY KEY,
+    event_type VARCHAR(100) NOT NULL,
+    payload TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    last_attempt_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at TIMESTAMP WITH TIME ZONE
+);
+
 CREATE TABLE IF NOT EXISTS processed_messages (
     message_id VARCHAR(255) PRIMARY KEY,
     processed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -758,3 +769,44 @@ CREATE TABLE IF NOT EXISTS season_member_stats (
 
 -- SESSION-55 slice 3 (V113): the ranks a season board starts from.
 ALTER TABLE group_seasons ADD COLUMN IF NOT EXISTS init_ranks JSON;
+
+-- B29 (V128): the group fund's two tables. Mirrors the migration's columns and the constraints a test can trip (the unique group,
+-- the status and kind lists, the amount range, the direct-expense rule); the partial history index is PostgreSQL-only and left out.
+CREATE TABLE IF NOT EXISTS group_funds (
+    id BIGSERIAL PRIMARY KEY,
+    group_id BIGINT NOT NULL,
+    enabled BOOLEAN NOT NULL,
+    treasurer_id UUID NOT NULL,
+    currency VARCHAR(3) NOT NULL DEFAULT 'VND',
+    opening_balance BIGINT NOT NULL DEFAULT 0,
+    balance BIGINT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_group_funds_group UNIQUE (group_id),
+    CONSTRAINT chk_group_funds_currency CHECK (currency = 'VND'),
+    CONSTRAINT chk_group_funds_opening CHECK (opening_balance BETWEEN 0 AND 1000000000000)
+);
+
+CREATE TABLE IF NOT EXISTS group_fund_tasks (
+    id BIGSERIAL PRIMARY KEY,
+    group_id BIGINT NOT NULL,
+    kind VARCHAR(3) NOT NULL,
+    author_id UUID NOT NULL,
+    assignee_id UUID,
+    amount BIGINT NOT NULL,
+    message VARCHAR(500),
+    deadline TIMESTAMP WITH TIME ZONE,
+    status VARCHAR(10) NOT NULL,
+    author_action VARCHAR(10),
+    author_comment VARCHAR(500),
+    assignee_action VARCHAR(10),
+    assignee_comment VARCHAR(500),
+    is_direct BOOLEAN NOT NULL DEFAULT FALSE,
+    verified_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_group_fund_tasks_kind CHECK (kind IN ('IN', 'OUT')),
+    CONSTRAINT chk_group_fund_tasks_status CHECK (status IN ('OPEN', 'DONE', 'DECLINED', 'VERIFIED', 'CANCELLED')),
+    CONSTRAINT chk_group_fund_tasks_amount CHECK (amount BETWEEN 1 AND 1000000000000),
+    CONSTRAINT chk_group_fund_tasks_direct CHECK (NOT is_direct OR (status = 'VERIFIED' AND message IS NOT NULL AND message <> ''))
+);

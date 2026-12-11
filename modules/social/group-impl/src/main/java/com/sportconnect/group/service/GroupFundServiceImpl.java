@@ -1,0 +1,234 @@
+package com.sportconnect.group.service;
+
+import com.sportconnect.common.exception.BadRequestException;
+import com.sportconnect.common.exception.ConflictException;
+import com.sportconnect.common.exception.ForbiddenException;
+import com.sportconnect.common.exception.NotFoundException;
+import com.sportconnect.group.api.dto.ChangeGroupFundTreasurerRequest;
+import com.sportconnect.group.api.dto.GroupFundStateResponse;
+import com.sportconnect.group.api.dto.UpdateGroupFundRequest;
+import com.sportconnect.group.api.event.GroupFundEventTypes;
+import com.sportconnect.group.api.event.GroupFundTaskEvent;
+import com.sportconnect.group.api.service.GroupFundService;
+import com.sportconnect.group.entity.GroupFund;
+import com.sportconnect.group.entity.GroupFundTaskKind;
+import com.sportconnect.group.entity.GroupFundTaskStatus;
+import com.sportconnect.group.entity.GroupMember;
+import com.sportconnect.group.entity.GroupRole;
+import com.sportconnect.group.repository.GroupFundRepository;
+import com.sportconnect.group.repository.GroupFundTaskRepository;
+import com.sportconnect.group.repository.GroupMemberRepository;
+import com.sportconnect.group.repository.GroupRepository;
+import com.sportconnect.group.repository.GroupRoleRepository;
+import com.sportconnect.group.repository.GroupSettingsRepository;
+import com.sportconnect.user.api.dto.UserSummaryResponse;
+import com.sportconnect.user.api.service.UserService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * B29: the group fund's settings. Written against the repositories (not {@code GroupService}) because {@code GroupServiceImpl}
+ * calls {@link #requireMemberMayLeave} from {@code leaveMember} and {@code removeMember}: depending back on it would be a cycle.
+ *
+ * <p>Concurrency: the Treasurer change and the leave/remove guard both lock the affected member's row first
+ * ({@code findByGroupIdAndUserIdForUpdate}), so "make X Treasurer" and "X leaves" run one after the other and the second one
+ * re-reads the first one's result. The first enable locks the group's settings row (the same lock {@code enforceMemberCapacity}
+ * uses), so two simultaneous first enables cannot both create the row.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class GroupFundServiceImpl implements GroupFundService {
+
+    /** A member holding a task in one of these statuses cannot leave or be removed. */
+    static final List<GroupFundTaskStatus> BLOCKING_STATUSES = List.of(GroupFundTaskStatus.OPEN, GroupFundTaskStatus.DONE);
+
+    /**
+     * B31: the statuses a Treasurer change moves to the new Treasurer. A declined InFlow is still open to its author (verify with no
+     * money, or cancel), so it moves too; it does not block leaving, hence a constant of its own.
+     */
+    static final List<GroupFundTaskStatus> MOVABLE_STATUSES =
+            List.of(GroupFundTaskStatus.OPEN, GroupFundTaskStatus.DONE, GroupFundTaskStatus.DECLINED);
+
+    private final GroupFundRepository groupFundRepository;
+    private final GroupFundTaskRepository groupFundTaskRepository;
+    private final GroupMemberRepository groupMemberRepository;
+    private final GroupRepository groupRepository;
+    private final GroupRoleRepository groupRoleRepository;
+    private final GroupSettingsRepository groupSettingsRepository;
+    private final UserService userService;
+    private final GroupOutboxWriter outbox;
+
+    @Override
+    @Transactional(readOnly = true)
+    public GroupFundStateResponse getState(Long groupId, UUID callerId) {
+        requireActiveGroup(groupId);
+        GroupMember caller = groupMemberRepository.findByGroupIdAndUserId(groupId, callerId)
+                .orElseThrow(() -> new ForbiddenException("GROUP_MEMBER_REQUIRED", "Only group members can view the group fund", null));
+        return buildState(groupId, callerId, caller, groupFundRepository.findByGroupId(groupId).orElse(null));
+    }
+
+    @Override
+    @Transactional
+    public GroupFundStateResponse updateFund(Long groupId, UUID callerId, UpdateGroupFundRequest request) {
+        requireActiveGroup(groupId);
+        GroupMember caller = groupMemberRepository.findByGroupIdAndUserId(groupId, callerId).orElse(null);
+        if (!isOwnerOrAdmin(caller)) {
+            throw new ForbiddenException("GROUP_ADMIN_REQUIRED", "Only group owner or admin can change the group fund", null);
+        }
+        boolean enable = Boolean.TRUE.equals(request.getEnabled());
+
+        // The first enable creates the row: lock the group's settings row so two of them serialise, then look again.
+        GroupFund fund = groupFundRepository.findByGroupId(groupId).orElse(null);
+        if (fund == null) {
+            groupSettingsRepository.findByGroupIdForUpdate(groupId);
+            fund = groupFundRepository.findByGroupId(groupId).orElse(null);
+        }
+
+        if (fund == null) {
+            if (!enable) {
+                throw new ConflictException("GROUP_FUND_NOT_SET_UP", "The group fund has not been set up yet", null);
+            }
+            if (request.getTreasurerId() == null) {
+                throw new BadRequestException("GROUP_FUND_TREASURER_REQUIRED", "Choose a Treasurer to set up the group fund", null);
+            }
+            requireActiveMemberLocked(groupId, request.getTreasurerId());
+            long opening = request.getOpeningBalance() == null ? 0L : request.getOpeningBalance();
+            fund = groupFundRepository.save(GroupFund.builder()
+                    .groupId(groupId)
+                    .enabled(true)
+                    .treasurerId(request.getTreasurerId())
+                    .openingBalance(opening)
+                    .balance(opening)
+                    .build());
+            log.info("Group {} fund set up by {}: Treasurer {}, opening balance {}", groupId, callerId, fund.getTreasurerId(), opening);
+        } else if (fund.isEnabled() != enable) {
+            fund.setEnabled(enable);
+            groupFundRepository.save(fund);
+            log.info("Group {} fund {} by {}", groupId, enable ? "enabled" : "disabled", callerId);
+        }
+        return buildState(groupId, callerId, caller, fund);
+    }
+
+    @Override
+    @Transactional
+    public GroupFundStateResponse changeTreasurer(Long groupId, UUID callerId, ChangeGroupFundTreasurerRequest request) {
+        requireActiveGroup(groupId);
+        GroupMember caller = groupMemberRepository.findByGroupIdAndUserId(groupId, callerId).orElse(null);
+        if (!isOwnerOrAdmin(caller)) {
+            throw new ForbiddenException("GROUP_ADMIN_REQUIRED", "Only group owner or admin can change the Treasurer", null);
+        }
+        UUID newId = request.getTreasurerId();
+        // Lock order: the new Treasurer's member row (the leave guard's lock), then the fund row.
+        requireActiveMemberLocked(groupId, newId);
+        GroupFund fund = groupFundRepository.findByGroupIdForUpdate(groupId)
+                .orElseThrow(() -> new ConflictException("GROUP_FUND_NOT_SET_UP", "The group fund has not been set up yet", null));
+
+        UUID oldId = fund.getTreasurerId();
+        if (!oldId.equals(newId)) {
+            Instant now = Instant.now();
+            int movedIn = groupFundTaskRepository.moveAuthored(groupId, GroupFundTaskKind.IN, oldId, newId, MOVABLE_STATUSES, now);
+            int movedOut = groupFundTaskRepository.moveAssigned(groupId, GroupFundTaskKind.OUT, oldId, newId, MOVABLE_STATUSES, now);
+            fund.setTreasurerId(newId);
+            groupFundRepository.save(fund);
+            if (movedIn + movedOut > 0 && !newId.equals(callerId)) {
+                // B31: tell the new Treasurer what they inherited, in this transaction (nothing when nothing moved, or when they did it themselves)
+                outbox.record(GroupFundEventTypes.TASK_TRANSFERRED, GroupFundTaskEvent.builder()
+                        .groupId(groupId).actorId(callerId).recipientUserId(newId).movedCount(movedIn + movedOut).build());
+            }
+            log.info("Group {} fund Treasurer changed {} -> {} by {} ({} InFlows and {} OutFlow requests moved)",
+                    groupId, oldId, newId, callerId, movedIn, movedOut);
+        }
+        return buildState(groupId, callerId, caller, fund);
+    }
+
+    @Override
+    @Transactional
+    public void requireMemberMayLeave(Long groupId, UUID memberId, boolean removal) {
+        // Same lock as changeTreasurer, taken before anything is read, so the two cannot interleave.
+        Optional<GroupMember> member = groupMemberRepository.findByGroupIdAndUserIdForUpdate(groupId, memberId);
+        if (member.isEmpty()) {
+            return;
+        }
+        Optional<GroupFund> fund = groupFundRepository.findByGroupId(groupId);
+        if (fund.isEmpty()) {
+            return;
+        }
+        if (memberId.equals(fund.get().getTreasurerId())) {
+            if (removal) {
+                throw new ConflictException("GROUP_FUND_TREASURER_CANNOT_BE_REMOVED",
+                        "The Treasurer of the group fund cannot be removed. Change the Treasurer first.", null);
+            }
+            throw new ConflictException("GROUP_FUND_TREASURER_CANNOT_LEAVE",
+                    "The Treasurer of the group fund cannot leave. Ask the owner or an admin to change the Treasurer first.", null);
+        }
+        if (groupFundTaskRepository.existsTaskOfUser(groupId, memberId, BLOCKING_STATUSES)) {
+            throw new ConflictException("GROUP_FUND_MEMBER_HAS_OPEN_TASKS",
+                    "This member still has open group fund tasks", null);
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private void requireActiveGroup(Long groupId) {
+        if (!groupRepository.existsByIdAndIsActiveTrue(groupId)) {
+            throw new NotFoundException("GROUP_NOT_FOUND", "Group not found", null);
+        }
+    }
+
+    /** Locks the membership row of the would-be Treasurer and requires it to exist and belong to an active account. */
+    private void requireActiveMemberLocked(Long groupId, UUID userId) {
+        groupMemberRepository.findByGroupIdAndUserIdForUpdate(groupId, userId)
+                .orElseThrow(() -> new NotFoundException("GROUP_MEMBER_NOT_FOUND", "Member not found", null));
+        Set<UUID> active = userService.getActiveUserIds(List.of(userId));
+        if (!active.contains(userId)) {
+            throw new NotFoundException("GROUP_MEMBER_NOT_FOUND", "Member not found", null);
+        }
+    }
+
+    private boolean isOwnerOrAdmin(GroupMember member) {
+        return member != null && (hasRole(member, "group_owner") || hasRole(member, "group_admin"));
+    }
+
+    private boolean hasRole(GroupMember member, String roleName) {
+        return groupRoleRepository.findByRoleName(roleName)
+                .map(GroupRole::getId)
+                .map(id -> id.equals(member.getRoleId()))
+                .orElse(false);
+    }
+
+    /**
+     * The state for the caller. A plain member sees nothing of a disabled fund beyond {@code enabled = false}; the Treasurer's name is a
+     * display lookup (a deactivated Treasurer keeps their real name).
+     */
+    private GroupFundStateResponse buildState(Long groupId, UUID callerId, GroupMember caller, GroupFund fund) {
+        boolean ownerOrAdmin = isOwnerOrAdmin(caller);
+        if (fund == null) {
+            return GroupFundStateResponse.builder().ownerOrAdmin(ownerOrAdmin).build();
+        }
+        boolean treasurer = callerId.equals(fund.getTreasurerId());
+        if (!fund.isEnabled() && !ownerOrAdmin) {
+            return GroupFundStateResponse.builder().setUp(true).enabled(false).ownerOrAdmin(false).treasurer(treasurer).build();
+        }
+        UserSummaryResponse treasurerSummary = userService.getUserSummariesByIds(List.of(fund.getTreasurerId())).get(fund.getTreasurerId());
+        return GroupFundStateResponse.builder()
+                .setUp(true)
+                .enabled(fund.isEnabled())
+                .treasurerId(fund.getTreasurerId())
+                .treasurerName(treasurerSummary == null ? null : treasurerSummary.getFullName())
+                .currency(fund.getCurrency())
+                .openingBalance(fund.getOpeningBalance())
+                .balance(fund.getBalance())
+                .ownerOrAdmin(ownerOrAdmin)
+                .treasurer(treasurer)
+                .build();
+    }
+}
