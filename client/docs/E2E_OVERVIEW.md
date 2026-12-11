@@ -224,6 +224,7 @@ e2e/
     feed-groups-journey.spec.ts # FEED-10, CLIENT-MODAL-1
     group-settings.spec.ts
     group-statistics-setting.spec.ts # CLIENT-SESSION-60
+    group-fund.spec.ts # CLIENT-GROUP-FUND-1
     group-recurrence-form.spec.ts # CLIENT-GROUP-SESSION-5
     group-members.spec.ts
     group-session-shortcut.spec.ts # CLIENT-GROUP-SESSION-1
@@ -596,6 +597,17 @@ The group Settings tab's "Statistics and leaderboard" section (the group's one s
 | a plain member sees the state and cannot change it | On `mockGroup` the section opens to the plain text "On" and there is no pill button. |
 
 Related docs: `client/docs/MVP/CLIENT-SESSION-60_GROUP_STATISTICS_AND_LEADERBOARD_SWITCH.md`.
+
+### `e2e/flows/group-fund.spec.ts` (CLIENT-GROUP-FUND-1, 2 `test()`s)
+
+The group fund's Settings section and Fund tab. In the mock (`groupFundState`, handlers `GET/PUT /api/groups/:id/fund` and `PUT /fund/treasurer`) `mockOwnedGroup` never had a fund and `mockGroup` has it on (Treasurer Alex Chen, balance 250 000 ₫).
+
+| Test | Asserts |
+|---|---|
+| the owner turns it on for the first time, the Fund tab appears, and turning it off asks first | No Fund tab at first. In Settings the section's "Turn on the fund" is disabled until a member is chosen; the opening balance shows `500 000`; after turning on, the tab shows 500 000 ₫ and the Treasurer. Turning off opens a confirmation; confirming leaves the tab with the "currently off" note. |
+| a plain member sees the Fund tab with the balance and cannot change the setting | On `mockGroup` the tab shows 250 000 ₫ and Alex Chen; Settings has no fund switch. |
+
+Related docs: `client/docs/MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md`.
 
 ### `e2e/flows/group-recurrence-form.spec.ts` (CLIENT-GROUP-SESSION-5, 6 `test()`s)
 

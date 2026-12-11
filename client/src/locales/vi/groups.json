@@ -31,9 +31,21 @@
     "posts": "Bài viết",
     "sessions": "Buổi chơi",
     "statistics": "Thống kê",
+    "fund": "Quỹ",
     "chat": "Trò chuyện",
     "members": "Thành viên",
     "settings": "Cài đặt"
+  },
+  "fund": {
+    "title": "Quỹ nhóm",
+    "loading": "Đang tải quỹ…",
+    "loadError": "Không thể tải quỹ.",
+    "disabledNote": "Quỹ nhóm đang tắt. Thành viên không thấy tab này khi quỹ tắt.",
+    "notSetUpNote": "Quỹ nhóm chưa được thiết lập. Thành viên không thấy tab này cho đến khi bạn bật quỹ.",
+    "openSettings": "Mở cài đặt quỹ",
+    "balance": "Số dư",
+    "treasurer": "Thủ quỹ",
+    "youAreTreasurer": "Bạn là thủ quỹ của quỹ này."
   },
   "reject": {
     "title": "Từ chối lời mời vào {{groupName}}?",
@@ -115,7 +127,7 @@
     "loadError": "Không thể tải.",
     "retry": "Thử lại",
     "empty": "Chưa có gì ở đây.",
-    "noMatches": "Không có kết quả phù hợp.",
+    "noMatches": "Không tìm thấy thành viên.",
     "pendingOwner": "Đã gửi lời mời — đang chờ chủ nhóm phê duyệt",
     "awaiting": "Đang chờ phản hồi của {{firstName}}",
     "findMember": "Tìm thành viên",
@@ -268,6 +280,41 @@
         "body": "Chúng tôi không biết có buổi chơi nào đã lên lịch hay không nên chưa thay đổi gì. Vui lòng thử lại.",
         "retry": "Thử lại",
         "close": "Đóng"
+      }
+    },
+    "fund": {
+      "title": "Quỹ nhóm",
+      "hint": "Thu và chi tiền trong nhóm",
+      "label": "Quỹ nhóm",
+      "desc": "Khi bật, mọi thành viên đều thấy tab Quỹ.",
+      "treasurerIs": "Thủ quỹ: {{name}}",
+      "firstHint": "Chọn người quản lý quỹ trước. Bạn có thể đổi người khác sau, còn số dư ban đầu chỉ đặt một lần, ngay bây giờ.",
+      "chooseTreasurer": "Chọn thủ quỹ",
+      "treasurerHint": "Thành viên nào cũng có thể làm thủ quỹ, kể cả bạn. Thủ quỹ không thể rời nhóm.",
+      "searchPlaceholder": "Tìm thành viên…",
+      "picked": "Đã chọn",
+      "openingBalance": "Số dư ban đầu (không bắt buộc)",
+      "openingBalanceHint": "Số tiền quỹ đang có hiện tại. Chỉ đặt một lần và không thể đổi sau đó.",
+      "openingBalanceTooBig": "Số dư ban đầu tối đa là 1 000 000 000 000 ₫.",
+      "turnOn": "Bật quỹ",
+      "treasurer": "Thủ quỹ",
+      "changeTreasurer": "Đổi thủ quỹ",
+      "cancel": "Hủy",
+      "error": "Không thể lưu. Vui lòng thử lại.",
+      "offDialog": {
+        "title": "Tắt quỹ nhóm?",
+        "body": "Khi tắt, không ai tạo hoặc trả lời được các khoản của quỹ, và thành viên không còn thấy tab Quỹ. Mọi dữ liệu vẫn được giữ, bật lại là có đầy đủ.",
+        "confirm": "Tắt"
+      },
+      "changeDialog": {
+        "title": "Đổi thủ quỹ",
+        "current": "Thủ quỹ hiện tại: {{name}}",
+        "continue": "Tiếp tục"
+      },
+      "confirmChange": {
+        "title": "Chọn {{name}} làm thủ quỹ?",
+        "body": "Các khoản đang mở, đã xong và đã từ chối của {{old}} sẽ chuyển sang {{name}}, và {{name}} sẽ được thông báo.",
+        "confirm": "Đổi thủ quỹ"
       }
     },
     "statistics": {

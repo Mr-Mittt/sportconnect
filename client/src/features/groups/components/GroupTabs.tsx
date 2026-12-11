@@ -1,6 +1,7 @@
 import {
   IconCalendarEvent,
   IconChartBar,
+  IconCoin,
   IconMessage2,
   IconMessages,
   IconSettings,
@@ -11,21 +12,28 @@ import { useMinWidth } from '@/shared/hooks/useMinWidth';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 
-export type GroupTabKey = 'posts' | 'sessions' | 'statistics' | 'chat' | 'members' | 'settings';
+export type GroupTabKey = 'posts' | 'sessions' | 'statistics' | 'fund' | 'chat' | 'members' | 'settings';
 
 interface GroupTabsProps {
   activeTab: GroupTabKey;
   onChange: (tab: GroupTabKey) => void;
+  /**
+   * CLIENT-GROUP-FUND-1: whether the Fund tab is in the list (`isFundTabVisible`: every member while the fund is on, only the owner and
+   * admins while it is off, nobody while the state is not known). Absent means hidden, so a caller that knows nothing about the fund keeps the old six tabs.
+   */
+  showFund?: boolean;
   /** CLIENT-I18N-7: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
 }
 
-const TABS: { key: GroupTabKey; Icon: typeof IconMessage2 }[] = [
+const ALL_TABS: { key: GroupTabKey; Icon: typeof IconMessage2 }[] = [
   { key: 'posts', Icon: IconMessage2 },
   // CLIENT-GROUP-SESSION-2
   { key: 'sessions', Icon: IconCalendarEvent },
   // CLIENT-SESSION-65: after Sessions, as the approved design orders the tabs
   { key: 'statistics', Icon: IconChartBar },
+  // CLIENT-GROUP-FUND-1: only when `showFund`
+  { key: 'fund', Icon: IconCoin },
   { key: 'chat', Icon: IconMessages },
   // GRP-3
   { key: 'members', Icon: IconUsers },
@@ -40,7 +48,8 @@ const TABS: { key: GroupTabKey; Icon: typeof IconMessage2 }[] = [
  * (`client/CLAUDE.md`). Arrow-key navigation between tabs, matching this
  * app's other keyboard-accessible controls.
  */
-export function GroupTabs({ activeTab, onChange, i18nOverridePrefix }: GroupTabsProps) {
+export function GroupTabs({ activeTab, onChange, showFund = false, i18nOverridePrefix }: GroupTabsProps) {
+  const TABS = showFund ? ALL_TABS : ALL_TABS.filter((tab) => tab.key !== 'fund');
   const t = useOverridableText('groups', i18nOverridePrefix);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // CLIENT-SESSION-65: the 150px rail from 640px of viewport, a wrapping row above the content below it (the rail left about 160px for the content on a phone).

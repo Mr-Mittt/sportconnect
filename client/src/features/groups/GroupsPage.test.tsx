@@ -92,8 +92,10 @@ function page<T>(content: T[]) {
 
 /** Everything but `/groups/user/*` answers with an empty page (or the sport fixtures); the
  * groups request is the one each test controls. */
-function mockGet(groupsResponse: () => Promise<unknown>) {
+function mockGet(groupsResponse: () => Promise<unknown>, extra?: (url: string) => unknown) {
   return vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+    const extraAnswer = extra?.(url);
+    if (extraAnswer !== undefined) return extraAnswer as never;
     if (url === '/groups/user/user-1') return groupsResponse() as never;
     if (url === '/sports/profiles') return apiResponse([footballProfile]) as never;
     if (url === '/sports') {
@@ -179,6 +181,97 @@ describe('GroupsPage', () => {
 
       expect(await screen.findByLabelText(DISCOVERY_SEARCH_LABEL)).toBeInTheDocument();
       expect(screen.queryByTestId('group-cover-banner-placeholder')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('CLIENT-GROUP-FUND-1: the Fund tab', () => {
+    const FUND_URL = '/groups/42/fund';
+
+    function fundAnswer(overrides: Record<string, unknown>) {
+      return apiResponse({
+        setUp: true,
+        enabled: true,
+        treasurerId: 'user-tina',
+        treasurerName: 'Tina Tran',
+        currency: 'VND',
+        openingBalance: 0,
+        balance: 1250000,
+        ownerOrAdmin: false,
+        treasurer: false,
+        ...overrides,
+      });
+    }
+
+    /** Off the Posts tab the right rail asks for the group's leaderboard; an empty board keeps its card out of the way. */
+    const EMPTY_BOARD = { entries: [], total: 0, nextCursor: null, me: null, rankedAt: null };
+    const extraFor = (fundOverrides: Record<string, unknown>) => (url: string) => {
+      if (url === FUND_URL) return fundAnswer(fundOverrides);
+      if (url.includes('/leaderboard')) return apiResponse(EMPTY_BOARD);
+      return undefined;
+    };
+
+    function openGroup(role: Group['currentUserRole'], fundOverrides: Record<string, unknown>) {
+      useGroupsPageStore.getState().selectGroup(42, 5);
+      mockGet(
+        async () => page([{ ...group, currentUserRole: role }]),
+        extraFor(fundOverrides),
+      );
+      render(<GroupsPage />, { wrapper });
+    }
+
+    it('shows every member the Fund tab while the fund is on, and the tab shows the balance and the Treasurer', async () => {
+      const user = userEvent.setup();
+      openGroup('group_member', { enabled: true });
+
+      await user.click(await screen.findByRole('tab', { name: 'Fund' }));
+
+      expect(await screen.findByText('1 250 000 ₫')).toBeInTheDocument();
+      expect(screen.getByText('Tina Tran')).toBeInTheDocument();
+    });
+
+    it('never shows a plain member a disabled fund', async () => {
+      openGroup('group_member', { enabled: false, treasurerId: null, treasurerName: null, balance: null });
+
+      expect(await screen.findByText('12 members')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('tab', { name: 'Posts' })).toBeInTheDocument());
+      expect(screen.queryByRole('tab', { name: 'Fund' })).not.toBeInTheDocument();
+    });
+
+    it('shows an admin the disabled fund with its note, and "Open fund settings" opens the Settings tab on the fund section', async () => {
+      const user = userEvent.setup();
+      openGroup('group_admin', { enabled: false, ownerOrAdmin: true });
+
+      await user.click(await screen.findByRole('tab', { name: 'Fund' }));
+      expect(await screen.findByText(/currently off/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Open fund settings' }));
+
+      expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+      expect(await screen.findByRole('switch', { name: 'Group fund' })).toBeInTheDocument();
+      expect(useGroupsPageStore.getState().fundFocus).toBe(false);
+    });
+
+    it('leaves a remembered Fund tab for Posts when the member may not see the fund any more', async () => {
+      useGroupsPageStore.getState().selectGroup(42, 5);
+      useGroupsPageStore.setState({ activeGroupTab: 'fund' });
+      mockGet(
+        async () => page([{ ...group, currentUserRole: 'group_member' }]),
+        (url) => (url === FUND_URL ? fundAnswer({ enabled: false }) : undefined),
+      );
+      render(<GroupsPage />, { wrapper });
+
+      await waitFor(() => expect(useGroupsPageStore.getState().activeGroupTab).toBe('posts'));
+    });
+
+    it('hides the tab until the state is known', async () => {
+      useGroupsPageStore.getState().selectGroup(42, 5);
+      mockGet(
+        async () => page([{ ...group, currentUserRole: 'group_owner' }]),
+        (url) => (url === FUND_URL ? new Promise(() => {}) : undefined),
+      );
+      render(<GroupsPage />, { wrapper });
+
+      expect(await screen.findByText('12 members')).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Fund' })).not.toBeInTheDocument();
     });
   });
 

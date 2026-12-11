@@ -215,6 +215,8 @@
     "SESSION_RANKING_KIND_INVALID": "That board does not exist.",
     "GROUP_GEO_REQUIRED": "Choose the group's country and region: your profile has none.",
     "GROUP_GEO_INCOMPLETE": "Choose both a country and a region for the group.",
+    "GROUP_FUND_TREASURER_REQUIRED": "Choose a Treasurer before turning the fund on.",
+    "GROUP_FUND_NOT_SET_UP": "The group fund has not been turned on yet.",
     "SESSION_SEASON_NOT_FOUND": "This season is not available any more.",
     "SESSION_SEASON_DATES_INVALID": "The last day cannot be before the start date.",
     "SESSION_SEASON_START_IN_PAST": "The start date cannot be in the past.",

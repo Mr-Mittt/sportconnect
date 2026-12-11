@@ -25,9 +25,8 @@ interface ChoiceDialogProps {
   /** Radix's `onCloseAutoFocus`: runs once the dialog is gone and its focus trap released, the moment to move the focus somewhere (CLIENT-GROUP-UI-1: the recurrence form's first missing field). */
   onCloseAutoFocus?: (event: Event) => void;
   /**
-   * Centre the dialog in the viewport instead of under the page's modal anchor. A dialog that opens over another one (the
-   * regular-session form's warnings) is centred, like the session create form's own popups (CLIENT-GROUP-UI-1); the settings
-   * confirmations, opened from the page itself, keep the anchored position.
+   * Centre the dialog in the viewport (the default, owner 2026-12-11: every confirmation is centred, also the settings ones opened from the
+   * page itself); pass `false` to put it under the page's modal anchor instead.
    */
   centered?: boolean;
 }
@@ -35,9 +34,9 @@ interface ChoiceDialogProps {
 /**
  * CLIENT-GROUP-SESSION-4: a titled question with a few buttons, the shape of the group settings' confirmations (turn regular sessions on or
  * off, switch the recurrence, delete a configuration, leave the group). Presentational: the caller owns what each choice does. Like
- * `SettingsUnsavedChangesDialog`: the header bar with its close X, the body, the buttons on the right (stacked when there are more than two).
+ * `SettingsUnsavedChangesDialog`: the header bar with its close X, the body, the buttons on the right (stacked when there are more than two). Centered in the viewport by default (owner, 2026-12-11), not under the page's modal anchor.
  */
-export function ChoiceDialog({ isOpen, title, body, items, choices, onClose, errorText, onCloseAutoFocus, centered = false }: ChoiceDialogProps) {
+export function ChoiceDialog({ isOpen, title, body, items, choices, onClose, errorText, onCloseAutoFocus, centered = true }: ChoiceDialogProps) {
   const isStacked = choices.length > 2;
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>

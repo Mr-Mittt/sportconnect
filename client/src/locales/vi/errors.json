@@ -215,6 +215,8 @@
     "SESSION_RANKING_KIND_INVALID": "Bảng đó không tồn tại.",
     "GROUP_GEO_REQUIRED": "Hãy chọn quốc gia và khu vực cho nhóm: hồ sơ của bạn chưa có.",
     "GROUP_GEO_INCOMPLETE": "Hãy chọn cả quốc gia và khu vực cho nhóm.",
+    "GROUP_FUND_TREASURER_REQUIRED": "Hãy chọn thủ quỹ trước khi bật quỹ.",
+    "GROUP_FUND_NOT_SET_UP": "Quỹ nhóm chưa được bật lần nào.",
     "SESSION_SEASON_NOT_FOUND": "Mùa giải này không còn nữa.",
     "SESSION_SEASON_DATES_INVALID": "Ngày cuối không thể trước ngày bắt đầu.",
     "SESSION_SEASON_START_IN_PAST": "Ngày bắt đầu không thể ở trong quá khứ.",

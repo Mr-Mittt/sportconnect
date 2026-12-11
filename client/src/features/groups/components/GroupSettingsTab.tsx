@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Group, GroupInfo, GroupSettings, UpdateGroupSettingsPayload } from '@/features/feed/types';
 import { Button } from '@/shared/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
@@ -12,6 +12,8 @@ import { ChoiceDialog } from '../sessionConfig/components/ChoiceDialog';
 import { GroupSessionsConfigSection } from '../sessionConfig/components/GroupSessionsConfigSection';
 import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
 import { GroupGeoSection } from './GroupGeoSection';
+import { GroupFundSection } from '../fund/components/GroupFundSection';
+import type { GroupFundSettingData } from '../fund/useGroupFundSetting';
 import { GroupStatisticsSection } from '../sessionConfig/components/GroupStatisticsSection';
 import { GroupStatsConfigSections, type StatsConfigPart } from '../sessionConfig/components/GroupStatsConfigSections';
 import type { GroupSessionsConfigData } from '../sessionConfig/useGroupSessionsConfigData';
@@ -149,6 +151,13 @@ interface GroupSettingsTabProps {
   /** CLIENT-SESSION-62: a part of the statistics section to open (the Leaderboard's "Change"); `onStatsFocusHandled` is called once it is open. */
   statsFocusPart?: StatsConfigPart | null;
   onStatsFocusHandled?: () => void;
+  /** CLIENT-GROUP-FUND-1: the "Group fund" section's data; it is shown to the owner and admins always, to a plain member only while the fund is on. */
+  fundSetting?: GroupFundSettingData;
+  /** The signed-in user's id, to mark "(you)" in the Treasurer picker. */
+  currentUserId?: string | null;
+  /** CLIENT-GROUP-FUND-1: the Fund tab asked for the Group fund section to open; `onFundFocusHandled` is called once it is open and scrolled to. */
+  fundFocus?: boolean;
+  onFundFocusHandled?: () => void;
   /** CLIENT-I18N-7: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
 }
@@ -223,6 +232,10 @@ export function GroupSettingsTab({
   statisticsSetting,
   statsFocusPart = null,
   onStatsFocusHandled,
+  fundSetting,
+  currentUserId = null,
+  fundFocus = false,
+  onFundFocusHandled,
   i18nOverridePrefix,
 }: GroupSettingsTabProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
@@ -234,9 +247,18 @@ export function GroupSettingsTab({
   const [isPermissionOpen, setIsPermissionOpen] = useState(false);
   const [isSessionsOpen, setIsSessionsOpen] = useState(false);
   const [isStatisticsOpen, setIsStatisticsOpen] = useState(false);
+  const [isFundOpen, setIsFundOpen] = useState(false);
+  const fundSectionRef = useRef<HTMLDivElement | null>(null);
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
   // CLIENT-SESSION-62: a request to show a part of the statistics section opens the section too (the part opens itself).
   if (statsFocusPart !== null && !isStatisticsOpen) setIsStatisticsOpen(true);
+  // CLIENT-GROUP-FUND-1: the Fund tab's "Open fund settings" opens its section too (then the effect below scrolls to it and clears the request).
+  if (fundFocus && !isFundOpen) setIsFundOpen(true);
+  useEffect(() => {
+    if (!fundFocus || !isFundOpen) return;
+    fundSectionRef.current?.scrollIntoView?.({ block: 'start' });
+    onFundFocusHandled?.();
+  }, [fundFocus, isFundOpen, onFundFocusHandled]);
   // "Check unsaved changes" can ask for the Permission or the General section (noticed while rendering, once per request).
   const openRequest = useSettingsDirtyStore((state) => state.openRequest);
   const blinking = useSettingsDirtyStore((state) => state.blinking);
@@ -447,6 +469,18 @@ export function GroupSettingsTab({
             />
           </div>
         </Collapsible>
+      )}
+
+      {/* CLIENT-GROUP-FUND-1: the owner and admins always; a plain member only while the fund is on (a member never sees a disabled fund). */}
+      {fundSetting !== undefined && (canEdit || fundSetting.fund?.enabled === true) && (
+        <div ref={fundSectionRef}>
+          <Collapsible open={isFundOpen} onOpenChange={setIsFundOpen}>
+            <SectionTitle id="group-settings-fund-hint" title={t('settings.fund.title')} hint={t('settings.fund.hint')} />
+            <CollapsibleContent className={SECTION_CONTENT}>
+              <GroupFundSection canEdit={canEdit} data={fundSetting} currentUserId={currentUserId} i18nOverridePrefix={i18nOverridePrefix} />
+            </CollapsibleContent>
+          </Collapsible>
+        </div>
       )}
 
       <div className="border-hairline-t border-border pt-3.5">

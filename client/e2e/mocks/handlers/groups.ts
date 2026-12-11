@@ -153,9 +153,33 @@ function requireAuth(request: Request): Response | null {
 }
 
 /** The test user's role in a group of this session (`undefined` = not a member), as the group lists carry it. */
+/** CLIENT-GROUP-FUND-1: what the mock keeps of a group's fund (the real server's `group_funds` row, with the Treasurer's name resolved at write time). */
+interface MockGroupFund {
+  setUp: boolean;
+  enabled: boolean;
+  treasurerId: string | null;
+  treasurerName: string | null;
+  openingBalance: number;
+  balance: number;
+}
+
 function callerRole(state: { userGroupsState: Group[] }, groupId: number): string | null | undefined {
   const group = state.userGroupsState.find((candidate) => candidate.id === groupId);
   return group === undefined ? undefined : group.currentUserRole;
+}
+
+/** CLIENT-GROUP-FUND-1: the fund as `GET /api/groups/{id}/fund` answers for a caller: a disabled fund shows a plain member only the flags. */
+function fundStateFor(state: GroupsSession, groupId: number, role: string | null): Record<string, unknown> {
+  const fund = state.groupFundState[groupId];
+  const ownerOrAdmin = role === 'group_owner' || role === 'group_admin';
+  const flags = { ownerOrAdmin, treasurer: fund?.treasurerId === mockUser.id };
+  if (fund === undefined) {
+    return { setUp: false, enabled: false, treasurerId: null, treasurerName: null, currency: null, openingBalance: null, balance: null, ...flags };
+  }
+  if (!fund.enabled && !ownerOrAdmin) {
+    return { setUp: fund.setUp, enabled: false, treasurerId: null, treasurerName: null, currency: null, openingBalance: null, balance: null, ...flags };
+  }
+  return { ...fund, currency: 'VND', ...flags };
 }
 
 /*
@@ -294,6 +318,9 @@ interface GroupsSession {
   groupInvitationsState: Record<number, GroupInvitation[]>;
   // CLIENT-GROUP-SESSION-4: a group's regular-session settings and configurations (both modes), keyed by groupId; a group with no entry is OFF, weekly, with none.
   groupSessionSettingsState: Record<number, GroupSessionSettings>;
+  // CLIENT-GROUP-FUND-1: a group's fund (groupId -> state); a group with no entry was never set up. `mockOwnedGroup` (the test user owns it) was never set up,
+  // `mockGroup` (the test user only belongs to it) has its fund on with a Treasurer and a balance.
+  groupFundState: Record<number, MockGroupFund>;
   // CLIENT-SESSION-62: a group's own ranking rules (groupId -> rules); none means the sport's rule follows.
   groupRankingRulesState: Record<number, RankingRule[]>;
   // CLIENT-SESSION-43: a group's seasons (groupId -> seasons), newest start first when listed; mockOwnedGroup has one open season and two finished ones, mockGroup one open one.
@@ -357,6 +384,10 @@ function defaultGroupsSession(): GroupsSession {
     groupSessionSettingsState: {
       [mockOwnedGroup.id]: { ...mockGroupSessionSettings },
       [mockGroup.id]: { ...mockGroupSessionSettings, groupId: mockGroup.id, statisticsEnabled: true },
+    },
+    // CLIENT-GROUP-FUND-1
+    groupFundState: {
+      [mockGroup.id]: { setUp: true, enabled: true, treasurerId: '44444444-4444-4444-8444-444444444444', treasurerName: 'Alex Chen', openingBalance: 100000, balance: 250000 },
     },
     groupRankingRulesState: {},
     groupSeasonsState: { [mockOwnedGroup.id]: seedSeasons(mockOwnedGroup.id, mockOwnedGroup.sportId), [mockGroup.id]: [seedSeason(900, mockGroup.id, mockGroup.sportId, 'Friday ladder', 'ONGOING', -5, 20, 'AUTO', false)] },
@@ -761,6 +792,59 @@ export const groupHandlers: HttpHandler[] = [
   // CLIENT-GROUP-SESSION-4 (SESSION-GROUP-4/6): a group's regular-session settings and configurations. Read is any member's; every write is the owner's or an
   // admin's (403 `SESSION_GROUP_ADMIN_REQUIRED`), a non-member gets 403 `SESSION_GROUP_MEMBER_REQUIRED`. A cancel (`cancelScheduled`) empties the group's
   // scheduled regular sessions (`groupScheduledRegularSessions`) and answers how many.
+  // CLIENT-GROUP-FUND-1 (B29): the group fund's state and settings. While the fund is off a plain member gets only the flags; the owner and admins see everything.
+  http.get('/api/groups/:groupId/fund', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role === null) return codedError(403, 'GROUP_MEMBER_REQUIRED', 'Only group members can do that');
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
+  http.put('/api/groups/:groupId/fund', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const body = (await request.json()) as { enabled?: boolean; treasurerId?: string; openingBalance?: number };
+    const current = state.groupFundState[groupId];
+    if (current === undefined || !current.setUp) {
+      if (body.enabled !== true) return codedError(409, 'GROUP_FUND_NOT_SET_UP', 'The group fund has not been turned on yet');
+      if (body.treasurerId === undefined) return codedError(400, 'GROUP_FUND_TREASURER_REQUIRED', 'Choose a Treasurer');
+      const treasurer = (state.groupMembersState[groupId] ?? []).find((member) => member.userId === body.treasurerId);
+      if (treasurer === undefined) return codedError(404, 'GROUP_MEMBER_NOT_FOUND', 'That person is not a member of this group');
+      const opening = body.openingBalance ?? 0;
+      state.groupFundState[groupId] = { setUp: true, enabled: true, treasurerId: treasurer.userId, treasurerName: treasurer.userFullName, openingBalance: opening, balance: opening };
+    } else if (body.enabled !== undefined) {
+      current.enabled = body.enabled;
+    }
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
+  http.put('/api/groups/:groupId/fund/treasurer', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const current = state.groupFundState[groupId];
+    if (current === undefined || !current.setUp) return codedError(409, 'GROUP_FUND_NOT_SET_UP', 'The group fund has not been turned on yet');
+    const body = (await request.json()) as { treasurerId: string };
+    const treasurer = (state.groupMembersState[groupId] ?? []).find((member) => member.userId === body.treasurerId);
+    if (treasurer === undefined) return codedError(404, 'GROUP_MEMBER_NOT_FOUND', 'That person is not a member of this group');
+    current.treasurerId = treasurer.userId;
+    current.treasurerName = treasurer.userFullName;
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
   http.get('/api/sessions/group/:groupId/settings', ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;

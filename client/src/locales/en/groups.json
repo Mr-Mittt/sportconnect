@@ -31,9 +31,21 @@
     "posts": "Posts",
     "sessions": "Sessions",
     "statistics": "Statistics",
+    "fund": "Fund",
     "chat": "Chat",
     "members": "Members",
     "settings": "Settings"
+  },
+  "fund": {
+    "title": "Group fund",
+    "loading": "Loading the fund…",
+    "loadError": "Couldn't load the fund.",
+    "disabledNote": "The group fund is currently off. Members don't see this tab while it is off.",
+    "notSetUpNote": "The group fund is not set up yet. Members don't see this tab until you turn it on.",
+    "openSettings": "Open fund settings",
+    "balance": "Balance",
+    "treasurer": "Treasurer",
+    "youAreTreasurer": "You are the Treasurer of this fund."
   },
   "reject": {
     "title": "Reject invitation to {{groupName}}?",
@@ -268,6 +280,41 @@
         "body": "We couldn't find out whether sessions are scheduled, so nothing was changed. Please try again.",
         "retry": "Try again",
         "close": "Close"
+      }
+    },
+    "fund": {
+      "title": "Group fund",
+      "hint": "Collect and pay out money inside the group",
+      "label": "Group fund",
+      "desc": "While it is on, every member sees the Fund tab.",
+      "treasurerIs": "Treasurer: {{name}}",
+      "firstHint": "Choose who looks after the fund first. You can change them later, and the opening balance is set once, now.",
+      "chooseTreasurer": "Choose the Treasurer",
+      "treasurerHint": "Any member can be the Treasurer, you included. The Treasurer cannot leave the group.",
+      "searchPlaceholder": "Search members…",
+      "picked": "Chosen",
+      "openingBalance": "Opening balance (optional)",
+      "openingBalanceHint": "What the fund already holds today. It is set once and cannot be changed later.",
+      "openingBalanceTooBig": "The opening balance can be at most 1 000 000 000 000 ₫.",
+      "turnOn": "Turn on the fund",
+      "treasurer": "Treasurer",
+      "changeTreasurer": "Change Treasurer",
+      "cancel": "Cancel",
+      "error": "Couldn't save. Try again.",
+      "offDialog": {
+        "title": "Turn off the group fund?",
+        "body": "Nobody can create or answer fund tasks while it is off, and members no longer see the Fund tab. Everything stays saved, and turning it on again brings it all back.",
+        "confirm": "Turn off"
+      },
+      "changeDialog": {
+        "title": "Change the Treasurer",
+        "current": "Current Treasurer: {{name}}",
+        "continue": "Continue"
+      },
+      "confirmChange": {
+        "title": "Make {{name}} the Treasurer?",
+        "body": "The open, done and declined tasks of {{old}} move to {{name}}, and {{name}} is told.",
+        "confirm": "Change Treasurer"
       }
     },
     "statistics": {

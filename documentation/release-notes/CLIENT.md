@@ -7,6 +7,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Group fund screens (CLIENT-GROUP-FUND-1): a Fund tab on the group page showing the balance and the Treasurer (every member while the fund is on; only the owner or an admin while it is off), and a "Group fund" section in the group's Settings (switch with a confirmation when turning off, a Treasurer picker listing every member split into administrators and members, the opening balance on the first enable, Change Treasurer). en and vi. The page now reads the fund state once per selected group.
 - A group session opened just as the sign-in token expired no longer shows "You don't have access" for good (CLIENT-SESSION-81). The client renews an expired token before a request leaves (the session read is public, so an expired token got a 403 and never the 401 that starts the silent refresh), and a session or players read that failed under the old token is read again once a new one is held.
 - Record commands in a session's comment box (CLIENT-SESSION-81): after `:add`, or `:upd` and its record id, the word being typed opens the players list without `@` (type `:add H`, pick Huy, type `K`); a word that matches nobody shows one "Not found" row (en/vi).
 - `:add` takes several games in one message: Shift+Enter or a typed `;` starts a new game (the `;` stays), the players list starts again for each game, an invalid game is dropped without a word and the valid ones are saved in one request (at most 50). `:upd` stays one record.

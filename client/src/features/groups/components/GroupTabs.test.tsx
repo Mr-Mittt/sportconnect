@@ -87,6 +87,51 @@ describe('GroupTabs', () => {
     expect(onChange).toHaveBeenLastCalledWith('posts');
   });
 
+  // CLIENT-GROUP-FUND-1
+  it('hides the Fund tab unless the caller says it is visible', () => {
+    render(<GroupTabs activeTab="posts" onChange={() => {}} />);
+    expect(screen.queryByRole('tab', { name: 'Fund' })).not.toBeInTheDocument();
+  });
+
+  it('shows the Fund tab between Statistics and Chat when asked, and calls onChange when clicked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<GroupTabs activeTab="posts" onChange={onChange} showFund />);
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Posts',
+      'Sessions',
+      'Statistics',
+      'Fund',
+      'Chat',
+      'Members',
+      'Settings',
+    ]);
+    await user.click(screen.getByRole('tab', { name: 'Fund' }));
+    expect(onChange).toHaveBeenCalledWith('fund');
+  });
+
+  it('walks the arrow keys through the Fund tab only while it is shown', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(<GroupTabs activeTab="statistics" onChange={onChange} showFund />);
+    screen.getByRole('tab', { name: 'Statistics' }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(onChange).toHaveBeenLastCalledWith('fund');
+
+    rerender(<GroupTabs activeTab="statistics" onChange={onChange} />);
+    screen.getByRole('tab', { name: 'Statistics' }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(onChange).toHaveBeenLastCalledWith('chat');
+  });
+
+  it('renders the Fund tab in Vietnamese', async () => {
+    await i18n.changeLanguage('vi');
+    render(<GroupTabs activeTab="posts" onChange={() => {}} showFund />);
+    expect(screen.getByRole('tab', { name: 'Quỹ' })).toBeInTheDocument();
+    await i18n.changeLanguage('en');
+  });
+
   // CLIENT-I18N-7: set and restore the locale explicitly — don't rely on a global reset.
   it('renders Vietnamese copy when the locale is vi', async () => {
     await i18n.changeLanguage('vi');
