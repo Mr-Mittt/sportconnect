@@ -21,6 +21,7 @@ public class GroupEventsRabbitConfig {
     public static final String SPORTCONNECT_EVENTS_EXCHANGE = "sportconnect.events";
     public static final String GROUP_EVENTS_QUEUE = "notification.events.group";
     private static final String GROUP_FUND_ROUTING_PATTERN = "group.fund.task.*";
+    private static final String GROUP_FUND_TREASURER_ROUTING_PATTERN = "group.fund.treasurer.*";
     private static final String GROUP_JOIN_REQUEST_ROUTING_PATTERN = "group.join_request.*";
     private static final String GROUP_INVITATION_ROUTING_PATTERN = "group.invitation.*";
 
@@ -32,6 +33,11 @@ public class GroupEventsRabbitConfig {
     @Bean
     public Binding groupEventsBinding(Queue groupEventsQueue) {
         return bind(groupEventsQueue, GROUP_FUND_ROUTING_PATTERN);
+    }
+
+    @Bean
+    public Binding groupFundTreasurerEventsBinding(Queue groupEventsQueue) {
+        return bind(groupEventsQueue, GROUP_FUND_TREASURER_ROUTING_PATTERN);
     }
 
     @Bean

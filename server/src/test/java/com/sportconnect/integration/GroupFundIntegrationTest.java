@@ -11,6 +11,7 @@ import com.sportconnect.group.repository.GroupFundRepository;
 import com.sportconnect.group.repository.GroupFundTaskRepository;
 import com.sportconnect.group.repository.GroupMemberRepository;
 import com.sportconnect.group.repository.GroupRepository;
+import com.sportconnect.social.post.repository.PostRepository;
 import com.sportconnect.user.entity.User;
 import com.sportconnect.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -55,6 +56,7 @@ class GroupFundIntegrationTest extends BaseIT {
     @Autowired private GroupFundRepository groupFundRepository;
     @Autowired private GroupFundTaskRepository groupFundTaskRepository;
     @Autowired private GroupOutboxEventRepository groupOutboxEventRepository;
+    @Autowired private PostRepository postRepository;
     @Autowired private UserRepository userRepository;
 
     private UUID ownerId;
@@ -89,6 +91,7 @@ class GroupFundIntegrationTest extends BaseIT {
         groupFundTaskRepository.deleteAll();
         groupFundRepository.deleteAll();
         groupMemberRepository.deleteAll();
+        postRepository.deleteAll();
         groupRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -358,14 +361,66 @@ class GroupFundIntegrationTest extends BaseIT {
     }
 
     @Test
-    void aTreasurerChangeThatMovesNothingWritesNoEvent_andNeitherDoesTheOwnerMakingThemselvesTreasurer() throws Exception {
+    void aTreasurerChangeThatMovesNothingTellsTheNewTreasurerTheyWereAssigned_butTheOwnerMakingThemselvesTreasurerTellsNobody() throws Exception {
         seedFund(true, memberId, 0L);
         putTreasurer(groupId, ownerId, adminId).andExpect(status().isOk());
-        assertThat(groupOutboxEventRepository.findAll()).isEmpty();
+        var events = groupOutboxEventRepository.findAll();
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).getEventType()).isEqualTo("group.fund.treasurer.assigned");
+        assertThat(events.get(0).getPayload()).contains("\"recipientUserId\":\"" + adminId + "\"").contains("\"actorId\":\"" + ownerId + "\"");
 
+        groupOutboxEventRepository.deleteAll();
         seedTask(GroupFundTaskKind.IN, GroupFundTaskStatus.OPEN, adminId, otherMemberId);
         putTreasurer(groupId, ownerId, ownerId).andExpect(status().isOk());
         assertThat(groupOutboxEventRepository.findAll()).isEmpty();
+    }
+
+    /** The {@code GROUP_SYSTEM} posts of this group with the given code, oldest first. */
+    private java.util.List<com.sportconnect.social.post.entity.Post> systemPosts(com.sportconnect.social.post.api.dto.SystemCode code) {
+        return postRepository.findAll().stream()
+                .filter(post -> groupId.equals(post.getGroupId()) && code == post.getSystemCode())
+                .sorted(java.util.Comparator.comparing(com.sportconnect.social.post.entity.Post::getId))
+                .toList();
+    }
+
+    @Test
+    void theFirstEnableNotifiesTheTreasurerAndPostsInTheGroupAuthoredByTheOwner() throws Exception {
+        putFund(groupId, adminId, Map.of("enabled", true, "treasurerId", memberId)).andExpect(status().isOk());
+
+        assertThat(groupOutboxEventRepository.findAll()).extracting(e -> e.getEventType()).containsExactly("group.fund.treasurer.assigned");
+        var posts = systemPosts(com.sportconnect.social.post.api.dto.SystemCode.GROUP_FUND_ON);
+        assertThat(posts).hasSize(1);
+        assertThat(posts.get(0).getUserId()).isEqualTo(ownerId);
+        assertThat(posts.get(0).getSystemParams()).containsKeys("name", "treasurer");
+    }
+
+    @Test
+    void turningTheFundOffAndOnPostsEachTime_andRepeatingTheSameStatePostsNothing() throws Exception {
+        seedFund(true, memberId, 700L);
+
+        putFund(groupId, adminId, Map.of("enabled", true)).andExpect(status().isOk());
+        assertThat(postRepository.findAll()).isEmpty();
+
+        putFund(groupId, adminId, Map.of("enabled", false)).andExpect(status().isOk());
+        putFund(groupId, adminId, Map.of("enabled", true)).andExpect(status().isOk());
+
+        assertThat(systemPosts(com.sportconnect.social.post.api.dto.SystemCode.GROUP_FUND_OFF)).hasSize(1);
+        assertThat(systemPosts(com.sportconnect.social.post.api.dto.SystemCode.GROUP_FUND_ON)).hasSize(1);
+        assertThat(groupOutboxEventRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void aTreasurerChangePostsTheOldAndTheNewTreasurerInTheGroup() throws Exception {
+        seedFund(true, memberId, 0L);
+
+        putTreasurer(groupId, ownerId, adminId).andExpect(status().isOk());
+
+        var posts = systemPosts(com.sportconnect.social.post.api.dto.SystemCode.GROUP_FUND_TREASURER_CHANGED);
+        assertThat(posts).hasSize(1);
+        assertThat(posts.get(0).getSystemParams()).containsKeys("name", "oldTreasurer", "newTreasurer");
+
+        putTreasurer(groupId, ownerId, adminId).andExpect(status().isOk());
+        assertThat(systemPosts(com.sportconnect.social.post.api.dto.SystemCode.GROUP_FUND_TREASURER_CHANGED)).hasSize(1);
     }
 
     @Test

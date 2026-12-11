@@ -21,15 +21,19 @@ import com.sportconnect.group.repository.GroupMemberRepository;
 import com.sportconnect.group.repository.GroupRepository;
 import com.sportconnect.group.repository.GroupRoleRepository;
 import com.sportconnect.group.repository.GroupSettingsRepository;
+import com.sportconnect.social.post.api.dto.SystemCode;
+import com.sportconnect.social.post.api.service.PostService;
 import com.sportconnect.user.api.dto.UserSummaryResponse;
 import com.sportconnect.user.api.service.UserService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Lazy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -45,7 +49,6 @@ import java.util.UUID;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class GroupFundServiceImpl implements GroupFundService {
 
     /** A member holding a task in one of these statuses cannot leave or be removed. */
@@ -66,6 +69,26 @@ public class GroupFundServiceImpl implements GroupFundService {
     private final GroupSettingsRepository groupSettingsRepository;
     private final UserService userService;
     private final GroupOutboxWriter outbox;
+    private final PostService postService;
+
+    /**
+     * Explicit constructor because {@code postService} is {@code @Lazy}: PostServiceImpl depends on GroupService, which depends on this
+     * service (the leave guard), so eager construction would be a cycle (the same reason as {@code GroupServiceImpl}'s).
+     */
+    public GroupFundServiceImpl(GroupFundRepository groupFundRepository, GroupFundTaskRepository groupFundTaskRepository,
+                                GroupMemberRepository groupMemberRepository, GroupRepository groupRepository,
+                                GroupRoleRepository groupRoleRepository, GroupSettingsRepository groupSettingsRepository,
+                                UserService userService, GroupOutboxWriter outbox, @Lazy PostService postService) {
+        this.groupFundRepository = groupFundRepository;
+        this.groupFundTaskRepository = groupFundTaskRepository;
+        this.groupMemberRepository = groupMemberRepository;
+        this.groupRepository = groupRepository;
+        this.groupRoleRepository = groupRoleRepository;
+        this.groupSettingsRepository = groupSettingsRepository;
+        this.userService = userService;
+        this.outbox = outbox;
+        this.postService = postService;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -109,10 +132,14 @@ public class GroupFundServiceImpl implements GroupFundService {
                     .openingBalance(opening)
                     .balance(opening)
                     .build());
+            announceSwitch(groupId, callerId, true, fund.getTreasurerId());
+            // The first enable names a Treasurer: tell them (nothing when they set themselves up).
+            recordTreasurerAssigned(groupId, callerId, fund.getTreasurerId());
             log.info("Group {} fund set up by {}: Treasurer {}, opening balance {}", groupId, callerId, fund.getTreasurerId(), opening);
         } else if (fund.isEnabled() != enable) {
             fund.setEnabled(enable);
             groupFundRepository.save(fund);
+            announceSwitch(groupId, callerId, enable, fund.getTreasurerId());
             log.info("Group {} fund {} by {}", groupId, enable ? "enabled" : "disabled", callerId);
         }
         return buildState(groupId, callerId, caller, fund);
@@ -140,10 +167,14 @@ public class GroupFundServiceImpl implements GroupFundService {
             fund.setTreasurerId(newId);
             groupFundRepository.save(fund);
             if (movedIn + movedOut > 0 && !newId.equals(callerId)) {
-                // B31: tell the new Treasurer what they inherited, in this transaction (nothing when nothing moved, or when they did it themselves)
+                // B31: tell the new Treasurer what they inherited, in this transaction (nothing when they did it themselves)
                 outbox.record(GroupFundEventTypes.TASK_TRANSFERRED, GroupFundTaskEvent.builder()
                         .groupId(groupId).actorId(callerId).recipientUserId(newId).movedCount(movedIn + movedOut).build());
+            } else if (movedIn + movedOut == 0) {
+                // Nothing moved, so no transfer message: the new Treasurer still hears that they were made the Treasurer.
+                recordTreasurerAssigned(groupId, callerId, newId);
             }
+            announceTreasurerChanged(groupId, callerId, oldId, newId);
             log.info("Group {} fund Treasurer changed {} -> {} by {} ({} InFlows and {} OutFlow requests moved)",
                     groupId, oldId, newId, callerId, movedIn, movedOut);
         }
@@ -182,6 +213,58 @@ public class GroupFundServiceImpl implements GroupFundService {
         if (!groupRepository.existsByIdAndIsActiveTrue(groupId)) {
             throw new NotFoundException("GROUP_NOT_FOUND", "Group not found", null);
         }
+    }
+
+    /** The new Treasurer is told once, in the caller's transaction, never when they made themselves the Treasurer. */
+    private void recordTreasurerAssigned(Long groupId, UUID callerId, UUID treasurerId) {
+        if (treasurerId.equals(callerId)) {
+            return;
+        }
+        outbox.record(GroupFundEventTypes.TREASURER_ASSIGNED, GroupFundTaskEvent.builder()
+                .groupId(groupId).actorId(callerId).recipientUserId(treasurerId).build());
+    }
+
+    /** The group post "X turned the group fund on/off" (a {@code GROUP_SYSTEM} post, written like the statistics switch's). */
+    private void announceSwitch(Long groupId, UUID callerId, boolean on, UUID treasurerId) {
+        Map<UUID, UserSummaryResponse> names = userService.getUserSummariesByIds(List.of(callerId, treasurerId));
+        String name = displayName(names, callerId);
+        Map<String, String> params = new HashMap<>();
+        params.put("name", name);
+        if (on) {
+            String treasurer = displayName(names, treasurerId);
+            params.put("treasurer", treasurer);
+            postSystem(groupId, SystemCode.GROUP_FUND_ON, name + " turned on the group fund. The Treasurer is " + treasurer, params);
+        } else {
+            postSystem(groupId, SystemCode.GROUP_FUND_OFF, name + " turned off the group fund", params);
+        }
+    }
+
+    private void announceTreasurerChanged(Long groupId, UUID callerId, UUID oldId, UUID newId) {
+        Map<UUID, UserSummaryResponse> names = userService.getUserSummariesByIds(List.of(callerId, oldId, newId));
+        String name = displayName(names, callerId);
+        String oldName = displayName(names, oldId);
+        String newName = displayName(names, newId);
+        Map<String, String> params = new HashMap<>();
+        params.put("name", name);
+        params.put("oldTreasurer", oldName);
+        params.put("newTreasurer", newName);
+        postSystem(groupId, SystemCode.GROUP_FUND_TREASURER_CHANGED,
+                name + " changed the Treasurer of the group fund from " + oldName + " to " + newName, params);
+    }
+
+    private static String displayName(Map<UUID, UserSummaryResponse> names, UUID userId) {
+        UserSummaryResponse summary = names.get(userId);
+        return summary == null ? "" : summary.getFullName();
+    }
+
+    /** Authored by the group's current owner, like every server-written group post (there is no system user). */
+    private void postSystem(Long groupId, SystemCode code, String content, Map<String, String> params) {
+        GroupRole ownerRole = groupRoleRepository.findByRoleName("group_owner")
+                .orElseThrow(() -> new NotFoundException("Group owner role not found"));
+        UUID ownerId = groupMemberRepository.findByGroupIdAndRoleId(groupId, ownerRole.getId()).stream()
+                .findFirst().map(GroupMember::getUserId)
+                .orElseThrow(() -> new NotFoundException("Group owner not found"));
+        postService.createSystemPost(groupId, ownerId, content, code, params);
     }
 
     /** Locks the membership row of the would-be Treasurer and requires it to exist and belong to an active account. */

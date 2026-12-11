@@ -106,6 +106,17 @@ class GroupEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
     }
 
     @Test
+    void aTreasurerAssignedEvent_reachesTheNewTreasurerOnTheGroup() throws Exception {
+        publish(GroupFundEventTypes.TREASURER_ASSIGNED, event(actorId, recipientId, 7L), UUID.randomUUID().toString());
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() ->
+                assertThat(forRecipient(recipientId, "group.fund.treasurer.assigned")).hasSize(1));
+        Notification row = forRecipient(recipientId, "group.fund.treasurer.assigned").get(0);
+        assertThat(row.getEntityType()).isEqualTo("GROUP");
+        assertThat(row.getEntityId()).isEqualTo("7");
+    }
+
+    @Test
     void aDeactivatedRecipientIsNotNotified_andARedeliveredMessageCountsOnce() throws Exception {
         UUID deactivated = createUser("gone", false);
         publish(GroupFundEventTypes.TASK_ASSIGNED, event(actorId, deactivated, 7L), UUID.randomUUID().toString());

@@ -31,6 +31,10 @@ package com.sportconnect.social.post.api.dto;
  * owner or an admin switches the group's statistics and leaderboard; they carry {@code name} only.
  *
  * <p>SESSION-55: {@code GROUP_SEASON_CREATED}, {@code _STARTED}, {@code _FINALISED} and {@code _CANCELLED} are the {@code GROUP_SYSTEM} posts of a group season's life; all carry {@code name} (the season's name), {@code startDate} and {@code endDate} (ISO local dates); {@code _CREATED} and {@code _CANCELLED} also carry {@code by} (who did it).
+ *
+ * <p>B29: {@code GROUP_FUND_ON} (the first enable and a later turn-on), {@code GROUP_FUND_OFF} and {@code GROUP_FUND_TREASURER_CHANGED} are the
+ * {@code GROUP_SYSTEM} posts of the group fund's settings. {@code GROUP_FUND_ON} carries {@code name} (who did it) and {@code treasurer}; {@code
+ * GROUP_FUND_OFF} carries {@code name}; {@code GROUP_FUND_TREASURER_CHANGED} carries {@code name}, {@code oldTreasurer} and {@code newTreasurer}.
  */
 public enum SystemCode {
     SESSION_JOINED,
@@ -68,5 +72,8 @@ public enum SystemCode {
     GROUP_SEASON_FINALISED,
     GROUP_SEASON_CANCELLED,
     /** SESSION-100: the {@code SESSION_ANNOUNCEMENT} post of a scheduled public session; params {@code sessionId} and {@code title} (baked in at write time). */
-    SESSION_ANNOUNCED
+    SESSION_ANNOUNCED,
+    GROUP_FUND_ON,
+    GROUP_FUND_OFF,
+    GROUP_FUND_TREASURER_CHANGED
 }

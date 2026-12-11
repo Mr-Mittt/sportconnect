@@ -1,5 +1,7 @@
 package com.sportconnect.group.service
 
+import com.sportconnect.social.post.api.dto.SystemCode
+import com.sportconnect.social.post.api.service.PostService
 import com.sportconnect.common.exception.BadRequestException
 import com.sportconnect.common.exception.ConflictException
 import com.sportconnect.common.exception.ForbiddenException
@@ -33,10 +35,11 @@ class GroupFundServiceImplSpec extends Specification {
     GroupSettingsRepository settingsRepository = Mock()
     UserService userService = Mock()
     GroupOutboxWriter outbox = Mock()
+    PostService postService = Mock()
 
     @Subject
     GroupFundServiceImpl service = new GroupFundServiceImpl(fundRepository, taskRepository, memberRepository,
-            groupRepository, roleRepository, settingsRepository, userService, outbox)
+            groupRepository, roleRepository, settingsRepository, userService, outbox, postService)
 
     Long groupId = 7L
     UUID ownerId = UUID.randomUUID()
@@ -61,6 +64,7 @@ class GroupFundServiceImplSpec extends Specification {
             memberRepository.findByGroupIdAndUserIdForUpdate(groupId, id) >>
                     Optional.of(GroupMember.builder().groupId(groupId).userId(id).roleId(role.id).build())
         }
+        memberRepository.findByGroupIdAndRoleId(groupId, ownerRole.id) >> [GroupMember.builder().groupId(groupId).userId(ownerId).roleId(ownerRole.id).build()]
         memberRepository.findByGroupIdAndUserId(groupId, strangerId) >> Optional.empty()
         memberRepository.findByGroupIdAndUserIdForUpdate(groupId, strangerId) >> Optional.empty()
         userService.getActiveUserIds(_) >> { args -> args[0].findAll { !deactivated.contains(it) } as Set }
@@ -172,6 +176,58 @@ class GroupFundServiceImplSpec extends Specification {
                     f.openingBalance == 250_000L && f.balance == 250_000L && f.currency == "VND"
         }) >> { GroupFund f -> f.id = 1L; f }
         state.enabled && state.balance == 250_000L
+    }
+
+    def "the first enable tells the new Treasurer once and posts it in the group, authored by the owner"() {
+        given:
+        fundRepository.findByGroupId(groupId) >> Optional.empty()
+        fundRepository.save(_) >> { GroupFund f -> f.id = 1L; f }
+
+        when:
+        service.updateFund(groupId, adminId, new UpdateGroupFundRequest(enabled: true, treasurerId: treasurerId))
+
+        then:
+        1 * outbox.record("group.fund.treasurer.assigned", { it.recipientUserId == treasurerId && it.actorId == adminId && it.groupId == groupId })
+        1 * postService.createSystemPost(groupId, ownerId, _ as String, SystemCode.GROUP_FUND_ON,
+                { it.name == "Name " + adminId.toString().take(4) && it.treasurer == "Name " + treasurerId.toString().take(4) })
+    }
+
+    def "an owner who makes themself the Treasurer on the first enable is told nothing, the group still sees the post"() {
+        given:
+        fundRepository.findByGroupId(groupId) >> Optional.empty()
+        fundRepository.save(_) >> { GroupFund f -> f.id = 1L; f }
+
+        when:
+        service.updateFund(groupId, ownerId, new UpdateGroupFundRequest(enabled: true, treasurerId: ownerId))
+
+        then:
+        0 * outbox.record(_, _)
+        1 * postService.createSystemPost(groupId, ownerId, _ as String, SystemCode.GROUP_FUND_ON, _)
+    }
+
+    def "turning the fund off and on again each post once, and notify nobody"() {
+        given:
+        fundRepository.findByGroupId(groupId) >>> [Optional.of(fund(true)), Optional.of(fund(false))]
+
+        when:
+        service.updateFund(groupId, ownerId, new UpdateGroupFundRequest(enabled: false))
+        service.updateFund(groupId, ownerId, new UpdateGroupFundRequest(enabled: true))
+
+        then:
+        1 * postService.createSystemPost(groupId, ownerId, _ as String, SystemCode.GROUP_FUND_OFF, { it.name != null && it.treasurer == null })
+        1 * postService.createSystemPost(groupId, ownerId, _ as String, SystemCode.GROUP_FUND_ON, { it.treasurer != null })
+        0 * outbox.record(_, _)
+    }
+
+    def "a switch that changes nothing posts nothing"() {
+        given:
+        fundRepository.findByGroupId(groupId) >> Optional.of(fund(true))
+
+        when:
+        service.updateFund(groupId, ownerId, new UpdateGroupFundRequest(enabled: true))
+
+        then:
+        0 * postService.createSystemPost(*_)
     }
 
     def "the first enable without an opening balance starts at zero"() {
@@ -308,6 +364,58 @@ class GroupFundServiceImplSpec extends Specification {
         1 * fundRepository.save({ GroupFund f -> f.treasurerId == memberId }) >> { GroupFund f -> f }
         1 * outbox.record("group.fund.task.transferred", { it.recipientUserId == memberId && it.movedCount == 3 && it.groupId == groupId && it.actorId == ownerId })
         state.treasurerId == memberId
+    }
+
+    def "a change that moved no task still tells the new Treasurer they were assigned, and sends no transfer message"() {
+        given:
+        fundRepository.findByGroupIdForUpdate(groupId) >> Optional.of(fund())
+        taskRepository.moveAuthored(*_) >> 0
+        taskRepository.moveAssigned(*_) >> 0
+
+        when:
+        service.changeTreasurer(groupId, ownerId, new ChangeGroupFundTreasurerRequest(treasurerId: memberId))
+
+        then:
+        1 * outbox.record("group.fund.treasurer.assigned", { it.recipientUserId == memberId && it.actorId == ownerId })
+        0 * outbox.record("group.fund.task.transferred", _)
+    }
+
+    def "a change that moved tasks sends only the transfer message, not a second one"() {
+        given:
+        fundRepository.findByGroupIdForUpdate(groupId) >> Optional.of(fund())
+        taskRepository.moveAuthored(*_) >> 1
+        taskRepository.moveAssigned(*_) >> 0
+
+        when:
+        service.changeTreasurer(groupId, ownerId, new ChangeGroupFundTreasurerRequest(treasurerId: memberId))
+
+        then:
+        1 * outbox.record("group.fund.task.transferred", _)
+        0 * outbox.record("group.fund.treasurer.assigned", _)
+    }
+
+    def "a Treasurer change is posted in the group with the old and the new Treasurer"() {
+        given:
+        fundRepository.findByGroupIdForUpdate(groupId) >> Optional.of(fund())
+
+        when:
+        service.changeTreasurer(groupId, ownerId, new ChangeGroupFundTreasurerRequest(treasurerId: memberId))
+
+        then:
+        1 * postService.createSystemPost(groupId, ownerId, _ as String, SystemCode.GROUP_FUND_TREASURER_CHANGED,
+                { it.oldTreasurer == "Name " + treasurerId.toString().take(4) && it.newTreasurer == "Name " + memberId.toString().take(4) && it.name != null })
+    }
+
+    def "choosing the same Treasurer posts and notifies nothing"() {
+        given:
+        fundRepository.findByGroupIdForUpdate(groupId) >> Optional.of(fund())
+
+        when:
+        service.changeTreasurer(groupId, ownerId, new ChangeGroupFundTreasurerRequest(treasurerId: treasurerId))
+
+        then:
+        0 * postService.createSystemPost(*_)
+        0 * outbox.record(_, _)
     }
 
     def "changing to the same Treasurer moves nothing"() {

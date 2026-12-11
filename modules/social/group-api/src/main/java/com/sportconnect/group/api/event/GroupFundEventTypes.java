@@ -24,6 +24,12 @@ public final class GroupFundEventTypes {
     /** The Treasurer changed and tasks moved to the new one (to the new Treasurer, with {@link GroupFundTaskEvent#getMovedCount()}). */
     public static final String TASK_TRANSFERRED = "group.fund.task.transferred";
 
+    /**
+     * Someone was made the Treasurer (to the new Treasurer): on the first enable, and on a change that moved no task (a change that moved tasks
+     * sends {@link #TASK_TRANSFERRED} instead, so the new Treasurer hears exactly once). Never to the actor.
+     */
+    public static final String TREASURER_ASSIGNED = "group.fund.treasurer.assigned";
+
     private GroupFundEventTypes() {
     }
 }

@@ -11,6 +11,7 @@ import com.sportconnect.group.repository.GroupFundTaskRepository;
 import com.sportconnect.group.repository.GroupMemberRepository;
 import com.sportconnect.group.repository.GroupOutboxEventRepository;
 import com.sportconnect.group.repository.GroupRepository;
+import com.sportconnect.social.post.repository.PostRepository;
 import com.sportconnect.user.entity.User;
 import com.sportconnect.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -52,6 +53,7 @@ class GroupFundTaskOutboxIntegrationTest extends BaseIT {
     @Autowired private GroupFundRepository groupFundRepository;
     @Autowired private GroupFundTaskRepository groupFundTaskRepository;
     @Autowired private GroupOutboxEventRepository outboxRepository;
+    @Autowired private PostRepository postRepository;
     @Autowired private UserRepository userRepository;
 
     private UUID ownerId;
@@ -84,6 +86,7 @@ class GroupFundTaskOutboxIntegrationTest extends BaseIT {
         groupFundTaskRepository.deleteAll();
         groupFundRepository.deleteAll();
         groupMemberRepository.deleteAll();
+        postRepository.deleteAll();
         groupRepository.deleteAll();
         userRepository.deleteAll();
     }
