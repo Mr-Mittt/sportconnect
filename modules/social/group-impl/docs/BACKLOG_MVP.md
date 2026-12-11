@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `modules/social/group-impl`  
-**Last updated:** 2026-12-09 (B28 done: group posts take the group's sport)
+**Last updated:** 2026-12-11 (B31 done: group fund notifications and the group outbox)
 
 ---
 
@@ -22,7 +22,6 @@
 | 1 | [B21](MVP/B21_NOTIFICATION_OUTBOX_WIRING.md) | Notification outbox wiring — join requests, invites | `TODO` |
 | 2 | [B24](MVP/B24_GROUP_INVITE_AND_ADD_MUST_REFUSE_DEACTIVATED_ACCOUNTS.md) | Group `createInvitation` and `addMember` check only a friendship row, so a deactivated friend can be invited or added: refuse a deactivated target (coded, proposal `404 USER_NOT_FOUND` like `sendFriendRequest`); also decide the accept/approve paths (the deactivated-accounts rule, NEXT_TOPICS) | `TODO` |
 | 3 | [B27](MVP/B27_REMOVE_GET_GROUPS_PUBLIC_REPLACED_BY_SUGGESTED.md) | Remove `GET /api/groups/public` (and its service method, query, DTO, tests): `GET /api/groups/suggested` replaced it and the Join Group dialog no longer calls it; only after the client that dropped the call is out | `TODO` |
-| 4 | [B31](MVP/B31_GROUP_FUND_NOTIFICATIONS_AND_THE_GROUP_OUTBOX.md) | Group fund: notifications and the group outbox (outbox table, relay job, `group.fund.task.*`, notification consumer; depends on B30, shares B21's table); **review gate after it** | `TODO` |
 
 ---
 
@@ -30,6 +29,7 @@
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 1 | [B31](MVP/B31_GROUP_FUND_NOTIFICATIONS_AND_THE_GROUP_OUTBOX.md) | Group fund: notifications and the group outbox (outbox table, relay job, `group.fund.task.*`, notification consumer; depends on B30, shares B21's table); **review gate after it** | `DONE` 2026-12-11 |
 | 1 | [B30](MVP/B30_GROUP_FUND_TASKS.md) | Group fund: tasks (InFlow, OutFlow request, direct expense, every action, lists and history, the stored balance, compare-and-set, two-thread race IT; depends on B29) | `DONE` 2026-12-11 |
 | 1 | [B29](MVP/B29_GROUP_FUND_SETTINGS_AND_DATA_MODEL.md) | Group fund: settings and data model (V128 `group_funds` and `group_fund_tasks`; `GET/PUT /api/groups/{id}/fund` and `PUT /fund/treasurer` with the task migration; the Treasurer and open-task guards in `leaveMember` and `removeMember`; member-row lock; `GroupFundIntegrationTest` 20 incl. a two-thread race); **review gate: data model, before B30** | `DONE` (2026-12-10) |
 | 1 | [B28](MVP/B28_SHOW_GROUP_SYSTEM_POSTS_IN_THE_GROUP_FEED.md) | The server stamps the group's sport on `GROUP_POST`, `GROUP_BROADCAST` and `GROUP_SYSTEM` posts (V126 corrects existing rows), so a group's system posts show in its Posts tab under a sport pill; the client stops sending the group's sport | `DONE` (2026-12-09) |

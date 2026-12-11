@@ -6,6 +6,7 @@ import com.sportconnect.group.entity.GroupFundTask;
 import com.sportconnect.group.entity.GroupFundTaskKind;
 import com.sportconnect.group.entity.GroupFundTaskStatus;
 import com.sportconnect.group.entity.GroupMember;
+import com.sportconnect.group.repository.GroupOutboxEventRepository;
 import com.sportconnect.group.repository.GroupFundRepository;
 import com.sportconnect.group.repository.GroupFundTaskRepository;
 import com.sportconnect.group.repository.GroupMemberRepository;
@@ -53,6 +54,7 @@ class GroupFundIntegrationTest extends BaseIT {
     @Autowired private GroupMemberRepository groupMemberRepository;
     @Autowired private GroupFundRepository groupFundRepository;
     @Autowired private GroupFundTaskRepository groupFundTaskRepository;
+    @Autowired private GroupOutboxEventRepository groupOutboxEventRepository;
     @Autowired private UserRepository userRepository;
 
     private UUID ownerId;
@@ -83,6 +85,7 @@ class GroupFundIntegrationTest extends BaseIT {
     }
 
     private void clearAll() {
+        groupOutboxEventRepository.deleteAll();
         groupFundTaskRepository.deleteAll();
         groupFundRepository.deleteAll();
         groupMemberRepository.deleteAll();
@@ -306,7 +309,7 @@ class GroupFundIntegrationTest extends BaseIT {
     }
 
     @Test
-    void theTreasurerChangeMovesTheOldTreasurersOpenAndDoneTasksOnly_inOneTransaction() throws Exception {
+    void theTreasurerChangeMovesTheOldTreasurersOpenDoneAndDeclinedTasksOnly_inOneTransaction() throws Exception {
         UUID oldTreasurer = memberId;
         seedFund(true, oldTreasurer, 0L);
         GroupFundTask inOpen = seedTask(GroupFundTaskKind.IN, GroupFundTaskStatus.OPEN, oldTreasurer, otherMemberId);
@@ -316,7 +319,9 @@ class GroupFundIntegrationTest extends BaseIT {
         // author equals assignee is a valid case and moves like any other: the old Treasurer's own request to the fund
         GroupFundTask selfOut = seedTask(GroupFundTaskKind.OUT, GroupFundTaskStatus.OPEN, oldTreasurer, oldTreasurer);
         GroupFundTask inVerified = seedTask(GroupFundTaskKind.IN, GroupFundTaskStatus.VERIFIED, oldTreasurer, otherMemberId);
+        // B31: a declined InFlow is still open to its author, so it moves too (before, it stayed with the old Treasurer)
         GroupFundTask inDeclined = seedTask(GroupFundTaskKind.IN, GroupFundTaskStatus.DECLINED, oldTreasurer, otherMemberId);
+        GroupFundTask outDeclined = seedTask(GroupFundTaskKind.OUT, GroupFundTaskStatus.DECLINED, otherMemberId, oldTreasurer);
         GroupFundTask inCancelled = seedTask(GroupFundTaskKind.IN, GroupFundTaskStatus.CANCELLED, oldTreasurer, otherMemberId);
         GroupFundTask outVerified = seedTask(GroupFundTaskKind.OUT, GroupFundTaskStatus.VERIFIED, otherMemberId, oldTreasurer);
         GroupFundTask someoneElsesIn = seedTask(GroupFundTaskKind.IN, GroupFundTaskStatus.OPEN, adminId, oldTreasurer);
@@ -334,14 +339,33 @@ class GroupFundIntegrationTest extends BaseIT {
         // the new Treasurer is now author and assignee of the same task where the old one was both
         assertThat(task(selfOut).getAuthorId()).isEqualTo(oldTreasurer);
         assertThat(task(selfOut).getAssigneeId()).isEqualTo(adminId);
-        // untouched: final and declined tasks, other people's tasks, other groups' tasks, the direction not owned by the Treasurer
+        assertThat(task(inDeclined).getAuthorId()).isEqualTo(adminId);
+        assertThat(task(outDeclined).getAssigneeId()).isEqualTo(adminId);
+        // untouched: final tasks, other people's tasks, other groups' tasks, the direction not owned by the Treasurer
         assertThat(task(inVerified).getAuthorId()).isEqualTo(oldTreasurer);
-        assertThat(task(inDeclined).getAuthorId()).isEqualTo(oldTreasurer);
         assertThat(task(inCancelled).getAuthorId()).isEqualTo(oldTreasurer);
         assertThat(task(outVerified).getAssigneeId()).isEqualTo(oldTreasurer);
         assertThat(task(someoneElsesIn).getAuthorId()).isEqualTo(adminId);
         assertThat(task(someoneElsesIn).getAssigneeId()).isEqualTo(oldTreasurer);
         assertThat(task(otherGroupTask).getAuthorId()).isEqualTo(oldTreasurer);
+
+        // B31: one event, to the new Treasurer, counting the six tasks that moved (inOpen, inDone, inDeclined, outOpen, outDone, outDeclined) plus selfOut
+        var events = groupOutboxEventRepository.findAll();
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).getEventType()).isEqualTo("group.fund.task.transferred");
+        assertThat(events.get(0).getPayload()).contains("\"recipientUserId\":\"" + adminId + "\"").contains("\"movedCount\":7")
+                .contains("\"actorId\":\"" + ownerId + "\"");
+    }
+
+    @Test
+    void aTreasurerChangeThatMovesNothingWritesNoEvent_andNeitherDoesTheOwnerMakingThemselvesTreasurer() throws Exception {
+        seedFund(true, memberId, 0L);
+        putTreasurer(groupId, ownerId, adminId).andExpect(status().isOk());
+        assertThat(groupOutboxEventRepository.findAll()).isEmpty();
+
+        seedTask(GroupFundTaskKind.IN, GroupFundTaskStatus.OPEN, adminId, otherMemberId);
+        putTreasurer(groupId, ownerId, ownerId).andExpect(status().isOk());
+        assertThat(groupOutboxEventRepository.findAll()).isEmpty();
     }
 
     @Test

@@ -32,10 +32,11 @@ class GroupFundServiceImplSpec extends Specification {
     GroupRoleRepository roleRepository = Mock()
     GroupSettingsRepository settingsRepository = Mock()
     UserService userService = Mock()
+    GroupOutboxWriter outbox = Mock()
 
     @Subject
     GroupFundServiceImpl service = new GroupFundServiceImpl(fundRepository, taskRepository, memberRepository,
-            groupRepository, roleRepository, settingsRepository, userService)
+            groupRepository, roleRepository, settingsRepository, userService, outbox)
 
     Long groupId = 7L
     UUID ownerId = UUID.randomUUID()
@@ -291,7 +292,7 @@ class GroupFundServiceImplSpec extends Specification {
 
     // ─── changeTreasurer ───────────────────────────────────────────────────────
 
-    def "the owner changes the Treasurer: both task halves move for OPEN and DONE only, then the fund row is saved"() {
+    def "the owner changes the Treasurer: both task halves move for OPEN, DONE and DECLINED, then the fund row is saved and the new Treasurer is told"() {
         given:
         def existing = fund()
         fundRepository.findByGroupIdForUpdate(groupId) >> Optional.of(existing)
@@ -301,10 +302,11 @@ class GroupFundServiceImplSpec extends Specification {
 
         then:
         1 * taskRepository.moveAuthored(groupId, GroupFundTaskKind.IN, treasurerId, memberId,
-                [GroupFundTaskStatus.OPEN, GroupFundTaskStatus.DONE], _ as java.time.Instant) >> 2
+                [GroupFundTaskStatus.OPEN, GroupFundTaskStatus.DONE, GroupFundTaskStatus.DECLINED], _ as java.time.Instant) >> 2
         1 * taskRepository.moveAssigned(groupId, GroupFundTaskKind.OUT, treasurerId, memberId,
-                [GroupFundTaskStatus.OPEN, GroupFundTaskStatus.DONE], _ as java.time.Instant) >> 1
+                [GroupFundTaskStatus.OPEN, GroupFundTaskStatus.DONE, GroupFundTaskStatus.DECLINED], _ as java.time.Instant) >> 1
         1 * fundRepository.save({ GroupFund f -> f.treasurerId == memberId }) >> { GroupFund f -> f }
+        1 * outbox.record("group.fund.task.transferred", { it.recipientUserId == memberId && it.movedCount == 3 && it.groupId == groupId && it.actorId == ownerId })
         state.treasurerId == memberId
     }
 

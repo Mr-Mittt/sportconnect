@@ -24,7 +24,7 @@ every member while the fund is enabled.
   (owner, 2026-12-10: no auto-verify, no `DONE` step, the verify comment is optional).
 - Records a **direct expense** (an OutFlow with no assignee, **verified on creation**); it needs a message.
 - Edits (any non-final status; an amount or deadline change on a `DONE` or `DECLINED` task resets it to `OPEN`, owner 2026-12-10), cancels, reminds and verifies InFlows; marks members' requests `DONE` or `DECLINED`.
-- Cannot leave or be removed. Only the **owner or an admin** change the Treasurer, at any time; every `OPEN` and `DONE` task the old Treasurer
+- Cannot leave or be removed. Only the **owner or an admin** change the Treasurer, at any time; every `OPEN`, `DONE` and `DECLINED` task the old Treasurer
   holds (InFlow author, OutFlow assignee) moves to the new one in the same transaction. A deactivated Treasurer is replaced the same way.
 
 **Members.** Create an OutFlow request (fixed assignee: the Treasurer; amount, optional message, deadline default end of month);
@@ -114,3 +114,6 @@ an event log; per-country currency; deleting a group with a non-zero fund.
 ## Not changing
 
 Group settings and their endpoints, `transferOwnership`, chat sync, posts, sessions, the reference module, `JwtAuthenticationFilter`.
+
+## Delta from B31 (2026-12-11)
+- A Treasurer change moves `DECLINED` tasks too (B29 moved only `OPEN` and `DONE`): a declined InFlow is still open to its author (verify with no money, or cancel), so it must not stay with the old Treasurer. The leave and remove guard still looks only at `OPEN` and `DONE` (`BLOCKING_STATUSES`); the move set is its own constant, `MOVABLE_STATUSES`. The new Treasurer is told with one `group.fund.task.transferred` event when at least one task moved.

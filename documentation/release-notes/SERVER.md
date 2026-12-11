@@ -9,18 +9,21 @@ writes a fresh template and uses the section as the release PR description. Vers
 ### Changes
 - The group fund's settings (group-impl B29): `GET /api/groups/{id}/fund` (any member; the state, with the caller's `ownerOrAdmin` and `treasurer` flags), `PUT /api/groups/{id}/fund` (switch on or off: the owner or an admin; the first enable names an active member as Treasurer with an optional opening balance) and `PUT /api/groups/{id}/fund/treasurer` (owner or admin; the old Treasurer's `OPEN` and `DONE` tasks move to the new one in the same transaction). No task can be created yet (B30), so nothing visible changes for members. **`DELETE /api/groups/{id}/leave` and `DELETE /api/groups/{id}/members/{userId}` can now answer `409`** with `GROUP_FUND_TREASURER_CANNOT_LEAVE`, `GROUP_FUND_TREASURER_CANNOT_BE_REMOVED` or `GROUP_FUND_MEMBER_HAS_OPEN_TASKS` for a group whose fund is set up; the client shows these unlocalised until CLIENT-GROUP-FUND-3. New `GroupFundService`.
 - The group fund's tasks (group-impl B30), under `/api/groups/{id}/fund`: `POST /inflows` (the Treasurer asks several members, one task each, the Treasurer may be one), `POST /outflows` (a member asks the fund; the assignee is the Treasurer), `POST /expenses` (the Treasurer's direct expense, verified at once), `POST /tasks/{taskId}/{done|decline|verify|reject|cancel|remind}`, `PUT /tasks/{taskId}` (the author's edit), `GET /tasks?as=assignee|author&status=` and `GET /history`. A verify moves the stored balance in the same transaction; every transition is a compare-and-set update, so the loser of a race gets `409 GROUP_FUND_TASK_STATE_CHANGED`. A task is visible only to its author and assignee. No migration (V128 from B29 already holds the tables). No notification yet (B31).
+- Group fund notifications (group-impl B31, notification-impl): every task step now tells the other person. A new group outbox (`group_outbox_events`) is written in the same transaction as the step and drained to `sportconnect.events` every 10 s by `GroupOutboxRelayJob`; the routing keys are `group.fund.task.{assigned,done,declined,verified,rejected,cancelled,reminded,edited,transferred}`. `POST .../tasks/{id}/remind` now sends its event (it was a checked no-op). A Treasurer change now also moves the old Treasurer's `DECLINED` tasks (before: `OPEN` and `DONE` only) and tells the new Treasurer with one `transferred` event. A deactivated recipient is not notified.
 
 ### Applied automatically
 - V128 creates `group_funds` and `group_fund_tasks` when the server starts; additive, nothing existing is rewritten, both tables start empty.
+- V129 creates `group_outbox_events` (and its partial index on `PENDING`); additive, starts empty.
+- The server declares the durable queue `notification.events.group` and binds it to `sportconnect.events` with `group.fund.task.*` at start-up (same as the post and session queues; RabbitMQ must be reachable, as it already must be).
 
 ### Manual actions on the box
 - none
 
 ### Rollback
-- The previous release still runs against the migrated database (the two tables are simply unused). Drop them only after a rollback that will not return, and only if empty; a fund that was set up would lose its Treasurer and balance.
+- The previous release still runs against the migrated database (the fund tables and `group_outbox_events` are simply unused; rows already in the outbox stay `PENDING` and are published when this version runs again, a message the old server never consumes would wait in the queue `notification.events.group`). Drop them only after a rollback that will not return, and only if empty; a fund that was set up would lose its Treasurer and balance.
 
 ### Depends on
-- Nothing before it. B30 (tasks) and B31 (notifications) follow; the client work is CLIENT-GROUP-FUND-1 to 3, and the release is server then client together.
+- Nothing before it. The client work is CLIENT-GROUP-FUND-1 to 3 (CLIENT-GROUP-FUND-3 renders the nine notification types), and the release is server then client together.
 
 ## 0.6.0 — 2026-12-10
 

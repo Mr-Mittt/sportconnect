@@ -15,6 +15,9 @@ dependencies {
     // NTF-9: post-api's event payload DTOs (B7), PostEventTypes and PostService.getDistinctCommenterIds, for the post.* consumer.
     implementation project(':modules:social:post-api')
 
+    // B31: group-api's fund event payload and GroupFundEventTypes, for the group.fund.task.* consumer.
+    implementation project(':modules:social:group-api')
+
     // NTF-3: JwtTokenService — validates the JWT carried on a STOMP CONNECT frame. Same
     // cross-domain-via-api-only interface JwtAuthenticationFilter uses internally in auth-impl.
     implementation project(':modules:auth:auth-api')

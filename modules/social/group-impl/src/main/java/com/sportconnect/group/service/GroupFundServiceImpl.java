@@ -7,6 +7,8 @@ import com.sportconnect.common.exception.NotFoundException;
 import com.sportconnect.group.api.dto.ChangeGroupFundTreasurerRequest;
 import com.sportconnect.group.api.dto.GroupFundStateResponse;
 import com.sportconnect.group.api.dto.UpdateGroupFundRequest;
+import com.sportconnect.group.api.event.GroupFundEventTypes;
+import com.sportconnect.group.api.event.GroupFundTaskEvent;
 import com.sportconnect.group.api.service.GroupFundService;
 import com.sportconnect.group.entity.GroupFund;
 import com.sportconnect.group.entity.GroupFundTaskKind;
@@ -49,6 +51,13 @@ public class GroupFundServiceImpl implements GroupFundService {
     /** A member holding a task in one of these statuses cannot leave or be removed. */
     static final List<GroupFundTaskStatus> BLOCKING_STATUSES = List.of(GroupFundTaskStatus.OPEN, GroupFundTaskStatus.DONE);
 
+    /**
+     * B31: the statuses a Treasurer change moves to the new Treasurer. A declined InFlow is still open to its author (verify with no
+     * money, or cancel), so it moves too; it does not block leaving, hence a constant of its own.
+     */
+    static final List<GroupFundTaskStatus> MOVABLE_STATUSES =
+            List.of(GroupFundTaskStatus.OPEN, GroupFundTaskStatus.DONE, GroupFundTaskStatus.DECLINED);
+
     private final GroupFundRepository groupFundRepository;
     private final GroupFundTaskRepository groupFundTaskRepository;
     private final GroupMemberRepository groupMemberRepository;
@@ -56,6 +65,7 @@ public class GroupFundServiceImpl implements GroupFundService {
     private final GroupRoleRepository groupRoleRepository;
     private final GroupSettingsRepository groupSettingsRepository;
     private final UserService userService;
+    private final GroupOutboxWriter outbox;
 
     @Override
     @Transactional(readOnly = true)
@@ -125,10 +135,15 @@ public class GroupFundServiceImpl implements GroupFundService {
         UUID oldId = fund.getTreasurerId();
         if (!oldId.equals(newId)) {
             Instant now = Instant.now();
-            int movedIn = groupFundTaskRepository.moveAuthored(groupId, GroupFundTaskKind.IN, oldId, newId, BLOCKING_STATUSES, now);
-            int movedOut = groupFundTaskRepository.moveAssigned(groupId, GroupFundTaskKind.OUT, oldId, newId, BLOCKING_STATUSES, now);
+            int movedIn = groupFundTaskRepository.moveAuthored(groupId, GroupFundTaskKind.IN, oldId, newId, MOVABLE_STATUSES, now);
+            int movedOut = groupFundTaskRepository.moveAssigned(groupId, GroupFundTaskKind.OUT, oldId, newId, MOVABLE_STATUSES, now);
             fund.setTreasurerId(newId);
             groupFundRepository.save(fund);
+            if (movedIn + movedOut > 0 && !newId.equals(callerId)) {
+                // B31: tell the new Treasurer what they inherited, in this transaction (nothing when nothing moved, or when they did it themselves)
+                outbox.record(GroupFundEventTypes.TASK_TRANSFERRED, GroupFundTaskEvent.builder()
+                        .groupId(groupId).actorId(callerId).recipientUserId(newId).movedCount(movedIn + movedOut).build());
+            }
             log.info("Group {} fund Treasurer changed {} -> {} by {} ({} InFlows and {} OutFlow requests moved)",
                     groupId, oldId, newId, callerId, movedIn, movedOut);
         }
