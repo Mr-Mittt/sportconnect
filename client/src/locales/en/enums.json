@@ -4,6 +4,18 @@
     "MALE": "Male",
     "FEMALE": "Female"
   },
+  "fundTaskKind": {
+    "IN": "Collection",
+    "OUT": "Withdrawal",
+    "CONTRIBUTION": "Contribution"
+  },
+  "fundTaskStatus": {
+    "OPEN": "Open",
+    "DONE": "Done",
+    "DECLINED": "Declined",
+    "VERIFIED": "Settled",
+    "CANCELLED": "Cancelled"
+  },
   "sessionStatus": {
     "SCHEDULED": "Scheduled",
     "ONGOING": "Ongoing",

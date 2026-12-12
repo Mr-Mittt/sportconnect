@@ -45,7 +45,187 @@
     "openSettings": "Mở cài đặt quỹ",
     "balance": "Số dư",
     "treasurer": "Thủ quỹ",
-    "youAreTreasurer": "Bạn là thủ quỹ của quỹ này."
+    "youAreTreasurer": "Bạn là thủ quỹ của quỹ này.",
+    "history": {
+      "show": "Xem lịch sử",
+      "title": "Lịch sử quỹ",
+      "loadError": "Không thể tải lịch sử.",
+      "empty": "Chưa có khoản tiền nào di chuyển.",
+      "in": "{{name}} góp quỹ",
+      "out": "{{name}} rút quỹ"
+    },
+    "loadMore": "Tải thêm",
+    "tasksLoadError": "Không thể tải danh sách.",
+    "waiting": "Đang chờ {{name}} xác nhận",
+    "buttons": {
+      "createInflow": "Tạo khoản thu",
+      "recordExpense": "Ghi khoản chi",
+      "contribute": "Góp quỹ",
+      "request": "Rút quỹ"
+    },
+    "sections": {
+      "tasks": "Việc của bạn",
+      "tasksEmpty": "Bạn không có việc nào.",
+      "requests": "Yêu cầu của bạn",
+      "requestsEmpty": "Bạn chưa có yêu cầu nào."
+    },
+    "filter": {
+      "label": "Lọc {{section}} theo trạng thái",
+      "button": "Trạng thái ({{count}})",
+      "none": "Chọn một trạng thái để xem."
+    },
+    "form": {
+      "amount": "Số tiền",
+      "amountTooBig": "Số tiền quá lớn.",
+      "message": "Lời nhắn (không bắt buộc)",
+      "messageRequired": "Khoản chi này để làm gì?",
+      "cancel": "Hủy"
+    },
+    "inflow": {
+      "title": "Tạo khoản thu",
+      "who": "Ai đóng?",
+      "search": "Tìm thành viên…",
+      "noMatch": "Không tìm thấy thành viên.",
+      "selectAll": "Chọn tất cả",
+      "picked": "Đã chọn {{count}}",
+      "deadline": "Hạn đóng",
+      "deadlinePast": "Hạn không được ở quá khứ.",
+      "submit": "Tạo"
+    },
+    "outflow": {
+      "title": "Rút quỹ",
+      "hint": "Xin quỹ một khoản tiền. Thủ quỹ sẽ trả lời.",
+      "submit": "Gửi yêu cầu"
+    },
+    "contribution": {
+      "title": "Góp quỹ",
+      "hint": "Báo cho thủ quỹ là bạn đã góp tiền vào quỹ. Thủ quỹ xác nhận đã nhận.",
+      "submit": "Gửi"
+    },
+    "expense": {
+      "title": "Ghi khoản chi",
+      "hint": "Khoản quỹ đã chi. Số dư giảm ngay.",
+      "submit": "Ghi"
+    },
+    "edit": {
+      "title": "Sửa",
+      "hint": "Bạn sửa được số tiền và lời nhắn cho đến khi người kia trả lời.",
+      "submit": "Lưu"
+    },
+    "step": {
+      "comment": "Lý do (không bắt buộc, người kia sẽ đọc)",
+      "notYet": "Chưa xác nhận",
+      "confirm": "Xác nhận"
+    },
+    "row": {
+      "from": "Từ {{name}}",
+      "to": "Cho {{name}}",
+      "due": "hạn {{date}}",
+      "note": "Lời nhắn: {{text}}"
+    },
+    "menu": {
+      "EDIT": "Sửa",
+      "CANCEL": "Hủy",
+      "REMIND": "Nhắc",
+      "VERIFY": "Đánh dấu đã xong",
+      "DONE": "Hoàn thành",
+      "DECLINE": "Từ chối",
+      "REJECT": "Không chấp nhận"
+    },
+    "response": {
+      "done": "{{name}} đã hoàn thành",
+      "contributed": "{{name}} đã góp quỹ",
+      "declined": "{{name}} đã từ chối",
+      "notConfirmed": "{{name}} chưa xác nhận hoàn thành",
+      "cannotCancel": "{{name}} cho rằng khoản thu này không thể hủy",
+      "requestAgain": "{{name}} đã tạo lại yêu cầu"
+    },
+    "act": {
+      "OPEN_DONE": {
+        "hint": "Xác nhận",
+        "confirm": "Xác nhận bạn đã hoàn thành?"
+      },
+      "OPEN_DECLINE": {
+        "hint": "Từ chối",
+        "confirm": "Xác nhận từ chối?"
+      },
+      "IN_DONE_VERIFY": {
+        "hint": "Xác nhận",
+        "confirm": "Xác nhận đã hoàn thành?"
+      },
+      "IN_DONE_REJECT": {
+        "hint": "Chưa hoàn thành",
+        "confirm": "Xác nhận CHƯA hoàn thành?"
+      },
+      "IN_DECLINED_VERIFY": {
+        "hint": "Xác nhận",
+        "confirm": "Xác nhận hủy bỏ khoản thu?"
+      },
+      "IN_DECLINED_REJECT": {
+        "hint": "Cần hoàn thành",
+        "confirm": "Xác nhận khoản thu này KHÔNG thể hủy?"
+      },
+      "OUT_DONE_VERIFY": {
+        "hint": "Xác nhận",
+        "confirm": "Xác nhận bạn đã nhận được tiền?"
+      },
+      "OUT_DONE_REJECT": {
+        "hint": "Chưa nhận được",
+        "confirm": "Xác nhận bạn CHƯA nhận được tiền?"
+      },
+      "OUT_DECLINED_VERIFY": {
+        "hint": "Chấp nhận",
+        "confirm": "Xác nhận chấp nhận bị từ chối? Yêu cầu sẽ kết thúc."
+      },
+      "OUT_DECLINED_REJECT": {
+        "hint": "Yêu cầu lại",
+        "confirm": "Xác nhận yêu cầu lại?"
+      },
+      "CONTRIBUTION_DONE_VERIFY": {
+        "hint": "Xác nhận",
+        "confirm": "Xác nhận đã nhận khoản góp này? Số dư sẽ tăng."
+      },
+      "CONTRIBUTION_DONE_DECLINE": {
+        "hint": "Từ chối",
+        "confirm": "Xác nhận từ chối khoản góp này?"
+      },
+      "CONTRIBUTION_DECLINED_VERIFY": {
+        "hint": "Chấp nhận",
+        "confirm": "Xác nhận chấp nhận bị từ chối? Khoản góp sẽ kết thúc."
+      },
+      "CONTRIBUTION_DECLINED_REJECT": {
+        "hint": "Tôi đã góp",
+        "confirm": "Xác nhận bạn đã góp? Thủ quỹ sẽ được hỏi lại."
+      },
+      "GENERIC_VERIFY": {
+        "hint": "Đánh dấu đã xong",
+        "confirm": "Xác nhận đã xong?"
+      },
+      "GENERIC_CANCEL": {
+        "hint": "Hủy",
+        "confirm": "Xác nhận hủy?"
+      },
+      "GENERIC_REMIND": {
+        "hint": "Nhắc",
+        "confirm": "Gửi lời nhắc?"
+      },
+      "GENERIC_DONE": {
+        "hint": "Hoàn thành",
+        "confirm": "Xác nhận?"
+      },
+      "GENERIC_DECLINE": {
+        "hint": "Từ chối",
+        "confirm": "Xác nhận?"
+      },
+      "GENERIC_REJECT": {
+        "hint": "Không chấp nhận",
+        "confirm": "Xác nhận?"
+      },
+      "GENERIC_EDIT": {
+        "hint": "Sửa",
+        "confirm": "Xác nhận?"
+      }
+    }
   },
   "reject": {
     "title": "Từ chối lời mời vào {{groupName}}?",

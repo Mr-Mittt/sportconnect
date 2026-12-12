@@ -45,7 +45,187 @@
     "openSettings": "Open fund settings",
     "balance": "Balance",
     "treasurer": "Treasurer",
-    "youAreTreasurer": "You are the Treasurer of this fund."
+    "youAreTreasurer": "You are the Treasurer of this fund.",
+    "history": {
+      "show": "Show history",
+      "title": "Fund history",
+      "loadError": "Couldn't load the history.",
+      "empty": "No money has moved yet.",
+      "in": "{{name}} contributed",
+      "out": "{{name}} withdrew"
+    },
+    "loadMore": "Load more",
+    "tasksLoadError": "Couldn't load the tasks.",
+    "waiting": "Waiting for {{name}} to verify",
+    "buttons": {
+      "createInflow": "Create InFlow",
+      "recordExpense": "Record expense",
+      "contribute": "Make a contribution",
+      "request": "Make a request"
+    },
+    "sections": {
+      "tasks": "Your tasks",
+      "tasksEmpty": "Nothing for you to do.",
+      "requests": "Your requests",
+      "requestsEmpty": "You have no requests."
+    },
+    "filter": {
+      "label": "Filter {{section}} by status",
+      "button": "Status ({{count}})",
+      "none": "Select a status to see tasks."
+    },
+    "form": {
+      "amount": "Amount",
+      "amountTooBig": "That amount is too large.",
+      "message": "Message (optional)",
+      "messageRequired": "What was it for?",
+      "cancel": "Cancel"
+    },
+    "inflow": {
+      "title": "Create InFlow",
+      "who": "Who pays?",
+      "search": "Search members…",
+      "noMatch": "No member found.",
+      "selectAll": "Select all",
+      "picked": "{{count}} selected",
+      "deadline": "Deadline",
+      "deadlinePast": "The deadline cannot be in the past.",
+      "submit": "Create"
+    },
+    "outflow": {
+      "title": "Make a request",
+      "hint": "Ask the fund for money. The Treasurer will answer.",
+      "submit": "Send request"
+    },
+    "contribution": {
+      "title": "Make a contribution",
+      "hint": "Tell the Treasurer you paid money into the fund. They confirm they received it.",
+      "submit": "Send"
+    },
+    "expense": {
+      "title": "Record expense",
+      "hint": "Money the fund already paid out. It lowers the balance at once.",
+      "submit": "Record"
+    },
+    "edit": {
+      "title": "Edit",
+      "hint": "You can change the amount and the message until the other person answers.",
+      "submit": "Save"
+    },
+    "step": {
+      "comment": "Reason (optional, the other person reads it)",
+      "notYet": "Not yet",
+      "confirm": "Confirm"
+    },
+    "row": {
+      "from": "From {{name}}",
+      "to": "To {{name}}",
+      "due": "due {{date}}",
+      "note": "Note: {{text}}"
+    },
+    "menu": {
+      "EDIT": "Edit",
+      "CANCEL": "Cancel",
+      "REMIND": "Remind",
+      "VERIFY": "Mark as settled",
+      "DONE": "Done",
+      "DECLINE": "Decline",
+      "REJECT": "Reject"
+    },
+    "response": {
+      "done": "{{name}} marked it as done",
+      "contributed": "{{name}} contributed",
+      "declined": "{{name}} declined",
+      "notConfirmed": "{{name}} has not confirmed it as done",
+      "cannotCancel": "{{name}} says this cannot be cancelled",
+      "requestAgain": "{{name}} made the request again"
+    },
+    "act": {
+      "OPEN_DONE": {
+        "hint": "Done",
+        "confirm": "Confirm you have completed it?"
+      },
+      "OPEN_DECLINE": {
+        "hint": "Decline",
+        "confirm": "Confirm you decline it?"
+      },
+      "IN_DONE_VERIFY": {
+        "hint": "Confirm",
+        "confirm": "Confirm it was completed?"
+      },
+      "IN_DONE_REJECT": {
+        "hint": "Not completed",
+        "confirm": "Confirm it is NOT completed?"
+      },
+      "IN_DECLINED_VERIFY": {
+        "hint": "Confirm",
+        "confirm": "Confirm this collection is cancelled?"
+      },
+      "IN_DECLINED_REJECT": {
+        "hint": "Must be completed",
+        "confirm": "Confirm this collection can NOT be cancelled?"
+      },
+      "OUT_DONE_VERIFY": {
+        "hint": "Confirm",
+        "confirm": "Confirm you received the money?"
+      },
+      "OUT_DONE_REJECT": {
+        "hint": "Not received",
+        "confirm": "Confirm you did NOT receive it?"
+      },
+      "OUT_DECLINED_VERIFY": {
+        "hint": "Accept",
+        "confirm": "Confirm you accept the decline? The request ends."
+      },
+      "OUT_DECLINED_REJECT": {
+        "hint": "Ask again",
+        "confirm": "Confirm you ask for it again?"
+      },
+      "CONTRIBUTION_DONE_VERIFY": {
+        "hint": "Confirm",
+        "confirm": "Confirm you received this contribution? The balance goes up."
+      },
+      "CONTRIBUTION_DONE_DECLINE": {
+        "hint": "Decline",
+        "confirm": "Confirm you decline this contribution?"
+      },
+      "CONTRIBUTION_DECLINED_VERIFY": {
+        "hint": "Accept",
+        "confirm": "Confirm you accept the decline? The contribution ends."
+      },
+      "CONTRIBUTION_DECLINED_REJECT": {
+        "hint": "I did pay",
+        "confirm": "Confirm you did pay it? The Treasurer is asked again."
+      },
+      "GENERIC_VERIFY": {
+        "hint": "Mark as settled",
+        "confirm": "Confirm it is settled?"
+      },
+      "GENERIC_CANCEL": {
+        "hint": "Cancel",
+        "confirm": "Confirm you cancel it?"
+      },
+      "GENERIC_REMIND": {
+        "hint": "Remind",
+        "confirm": "Send a reminder?"
+      },
+      "GENERIC_DONE": {
+        "hint": "Done",
+        "confirm": "Confirm?"
+      },
+      "GENERIC_DECLINE": {
+        "hint": "Decline",
+        "confirm": "Confirm?"
+      },
+      "GENERIC_REJECT": {
+        "hint": "Reject",
+        "confirm": "Confirm?"
+      },
+      "GENERIC_EDIT": {
+        "hint": "Edit",
+        "confirm": "Confirm?"
+      }
+    }
   },
   "reject": {
     "title": "Reject invitation to {{groupName}}?",

@@ -4,6 +4,18 @@
     "MALE": "Nam",
     "FEMALE": "Nữ"
   },
+  "fundTaskKind": {
+    "IN": "Khoản thu",
+    "OUT": "Rút quỹ",
+    "CONTRIBUTION": "Góp quỹ"
+  },
+  "fundTaskStatus": {
+    "OPEN": "Đang chờ",
+    "DONE": "Đã hoàn thành",
+    "DECLINED": "Đã từ chối",
+    "VERIFIED": "Đã xong",
+    "CANCELLED": "Đã hủy"
+  },
   "sessionStatus": {
     "SCHEDULED": "Đã lên lịch",
     "ONGOING": "Đang diễn ra",

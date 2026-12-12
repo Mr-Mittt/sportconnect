@@ -1,6 +1,6 @@
 import type { GroupMember } from '@/features/feed/types';
 import type { GroupFundSettingData } from './useGroupFundSetting';
-import type { GroupFundState } from './types';
+import type { FundHistoryEntry, FundTask, GroupFundState } from './types';
 
 /** CLIENT-GROUP-FUND-1: builders shared by the fund's tests and stories (not shipped logic). */
 export function fundState(overrides: Partial<GroupFundState> = {}): GroupFundState {
@@ -58,6 +58,49 @@ export function fundSettingData(overrides: Partial<GroupFundSettingData> = {}): 
     isChangingTreasurer: false,
     changeFailed: false,
     resetChange: () => undefined,
+    ...overrides,
+  };
+}
+
+/** CLIENT-GROUP-FUND-2: a task as the server sends it; the caller's `actions` are set per test. */
+export function fundTask(overrides: Partial<FundTask> = {}): FundTask {
+  return {
+    id: 1,
+    kind: 'IN',
+    status: 'OPEN',
+    amount: 100000,
+    message: 'Monthly fee',
+    deadline: '2026-12-31T16:59:59.999Z',
+    authorId: 'user-tina',
+    authorName: 'Tina Tran',
+    assigneeId: 'user-me',
+    assigneeName: 'Me Myself',
+    authorAction: null,
+    authorComment: null,
+    assigneeAction: null,
+    assigneeComment: null,
+    direct: false,
+    verifiedAt: null,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    actions: [],
+    ...overrides,
+  };
+}
+
+export function historyEntry(overrides: Partial<FundHistoryEntry> = {}): FundHistoryEntry {
+  return {
+    id: 1,
+    kind: 'IN',
+    amount: 100000,
+    message: 'Monthly fee',
+    authorId: 'user-tina',
+    authorName: 'Tina Tran',
+    assigneeId: 'user-me',
+    assigneeName: 'Me Myself',
+    direct: false,
+    counted: true,
+    verifiedAt: '2026-12-10T05:00:00Z',
     ...overrides,
   };
 }

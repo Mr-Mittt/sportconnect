@@ -225,6 +225,7 @@ e2e/
     group-settings.spec.ts
     group-statistics-setting.spec.ts # CLIENT-SESSION-60
     group-fund.spec.ts # CLIENT-GROUP-FUND-1
+    group-fund-tasks.spec.ts # CLIENT-GROUP-FUND-2
     group-recurrence-form.spec.ts # CLIENT-GROUP-SESSION-5
     group-members.spec.ts
     group-session-shortcut.spec.ts # CLIENT-GROUP-SESSION-1
@@ -608,6 +609,17 @@ The group fund's Settings section and Fund tab. In the mock (`groupFundState`, h
 | a plain member sees the Fund tab with the balance and cannot change the setting | On `mockGroup` the tab shows 250 000 ₫ and Alex Chen; Settings has no fund switch. |
 
 Related docs: `client/docs/MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md`.
+
+### `e2e/flows/group-fund-tasks.spec.ts` (CLIENT-GROUP-FUND-2, 2 `test()`s)
+
+The fund's tasks, history and dialogs. The mock (`groupFundTasks`, `e2e/mocks/handlers/groupFundTasksMock.ts` = the server's B30 rules table, handlers under `/fund/inflows|outflows|contributions|expenses|tasks|history`) lets the one test user walk both parties: a plain member on `mockGroup` (Treasurer Alex Chen), and the Treasurer of `mockOwnedGroup` after turning the fund on with themselves.
+
+| Test | Asserts |
+|---|---|
+| a member answers, judges, contributes, edits, cancels and asks the fund for money | The seeded InFlow Alex asked has no response line, Done makes it "Waiting for Alex Chen to verify"; the seeded request Alex marked done shows his response, "Not received" with a reason reopens it, and editing it is refused with the "in progress, can't be edited" text; a contribution shows Contribution, 50 000 ₫, "Note: …", no response line and the waiting note; Edit changes it to 60 000; Cancel asks first and the row leaves; a request shows Withdrawal; the history says nothing moved yet. |
+| the Treasurer's own InFlow is done and verified at once, an expense lowers the balance, and the history follows | Create InFlow (search, member checkbox, amount, message) makes a fresh row with no response line; Done is Done + Verify: the balance goes 500 000 to 700 000 and the row leaves the open lists; a direct expense needs its message and lowers it to 670 000; the history lists "withdrew -30 000" above "contributed +200 000". |
+
+Related docs: `client/docs/MVP/CLIENT-GROUP-FUND-2_FUND_TASKS_HISTORY_AND_DIALOGS.md`.
 
 ### `e2e/flows/group-recurrence-form.spec.ts` (CLIENT-GROUP-SESSION-5, 6 `test()`s)
 

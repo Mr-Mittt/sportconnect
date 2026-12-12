@@ -293,7 +293,7 @@ export function GroupsPage() {
   const requestStatsFocus = useGroupsPageStore((state) => state.requestStatsFocus);
   const clearStatsFocus = useGroupsPageStore((state) => state.clearStatsFocus);
   // CLIENT-GROUP-FUND-1: the group fund's state (read for the selected group even while the Fund tab is closed: it decides whether the tab shows) and the settings section's data.
-  const fundSetting = useGroupFundSetting(selectedGroupId ?? undefined, true, activeGroupTab === 'settings');
+  const fundSetting = useGroupFundSetting(selectedGroupId ?? undefined, true, activeGroupTab === 'settings' || activeGroupTab === 'fund');
   const fundFocus = useGroupsPageStore((state) => state.fundFocus);
   const requestFundFocus = useGroupsPageStore((state) => state.requestFundFocus);
   const clearFundFocus = useGroupsPageStore((state) => state.clearFundFocus);
@@ -998,6 +998,10 @@ export function GroupsPage() {
                   )}
                   {activeGroupTab === 'fund' && (
                     <GroupFundTab
+                      groupId={selectedGroup.id}
+                      members={fundSetting.members}
+                      isMembersLoading={fundSetting.isMembersLoading}
+                      currentUserId={currentUserId ?? null}
                       fund={fundSetting.fund}
                       isLoading={fundSetting.isLoading}
                       isError={fundSetting.isError}
