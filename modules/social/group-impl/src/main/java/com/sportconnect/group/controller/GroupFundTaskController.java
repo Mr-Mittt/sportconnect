@@ -3,6 +3,7 @@ package com.sportconnect.group.controller;
 import com.sportconnect.common.auth.SecurityUtils;
 import com.sportconnect.common.dto.ApiResponse;
 import com.sportconnect.common.exception.BadRequestException;
+import com.sportconnect.group.api.dto.CreateGroupFundContributionRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundExpenseRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundInflowRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundOutflowRequest;
@@ -61,6 +62,15 @@ public class GroupFundTaskController {
             @PathVariable Long groupId, Authentication authentication, @Valid @RequestBody CreateGroupFundOutflowRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Request created",
                 taskService.createOutflow(groupId, SecurityUtils.extractUserId(authentication), request)));
+    }
+
+    @Operation(summary = "Make a contribution", description = "Any member: \"I paid\". Created DONE with the Treasurer as the assignee, who verifies it (money in) or declines it. Refused while the Treasurer is deactivated.")
+    @PostMapping("/contributions")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<GroupFundTaskResponse>> createContribution(
+            @PathVariable Long groupId, Authentication authentication, @Valid @RequestBody CreateGroupFundContributionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Contribution created",
+                taskService.createContribution(groupId, SecurityUtils.extractUserId(authentication), request)));
     }
 
     @Operation(summary = "Record a direct expense", description = "Treasurer only. Verified on creation; a message is required; the balance drops by the amount.")

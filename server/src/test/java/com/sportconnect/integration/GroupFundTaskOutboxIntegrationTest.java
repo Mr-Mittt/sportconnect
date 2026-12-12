@@ -177,7 +177,12 @@ class GroupFundTaskOutboxIntegrationTest extends BaseIT {
         act(memberId, id, "decline").andExpect(status().isOk());
         assertLast("group.fund.task.declined", treasurerId, memberId);
 
-        act(treasurerId, id, "cancel").andExpect(status().isOk());
+        // the Treasurer accepts the member's decline: the task ends CANCELLED and the member is told "cancelled"
+        act(treasurerId, id, "verify").andExpect(status().isOk());
+        assertLast("group.fund.task.cancelled", memberId, treasurerId);
+
+        long cancelled = createInflow(memberId, 100);
+        act(treasurerId, cancelled, "cancel").andExpect(status().isOk());
         assertLast("group.fund.task.cancelled", memberId, treasurerId);
 
         long second = createInflow(memberId, 100);

@@ -54,10 +54,13 @@ public interface GroupFundTaskRepository extends JpaRepository<GroupFundTask, Lo
 
     String FUND_ENABLED = "EXISTS (SELECT 1 FROM group_funds f WHERE f.group_id = :groupId AND f.enabled = TRUE)";
 
-    /** The assignee's done or decline: {@code OPEN} to {@code :toStatus}, storing the action and the comment. */
+    /**
+     * The assignee's done or decline: {@code :expected} ({@code OPEN}; {@code DONE} for the Treasurer declining a contribution) to
+     * {@code :toStatus}, storing the action and the comment.
+     */
     String ASSIGNEE_ACT_SQL = "UPDATE group_fund_tasks SET status = :toStatus, assignee_action = :action, "
             + "assignee_comment = CAST(:comment AS VARCHAR(500)), updated_at = :now "
-            + "WHERE id = :id AND group_id = :groupId AND status = 'OPEN' AND assignee_id = :actor AND " + FUND_ENABLED;
+            + "WHERE id = :id AND group_id = :groupId AND status = :expected AND assignee_id = :actor AND " + FUND_ENABLED;
 
     /**
      * The author's verify. Matches only the status and the amount the caller read (an edit of the amount in between makes it match
@@ -68,31 +71,50 @@ public interface GroupFundTaskRepository extends JpaRepository<GroupFundTask, Lo
             + "WHERE id = :id AND group_id = :groupId AND status = :expected AND amount = :amount AND assignee_id = :assignee "
             + "AND author_id = :actor AND " + FUND_ENABLED;
 
-    /** The author's reject: {@code DONE} or {@code DECLINED} back to {@code OPEN}; the assignee's last action and comment stay. */
-    String REJECT_SQL = "UPDATE group_fund_tasks SET status = 'OPEN', author_action = 'REJECTED', "
+    /**
+     * The Treasurer's verify of a member's {@code DONE} contribution: the assignee judges, so the actor is matched as the assignee; the
+     * author it read must still be the author (a Treasurer change moves the assignee, never the author).
+     */
+    String CONTRIBUTION_VERIFY_SQL = "UPDATE group_fund_tasks SET status = 'VERIFIED', assignee_action = 'VERIFIED', "
+            + "assignee_comment = CAST(:comment AS VARCHAR(500)), verified_at = :now, updated_at = :now "
+            + "WHERE id = :id AND group_id = :groupId AND status = 'DONE' AND kind = 'CONTRIBUTION' AND amount = :amount "
+            + "AND author_id = :author AND assignee_id = :actor AND " + FUND_ENABLED;
+
+    /** The author accepts the assignee's decline: {@code DECLINED} to {@code CANCELLED}, no money moves. */
+    String ACCEPT_DECLINE_SQL = "UPDATE group_fund_tasks SET status = 'CANCELLED', author_action = 'ACCEPTED', "
+            + "author_comment = CAST(:comment AS VARCHAR(500)), updated_at = :now "
+            + "WHERE id = :id AND group_id = :groupId AND status = 'DECLINED' AND author_id = :actor AND " + FUND_ENABLED;
+
+    /**
+     * The author's reject: {@code DONE} or {@code DECLINED} to {@code :toStatus} ({@code OPEN}, or {@code DONE} for a declined
+     * contribution); the assignee's last action and comment stay, which is what keeps the author from cancelling or re-pricing it.
+     */
+    String REJECT_SQL = "UPDATE group_fund_tasks SET status = :toStatus, author_action = 'REJECTED', "
             + "author_comment = CAST(:comment AS VARCHAR(500)), updated_at = :now "
             + "WHERE id = :id AND group_id = :groupId AND status = :expected AND author_id = :actor AND " + FUND_ENABLED;
 
-    /** The author's cancel from {@code OPEN}, {@code DONE} or {@code DECLINED}. */
+    /** The author's cancel, only while the assignee has not answered (owner, 2026-12-11): a fresh {@code OPEN} task, or a contribution not yet judged. */
     String CANCEL_SQL = "UPDATE group_fund_tasks SET status = 'CANCELLED', author_action = 'CANCELLED', "
             + "author_comment = CAST(:comment AS VARCHAR(500)), updated_at = :now "
-            + "WHERE id = :id AND group_id = :groupId AND status = :expected AND author_id = :actor AND " + FUND_ENABLED;
+            + "WHERE id = :id AND group_id = :groupId AND status = :expected AND assignee_action IS NULL "
+            + "AND author_id = :actor AND " + FUND_ENABLED;
 
     /**
      * The author's edit. A {@code null} amount or deadline keeps the column; {@code :setMessage = 1} writes the message (a null one clears
-     * it). The status never changes here: the service lets the amount and the message change only while the task is {@code OPEN}
-     * (the expected status is the one it read), and the deadline in any non-final status. Two edits of different columns never
-     * overwrite each other (each writes only what it changes).
+     * it). The status never changes here: the amount and the message change only while the assignee has not answered
+     * ({@code :needFresh = 1} adds that condition; owner, 2026-12-11), the deadline in any non-final status. Two edits of different
+     * columns never overwrite each other (each writes only what it changes).
      */
     String EDIT_SQL = "UPDATE group_fund_tasks SET amount = COALESCE(CAST(:amount AS BIGINT), amount), "
             + "deadline = COALESCE(CAST(:deadline AS TIMESTAMP WITH TIME ZONE), deadline), "
             + "message = CASE WHEN :setMessage = 1 THEN CAST(:message AS VARCHAR(500)) ELSE message END, updated_at = :now "
-            + "WHERE id = :id AND group_id = :groupId AND status = :expected AND author_id = :actor AND " + FUND_ENABLED;
+            + "WHERE id = :id AND group_id = :groupId AND status = :expected AND author_id = :actor "
+            + "AND (:needFresh = 0 OR assignee_action IS NULL) AND " + FUND_ENABLED;
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = ASSIGNEE_ACT_SQL, nativeQuery = true)
     int assigneeAct(@Param("id") Long id, @Param("groupId") Long groupId, @Param("actor") UUID actor,
-                    @Param("toStatus") String toStatus, @Param("action") String action,
+                    @Param("expected") String expected, @Param("toStatus") String toStatus, @Param("action") String action,
                     @Param("comment") String comment, @Param("now") Instant now);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -102,9 +124,20 @@ public interface GroupFundTaskRepository extends JpaRepository<GroupFundTask, Lo
                @Param("action") String action, @Param("comment") String comment, @Param("now") Instant now);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = CONTRIBUTION_VERIFY_SQL, nativeQuery = true)
+    int verifyContribution(@Param("id") Long id, @Param("groupId") Long groupId, @Param("amount") long amount,
+                           @Param("author") UUID author, @Param("actor") UUID actor,
+                           @Param("comment") String comment, @Param("now") Instant now);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = ACCEPT_DECLINE_SQL, nativeQuery = true)
+    int acceptDecline(@Param("id") Long id, @Param("groupId") Long groupId, @Param("actor") UUID actor,
+                      @Param("comment") String comment, @Param("now") Instant now);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = REJECT_SQL, nativeQuery = true)
     int reject(@Param("id") Long id, @Param("groupId") Long groupId, @Param("expected") String expected,
-               @Param("actor") UUID actor, @Param("comment") String comment, @Param("now") Instant now);
+               @Param("toStatus") String toStatus, @Param("actor") UUID actor, @Param("comment") String comment, @Param("now") Instant now);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = CANCEL_SQL, nativeQuery = true)
@@ -115,7 +148,7 @@ public interface GroupFundTaskRepository extends JpaRepository<GroupFundTask, Lo
     @Query(value = EDIT_SQL, nativeQuery = true)
     int edit(@Param("id") Long id, @Param("groupId") Long groupId, @Param("expected") String expected,
              @Param("actor") UUID actor, @Param("amount") Long amount, @Param("deadline") Instant deadline,
-             @Param("setMessage") int setMessage, @Param("message") String message, @Param("now") Instant now);
+             @Param("needFresh") int needFresh, @Param("setMessage") int setMessage, @Param("message") String message, @Param("now") Instant now);
 
     Optional<GroupFundTask> findByIdAndGroupId(Long id, Long groupId);
 
@@ -126,10 +159,11 @@ public interface GroupFundTaskRepository extends JpaRepository<GroupFundTask, Lo
     Page<GroupFundTask> findAssignedTo(@Param("groupId") Long groupId, @Param("userId") UUID userId,
                                        @Param("statuses") Collection<GroupFundTaskStatus> statuses, Pageable pageable);
 
-    /** The caller's tasks as the author, newest first. */
+    /** The caller's tasks as the author, newest first. A task the caller gave to themselves is only theirs as the assignee (owner, 2026-12-12), so it is not listed here. */
     @Query(value = "SELECT t FROM GroupFundTask t WHERE t.groupId = :groupId AND t.authorId = :userId AND t.status IN :statuses "
-            + "ORDER BY t.createdAt DESC, t.id DESC",
-            countQuery = "SELECT COUNT(t) FROM GroupFundTask t WHERE t.groupId = :groupId AND t.authorId = :userId AND t.status IN :statuses")
+            + "AND (t.assigneeId IS NULL OR t.assigneeId <> t.authorId) ORDER BY t.createdAt DESC, t.id DESC",
+            countQuery = "SELECT COUNT(t) FROM GroupFundTask t WHERE t.groupId = :groupId AND t.authorId = :userId AND t.status IN :statuses "
+                    + "AND (t.assigneeId IS NULL OR t.assigneeId <> t.authorId)")
     Page<GroupFundTask> findAuthoredBy(@Param("groupId") Long groupId, @Param("userId") UUID userId,
                                        @Param("statuses") Collection<GroupFundTaskStatus> statuses, Pageable pageable);
 

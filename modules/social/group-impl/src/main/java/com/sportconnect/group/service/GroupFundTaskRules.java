@@ -27,7 +27,7 @@ public final class GroupFundTaskRules {
     public static final String ACT_DONE = "DONE";
     public static final String ACT_DECLINED = "DECLINED";
     public static final String ACT_VERIFIED = "VERIFIED";
-    /** A declined task the author verified: final, and no money moved. */
+    /** A declined task the author accepted: it ends {@code CANCELLED} and no money moved. */
     public static final String ACT_ACCEPTED = "ACCEPTED";
     public static final String ACT_REJECTED = "REJECTED";
     public static final String ACT_CANCELLED = "CANCELLED";
@@ -55,26 +55,56 @@ public final class GroupFundTaskRules {
         return task.getAssigneeId() != null && task.getAssigneeId().equals(task.getAuthorId());
     }
 
-    /** Is the caller the party this action belongs to? (Remind: the author while {@code OPEN}, the assignee while {@code DONE}.) */
+    /** A member's own contribution: the member authors it, the Treasurer is the assignee, and it starts {@code DONE}. */
+    public static boolean isContribution(GroupFundTask task) {
+        return task.getKind() == GroupFundTaskKind.CONTRIBUTION;
+    }
+
+    /** The assignee has not answered yet (a fresh task): the only time the author may cancel it or change its amount or message. */
+    public static boolean isFresh(GroupFundTask task) {
+        return task.getAssigneeAction() == null;
+    }
+
+    /**
+     * Is the caller the party this action belongs to? Usually the assignee answers ({@code DONE}, {@code DECLINE}) and the author
+     * judges ({@code VERIFY}, {@code REJECT}) and manages ({@code CANCEL}, {@code EDIT}). A contribution turns the verdict around:
+     * the Treasurer (the assignee) verifies or declines the {@code DONE} contribution, and the member (the author) then judges the decline.
+     * Remind: the author while {@code OPEN}, the assignee while {@code DONE}; for a contribution the member (author) reminds the Treasurer.
+     */
     public static boolean partyMayAttempt(Action action, GroupFundTask task, UUID caller) {
+        GroupFundTaskStatus s = task.getStatus();
+        boolean contribution = isContribution(task);
         return switch (action) {
-            case DONE, DECLINE -> isAssignee(task, caller);
-            case VERIFY, REJECT, CANCEL, EDIT -> isAuthor(task, caller);
-            case REMIND -> (task.getStatus() == GroupFundTaskStatus.OPEN && isAuthor(task, caller))
-                    || (task.getStatus() == GroupFundTaskStatus.DONE && isAssignee(task, caller));
+            case DONE -> isAssignee(task, caller);
+            case DECLINE -> isAssignee(task, caller);
+            case VERIFY -> contribution && s == GroupFundTaskStatus.DONE ? isAssignee(task, caller) : isAuthor(task, caller);
+            case REJECT, CANCEL, EDIT -> isAuthor(task, caller);
+            case REMIND -> contribution
+                    ? s == GroupFundTaskStatus.DONE && isAuthor(task, caller)
+                    : (s == GroupFundTaskStatus.OPEN && isAuthor(task, caller)) || (s == GroupFundTaskStatus.DONE && isAssignee(task, caller));
         };
     }
 
-    /** Does the task's current status allow this action, whoever asks? */
+    /**
+     * Does the task's current state allow this action, whoever asks? (Owner, 2026-12-11: the author cancels, or changes the amount and the
+     * message, only while the assignee has not answered; a rejected task keeps the assignee's answer, so it stays locked.)
+     */
     public static boolean statusAllows(Action action, GroupFundTask task) {
         GroupFundTaskStatus s = task.getStatus();
+        boolean contribution = isContribution(task);
+        boolean live = s == GroupFundTaskStatus.OPEN || s == GroupFundTaskStatus.DONE || s == GroupFundTaskStatus.DECLINED;
         return switch (action) {
-            case DONE, DECLINE -> s == GroupFundTaskStatus.OPEN;
-            case VERIFY -> s == GroupFundTaskStatus.DONE || s == GroupFundTaskStatus.DECLINED
-                    || (s == GroupFundTaskStatus.OPEN && (task.getKind() == GroupFundTaskKind.IN || isSelfTask(task)));
-            case REJECT -> s == GroupFundTaskStatus.DONE || s == GroupFundTaskStatus.DECLINED;
-            case CANCEL, EDIT -> s == GroupFundTaskStatus.OPEN || s == GroupFundTaskStatus.DONE || s == GroupFundTaskStatus.DECLINED;
-            case REMIND -> !isSelfTask(task) && (s == GroupFundTaskStatus.OPEN || s == GroupFundTaskStatus.DONE);
+            case DONE -> !contribution && s == GroupFundTaskStatus.OPEN;
+            case DECLINE -> contribution ? s == GroupFundTaskStatus.DONE : s == GroupFundTaskStatus.OPEN;
+            case VERIFY -> contribution
+                    ? s == GroupFundTaskStatus.DONE || s == GroupFundTaskStatus.DECLINED
+                    : s == GroupFundTaskStatus.DONE || s == GroupFundTaskStatus.DECLINED
+                            || (s == GroupFundTaskStatus.OPEN && (task.getKind() == GroupFundTaskKind.IN || isSelfTask(task)));
+            case REJECT -> contribution ? s == GroupFundTaskStatus.DECLINED : s == GroupFundTaskStatus.DONE || s == GroupFundTaskStatus.DECLINED;
+            case CANCEL -> (s == GroupFundTaskStatus.OPEN || (contribution && s == GroupFundTaskStatus.DONE)) && isFresh(task);
+            // a contribution has no deadline, so once the Treasurer has answered nothing about it can change
+            case EDIT -> live && (!contribution || isFresh(task));
+            case REMIND -> !isSelfTask(task) && (contribution ? s == GroupFundTaskStatus.DONE : s == GroupFundTaskStatus.OPEN || s == GroupFundTaskStatus.DONE);
         };
     }
 
@@ -89,25 +119,25 @@ public final class GroupFundTaskRules {
         return allowed;
     }
 
-    /** The author action stored by a verify: a declined task is acknowledged (no money), anything else is verified. */
-    public static String verifyAuthorAction(GroupFundTask task) {
-        return task.getStatus() == GroupFundTaskStatus.DECLINED ? ACT_ACCEPTED : ACT_VERIFIED;
+    /** True when a verify from this status only acknowledges a decline: the task ends {@code CANCELLED} and no money moves. */
+    public static boolean verifyAcceptsDecline(GroupFundTask task) {
+        return task.getStatus() == GroupFundTaskStatus.DECLINED;
+    }
+
+    /** The status a reject sends the task to: back to {@code OPEN}, except a declined contribution, which goes back to {@code DONE} (the member did pay). */
+    public static GroupFundTaskStatus rejectTarget(GroupFundTask task) {
+        return isContribution(task) ? GroupFundTaskStatus.DONE : GroupFundTaskStatus.OPEN;
     }
 
     /**
      * How a verify moves the balance, decided by the status the task is verified <b>from</b>: {@code OPEN} or {@code DONE} moves it
-     * (an InFlow adds, an OutFlow subtracts), {@code DECLINED} moves nothing.
+     * (an InFlow or a contribution adds, an OutFlow subtracts), {@code DECLINED} moves nothing (it ends {@code CANCELLED}).
      */
     public static long balanceDelta(GroupFundTask task) {
         if (task.getStatus() == GroupFundTaskStatus.DECLINED) {
             return 0L;
         }
-        return task.getKind() == GroupFundTaskKind.IN ? task.getAmount() : -task.getAmount();
-    }
-
-    /** True for a verified task that moved money (the history's {@code counted}). */
-    public static boolean isCounted(String authorAction) {
-        return !ACT_ACCEPTED.equals(authorAction);
+        return task.getKind() == GroupFundTaskKind.OUT ? -task.getAmount() : task.getAmount();
     }
 
     /** The default deadline: the last instant (23:59:59.999) of the month {@code now} falls in, in {@link #FUND_ZONE}. */

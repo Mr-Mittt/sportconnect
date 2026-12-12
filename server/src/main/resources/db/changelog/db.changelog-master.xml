@@ -349,4 +349,7 @@
     <!-- B31: group outbox (fund task notifications; B21 reuses it) -->
     <include file="db/changelog/changes/V129__create_group_outbox_events.sql" relativeToChangelogFile="false"/>
 
+    <!-- CLIENT-GROUP-FUND-2: contribution kind, accepted declines end CANCELLED -->
+    <include file="db/changelog/changes/V130__group_fund_contribution_and_cancelled_declines.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

@@ -439,7 +439,7 @@ class GroupFundServiceImplSpec extends Specification {
 
         then:
         1 * taskRepository.moveAuthored(*_) >> 0
-        1 * taskRepository.moveAssigned(*_) >> 0
+        2 * taskRepository.moveAssigned(*_) >> 0
         1 * fundRepository.save({ GroupFund f -> f.treasurerId == memberId }) >> { GroupFund f -> f }
         state.treasurerId == memberId
     }

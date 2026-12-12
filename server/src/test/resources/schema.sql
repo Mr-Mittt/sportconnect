@@ -790,7 +790,7 @@ CREATE TABLE IF NOT EXISTS group_funds (
 CREATE TABLE IF NOT EXISTS group_fund_tasks (
     id BIGSERIAL PRIMARY KEY,
     group_id BIGINT NOT NULL,
-    kind VARCHAR(3) NOT NULL,
+    kind VARCHAR(12) NOT NULL,
     author_id UUID NOT NULL,
     assignee_id UUID,
     amount BIGINT NOT NULL,
@@ -805,7 +805,7 @@ CREATE TABLE IF NOT EXISTS group_fund_tasks (
     verified_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT chk_group_fund_tasks_kind CHECK (kind IN ('IN', 'OUT')),
+    CONSTRAINT chk_group_fund_tasks_kind CHECK (kind IN ('IN', 'OUT', 'CONTRIBUTION')),
     CONSTRAINT chk_group_fund_tasks_status CHECK (status IN ('OPEN', 'DONE', 'DECLINED', 'VERIFIED', 'CANCELLED')),
     CONSTRAINT chk_group_fund_tasks_amount CHECK (amount BETWEEN 1 AND 1000000000000),
     CONSTRAINT chk_group_fund_tasks_direct CHECK (NOT is_direct OR (status = 'VERIFIED' AND message IS NOT NULL AND message <> ''))

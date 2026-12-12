@@ -1,5 +1,6 @@
 package com.sportconnect.group.api.service;
 
+import com.sportconnect.group.api.dto.CreateGroupFundContributionRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundExpenseRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundInflowRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundOutflowRequest;
@@ -23,6 +24,12 @@ public interface GroupFundTaskService {
 
     /** Treasurer only: one {@code OPEN} task per assignee (the Treasurer may be one). Refused whole when an assignee is not an active member. */
     List<GroupFundTaskResponse> createInflows(Long groupId, UUID callerId, CreateGroupFundInflowRequest request);
+
+    /**
+     * Any member: "I paid" (CLIENT-GROUP-FUND-2). A {@code CONTRIBUTION} task authored by the caller, assigned to the Treasurer and created
+     * {@code DONE}; the Treasurer verifies it (money in) or declines it. Refused while the Treasurer is deactivated.
+     */
+    GroupFundTaskResponse createContribution(Long groupId, UUID callerId, CreateGroupFundContributionRequest request);
 
     /** Any member: a request to the Treasurer, created {@code OPEN}. Refused while the Treasurer is deactivated. */
     GroupFundTaskResponse createOutflow(Long groupId, UUID callerId, CreateGroupFundOutflowRequest request);

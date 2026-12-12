@@ -5,6 +5,7 @@ import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.ForbiddenException;
 import com.sportconnect.common.exception.NotFoundException;
 import com.sportconnect.group.access.GroupFundTaskGate;
+import com.sportconnect.group.api.dto.CreateGroupFundContributionRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundExpenseRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundInflowRequest;
 import com.sportconnect.group.api.dto.CreateGroupFundOutflowRequest;
@@ -121,6 +122,26 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
 
     @Override
     @Transactional
+    public GroupFundTaskResponse createContribution(Long groupId, UUID callerId, CreateGroupFundContributionRequest request) {
+        GroupFund fund = requireEnabledFundForMember(groupId, callerId);
+        // a contribution to a deactivated Treasurer would reach nobody: a new interaction, so refuse it
+        if (!userService.getActiveUserIds(List.of(fund.getTreasurerId())).contains(fund.getTreasurerId())) {
+            throw new ConflictException("GROUP_FUND_TREASURER_INACTIVE",
+                    "The Treasurer's account is deactivated. Ask the owner or an admin to choose a new Treasurer.", null);
+        }
+        // the member says "I paid": created DONE, no deadline, waiting for the Treasurer (the assignee) to verify or decline it
+        GroupFundTask saved = taskRepository.saveAndFlush(GroupFundTask.builder()
+                .groupId(groupId).kind(GroupFundTaskKind.CONTRIBUTION)
+                .authorId(callerId).assigneeId(fund.getTreasurerId())
+                .amount(request.getAmount()).message(clean(request.getMessage()))
+                .status(GroupFundTaskStatus.DONE).authorAction(GroupFundTaskRules.ACT_DONE).build());
+        publish(GroupFundEventTypes.TASK_ASSIGNED, saved, callerId);
+        log.info("Group {} fund: member {} made a contribution of {}", groupId, callerId, request.getAmount());
+        return toResponses(List.of(saved), callerId).get(0);
+    }
+
+    @Override
+    @Transactional
     public GroupFundTaskResponse createExpense(Long groupId, UUID callerId, CreateGroupFundExpenseRequest request) {
         GroupFund fund = requireEnabledFundForMember(groupId, callerId);
         requireTreasurer(fund, callerId);
@@ -156,8 +177,24 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
     private GroupFundTaskResponse assigneeAct(Long groupId, UUID callerId, Long taskId, Action action,
                                               GroupFundTaskStatus toStatus, String storedAction, GroupFundTaskActionRequest request) {
         GroupFundTask task = loadForAction(groupId, callerId, taskId, action);
-        int rows = taskRepository.assigneeAct(taskId, groupId, callerId, toStatus.name(), storedAction, comment(request), Instant.now());
+        int rows = taskRepository.assigneeAct(taskId, groupId, callerId, task.getStatus().name(), toStatus.name(), storedAction,
+                comment(request), Instant.now());
         requireUpdated(rows);
+        if (action == Action.DONE && GroupFundTaskRules.isSelfTask(task)) {
+            // owner, 2026-12-12: the Treasurer marking their own task done has nobody to judge it, so DONE is DONE + VERIFY in one transaction
+            Instant now = Instant.now();
+            requireUpdated(taskRepository.verify(taskId, groupId, GroupFundTaskStatus.DONE.name(), task.getAmount(), task.getAssigneeId(), callerId,
+                    GroupFundTaskRules.ACT_VERIFIED, null, now));
+            moveBalance(groupId, GroupFundTaskRules.balanceDelta(task), now);
+            log.info("Group {} fund task {}: self task done and verified by {}", groupId, taskId, callerId);
+            return reload(taskId, callerId);
+        }
+        if (action == Action.DECLINE && GroupFundTaskRules.isSelfTask(task)) {
+            // owner, 2026-12-12: declining one's own task is also accepting the decline: CANCELLED at once, no money moves
+            requireUpdated(taskRepository.acceptDecline(taskId, groupId, callerId, null, Instant.now()));
+            log.info("Group {} fund task {}: self task declined and cancelled by {}", groupId, taskId, callerId);
+            return reload(taskId, callerId);
+        }
         publish(action == Action.DONE ? GroupFundEventTypes.TASK_DONE : GroupFundEventTypes.TASK_DECLINED, task, callerId);
         log.info("Group {} fund task {}: {} by assignee {} ({} -> {})", groupId, taskId, action, callerId, task.getStatus(), toStatus);
         return reload(taskId, callerId);
@@ -168,13 +205,20 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
     public GroupFundTaskResponse verify(Long groupId, UUID callerId, Long taskId, GroupFundTaskActionRequest request) {
         GroupFundTask task = loadForAction(groupId, callerId, taskId, Action.VERIFY);
         Instant now = Instant.now();
-        long delta = GroupFundTaskRules.balanceDelta(task);
-        int rows = taskRepository.verify(taskId, groupId, task.getStatus().name(), task.getAmount(), task.getAssigneeId(), callerId,
-                GroupFundTaskRules.verifyAuthorAction(task), comment(request), now);
-        requireUpdated(rows);
-        if (delta != 0) {
-            moveBalance(groupId, delta, now);
+        if (GroupFundTaskRules.verifyAcceptsDecline(task)) {
+            // the author accepts the assignee's decline: the task ends CANCELLED and no money moves (owner, 2026-12-11)
+            requireUpdated(taskRepository.acceptDecline(taskId, groupId, callerId, comment(request), now));
+            publish(GroupFundEventTypes.TASK_CANCELLED, task, callerId);
+            log.info("Group {} fund task {}: decline accepted by {} (CANCELLED, no money)", groupId, taskId, callerId);
+            return reload(taskId, callerId);
         }
+        long delta = GroupFundTaskRules.balanceDelta(task);
+        int rows = GroupFundTaskRules.isContribution(task)
+                ? taskRepository.verifyContribution(taskId, groupId, task.getAmount(), task.getAuthorId(), callerId, comment(request), now)
+                : taskRepository.verify(taskId, groupId, task.getStatus().name(), task.getAmount(), task.getAssigneeId(), callerId,
+                        GroupFundTaskRules.ACT_VERIFIED, comment(request), now);
+        requireUpdated(rows);
+        moveBalance(groupId, delta, now);
         publish(GroupFundEventTypes.TASK_VERIFIED, task, callerId);
         log.info("Group {} fund task {}: verified by {} from {} (balance delta {})", groupId, taskId, callerId, task.getStatus(), delta);
         return reload(taskId, callerId);
@@ -184,9 +228,10 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
     @Transactional
     public GroupFundTaskResponse reject(Long groupId, UUID callerId, Long taskId, GroupFundTaskActionRequest request) {
         GroupFundTask task = loadForAction(groupId, callerId, taskId, Action.REJECT);
-        requireUpdated(taskRepository.reject(taskId, groupId, task.getStatus().name(), callerId, comment(request), Instant.now()));
+        GroupFundTaskStatus target = GroupFundTaskRules.rejectTarget(task);
+        requireUpdated(taskRepository.reject(taskId, groupId, task.getStatus().name(), target.name(), callerId, comment(request), Instant.now()));
         publish(GroupFundEventTypes.TASK_REJECTED, task, callerId);
-        log.info("Group {} fund task {}: rejected by {} (back to OPEN from {})", groupId, taskId, callerId, task.getStatus());
+        log.info("Group {} fund task {}: rejected by {} (back to {} from {})", groupId, taskId, callerId, target, task.getStatus());
         return reload(taskId, callerId);
     }
 
@@ -230,14 +275,22 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
         if (newAmount == null && newDeadline == null && !setMessage) {
             return toResponses(List.of(task), callerId).get(0); // nothing changes: no write
         }
-        // owner, 2026-12-11: the amount and the message are what the assignee answered to, so they change only while the task is still
-        // OPEN; the deadline moves no money and may change in any non-final status, without sending the task back to OPEN
-        if ((newAmount != null || setMessage) && task.getStatus() != GroupFundTaskStatus.OPEN) {
+        // owner, 2026-12-11: the amount and the message are what the assignee answers to, so they change only while the assignee has not
+        // answered (a rejected task keeps that answer, so it stays locked); the deadline moves no money and may change in any non-final
+        // status, without sending the task back to OPEN. A contribution has no deadline: a deadline in the request is ignored.
+        if (GroupFundTaskRules.isContribution(task)) {
+            newDeadline = null;
+            if (newAmount == null && !setMessage) {
+                return toResponses(List.of(task), callerId).get(0);
+            }
+        }
+        boolean needFresh = newAmount != null || setMessage;
+        if (needFresh && !GroupFundTaskRules.isFresh(task)) {
             throw new ConflictException("GROUP_FUND_TASK_EDIT_NOT_ALLOWED",
-                    "The amount and the message can only be changed while the task is still open", null);
+                    "The amount and the message can only be changed before the other person has answered", null);
         }
         requireUpdated(taskRepository.edit(taskId, groupId, task.getStatus().name(), callerId, newAmount, newDeadline,
-                setMessage ? 1 : 0, newMessage, now));
+                needFresh ? 1 : 0, setMessage ? 1 : 0, newMessage, now));
         log.info("Group {} fund task {}: edited by {} (amount {}, deadline {}, message {})",
                 groupId, taskId, callerId, newAmount != null, newDeadline != null, setMessage);
         return reload(taskId, callerId);
@@ -269,7 +322,7 @@ public class GroupFundTaskServiceImpl implements GroupFundTaskService {
                 .id(r.id()).kind(r.kind().name()).amount(r.amount()).message(r.message())
                 .authorId(r.authorId()).authorName(nameOf(names, r.authorId()))
                 .assigneeId(r.assigneeId()).assigneeName(nameOf(names, r.assigneeId()))
-                .direct(r.direct()).counted(GroupFundTaskRules.isCounted(r.authorAction()))
+                .direct(r.direct()).counted(true)
                 .verifiedAt(r.verifiedAt()).build());
     }
 

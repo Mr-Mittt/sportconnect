@@ -9,6 +9,7 @@ import com.sportconnect.group.entity.GroupMember;
 import com.sportconnect.group.repository.GroupFundRepository;
 import com.sportconnect.group.repository.GroupFundTaskRepository;
 import com.sportconnect.group.repository.GroupMemberRepository;
+import com.sportconnect.social.post.repository.PostRepository;
 import com.sportconnect.group.repository.GroupRepository;
 import com.sportconnect.user.entity.User;
 import com.sportconnect.user.repository.UserRepository;
@@ -58,6 +59,7 @@ class GroupFundTaskIntegrationTest extends BaseIT {
     @Autowired private GroupFundRepository groupFundRepository;
     @Autowired private GroupFundTaskRepository groupFundTaskRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private PostRepository postRepository;
 
     private UUID ownerId;
     private UUID adminId;
@@ -93,6 +95,7 @@ class GroupFundTaskIntegrationTest extends BaseIT {
     }
 
     private void clearAll() {
+        postRepository.deleteAll();
         groupFundTaskRepository.deleteAll();
         groupFundRepository.deleteAll();
         groupMemberRepository.deleteAll();
@@ -250,16 +253,98 @@ class GroupFundTaskIntegrationTest extends BaseIT {
         assertThat(balance()).isEqualTo(9_300L);
     }
 
+    private long createContribution(UUID author, long amount) throws Exception {
+        ResultActions r = send(post("/api/groups/{g}/fund/contributions", groupId), author, Map.of("amount", amount, "message", "cash"));
+        r.andExpect(status().isCreated());
+        return data(r).get("id").asLong();
+    }
+
+    @Test
+    void aContributionIsMadeDoneForTheTreasurerWhoVerifiesItAndTheMoneyMoves() throws Exception {
+        ResultActions r = send(post("/api/groups/{g}/fund/contributions", groupId), memberId, Map.of("amount", 300, "message", "cash"));
+        r.andExpect(status().isCreated()).andExpect(jsonPath("$.data.kind").value("CONTRIBUTION"))
+                .andExpect(jsonPath("$.data.status").value("DONE")).andExpect(jsonPath("$.data.assigneeId").value(treasurerId.toString()));
+        long id = data(r).get("id").asLong();
+        assertThat(balance()).isEqualTo(10_000L);
+
+        // only the Treasurer verifies: the member who paid cannot confirm their own payment
+        act(memberId, id, "verify", null).andExpect(status().isForbidden());
+        act(treasurerId, id, "verify", Map.of("comment", "got it")).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("VERIFIED"));
+        assertThat(balance()).isEqualTo(10_300L);
+        send(get("/api/groups/{g}/fund/history", groupId), otherMemberId, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].amount").value(300));
+    }
+
+    @Test
+    void aDeclinedContributionWaitsForTheMember_whoAcceptsItOrSendsItBack() throws Exception {
+        long id = createContribution(memberId, 400);
+        act(treasurerId, id, "decline", Map.of("comment", "not received")).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DECLINED"));
+        act(treasurerId, id, "verify", null).andExpect(status().isForbidden());
+        // the member sends it back (the Treasurer answers again), or accepts the decline: CANCELLED and no money
+        act(memberId, id, "reject", Map.of("comment", "I did pay")).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DONE"));
+        act(treasurerId, id, "decline", null).andExpect(status().isOk());
+        act(memberId, id, "verify", null).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        assertThat(balance()).isEqualTo(10_000L);
+    }
+
+    @Test
+    void aContributionIsEditedOrCancelledByTheMemberOnlyBeforeTheTreasurerAnswers() throws Exception {
+        long id = createContribution(memberId, 400);
+        send(put("/api/groups/{g}/fund/tasks/{t}", groupId, id), memberId, Map.of("amount", 450))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.amount").value(450));
+        act(treasurerId, id, "decline", null).andExpect(status().isOk());
+        send(put("/api/groups/{g}/fund/tasks/{t}", groupId, id), memberId, Map.of("amount", 500)).andExpect(status().isConflict());
+        act(memberId, id, "cancel", null).andExpect(status().isConflict());
+
+        long fresh = createContribution(memberId, 100);
+        act(memberId, fresh, "cancel", null).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        assertThat(balance()).isEqualTo(10_000L);
+    }
+
+    @Test
+    void aTreasurerChangeMovesTheContributionsWaitingForTheOldTreasurer() throws Exception {
+        long id = createContribution(memberId, 250);
+        send(put("/api/groups/{g}/fund/treasurer", groupId), ownerId, Map.of("treasurerId", otherMemberId)).andExpect(status().isOk());
+        act(otherMemberId, id, "verify", null).andExpect(status().isOk());
+        act(treasurerId, createContribution(memberId, 10), "verify", null).andExpect(status().isForbidden());
+        assertThat(balance()).isEqualTo(10_250L);
+    }
+
     @Test
     void aDeclinedTaskVerifiedMovesNoMoneyAndIsShownAsNotCounted() throws Exception {
         long id = createOutflow(memberId, 700);
         act(treasurerId, id, "decline", Map.of("comment", "no budget")).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DECLINED"));
         act(memberId, id, "verify", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.data.authorAction").value("ACCEPTED"));
         assertThat(balance()).isEqualTo(10_000L);
+        // accepted declines are CANCELLED, so they never reach the history
         send(get("/api/groups/{g}/fund/history", groupId), otherMemberId, null)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].counted").value(false))
-                .andExpect(jsonPath("$.data.content[0].amount").value(700));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content").isEmpty());
+    }
+
+    @Test
+    void aTreasurersOwnTaskMarkedDoneIsDoneAndVerifiedAtOnce() throws Exception {
+        ResultActions r = send(post("/api/groups/{g}/fund/inflows", groupId), treasurerId, Map.of("assigneeIds", List.of(treasurerId), "amount", 400));
+        long id = data(r).get(0).get("id").asLong();
+
+        act(treasurerId, id, "done", null).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("VERIFIED"))
+                .andExpect(jsonPath("$.data.actions").isEmpty());
+        assertThat(balance()).isEqualTo(10_400L);
+
+        // a self task is only listed as the assignee's, not again as the author's
+        send(get("/api/groups/{g}/fund/tasks?as=author&status=VERIFIED", groupId), treasurerId, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isEmpty());
+        send(get("/api/groups/{g}/fund/tasks?as=assignee&status=VERIFIED", groupId), treasurerId, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].id").value(id));
+
+        // a self OutFlow too: the money leaves at once; declining a self task is accepting the decline: CANCELLED, no money
+        long out = createOutflow(treasurerId, 100);
+        act(treasurerId, out, "done", null).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("VERIFIED"));
+        assertThat(balance()).isEqualTo(10_300L);
+        long declined = createOutflow(treasurerId, 50);
+        act(treasurerId, declined, "decline", null).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        assertThat(balance()).isEqualTo(10_300L);
     }
 
     @Test
@@ -381,8 +466,14 @@ class GroupFundTaskIntegrationTest extends BaseIT {
     void cancelIsFinalAndMovesNoMoney() throws Exception {
         long id = createInflow(memberId, 100);
         act(memberId, id, "done", null);
-        act(treasurerId, id, "cancel", Map.of("comment", "mistake")).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
-        act(treasurerId, id, "verify", null).andExpect(status().isConflict());
+        // owner, 2026-12-11: once the assignee has answered, the author can no longer cancel (the member would lose the money)
+        act(treasurerId, id, "cancel", Map.of("comment", "mistake")).andExpect(status().isConflict());
+        act(treasurerId, id, "reject", null).andExpect(status().isOk());
+        act(treasurerId, id, "cancel", null).andExpect(status().isConflict());
+
+        long fresh = createInflow(memberId, 100);
+        act(treasurerId, fresh, "cancel", Map.of("comment", "mistake")).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        act(treasurerId, fresh, "verify", null).andExpect(status().isConflict());
         assertThat(balance()).isEqualTo(10_000L);
     }
 

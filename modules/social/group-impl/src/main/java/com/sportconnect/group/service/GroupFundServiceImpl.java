@@ -163,7 +163,9 @@ public class GroupFundServiceImpl implements GroupFundService {
         if (!oldId.equals(newId)) {
             Instant now = Instant.now();
             int movedIn = groupFundTaskRepository.moveAuthored(groupId, GroupFundTaskKind.IN, oldId, newId, MOVABLE_STATUSES, now);
-            int movedOut = groupFundTaskRepository.moveAssigned(groupId, GroupFundTaskKind.OUT, oldId, newId, MOVABLE_STATUSES, now);
+            // the requests AND the contributions the old Treasurer was the assignee of: both wait for the Treasurer's answer
+            int movedOut = groupFundTaskRepository.moveAssigned(groupId, GroupFundTaskKind.OUT, oldId, newId, MOVABLE_STATUSES, now)
+                    + groupFundTaskRepository.moveAssigned(groupId, GroupFundTaskKind.CONTRIBUTION, oldId, newId, MOVABLE_STATUSES, now);
             fund.setTreasurerId(newId);
             groupFundRepository.save(fund);
             if (movedIn + movedOut > 0 && !newId.equals(callerId)) {
