@@ -1,6 +1,6 @@
 # CLIENT-GROUP-FUND-2 · Group fund: tasks, history and dialogs
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-12)
 **Type:** New Feature
 **Depends on:** B30 (group-impl), CLIENT-GROUP-FUND-1
 **Filed:** 2026-12-09, from the `/feature` session "group fund" (chain in `documentation/md/NEXT_TOPICS.md` § Group fund). Design: [`GROUP_FUND_DESIGN.md`](../../../modules/social/group-impl/docs/GROUP_FUND_DESIGN.md).
@@ -10,3 +10,46 @@ The Fund tab's content for an enabled fund: the balance and the **history** (ver
 **Out of scope:** notifications (CLIENT-GROUP-FUND-3), receipts, export, split options, an owner-wide view of other people's tasks (a task is visible only to its author and assignee).
 
 **Tests:** Vitest for each dialog's validation (amount range, required expense message, the Treasurer in the InFlow list) and each row's actions per role and status; a Playwright flow with MSW for a full cycle (request, done, verify) and the filters; mutation checks; update `client/docs/E2E_OVERVIEW.md`; visual baselines derived at pickup.
+
+## Delta from B30 (2026-12-11): the real contract
+
+Endpoints under `/api/groups/{groupId}/fund`, all wrapped in `ApiResponse<T>`; a task is visible only to its author and assignee.
+
+- `POST /inflows` (Treasurer) `{assigneeIds: uuid[], amount, message?, deadline?}` -> 201, `GroupFundTask[]`; `POST /outflows` (any member) `{amount, message?, deadline?}` -> 201 `GroupFundTask`; `POST /expenses` (Treasurer) `{amount, message}` -> 201 `GroupFundTask` (`status VERIFIED`, `direct true`).
+- `POST /tasks/{id}/done|decline|verify|reject|cancel` with an optional body `{comment?}`; `POST /tasks/{id}/remind` (no body, a checked no-op until B31); `PUT /tasks/{id}` `{amount?, message?, deadline?}` (a null field is left alone). All return the updated `GroupFundTask`.
+- `GET /tasks?as=assignee|author&status=OPEN&status=DONE&page=&size=` -> `Page<GroupFundTask>` (default `as=assignee`, default statuses OPEN and DONE, newest first, size at most 50); `GET /history?page=&size=` -> `Page<{id, kind, amount, message, authorId, authorName, assigneeId, assigneeName, direct, counted, verifiedAt}>` (`counted=false` is the "no money" mark; `assigneeId` is null for a direct expense).
+- `GroupFundTask`: `{id, kind IN|OUT, status OPEN|DONE|DECLINED|VERIFIED|CANCELLED, amount, message, deadline (instant), authorId, authorName, assigneeId, assigneeName, authorAction, authorComment, assigneeAction, assigneeComment, direct, verifiedAt, createdAt, updatedAt, actions[]}`. **Render the buttons from `actions`** (`DONE, DECLINE, VERIFY, REJECT, CANCEL, REMIND, EDIT`), computed on the server for the caller, instead of re-deriving the rules. `assigneeAction` is `DONE|DECLINED`; `authorAction` is `VERIFIED|ACCEPTED|REJECTED|CANCELLED` (`ACCEPTED` = a declined task the author verified, no money).
+- The deadline defaults to the end of the month in Vietnam when omitted; send an instant (ISO-8601 UTC). A past deadline is refused.
+- Error codes needing en/vi copy (`errors:codes`): `GROUP_FUND_NOT_ENABLED`, `GROUP_FUND_TASK_NOT_FOUND`, `GROUP_FUND_TASK_FORBIDDEN`, `GROUP_FUND_TASK_ACTION_FORBIDDEN`, `GROUP_FUND_NOT_TREASURER`, `GROUP_FUND_TASK_STATE_CHANGED` (reload the task), `GROUP_FUND_TREASURER_INACTIVE`, `GROUP_FUND_REMIND_NOT_ALLOWED`, `GROUP_FUND_ASSIGNEE_INVALID` (param `userIds`), `GROUP_FUND_DEADLINE_IN_PAST`, `GROUP_FUND_MESSAGE_REQUIRED`, `GROUP_FUND_FILTER_INVALID`.
+
+**Delta from B31 (2026-12-11, owner): the edit rule changed.** `PUT /api/groups/{id}/fund/tasks/{taskId}`: the amount and the message can be changed **only while the task is `OPEN`**; on `DONE` or `DECLINED` a request that changes either gets `409 GROUP_FUND_TASK_EDIT_NOT_ALLOWED` (new code: en/vi copy needed in `errors:codes`, and the edit dialog should offer only the deadline once the task is not `OPEN`, so the error is a safety net). The **deadline** can change in any non-final status and **never resets** the task (an edit no longer sends a `DONE` or `DECLINED` task back to `OPEN`, and the assignee's last action and comment stay); only a reject goes back to `OPEN`. An edit sends no notification.
+
+## Scope changes (2026-12-11, owner, at pickup)
+
+1. **History shows counted entries only.** The server's `GET /fund/history` stops returning a verified decline that moved no money (`counted=false`); the "no money" mark in the first spec is dropped. Server change to B30's history query (a client filter would leave short pages). The `counted` field stays in the response, always `true`.
+2. **Money in and out in the history:** an entry that adds to the fund (a verified InFlow) reads `+{amount}` in green, one that takes from it (an OutFlow or a direct expense) reads `-{amount}` in red; the sign is in the text, colour is never the only signal. Vietnamese wording: `{user} góp quỹ` (in) and `{user} rút quỹ` (out); English `{user} contributed` / `{user} withdrew`.
+3. **The history is a dialog, not a section:** a "Show history" button on the balance line (right-aligned) opens a history dialog, entries **grouped by date**, paged ("Load more").
+4. **A member can make a contribution** (new, needs a server endpoint, filed as part of this ticket's server work): the member's two buttons are "Make a request" (vi "Rút quỹ", the existing OutFlow) and "Make a contribution" (vi "Góp quỹ", new).
+5. **InFlow member list:** multi-select over the already-loaded members, with search and a "select all" shortcut, the Treasurer included, "(you)" marked.
+6. The Treasurer's buttons as in the first spec (create InFlow, record an expense).
+7. **Task rules redesign (owner, 2026-12-11; server part DONE in this branch, V130):** the author cancels a task, or changes its amount and message, only while the assignee has not answered (a rejected task keeps the answer, so it stays locked); verifying a declined task ends it `CANCELLED` (no money), so the history needs no filter and `counted` is always true (item 1 is met by the data, not a query filter); new kind `CONTRIBUTION` (`POST /fund/contributions`): the member authors it, the Treasurer is the assignee, it starts `DONE`; the Treasurer verifies (money in) or declines (`DECLINED`, waits for the member); the member accepts the decline (`CANCELLED`) or rejects it (back to `DONE`); the member may edit or cancel it before the Treasurer answers; a Treasurer change moves contributions too. Reject on any other task goes back to `OPEN`.
+8. **Rows show the other party's last response while the task waits for the next action** (empty on a fresh task), with a green-check and a red-cross icon action, each with a hint and a confirm dialog; the wording per state is the owner's (InFlow DONE "{user} đã hoàn thành", DECLINED "{user} đã từ chối", reopened request "{user} đã tạo lại yêu cầu", contribution "{user} đã góp quỹ"; en/vi both). Edit, cancel and remind stay in the three-dot menu.
+9. **Review changes (owner, 2026-12-12):** the edit refusal reads "in progress, can't be edited; complete or cancel it, then create another one" (en/vi); the default status filter is open, done and declined; a done or declined task shows "Waiting for {name} to verify" beside its status when someone else verifies; no `+`/`-` on a task row (the kind says it; the history keeps them); a fresh contribution shows no response line; the task message reads "Note: …" / "Lời nhắn: …"; **the Treasurer marking their own task done is DONE + VERIFY** (server, same transaction).
+
+## Implementation summary (2026-12-12, after the owner's UI review)
+
+**Server (B30 follow-up, same branch, V130):** the task rules changed at pickup (scope changes 7 to 9 above): `GroupFundTaskRules` (cancel and amount/message edit only while `assignee_action` is null; a declined verify ends `CANCELLED`; the `CONTRIBUTION` kind: member authors, Treasurer assigns, created `DONE`, Treasurer verifies or declines, a declined one waits for the member who accepts it or sends it back to `DONE`), `POST /fund/contributions`, the Treasurer-change move of contributions, `GET /fund/tasks?as=author` leaves self tasks out, and a self task marked done is DONE + VERIFY, declined is DECLINED + accepted (`CANCELLED`). V130 widens `kind` and turns the old `VERIFIED` + `ACCEPTED` rows into `CANCELLED`.
+
+**Client** (`client/src/features/groups/fund/`): `types.ts`, `queryKeys.ts`, `hooks.ts` (tasks, history, creations, steps, edit; every write refreshes the lists, the history and the balance), `taskView.ts` (the row's pure logic: the two icon actions, the menu, the last response, the waiting note, the wording keys), `fundDeadline.ts` (a day in Vietnam), `historyView.ts`, and `components/{AmountField, FundAmountDialog, CreateInflowDialog, FundStepDialog, FundTaskRow, FundTasksSection, FundHistoryDialog}.tsx`; `GroupFundTab` now has the history button on the balance line, the role's buttons and the two sections; `GroupsPage` passes the group, the members and the user. en/vi copy, the 13 `GROUP_FUND_*` codes, the kind and status labels, I18N-4 row, stories.
+
+**Owner's review changes:** the edit refusal text; the default filter includes declined; "Waiting for {name} to verify" beside Done and Declined; no `+`/`-` on a task row (the history keeps them); no response line on a fresh contribution; the message reads "Note: ..."; the Treasurer's own task done is DONE + VERIFY, declined is cancelled, and it is listed once, as the assignee's.
+
+**Tests:** full Vitest 474 files, 4699 tests green; `tsc -b` and eslint clean. Client mutation check 15 of 15 killed (one equivalent-looking survivor, C4, got its own test and was killed); server mutation check 14 of 14 killed (rules spec, `GroupFundTaskIntegrationTest`, `GroupFundServiceImplSpec`). Server: `group-impl` Spock green, `GroupFundTaskIntegrationTest` 31 tests, `GroupFundTaskPostgresRaceTest` 6, `GroupFundTaskOutboxIntegrationTest` green.
+
+**E2E:** `group-fund-tasks.spec.ts` (2 tests) and `group-fund.spec.ts` green; the full `e2e` project with `--workers=2` (the mocks changed): 312 of 312.
+
+**IT changes:** `GroupFundTaskIntegrationTest` (4 contribution tests, the self-task done and decline, the author list without self tasks, cancel and edit locked after an answer, an accepted decline out of the history; cleanup now deletes posts), `GroupFundTaskOutboxIntegrationTest` (an accepted decline sends `cancelled`, a fresh cancel too). `schema.sql` mirrors V130.
+
+**Visual-regression expectation:** none: no visual spec opens the Fund tab (row in BASELINE-UPDATE-5).
+
+**Not run:** the full `:server:test`, a browser walk against the real backend, two real instances, the visual project. Not covered in e2e: the reopened-response wording for the assignee (only the other party can trigger it); it is covered in `taskView.test.ts` and the row stories.

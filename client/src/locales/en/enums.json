@@ -4,6 +4,18 @@
     "MALE": "Male",
     "FEMALE": "Female"
   },
+  "fundTaskKind": {
+    "IN": "Collection",
+    "OUT": "Withdrawal",
+    "CONTRIBUTION": "Contribution"
+  },
+  "fundTaskStatus": {
+    "OPEN": "Open",
+    "DONE": "Done",
+    "DECLINED": "Declined",
+    "VERIFIED": "Settled",
+    "CANCELLED": "Cancelled"
+  },
   "sessionStatus": {
     "SCHEDULED": "Scheduled",
     "ONGOING": "Ongoing",
@@ -68,6 +80,9 @@
     "GROUP_SESSION_RECURRENCE_DELETED": "{{name}} deleted the {{mode}} session on {{day}} at {{time}}",
     "GROUP_STATISTICS_ON": "{{name}} turned on statistics and the leaderboard",
     "GROUP_STATISTICS_OFF": "{{name}} turned off statistics and the leaderboard",
+    "GROUP_FUND_ON": "{{name}} turned on the group fund. The Treasurer is {{treasurer}}",
+    "GROUP_FUND_OFF": "{{name}} turned off the group fund",
+    "GROUP_FUND_TREASURER_CHANGED": "{{name}} changed the Treasurer from {{oldTreasurer}} to {{newTreasurer}}",
     "GROUP_SESSION_GENERATION_ON": "{{name}} turned on regular sessions ({{mode}})",
     "GROUP_SESSION_GENERATION_OFF": "{{name}} turned off regular sessions",
     "GROUP_SESSION_MODE_CHANGED": "{{name}} changed the recurrence to {{mode}}",
@@ -115,6 +130,13 @@
     "postCommentCreated": " commented on a post you are part of",
     "postCommentReplied": " replied to a comment on a post you are part of",
     "friendRequestCreated": " wants to be your friend",
-    "friendRequestAccepted": " is now your friend"
+    "friendRequestAccepted": " is now your friend",
+    "aGroup": "A group",
+    "groupFundTaskWaiting": " - a task waiting for you",
+    "groupFundTaskVerified": " - your task was verified",
+    "groupFundTaskCancelled": " - your task was cancelled",
+    "groupFundTaskReminded": " - a reminder about a task",
+    "groupFundTaskTransferred": " - tasks were handed over to you",
+    "groupFundTreasurerAssigned": " - you are now the Treasurer"
   }
 }

@@ -55,7 +55,18 @@ export type NotificationType =
   | 'post.comment.replied'
   | 'post.comment_like.created'
   | 'user.friend_request.created'
-  | 'user.friend_request.accepted';
+  | 'user.friend_request.accepted'
+  // group-impl B31 / CLIENT-GROUP-FUND-3: a step of a group fund task, or a Treasurer handover (entityType GROUP, entityId the group id,
+  // entityTitle the group's name; one row per recipient, group and type, so a row names no task, person or amount).
+  | 'group.fund.task.assigned'
+  | 'group.fund.task.done'
+  | 'group.fund.task.declined'
+  | 'group.fund.task.verified'
+  | 'group.fund.task.rejected'
+  | 'group.fund.task.cancelled'
+  | 'group.fund.task.reminded'
+  | 'group.fund.task.transferred'
+  | 'group.fund.treasurer.assigned';
 
 export interface Notification {
   id: number;

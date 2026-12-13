@@ -10,6 +10,8 @@ dependencies {
     implementation project(':modules:reference:reference-api')
     implementation project(':modules:sport:sport-api')
     implementation project(':modules:social:post-api')
+    // B31: the group outbox relay publishes to sportconnect.events through RabbitTemplate (not transitive from common)
+    implementation 'org.springframework.boot:spring-boot-starter-amqp'
     // Spring Boot
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

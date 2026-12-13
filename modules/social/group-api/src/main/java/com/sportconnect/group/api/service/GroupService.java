@@ -20,7 +20,9 @@ import com.sportconnect.group.api.dto.UpdateGroupSettingsRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public interface GroupService {
@@ -92,6 +94,13 @@ public interface GroupService {
      * the membership gate, whichever caller passes its id. Empty for a null or empty input; never null.
      */
     List<Long> getPublicActiveGroupIds(List<Long> groupIds);
+
+    /**
+     * B21: id to name of the given groups, one query, for a display (the title of a notification). Inactive groups are included on
+     * purpose: a notification about a deleted group still names it. Unknown ids are absent from the map; empty for a null or empty
+     * input; never null.
+     */
+    Map<Long, String> getGroupNamesByIds(Collection<Long> groupIds);
     
     GroupResponse updateGroup(Long groupId, UUID userId, UpdateGroupRequest request);
     

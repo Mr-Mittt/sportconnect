@@ -80,6 +80,9 @@ import { useSettingsUnsavedGuard } from './useSettingsUnsavedGuard';
 import { selectAnyPartDirty, useSettingsDirtyStore, type CheckTarget } from '@/app/settingsDirtyStore';
 import { useGroupSessionsConfigData } from './sessionConfig/useGroupSessionsConfigData';
 import { useGroupStatisticsSetting } from './sessionConfig/useGroupStatisticsSetting';
+import { GroupFundTab } from './fund/components/GroupFundTab';
+import { isFundTabVisible } from './fund/fundTabVisible';
+import { useGroupFundSetting } from './fund/useGroupFundSetting';
 
 // Callback-only entry points with no destination yet — same "affordance
 // exists, destination doesn't yet" pattern as HF-3/HF-4/HF-7's other no-ops.
@@ -289,6 +292,11 @@ export function GroupsPage() {
   const statsFocusPart = useGroupsPageStore((state) => state.statsFocusPart);
   const requestStatsFocus = useGroupsPageStore((state) => state.requestStatsFocus);
   const clearStatsFocus = useGroupsPageStore((state) => state.clearStatsFocus);
+  // CLIENT-GROUP-FUND-1: the group fund's state (read for the selected group even while the Fund tab is closed: it decides whether the tab shows) and the settings section's data.
+  const fundSetting = useGroupFundSetting(selectedGroupId ?? undefined, true, activeGroupTab === 'settings' || activeGroupTab === 'fund');
+  const fundFocus = useGroupsPageStore((state) => state.fundFocus);
+  const requestFundFocus = useGroupsPageStore((state) => state.requestFundFocus);
+  const clearFundFocus = useGroupsPageStore((state) => state.clearFundFocus);
   // "Check unsaved changes" in the leave dialog: stay, open the first part with unsaved changes and make its box blink.
   // The dialog speaks of the season when the season form is the only thing with unsaved changes.
   const dirtyParts = useSettingsDirtyStore((state) => state.dirty);
@@ -437,6 +445,13 @@ export function GroupsPage() {
   // deselect below), the two never drift apart — `data.groups` is
   // guaranteed to contain the selection whenever one exists.
   const selectedGroup = data.groups.find((group) => group.id === selectedGroupId) ?? null;
+  // CLIENT-GROUP-FUND-1: every member sees the Fund tab while the fund is on, only the owner and admins while it is off.
+  const showFundTab = selectedGroup !== null && isFundTabVisible(fundSetting.fund, selectedGroup.currentUserRole);
+  // A stored or open Fund tab that is no longer allowed (the fund was switched off, the role changed) falls back to Posts once the state is known.
+  const isFundTabStale = activeGroupTab === 'fund' && fundSetting.fund !== undefined && !showFundTab;
+  useEffect(() => {
+    if (isFundTabStale) setActiveGroupTab('posts');
+  }, [isFundTabStale, setActiveGroupTab]);
   const selectedGroupSportKey =
     selectedGroup !== null ? sportKeyForId(selectedGroup.sportId) : undefined;
   const selectedGroupSport =
@@ -897,6 +912,7 @@ export function GroupsPage() {
               >
                 <GroupTabs
                   activeTab={activeGroupTab}
+                  showFund={showFundTab}
                   onChange={(tab) => {
                     setStatsStart(null);
                     guardedSetActiveGroupTab(tab);
@@ -976,6 +992,23 @@ export function GroupsPage() {
                       onOpenSettings={() => guardedSetActiveGroupTab('settings')}
                       onChangeRanking={(kind) => {
                         requestStatsFocus(kind === 'PARTNER' ? 'rankingPair' : 'rankingSingle');
+                        guardedSetActiveGroupTab('settings');
+                      }}
+                    />
+                  )}
+                  {activeGroupTab === 'fund' && (
+                    <GroupFundTab
+                      groupId={selectedGroup.id}
+                      members={fundSetting.members}
+                      isMembersLoading={fundSetting.isMembersLoading}
+                      currentUserId={currentUserId ?? null}
+                      fund={fundSetting.fund}
+                      isLoading={fundSetting.isLoading}
+                      isError={fundSetting.isError}
+                      onRetry={fundSetting.onRetry}
+                      currentUserRole={selectedGroup.currentUserRole}
+                      onOpenSettings={() => {
+                        requestFundFocus();
                         guardedSetActiveGroupTab('settings');
                       }}
                     />
@@ -1061,6 +1094,10 @@ export function GroupsPage() {
                       statisticsSetting={statisticsSetting}
                       statsFocusPart={statsFocusPart}
                       onStatsFocusHandled={clearStatsFocus}
+                      fundSetting={fundSetting}
+                      currentUserId={currentUserId ?? null}
+                      fundFocus={fundFocus}
+                      onFundFocusHandled={clearFundFocus}
                     />
                   )}
                 </div>

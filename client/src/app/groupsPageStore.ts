@@ -38,6 +38,13 @@ interface GroupsPageState {
   statsFocusPart: StatsConfigPart | null;
   requestStatsFocus: (part: StatsConfigPart) => void;
   clearStatsFocus: () => void;
+  /**
+   * CLIENT-GROUP-FUND-1: the Fund tab's "disabled" note asks the Settings tab to open its Group fund section. A one-shot request, not saved: the
+   * settings tab opens the section and scrolls to it, then clears it.
+   */
+  fundFocus: boolean;
+  requestFundFocus: () => void;
+  clearFundFocus: () => void;
   /** Just sets this page's own `activeSport`. `GroupsPage.tsx` additionally
    * decides, on its own, whether a sport switch should also deselect the
    * currently open group (`guardedSetActiveSport`) — that decision lives in
@@ -84,6 +91,9 @@ export const useGroupsPageStore = create<GroupsPageState>()(
       statsFocusPart: null,
       requestStatsFocus: (part) => set({ statsFocusPart: part }),
       clearStatsFocus: () => set({ statsFocusPart: null }),
+      fundFocus: false,
+      requestFundFocus: () => set({ fundFocus: true }),
+      clearFundFocus: () => set({ fundFocus: false }),
       setActiveSport: (sport) => set({ activeSport: sport }),
       selectGroup: (groupId, groupSportId = null) =>
         set((state) => {

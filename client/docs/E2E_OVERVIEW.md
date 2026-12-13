@@ -224,6 +224,8 @@ e2e/
     feed-groups-journey.spec.ts # FEED-10, CLIENT-MODAL-1
     group-settings.spec.ts
     group-statistics-setting.spec.ts # CLIENT-SESSION-60
+    group-fund.spec.ts # CLIENT-GROUP-FUND-1
+    group-fund-tasks.spec.ts # CLIENT-GROUP-FUND-2
     group-recurrence-form.spec.ts # CLIENT-GROUP-SESSION-5
     group-members.spec.ts
     group-session-shortcut.spec.ts # CLIENT-GROUP-SESSION-1
@@ -597,6 +599,28 @@ The group Settings tab's "Statistics and leaderboard" section (the group's one s
 
 Related docs: `client/docs/MVP/CLIENT-SESSION-60_GROUP_STATISTICS_AND_LEADERBOARD_SWITCH.md`.
 
+### `e2e/flows/group-fund.spec.ts` (CLIENT-GROUP-FUND-1, 2 `test()`s)
+
+The group fund's Settings section and Fund tab. In the mock (`groupFundState`, handlers `GET/PUT /api/groups/:id/fund` and `PUT /fund/treasurer`) `mockOwnedGroup` never had a fund and `mockGroup` has it on (Treasurer Alex Chen, balance 250 000 ₫).
+
+| Test | Asserts |
+|---|---|
+| the owner turns it on for the first time, the Fund tab appears, and turning it off asks first | No Fund tab at first. In Settings the section's "Turn on the fund" is disabled until a member is chosen; the opening balance shows `500 000`; after turning on, the tab shows 500 000 ₫ and the Treasurer. Turning off opens a confirmation; confirming leaves the tab with the "currently off" note. |
+| a plain member sees the Fund tab with the balance and cannot change the setting | On `mockGroup` the tab shows 250 000 ₫ and Alex Chen; Settings has no fund switch. |
+
+Related docs: `client/docs/MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md`.
+
+### `e2e/flows/group-fund-tasks.spec.ts` (CLIENT-GROUP-FUND-2, 2 `test()`s)
+
+The fund's tasks, history and dialogs. The mock (`groupFundTasks`, `e2e/mocks/handlers/groupFundTasksMock.ts` = the server's B30 rules table, handlers under `/fund/inflows|outflows|contributions|expenses|tasks|history`) lets the one test user walk both parties: a plain member on `mockGroup` (Treasurer Alex Chen), and the Treasurer of `mockOwnedGroup` after turning the fund on with themselves.
+
+| Test | Asserts |
+|---|---|
+| a member answers, judges, contributes, edits, cancels and asks the fund for money | The seeded InFlow Alex asked has no response line, Done makes it "Waiting for Alex Chen to verify"; the seeded request Alex marked done shows his response, "Not received" with a reason reopens it, and editing it is refused with the "in progress, can't be edited" text; a contribution shows Contribution, 50 000 ₫, "Note: …", no response line and the waiting note; Edit changes it to 60 000; Cancel asks first and the row leaves; a request shows Withdrawal; the history says nothing moved yet. |
+| the Treasurer's own InFlow is done and verified at once, an expense lowers the balance, and the history follows | Create InFlow (search, member checkbox, amount, message) makes a fresh row with no response line; Done is Done + Verify: the balance goes 500 000 to 700 000 and the row leaves the open lists; a direct expense needs its message and lowers it to 670 000; the history lists "withdrew -30 000" above "contributed +200 000". |
+
+Related docs: `client/docs/MVP/CLIENT-GROUP-FUND-2_FUND_TASKS_HISTORY_AND_DIALOGS.md`.
+
 ### `e2e/flows/group-recurrence-form.spec.ts` (CLIENT-GROUP-SESSION-5, 6 `test()`s)
 
 The recurrence configuration form behind the Sessions section's Add and Edit, against `mockOwnedGroup` ("Weekend Tennis Ladder", Pickleball, generation ON, weekly). The mock server answers `POST` and `PUT .../recurrences` like the real one: a draft when the location, the duration or a fixed amount is missing, 5 per day, the audience members named.
@@ -960,7 +984,7 @@ blocks clicks behind it — a spec that joins/accepts must dismiss it ("Got it",
 |---|---|---|
 | Matches — Session detail `#ref` attributes render, and land in the create payload | Open Create session → pick **Badminton** (Pickleball has no session schema) → expand "Session detail" → the `LIST` `#ref` ("Racket models you might bring") renders one checkbox per profile entry (`gear/racketModels` = 2; check `Yonex Astrox 99`) → the `SINGLE` `#ref` ("Racket brand") has nothing on the profile so shows only a dropdown ending in "Other…" + a hint → click the LIST `#ref`'s "Other…" → nested `Add — …` `Dialog` → type "Victor Thruster" → **Add** → it's a checked, selectable draft → fill title / a Badminton location (`mockBadmintonLocation`) / duration / open slot → **Create** → intercepted `POST /api/sessions` body's `attributes` **==** `{ 'match/racketModel': ['Yonex Astrox 99', 'Victor Thruster'], 'match/format': 'Doubles' }` | CLIENT-SESSION-17 Part B. Its own `test()` (own page + 30s budget). Proves the whole path: `RefField` (choices from `profile.attributes` at `prefillKey`) → nested Radix "Other…" `Dialog` → `useCreateSessionModalData.refDraftOptions` (session-local) → `submitCreate`'s `pickPaths(sessionAttributes, collectSchemaPaths(schema))` → the POST payload. Also the regression guard for the CLIENT-SESSION-16 `useMatchesPageData` `sessionAttributeSchema` spread-shadowing bug this ticket fixed (no RTL test renders `MatchesPage`). Needs `mockBadmintonLocation` — `/api/locations/search` filters by `sportId` |
 
-### `e2e/flows/notification-bell.spec.ts` (CLIENT-NOTIF-1 + CLIENT-NOTIF-5 + FRIEND-2 + CLIENT-NOTIF-7, seven `test()`s — a 4-step journey + four regression/navigation cases + two for "Clear read" and the reject reason)
+### `e2e/flows/notification-bell.spec.ts` (CLIENT-NOTIF-1 + CLIENT-NOTIF-5 + FRIEND-2 + CLIENT-NOTIF-7 + CLIENT-GROUP-FUND-3, nine `test()`s — a 4-step journey + four regression/navigation cases + two for "Clear read" and the reject reason)
 
 The `TopBar` bell + dropdown — unread badge, list-on-open, mark-read-on-click + shell-level
 in-place modal, and "Mark all read". Fixtures: `mocks/handlers/notifications.ts`'s
@@ -1001,6 +1025,8 @@ was on. Test 2 below is the regression case for the exact bug that motivated thi
 | 2. open — list fetched, aggregated text renders | Clicking the bell renders all 3 rows' derived text, including the 2-actor "and 1 other" phrasing and the no-actor approval-outcome sentence | First point the list query (`enabled: isOpen`) actually fires |
 | 3. click a row | Clicking the aggregated unread row marks it read, opens `SessionDetailModal` in place (still on `/`, URL unchanged before and after), badge drops to "1 unread notifications" | Home Feed is the seeded starting page — proves the modal overlays it directly, no page switch |
 | 4. Mark all read | Closing the modal, reopening the bell, clicking "Mark all read" clears the one remaining unread row and hides both the button and the badge | Fires one `PUT /{id}/read` per currently-loaded unread id (no bulk endpoint exists) — only id 2 needed marking, id 3 was already read |
+
+`Notification bell journey — a group fund notification opens the group on its Fund tab` (CLIENT-GROUP-FUND-3) — `seedGroupFundNotifications` (mockServer action `seed-group-fund-notifications`) puts two unread `group.fund.task.assigned` / `verified` rows on `mockGroup` ("Friday Night Football"); the bell reads "Friday Night Football - a task waiting for you" and "... - your task was verified" (no person, no amount), and a click on the "task waiting" row lands on `/groups` with that group selected, the Fund tab active and the balance visible (the group's sport is Badminton, so the click also has to bring the sport pill).
 
 `Notification bell journey — clicking a notification while already on /matches` — seeds straight
 onto `/matches` (which already renders `mockSession` as a "Sunday pickup run" card in its own "My
@@ -1364,9 +1390,9 @@ The sport module's coded errors (A25) localized from the error code. Each server
 | oversized attributes | Settings-tab save with a forced 400 `PROFILE_ATTRIBUTES_TOO_LARGE`: the alert is the generic "Couldn't save your sport details. Please try again." and never contains "4KB"; the draft stays. |
 | deactivate, profile gone | Active toggle, then Deactivate, with a forced 404 `SPORT_PROFILE_NOT_FOUND`: the confirm dialog's alert reads "This sport profile no longer exists." |
 
-### `e2e/flows/group-errors.spec.ts` (CLIENT-ERR-5, 14 `test()`s)
+### `e2e/flows/group-errors.spec.ts` (CLIENT-ERR-5 + CLIENT-GROUP-FUND-3, 15 `test()`s)
 
-The group module's coded errors (A11) localized from the error code. Each server error is forced with `page.route` (the MSW group handlers do not fail on their own). Uses `mockOwnedGroup` ("Weekend Tennis Ladder") as `group-members.spec.ts` does. See `client/docs/MVP/CLIENT-ERR-5_GROUP_ERROR_ADAPTATION.md`.
+The group module's coded errors (A11) localized from the error code (CLIENT-GROUP-FUND-3 adds `Leave group failure for the Treasurer shows the fund-specific text`: a forced `409 GROUP_FUND_TREASURER_CANNOT_LEAVE` on leave shows the Treasurer copy in the Settings tab's alert). Each server error is forced with `page.route` (the MSW group handlers do not fail on their own). Uses `mockOwnedGroup` ("Weekend Tennis Ladder") as `group-members.spec.ts` does. See `client/docs/MVP/CLIENT-ERR-5_GROUP_ERROR_ADAPTATION.md`.
 
 | Test | What it checks |
 |---|---|

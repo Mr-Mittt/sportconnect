@@ -48,6 +48,7 @@ import type {
 import type { RankingRule, RankingRulePayload } from '../../../src/shared/types/leaderboard.ts';
 import { matchesName } from '../../../src/shared/lib/nameMatch.ts';
 import { getOverrides } from '../overrides.ts';
+import { actionsFor, applyStep, type MockFundTask, type MockStep } from './groupFundTasksMock.ts';
 import { createSessionStore, sessionIdFromRequest } from '../sessionStore.ts';
 
 function apiResponse<T>(data: T, message = 'Success'): ApiResponse<T> {
@@ -153,9 +154,237 @@ function requireAuth(request: Request): Response | null {
 }
 
 /** The test user's role in a group of this session (`undefined` = not a member), as the group lists carry it. */
+/** CLIENT-GROUP-FUND-1: what the mock keeps of a group's fund (the real server's `group_funds` row, with the Treasurer's name resolved at write time). */
+interface MockGroupFund {
+  setUp: boolean;
+  enabled: boolean;
+  treasurerId: string | null;
+  treasurerName: string | null;
+  openingBalance: number;
+  balance: number;
+}
+
 function callerRole(state: { userGroupsState: Group[] }, groupId: number): string | null | undefined {
   const group = state.userGroupsState.find((candidate) => candidate.id === groupId);
   return group === undefined ? undefined : group.currentUserRole;
+}
+
+/** CLIENT-GROUP-FUND-1: the fund as `GET /api/groups/{id}/fund` answers for a caller: a disabled fund shows a plain member only the flags. */
+function fundStateFor(state: GroupsSession, groupId: number, role: string | null): Record<string, unknown> {
+  const fund = state.groupFundState[groupId];
+  const ownerOrAdmin = role === 'group_owner' || role === 'group_admin';
+  const flags = { ownerOrAdmin, treasurer: fund?.treasurerId === mockUser.id };
+  if (fund === undefined) {
+    return { setUp: false, enabled: false, treasurerId: null, treasurerName: null, currency: null, openingBalance: null, balance: null, ...flags };
+  }
+  if (!fund.enabled && !ownerOrAdmin) {
+    return { setUp: fund.setUp, enabled: false, treasurerId: null, treasurerName: null, currency: null, openingBalance: null, balance: null, ...flags };
+  }
+  return { ...fund, currency: 'VND', ...flags };
+}
+
+const ALEX_ID = '44444444-4444-4444-8444-444444444444';
+
+/** CLIENT-GROUP-FUND-2: a seeded fund task (the server's response without the caller's `actions`). */
+function seedFundTask(id: number, fields: Partial<MockFundTask> & Pick<MockFundTask, 'kind' | 'authorId' | 'amount'>): MockFundTask {
+  return {
+    id,
+    status: 'OPEN',
+    message: null,
+    deadline: null,
+    assigneeId: null,
+    authorName: null,
+    assigneeName: null,
+    authorAction: null,
+    authorComment: null,
+    assigneeAction: null,
+    assigneeComment: null,
+    direct: false,
+    verifiedAt: null,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    ...fields,
+  };
+}
+
+/** CLIENT-GROUP-FUND-2: the caller's view of a fund task: the task with the `actions` the rules give the signed-in user. */
+function fundTaskView(task: MockFundTask): Record<string, unknown> {
+  return { ...task, actions: actionsFor(task, mockUser.id) };
+}
+
+function pagedFund<T>(items: T[], page: number, size: number): Record<string, unknown> {
+  const content = items.slice(page * size, page * size + size);
+  const totalPages = Math.max(1, Math.ceil(items.length / size));
+  return { content, totalPages, totalElements: items.length, number: page, size, first: page === 0, last: page >= totalPages - 1, numberOfElements: content.length, empty: content.length === 0 };
+}
+
+function fundNameOf(state: GroupsSession, groupId: number, userId: string | null): string | null {
+  if (userId === null) return null;
+  if (userId === mockUser.id) return `${mockUser.firstName} ${mockUser.lastName}`;
+  const fund = state.groupFundState[groupId];
+  if (fund?.treasurerId === userId && fund.treasurerName !== null) return fund.treasurerName;
+  return (state.groupMembersState[groupId] ?? []).find((member) => member.userId === userId)?.userFullName ?? 'Someone';
+}
+
+/** CLIENT-GROUP-FUND-2: the fund tasks' endpoints (B30). Member checks and the enabled fund come first, as on the server. */
+function fundTaskHandlers(): HttpHandler[] {
+  const gate = (request: Request, params: Record<string, string | readonly string[] | undefined>) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return { error: unauthorized };
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return { error: codedError(404, 'GROUP_NOT_FOUND', 'Group not found') };
+    if (role === null) return { error: codedError(403, 'GROUP_MEMBER_REQUIRED', 'Only group members can do that') };
+    const fund = state.groupFundState[groupId];
+    if (fund === undefined || !fund.enabled) return { error: codedError(404, 'GROUP_FUND_NOT_ENABLED', 'The group fund is not enabled') };
+    return { groupId, state, fund };
+  };
+  const create = (state: GroupsSession, groupId: number, fields: Partial<MockFundTask> & Pick<MockFundTask, 'kind' | 'authorId' | 'amount'>): MockFundTask => {
+    const now = new Date().toISOString();
+    const task: MockFundTask = {
+      id: state.nextFundTaskId++,
+      status: 'OPEN',
+      message: null,
+      deadline: null,
+      assigneeId: null,
+      authorAction: null,
+      authorComment: null,
+      assigneeAction: null,
+      assigneeComment: null,
+      direct: false,
+      verifiedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      ...fields,
+      authorName: fundNameOf(state, groupId, fields.authorId),
+      assigneeName: fundNameOf(state, groupId, fields.assigneeId ?? null),
+    };
+    (state.groupFundTasks[groupId] ??= []).push(task);
+    return task;
+  };
+  const findTask = (state: GroupsSession, groupId: number, taskId: number): MockFundTask | undefined =>
+    (state.groupFundTasks[groupId] ?? []).find((task) => task.id === taskId && (task.authorId === mockUser.id || task.assigneeId === mockUser.id));
+
+  return [
+    http.post('/api/groups/:groupId/fund/inflows', async ({ request, params }) => {
+      const g = gate(request, params);
+      if ('error' in g) return g.error;
+      if (g.fund.treasurerId !== mockUser.id) return codedError(403, 'GROUP_FUND_NOT_TREASURER', 'Only the Treasurer can do this');
+      const body = (await request.json()) as { assigneeIds: string[]; amount: number; message?: string; deadline?: string };
+      if (body.deadline !== undefined && new Date(body.deadline) < new Date()) return codedError(400, 'GROUP_FUND_DEADLINE_IN_PAST', 'The deadline is already past');
+      const created = body.assigneeIds.map((assigneeId) =>
+        create(g.state, g.groupId, { kind: 'IN', authorId: mockUser.id, assigneeId, amount: body.amount, message: body.message ?? null, deadline: body.deadline ?? null }),
+      );
+      return HttpResponse.json(apiResponse(created.map(fundTaskView)), { status: 201 });
+    }),
+
+    http.post('/api/groups/:groupId/fund/outflows', async ({ request, params }) => {
+      const g = gate(request, params);
+      if ('error' in g) return g.error;
+      const body = (await request.json()) as { amount: number; message?: string };
+      const task = create(g.state, g.groupId, { kind: 'OUT', authorId: mockUser.id, assigneeId: g.fund.treasurerId, amount: body.amount, message: body.message ?? null });
+      return HttpResponse.json(apiResponse(fundTaskView(task)), { status: 201 });
+    }),
+
+    http.post('/api/groups/:groupId/fund/contributions', async ({ request, params }) => {
+      const g = gate(request, params);
+      if ('error' in g) return g.error;
+      const body = (await request.json()) as { amount: number; message?: string };
+      const task = create(g.state, g.groupId, {
+        kind: 'CONTRIBUTION',
+        authorId: mockUser.id,
+        assigneeId: g.fund.treasurerId,
+        amount: body.amount,
+        message: body.message ?? null,
+        status: 'DONE',
+        authorAction: 'DONE',
+      });
+      return HttpResponse.json(apiResponse(fundTaskView(task)), { status: 201 });
+    }),
+
+    http.post('/api/groups/:groupId/fund/expenses', async ({ request, params }) => {
+      const g = gate(request, params);
+      if ('error' in g) return g.error;
+      if (g.fund.treasurerId !== mockUser.id) return codedError(403, 'GROUP_FUND_NOT_TREASURER', 'Only the Treasurer can do this');
+      const body = (await request.json()) as { amount: number; message?: string };
+      if (body.message === undefined || body.message.trim() === '') return codedError(400, 'GROUP_FUND_MESSAGE_REQUIRED', 'A message is required');
+      const task = create(g.state, g.groupId, {
+        kind: 'OUT',
+        authorId: mockUser.id,
+        amount: body.amount,
+        message: body.message,
+        status: 'VERIFIED',
+        authorAction: 'VERIFIED',
+        direct: true,
+        verifiedAt: new Date().toISOString(),
+      });
+      g.fund.balance -= body.amount;
+      return HttpResponse.json(apiResponse(fundTaskView(task)), { status: 201 });
+    }),
+
+    http.post('/api/groups/:groupId/fund/tasks/:taskId/:step', async ({ request, params }) => {
+      const g = gate(request, params);
+      if ('error' in g) return g.error;
+      const task = findTask(g.state, g.groupId, Number(params.taskId));
+      if (task === undefined) return codedError(404, 'GROUP_FUND_TASK_NOT_FOUND', 'Task not found');
+      const text = await request.text();
+      const comment = text === '' ? null : ((JSON.parse(text) as { comment?: string | null }).comment ?? null);
+      const result = applyStep(task, params.step as MockStep, mockUser.id, comment, new Date().toISOString());
+      if (result.ok === false) return codedError(result.status, result.errorCode, 'Not allowed');
+      g.fund.balance += result.balanceDelta;
+      return HttpResponse.json(apiResponse(fundTaskView(task)));
+    }),
+
+    http.put('/api/groups/:groupId/fund/tasks/:taskId', async ({ request, params }) => {
+      const g = gate(request, params);
+      if ('error' in g) return g.error;
+      const task = findTask(g.state, g.groupId, Number(params.taskId));
+      if (task === undefined) return codedError(404, 'GROUP_FUND_TASK_NOT_FOUND', 'Task not found');
+      const body = (await request.json()) as { amount?: number; message?: string };
+      if (!actionsFor(task, mockUser.id).includes('EDIT')) return codedError(409, 'GROUP_FUND_TASK_STATE_CHANGED', 'The task is no longer in a state that allows this');
+      if (task.assigneeAction !== null && (body.amount !== undefined || body.message !== undefined)) {
+        return codedError(409, 'GROUP_FUND_TASK_EDIT_NOT_ALLOWED', 'The amount and the message can only be changed before the other person has answered');
+      }
+      if (body.amount !== undefined) task.amount = body.amount;
+      if (body.message !== undefined) task.message = body.message === '' ? null : body.message;
+      return HttpResponse.json(apiResponse(fundTaskView(task)));
+    }),
+
+    http.get('/api/groups/:groupId/fund/tasks', ({ request, params }) => {
+      const g = gate(request, params);
+      if ('error' in g) return g.error;
+      const url = new URL(request.url);
+      const side = url.searchParams.get('as') === 'author' ? 'authorId' : 'assigneeId';
+      const authorList = side === 'authorId';
+      const statuses = (url.searchParams.get('status') ?? 'OPEN,DONE').split(',');
+      const mine = (g.state.groupFundTasks[g.groupId] ?? []).filter((task) => task[side] === mockUser.id && statuses.includes(task.status) && !(authorList && task.assigneeId === task.authorId)).reverse();
+      return HttpResponse.json(apiResponse(pagedFund(mine.map(fundTaskView), Number(url.searchParams.get('page') ?? 0), Number(url.searchParams.get('size') ?? 20))));
+    }),
+
+    http.get('/api/groups/:groupId/fund/history', ({ request, params }) => {
+      const g = gate(request, params);
+      if ('error' in g) return g.error;
+      const url = new URL(request.url);
+      const entries = (g.state.groupFundTasks[g.groupId] ?? [])
+        .filter((task) => task.status === 'VERIFIED')
+        .reverse()
+        .map((task) => ({
+          id: task.id,
+          kind: task.kind,
+          amount: task.amount,
+          message: task.message,
+          authorId: task.authorId,
+          authorName: task.authorName,
+          assigneeId: task.assigneeId,
+          assigneeName: task.assigneeName,
+          direct: task.direct,
+          counted: true,
+          verifiedAt: task.verifiedAt,
+        }));
+      return HttpResponse.json(apiResponse(pagedFund(entries, Number(url.searchParams.get('page') ?? 0), Number(url.searchParams.get('size') ?? 20))));
+    }),
+  ];
 }
 
 /*
@@ -294,6 +523,12 @@ interface GroupsSession {
   groupInvitationsState: Record<number, GroupInvitation[]>;
   // CLIENT-GROUP-SESSION-4: a group's regular-session settings and configurations (both modes), keyed by groupId; a group with no entry is OFF, weekly, with none.
   groupSessionSettingsState: Record<number, GroupSessionSettings>;
+  // CLIENT-GROUP-FUND-1: a group's fund (groupId -> state); a group with no entry was never set up. `mockOwnedGroup` (the test user owns it) was never set up,
+  // `mockGroup` (the test user only belongs to it) has its fund on with a Treasurer and a balance.
+  groupFundState: Record<number, MockGroupFund>;
+  // CLIENT-GROUP-FUND-2: the fund's tasks (groupId -> tasks, oldest first) and the next id; the rules are `groupFundTasksMock.ts`.
+  groupFundTasks: Record<number, MockFundTask[]>;
+  nextFundTaskId: number;
   // CLIENT-SESSION-62: a group's own ranking rules (groupId -> rules); none means the sport's rule follows.
   groupRankingRulesState: Record<number, RankingRule[]>;
   // CLIENT-SESSION-43: a group's seasons (groupId -> seasons), newest start first when listed; mockOwnedGroup has one open season and two finished ones, mockGroup one open one.
@@ -358,6 +593,30 @@ function defaultGroupsSession(): GroupsSession {
       [mockOwnedGroup.id]: { ...mockGroupSessionSettings },
       [mockGroup.id]: { ...mockGroupSessionSettings, groupId: mockGroup.id, statisticsEnabled: true },
     },
+    // CLIENT-GROUP-FUND-1
+    groupFundState: {
+      [mockGroup.id]: { setUp: true, enabled: true, treasurerId: '44444444-4444-4444-8444-444444444444', treasurerName: 'Alex Chen', openingBalance: 100000, balance: 250000 },
+    },
+    // mockGroup (Treasurer Alex Chen): a fresh InFlow asked of the test user, and a request of the test user that Alex already marked done, so a member
+    // can answer one and judge the other without a second signed-in person.
+    groupFundTasks: {
+      [mockGroup.id]: [
+        seedFundTask(1, { kind: 'IN', authorId: ALEX_ID, assigneeId: mockUser.id, amount: 80000, message: 'Court fee', authorName: 'Alex Chen', assigneeName: 'Jordan Lee' }),
+        seedFundTask(2, {
+          kind: 'OUT',
+          authorId: mockUser.id,
+          assigneeId: ALEX_ID,
+          amount: 45000,
+          message: 'Shuttlecocks',
+          status: 'DONE',
+          assigneeAction: 'DONE',
+          assigneeComment: 'handed over at the court',
+          authorName: 'Jordan Lee',
+          assigneeName: 'Alex Chen',
+        }),
+      ],
+    },
+    nextFundTaskId: 3,
     groupRankingRulesState: {},
     groupSeasonsState: { [mockOwnedGroup.id]: seedSeasons(mockOwnedGroup.id, mockOwnedGroup.sportId), [mockGroup.id]: [seedSeason(900, mockGroup.id, mockGroup.sportId, 'Friday ladder', 'ONGOING', -5, 20, 'AUTO', false)] },
     nextSeasonId: 100,
@@ -761,6 +1020,62 @@ export const groupHandlers: HttpHandler[] = [
   // CLIENT-GROUP-SESSION-4 (SESSION-GROUP-4/6): a group's regular-session settings and configurations. Read is any member's; every write is the owner's or an
   // admin's (403 `SESSION_GROUP_ADMIN_REQUIRED`), a non-member gets 403 `SESSION_GROUP_MEMBER_REQUIRED`. A cancel (`cancelScheduled`) empties the group's
   // scheduled regular sessions (`groupScheduledRegularSessions`) and answers how many.
+  // CLIENT-GROUP-FUND-1 (B29): the group fund's state and settings. While the fund is off a plain member gets only the flags; the owner and admins see everything.
+  http.get('/api/groups/:groupId/fund', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role === null) return codedError(403, 'GROUP_MEMBER_REQUIRED', 'Only group members can do that');
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
+  http.put('/api/groups/:groupId/fund', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const body = (await request.json()) as { enabled?: boolean; treasurerId?: string; openingBalance?: number };
+    const current = state.groupFundState[groupId];
+    if (current === undefined || !current.setUp) {
+      if (body.enabled !== true) return codedError(409, 'GROUP_FUND_NOT_SET_UP', 'The group fund has not been turned on yet');
+      if (body.treasurerId === undefined) return codedError(400, 'GROUP_FUND_TREASURER_REQUIRED', 'Choose a Treasurer');
+      const treasurer = (state.groupMembersState[groupId] ?? []).find((member) => member.userId === body.treasurerId);
+      if (treasurer === undefined) return codedError(404, 'GROUP_MEMBER_NOT_FOUND', 'That person is not a member of this group');
+      const opening = body.openingBalance ?? 0;
+      state.groupFundState[groupId] = { setUp: true, enabled: true, treasurerId: treasurer.userId, treasurerName: treasurer.userFullName, openingBalance: opening, balance: opening };
+    } else if (body.enabled !== undefined) {
+      current.enabled = body.enabled;
+    }
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
+  http.put('/api/groups/:groupId/fund/treasurer', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const current = state.groupFundState[groupId];
+    if (current === undefined || !current.setUp) return codedError(409, 'GROUP_FUND_NOT_SET_UP', 'The group fund has not been turned on yet');
+    const body = (await request.json()) as { treasurerId: string };
+    const treasurer = (state.groupMembersState[groupId] ?? []).find((member) => member.userId === body.treasurerId);
+    if (treasurer === undefined) return codedError(404, 'GROUP_MEMBER_NOT_FOUND', 'That person is not a member of this group');
+    current.treasurerId = treasurer.userId;
+    current.treasurerName = treasurer.userFullName;
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
+  // CLIENT-GROUP-FUND-2 (B30): the fund's tasks. A task is visible only to its author and assignee, like the server.
+  ...fundTaskHandlers(),
+
   http.get('/api/sessions/group/:groupId/settings', ({ request, params }) => {
     const unauthorized = requireAuth(request);
     if (unauthorized) return unauthorized;

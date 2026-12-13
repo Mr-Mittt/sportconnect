@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { GroupTabKey } from '@/features/groups/components/GroupTabs';
 import { useMarkAllNotificationsRead } from './useMarkAllNotificationsRead';
 import { useClearReadNotifications } from './useClearReadNotifications';
 import { useMarkNotificationRead } from './useMarkNotificationRead';
@@ -46,12 +47,22 @@ import type { Notification } from './types';
  *    string it came in as** (a Snowflake id, FEED-14: never `Number(...)`, it would lose its last digits). `AppShell` wires this to
  *    `navigate('/posts/<id>')`, the FEED-12 deep-link route that opens the post's comment dialog on Home; a post that is gone or no
  *    longer visible to the reader is handled by that route, not here.
+ *  - `GROUP` — a group fund notification (group-impl B31, CLIENT-GROUP-FUND-3; the join-request keys of B21 reuse it). Calls `onViewGroup(groupId, tab)`
+ *    with the group id and `'fund'` for every `group.fund.*` key except `verified` and `cancelled` (the Fund tab's default filter hides settled
+ *    and cancelled tasks, so landing there shows nothing and invites a second confirmation: those two only mark read); `AppShell` selects the group on the Groups page and opens that tab
+ *    (`useOpenGroupFromNotification`). The row is on the group and merges tasks, so it cannot name one task (B32 / CLIENT-GROUP-FUND-5).
  *  - anything else — just marks read, no destination.
  */
+/** A fund notification opens the Fund tab unless the task it reports is already settled or cancelled (owner, 2026-12-13). */
+function opensFundTab(type: string): boolean {
+  return type.startsWith('group.fund.') && type !== 'group.fund.task.verified' && type !== 'group.fund.task.cancelled';
+}
+
 export function useNotificationBellData(
   onViewSession: (sessionId: number) => void,
   onViewFriendRequests: (personId: string, kind: 'created' | 'accepted') => void,
   onViewPost: (postId: string) => void,
+  onViewGroup: (groupId: number, tab: GroupTabKey) => void,
 ) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -70,6 +81,8 @@ export function useNotificationBellData(
       onViewSession(Number(notification.entityId));
     } else if (notification.entityType === 'POST') {
       onViewPost(notification.entityId);
+    } else if (notification.entityType === 'GROUP' && opensFundTab(notification.type)) {
+      onViewGroup(Number(notification.entityId), 'fund');
     } else if (notification.entityType === 'USER') {
       onViewFriendRequests(
         notification.entityId,

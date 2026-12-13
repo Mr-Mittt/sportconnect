@@ -29,14 +29,12 @@ test('Group statistics — the members list, Load more, a member detail and back
   const tab = page.getByTestId('group-statistics-tab');
 
   await test.step('1. the tab is after Sessions; the list shows 20 of 24 members with the 24-hour note; the Members, Leaderboard and Seasons pills', async () => {
-    const tabs = await page
-      .getByRole('tablist', { name: 'Group sections' })
-      .getByRole('tab')
-      .allTextContents();
-    expect(tabs.map((text) => text.trim())).toEqual([
+    // `mockGroup`'s fund is on, so the Fund tab shows once the fund state has loaded: wait for the full list, do not read it once.
+    await expect(page.getByRole('tablist', { name: 'Group sections' }).getByRole('tab')).toHaveText([
       'Posts',
       'Sessions',
       'Statistics',
+      'Fund',
       'Chat',
       'Members',
       'Settings',

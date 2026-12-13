@@ -22,6 +22,8 @@ import com.sportconnect.group.api.dto.PinnedPostResponse;
 import com.sportconnect.group.api.dto.UpdateGroupGeneralDataRequest;
 import com.sportconnect.group.api.dto.UpdateGroupRequest;
 import com.sportconnect.group.api.dto.UpdateGroupSettingsRequest;
+import com.sportconnect.group.api.event.GroupMembershipEventTypes;
+import com.sportconnect.group.api.service.GroupFundService;
 import com.sportconnect.group.api.service.GroupService;
 import com.sportconnect.group.entity.Group;
 import com.sportconnect.group.entity.GroupInvitation;
@@ -36,6 +38,7 @@ import com.sportconnect.group.repository.GroupInvitationInviterRepository;
 import com.sportconnect.group.repository.GroupInvitationRepository;
 import com.sportconnect.group.repository.GroupJoinRequestRepository;
 import com.sportconnect.group.repository.GroupMemberRepository;
+import com.sportconnect.group.repository.GroupNameRow;
 import com.sportconnect.group.repository.GroupPinnedPostRepository;
 import com.sportconnect.group.repository.GroupRepository;
 import com.sportconnect.group.repository.SuggestedGroupCandidate;
@@ -68,6 +71,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -100,6 +104,8 @@ public class GroupServiceImpl implements GroupService {
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
     private final ReferenceService referenceService;
+    private final GroupFundService groupFundService;
+    private final GroupMembershipEventPublisher membershipEvents;
 
     // services/chat (the first non-Java service in this repo) consumes this stream to keep its
     // own local authorization cache in sync — see services/chat/docs/SYNC_DESIGN.md for the full
@@ -133,8 +139,12 @@ public class GroupServiceImpl implements GroupService {
             GroupInvitationInviterRepository invitationInviterRepository,
             StringRedisTemplate stringRedisTemplate,
             ObjectMapper objectMapper,
-            ReferenceService referenceService) {
+            ReferenceService referenceService,
+            GroupFundService groupFundService,
+            GroupMembershipEventPublisher membershipEvents) {
+        this.membershipEvents = membershipEvents;
         this.referenceService = referenceService;
+        this.groupFundService = groupFundService;
         this.groupRepository = groupRepository;
         this.groupMemberRepository = groupMemberRepository;
         this.joinRequestRepository = joinRequestRepository;
@@ -448,6 +458,16 @@ public class GroupServiceImpl implements GroupService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Map<Long, String> getGroupNamesByIds(Collection<Long> groupIds) {
+        if (groupIds == null || groupIds.isEmpty()) {
+            return Map.of();
+        }
+        return groupRepository.findNamesByIds(groupIds).stream()
+                .collect(Collectors.toMap(GroupNameRow::id, GroupNameRow::name));
+    }
+
+    @Override
     @Transactional
     public GroupResponse updateGroup(Long groupId, UUID userId, UpdateGroupRequest request) {
         Group group = groupRepository.findByIdAndIsActiveTrue(groupId)
@@ -580,6 +600,9 @@ public class GroupServiceImpl implements GroupService {
 
         if (pendingJoinRequest.isPresent()) {
             acceptJoinRequestAsSideEffect(pendingJoinRequest.get(), adminUserId, adminUserId);
+            membershipEvents.invitationAnswered(GroupMembershipEventTypes.INVITATION_ACCEPTED, groupId, invitation.getId(), targetUserId, null);
+        } else {
+            membershipEvents.invitationSent(groupId, invitation.getId(), targetUserId, adminUserId);
         }
 
         log.info("Owner/admin {} invited user {} to group {} (self-approved{})", adminUserId, targetUserId, groupId,
@@ -603,6 +626,9 @@ public class GroupServiceImpl implements GroupService {
         if (isGroupOwner(groupId, targetUserId)) {
             throw new BadRequestException("GROUP_OWNER_CANNOT_BE_REMOVED", "Cannot remove group owner", null);
         }
+
+        // B29: the fund's Treasurer and a member with open fund tasks cannot be removed
+        groupFundService.requireMemberMayLeave(groupId, targetUserId, true);
 
         // Remove membership
         groupMemberRepository.deleteByGroupIdAndUserId(groupId, targetUserId);
@@ -758,6 +784,9 @@ public class GroupServiceImpl implements GroupService {
             throw new BadRequestException("GROUP_OWNER_CANNOT_LEAVE", "Owner cannot leave group. Transfer ownership first.", null);
         }
 
+        // B29: the fund's Treasurer and a member with open fund tasks cannot leave
+        groupFundService.requireMemberMayLeave(groupId, userId, false);
+
         // Remove membership
         groupMemberRepository.deleteByGroupIdAndUserId(groupId, userId);
         publishDomainEvent("group.member_removed", Map.of(
@@ -803,6 +832,7 @@ public class GroupServiceImpl implements GroupService {
                     .build();
             joinRequest = joinRequestRepository.save(joinRequest);
             log.info("Created join request {} for group {} by user {}", joinRequest.getId(), group.getId(), userId);
+            membershipEvents.joinRequestCreated(group.getId(), joinRequest.getId(), userId);
         }
 
         Group requestGroup = groupRepository.findById(joinRequest.getGroupId()).orElse(null);
@@ -847,6 +877,8 @@ public class GroupServiceImpl implements GroupService {
 
         log.info("Join request for group {} by user {} auto-accepted via existing invitation {}",
                 group.getId(), userId, invitation.getId());
+        // B21: the requester answered the invitation themself, so the inviters hear it was accepted
+        membershipEvents.invitationAnswered(GroupMembershipEventTypes.INVITATION_ACCEPTED, group.getId(), invitation.getId(), userId, null);
         return joinRequest;
     }
 
@@ -875,6 +907,7 @@ public class GroupServiceImpl implements GroupService {
         joinRequestRepository.save(request);
 
         log.info("Accepted join request {} by admin {}", requestId, adminUserId);
+        membershipEvents.joinRequestDecided(true, request.getGroupId(), requestId, request.getUserId(), adminUserId);
     }
 
     @Override
@@ -900,6 +933,7 @@ public class GroupServiceImpl implements GroupService {
         joinRequestRepository.save(request);
 
         log.info("Declined join request {} by admin {}", requestId, adminUserId);
+        membershipEvents.joinRequestDecided(false, request.getGroupId(), requestId, request.getUserId(), adminUserId);
     }
 
     @Override
@@ -1395,6 +1429,7 @@ public class GroupServiceImpl implements GroupService {
         recordCoInviter(invitation.getId(), inviterId);
 
         log.info("Invitation created for user {} in group {} by member {}", inviteeId, groupId, inviterId);
+        membershipEvents.invitationPendingApproval(groupId, invitation.getId(), inviterId);
         return mapSingleInvitationResponse(invitation, group);
     }
 
@@ -1451,6 +1486,9 @@ public class GroupServiceImpl implements GroupService {
 
         if (pendingJoinRequest.isPresent()) {
             acceptJoinRequestAsSideEffect(pendingJoinRequest.get(), inviterId, inviterId);
+            membershipEvents.invitationAnswered(GroupMembershipEventTypes.INVITATION_ACCEPTED, group.getId(), invitation.getId(), inviteeId, null);
+        } else {
+            membershipEvents.invitationSent(group.getId(), invitation.getId(), inviteeId, inviterId);
         }
 
         log.info("Owner/admin {} invited user {} to group {} (self-approved{})",
@@ -1505,7 +1543,9 @@ public class GroupServiceImpl implements GroupService {
 
         if (pendingJoinRequest.isPresent()) {
             acceptJoinRequestAsSideEffect(pendingJoinRequest.get(), invitation.getInviterId(), reviewerId);
+            membershipEvents.invitationAnswered(GroupMembershipEventTypes.INVITATION_ACCEPTED, invitation.getGroupId(), invitation.getId(), invitation.getInviteeId(), null);
         } else {
+            membershipEvents.invitationSent(invitation.getGroupId(), invitation.getId(), invitation.getInviteeId(), reviewerId);
             // TODO: notify — send in-app notification to invitee (pending ADR.md#in-app-notification)
         }
         return invitation;
@@ -1529,6 +1569,8 @@ public class GroupServiceImpl implements GroupService {
         joinRequest.setReviewedBy(reviewerId);
         joinRequest.setReviewedAt(Instant.now());
         joinRequestRepository.save(joinRequest);
+        // B21: one hook for all four paths that auto-accept a pending join request, so the requester hears it was approved
+        membershipEvents.joinRequestDecided(true, joinRequest.getGroupId(), joinRequest.getId(), joinRequest.getUserId(), reviewerId);
     }
 
     @Override
@@ -1550,6 +1592,7 @@ public class GroupServiceImpl implements GroupService {
         invitationRepository.save(invitation);
 
         log.info("Invitation {} declined by owner {}", invitationId, ownerId);
+        membershipEvents.invitationAnswered(GroupMembershipEventTypes.INVITATION_DECLINED_BY_OWNER, invitation.getGroupId(), invitationId, ownerId, null);
     }
 
     @Override
@@ -1571,6 +1614,7 @@ public class GroupServiceImpl implements GroupService {
         invitationRepository.save(invitation);
 
         log.info("Invitation {} accepted by user {}", invitationId, inviteeId);
+        membershipEvents.invitationAnswered(GroupMembershipEventTypes.INVITATION_ACCEPTED, invitation.getGroupId(), invitationId, inviteeId, null);
     }
 
     @Override
@@ -1591,6 +1635,7 @@ public class GroupServiceImpl implements GroupService {
         invitationRepository.save(invitation);
 
         log.info("Invitation {} rejected by user {}", invitationId, inviteeId);
+        membershipEvents.invitationAnswered(GroupMembershipEventTypes.INVITATION_DECLINED, invitation.getGroupId(), invitationId, inviteeId, reason);
     }
 
     @Override

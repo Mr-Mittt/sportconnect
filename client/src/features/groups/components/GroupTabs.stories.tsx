@@ -18,3 +18,4 @@ export const Sessions: Story = { args: { activeTab: 'sessions' } };
 export const Chat: Story = { args: { activeTab: 'chat' } };
 export const Members: Story = { args: { activeTab: 'members' } };
 export const Settings: Story = { args: { activeTab: 'settings' } };
+export const WithFund: Story = { args: { activeTab: 'fund', showFund: true } };

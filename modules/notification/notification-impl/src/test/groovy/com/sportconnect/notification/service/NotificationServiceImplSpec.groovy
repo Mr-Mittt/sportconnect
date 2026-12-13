@@ -2,6 +2,7 @@ package com.sportconnect.notification.service
 
 import com.sportconnect.common.exception.ForbiddenException
 import com.sportconnect.common.exception.NotFoundException
+import com.sportconnect.group.api.service.GroupService
 import com.sportconnect.notification.access.NotificationGate
 import com.sportconnect.notification.entity.Notification
 import com.sportconnect.notification.repository.NotificationRepository
@@ -19,10 +20,11 @@ class NotificationServiceImplSpec extends Specification {
     NotificationGate notificationGate = Mock()
     UserService userService = Mock()
     SessionService sessionService = Mock()
+    GroupService groupService = Mock()
 
     @Subject
     NotificationServiceImpl notificationService =
-            new NotificationServiceImpl(notificationRepository, notificationGate, userService, sessionService)
+            new NotificationServiceImpl(notificationRepository, notificationGate, userService, sessionService, groupService)
 
     UUID recipientId = UUID.randomUUID()
     UUID actorId = UUID.randomUUID()
@@ -260,6 +262,30 @@ class NotificationServiceImplSpec extends Specification {
         result.content.isEmpty()
         0 * userService.getUserSummariesByIds(_)
         0 * sessionService.getSessionTitlesByIds(_)
+        0 * groupService.getGroupNamesByIds(_)
+    }
+
+    def "getNotifications names every GROUP notification of the page with one group-api call, and makes none for a page without them"() {
+        given:
+        def pageable = PageRequest.of(0, 20)
+        def one = Notification.builder().id(1L).recipientUserId(recipientId).type("group.join_request.created")
+                .entityType("GROUP").entityId("7").actorIds([actorId]).actorCount(1).isRead(false).build()
+        def two = Notification.builder().id(2L).recipientUserId(recipientId).type("group.fund.task.done")
+                .entityType("GROUP").entityId("7").actorIds([actorId]).actorCount(1).isRead(false).build()
+        def three = Notification.builder().id(3L).recipientUserId(recipientId).type("group.invitation.created")
+                .entityType("GROUP").entityId("9").actorIds([actorId]).actorCount(1).isRead(false).build()
+        notificationRepository.findByRecipientUserIdOrderByUpdatedAtDesc(recipientId, pageable) >> new PageImpl<>([one, two, three])
+
+        when:
+        def result = notificationService.getNotifications(recipientId, pageable)
+
+        then:
+        1 * userService.getUserSummariesByIds(_) >> [:]
+        1 * groupService.getGroupNamesByIds({ (it as Set) == ([7L, 9L] as Set) }) >> [(7L): "Sunday Smashers"]
+        0 * sessionService._
+        result.content[0].entityTitle == "Sunday Smashers"
+        result.content[1].entityTitle == "Sunday Smashers"
+        result.content[2].entityTitle == null
     }
 
     def "getNotifications batch-resolves actors and entityTitle for a SESSION notification in one call each"() {

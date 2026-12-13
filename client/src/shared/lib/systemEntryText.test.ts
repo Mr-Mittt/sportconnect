@@ -36,6 +36,25 @@ describe('systemEntryText (CLIENT-GL-51)', () => {
       'Linh turned off statistics and the leaderboard',
       'Linh đã tắt thống kê và bảng xếp hạng',
     ],
+    // B29: the group fund's settings (the owner or an admin turns it on or off, or changes the Treasurer).
+    [
+      'GROUP_FUND_ON',
+      { name: 'Linh', treasurer: 'Bao' },
+      'Linh turned on the group fund. The Treasurer is Bao',
+      'Linh đã bật quỹ nhóm. Thủ quỹ là Bao',
+    ],
+    [
+      'GROUP_FUND_OFF',
+      { name: 'Linh' },
+      'Linh turned off the group fund',
+      'Linh đã tắt quỹ nhóm',
+    ],
+    [
+      'GROUP_FUND_TREASURER_CHANGED',
+      { name: 'Linh', oldTreasurer: 'Bao', newTreasurer: 'An' },
+      'Linh changed the Treasurer from Bao to An',
+      'Linh đã đổi thủ quỹ từ Bao sang An',
+    ],
     [
       'GROUP_MEMBER_JOINED_INVITED',
       { name: 'Linh', inviter: 'Bao' },

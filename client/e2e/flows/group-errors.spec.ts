@@ -209,6 +209,23 @@ test('Leave group failure shows the specific error on the tab', async ({ page })
   );
 });
 
+test('Leave group failure for the Treasurer shows the fund-specific text (CLIENT-GROUP-FUND-3)', async ({ page }) => {
+  await forceFailure(page, /\/api\/groups\/\d+\/leave$/, 'DELETE', 409, 'GROUP_FUND_TREASURER_CANNOT_LEAVE');
+  await seedAuthenticatedSession(page, '/groups');
+  await page
+    .getByRole('group', { name: 'Group filter' })
+    .getByRole('button', { name: /Friday Night Football/ })
+    .click();
+  await page.getByRole('tab', { name: 'Settings' }).click();
+
+  await page.getByRole('button', { name: 'Leave Group' }).click();
+  await page.getByRole('dialog', { name: 'Leave this group?' }).getByRole('button', { name: 'Leave', exact: true }).click();
+
+  await expect(page.getByRole('alert').filter({ hasText: 'Treasurer' })).toHaveText(
+    'The Treasurer cannot leave the group. Ask the owner or an admin to choose a new Treasurer first.',
+  );
+});
+
 test('declining a join request that is gone opens the error dialog', async ({ page }) => {
   await forceFailure(page, /\/api\/groups\/join-requests\/\d+\/decline$/, 'PUT', 404, 'GROUP_JOIN_REQUEST_NOT_FOUND');
   await openMembersTab(page);

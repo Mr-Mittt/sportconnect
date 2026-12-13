@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
 import type { Group, GroupInfo, GroupSettings } from '@/features/feed/types';
 import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
+import { fundSettingData, fundState } from '../fund/fundTestData';
 import { makeSessionsConfigData, makeStatisticsSettingData } from '../sessionConfig/fixtures';
 import { GroupSettingsTab } from './GroupSettingsTab';
 import { mockReferenceReads } from './groupGeoTestHelpers';
@@ -565,6 +566,64 @@ describe('GroupSettingsTab', () => {
       );
       await user.click(screen.getByRole('button', { name: 'Statistics and leaderboard' }));
       expect(screen.getByRole('switch', { name: 'Statistics and leaderboard', checked: true })).toBeInTheDocument();
+    });
+  });
+
+  // CLIENT-GROUP-FUND-1
+  describe('Group fund section', () => {
+    it.each(['group_owner', 'group_admin'])('is shown to the %s whatever the switch says, and opens on the title', async (role) => {
+      const user = userEvent.setup();
+      render(
+        <GroupSettingsTab {...baseProps} group={group()} currentUserRole={role} fundSetting={fundSettingData({ fund: fundState({ enabled: false }) })} />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Group fund' }));
+      expect(screen.getByRole('switch', { name: 'Group fund', checked: false })).toBeInTheDocument();
+    });
+
+    it('is shown to a plain member only while the fund is on, as text with no controls', async () => {
+      const user = userEvent.setup();
+      const { unmount } = render(
+        <GroupSettingsTab {...baseProps} group={group()} currentUserRole="group_member" fundSetting={fundSettingData({ fund: fundState({ enabled: false }) })} />,
+      );
+      expect(screen.queryByRole('button', { name: 'Group fund' })).not.toBeInTheDocument();
+      unmount();
+
+      render(<GroupSettingsTab {...baseProps} group={group()} currentUserRole="group_member" fundSetting={fundSettingData()} />);
+      await user.click(screen.getByRole('button', { name: 'Group fund' }));
+      expect(screen.queryByRole('switch', { name: 'Group fund' })).not.toBeInTheDocument();
+      expect(screen.getByText('Treasurer: Tina Tran')).toBeInTheDocument();
+    });
+
+    it('is not shown to a plain member before the state is known', () => {
+      render(
+        <GroupSettingsTab {...baseProps} group={group()} currentUserRole="group_member" fundSetting={fundSettingData({ fund: undefined, isLoading: true })} />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Group fund' })).not.toBeInTheDocument();
+    });
+
+    it('opens by itself when the Fund tab asked for it, and tells the page once', () => {
+      const onFundFocusHandled = vi.fn();
+      render(
+        <GroupSettingsTab
+          {...baseProps}
+          group={group()}
+          currentUserRole="group_owner"
+          fundSetting={fundSettingData()}
+          fundFocus
+          onFundFocusHandled={onFundFocusHandled}
+        />,
+      );
+
+      expect(screen.getByRole('switch', { name: 'Group fund' })).toBeInTheDocument();
+      expect(onFundFocusHandled).toHaveBeenCalledTimes(1);
+    });
+
+    it('is left out when the caller gives no fund data', () => {
+      render(<GroupSettingsTab {...baseProps} group={group()} currentUserRole="group_owner" />);
+
+      expect(screen.queryByRole('button', { name: 'Group fund' })).not.toBeInTheDocument();
     });
   });
 });

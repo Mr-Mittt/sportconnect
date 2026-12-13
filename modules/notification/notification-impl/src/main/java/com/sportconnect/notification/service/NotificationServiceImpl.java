@@ -7,6 +7,7 @@ import com.sportconnect.notification.api.dto.NotificationResponse;
 import com.sportconnect.notification.api.service.NotificationService;
 import com.sportconnect.notification.entity.Notification;
 import com.sportconnect.notification.repository.NotificationRepository;
+import com.sportconnect.group.api.service.GroupService;
 import com.sportconnect.session.api.service.SessionService;
 import com.sportconnect.user.api.dto.UserSummaryResponse;
 import com.sportconnect.user.api.service.UserService;
@@ -33,6 +34,7 @@ public class NotificationServiceImpl implements NotificationService {
     private static final int MAX_ACTOR_IDS = 3;
 
     private static final String ENTITY_TYPE_SESSION = "SESSION";
+    private static final String ENTITY_TYPE_GROUP = "GROUP";
 
     /** Longest {@code message} the column holds (the reject request is capped at the same 500). */
     static final int MAX_MESSAGE_LENGTH = 500;
@@ -41,6 +43,7 @@ public class NotificationServiceImpl implements NotificationService {
     private final NotificationGate notificationGate;
     private final UserService userService;
     private final SessionService sessionService;
+    private final GroupService groupService;
 
     /**
      * NTF-4: batch-resolves {@code actors}/{@code entityTitle} for the whole page in two calls
@@ -71,7 +74,17 @@ public class NotificationServiceImpl implements NotificationService {
                 ? Collections.emptyMap()
                 : sessionService.getSessionTitlesByIds(sessionIds);
 
-        return notifications.map(n -> toResponse(n, usersById, sessionTitlesById));
+        // B21: the group notifications (fund tasks, join requests, invitations) point at the group; one more batch call names them
+        List<Long> groupIds = notifications.getContent().stream()
+                .filter(n -> ENTITY_TYPE_GROUP.equals(n.getEntityType()))
+                .map(n -> Long.valueOf(n.getEntityId()))
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, String> groupNamesById = groupIds.isEmpty()
+                ? Collections.emptyMap()
+                : groupService.getGroupNamesByIds(groupIds);
+
+        return notifications.map(n -> toResponse(n, usersById, sessionTitlesById, groupNamesById));
     }
 
     @Override
@@ -202,16 +215,20 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     private NotificationResponse toResponse(
-            Notification notification, Map<UUID, UserSummaryResponse> usersById, Map<Long, String> sessionTitlesById) {
+            Notification notification, Map<UUID, UserSummaryResponse> usersById, Map<Long, String> sessionTitlesById,
+            Map<Long, String> groupNamesById) {
         List<NotificationActorSummary> actors = notification.getActorIds().stream()
                 .map(usersById::get)
                 .filter(Objects::nonNull)
                 .map(u -> NotificationActorSummary.builder().id(u.getId()).fullName(u.getFullName()).build())
                 .collect(Collectors.toList());
 
-        String entityTitle = ENTITY_TYPE_SESSION.equals(notification.getEntityType())
-                ? sessionTitlesById.get(Long.valueOf(notification.getEntityId()))
-                : null;
+        String entityTitle = null;
+        if (ENTITY_TYPE_SESSION.equals(notification.getEntityType())) {
+            entityTitle = sessionTitlesById.get(Long.valueOf(notification.getEntityId()));
+        } else if (ENTITY_TYPE_GROUP.equals(notification.getEntityType())) {
+            entityTitle = groupNamesById.get(Long.valueOf(notification.getEntityId()));
+        }
 
         return NotificationResponse.builder()
                 .id(notification.getId())

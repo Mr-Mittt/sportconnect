@@ -1,5 +1,6 @@
 import {
   seedAuthenticatedSession,
+  seedGroupFundNotifications,
   seedPaginatedFeedOnNextLoad,
   seedPostLikeNotification,
   seedRejectedJoinRequestNotifications,
@@ -219,4 +220,21 @@ test('Notification bell journey — a post notification routes to /posts/<id> an
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Pickup game this weekend')).toBeVisible();
+});
+
+/*
+ * CLIENT-GROUP-FUND-3: a group fund notification reads '<group> - <sentence>' (no person, no amount: one row merges tasks) and opens that group on
+ * its Fund tab. `mockGroup` is Badminton, so the click also has to bring the Groups page's sport pill with it.
+ */
+test('Notification bell journey — a group fund notification opens the group on its Fund tab', async ({ page, mockSessionId }) => {
+  await seedGroupFundNotifications(mockSessionId);
+  await seedAuthenticatedSession(page);
+
+  await page.getByRole('button', { name: 'Notifications' }).click();
+  await expect(page.getByText('Friday Night Football - your task was verified')).toBeVisible();
+  await page.getByText('Friday Night Football - a task waiting for you').click();
+
+  await expect(page).toHaveURL(/\/groups$/);
+  await expect(page.getByRole('tab', { name: 'Fund' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('250 000 ₫')).toBeVisible();
 });

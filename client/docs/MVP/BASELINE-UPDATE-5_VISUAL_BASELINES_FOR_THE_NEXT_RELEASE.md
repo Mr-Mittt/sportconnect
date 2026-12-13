@@ -13,6 +13,9 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 | Baselines | Ticket | Change |
 |---|---|---|
 | **none** (derived 2026-12-10 from the diff) | CLIENT-SESSION-81 | No visual spec types a record command or an `@` into the session comment box, so the players list, the "Not found" row and the multi-line `:add` box are never drawn; the post modal's comment box has `commandWords` off and the same classes; the new locale keys, the token refresh and the games parser draw nothing. |
+| `groups-owner-posts`, `groups-member-posts`, `groups-members-tab`, `groups-settings-tab`, `groups-settings-tab-open`, `groups-chat-tab` (`app-groups`), `group-statistics`, `group-leaderboard` (all at 375, 768, 1280: 24 images) | CLIENT-GROUP-FUND-1 | The group tab bar gains a Fund tab (the owned group's fund was never set up and its owner sees the tab; the member group's fund is on); the two Settings images also gain the collapsed "Group fund" section before Leave. Derived 2026-12-11 from the visual specs that open a group; `groups-discovery` and the sport-reactivate images draw no group tabs. |
+| **none** (derived 2026-12-11 from the visual specs) | CLIENT-GROUP-FUND-1 | `ChoiceDialog` now opens centered in the viewport by default (owner, 2026-12-11); no visual spec opens a group-settings confirmation (the only dialog images are the Leaderboards window and the account and sport dialogs, which do not use it). |
+| **none** (derived 2026-12-11 from the visual specs) | CLIENT-GROUP-FUND-2 | The Fund tab gains the history button, the two creation buttons and the two task sections, but no visual spec opens the Fund tab (the visual group specs draw the other tabs); the tab bar is unchanged. |
 
 ## Learned in earlier baseline tickets
 
@@ -25,6 +28,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 - Windows cannot produce a valid baseline: the local `--update-snapshots` run is a dry run only, restore the images afterwards.
 - A spec that waits for text a state may no longer draw (a collapsed section's summary) never finishes: hide only what is drawn (`count()` guard), BASELINE-UPDATE-4 dry run.
 
+| **none** (derived 2026-12-12 from the visual specs) | CLIENT-GROUP-FUND-3 | Nine new notification texts (`enums:notifications.*`) and three error copies, drawn only for a `GROUP` row the default notification fixture does not hold (`app-notification-bell.spec.ts` renders the default rows); the group-fund seed is used by the functional `notification-bell.spec.ts` only. |
 
 **Out of scope:** regenerating on Windows; a new visual state.
 

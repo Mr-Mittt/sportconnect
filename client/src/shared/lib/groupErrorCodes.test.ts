@@ -107,3 +107,23 @@ describe('group error codes', () => {
     expect(getCodedErrorMessage(coded(409, 'GROUP_NOT_A_REAL_CODE'))).toBeUndefined();
   });
 });
+
+// CLIENT-GROUP-FUND-3: the three refusals of leaving or removing a member of a group whose fund is set up (B29), shown by the leave dialog.
+describe('group fund leave and remove codes', () => {
+  const FUND_CODES = ['GROUP_FUND_TREASURER_CANNOT_LEAVE', 'GROUP_FUND_TREASURER_CANNOT_BE_REMOVED', 'GROUP_FUND_MEMBER_HAS_OPEN_TASKS'];
+
+  it.each(FUND_CODES)('%s has en and vi copy and never falls back to the server prose', async (code) => {
+    const en = getCodedErrorMessage(coded(409, code));
+    expect(en).toBeDefined();
+    expect(en).not.toBe('English server prose');
+    await i18next.changeLanguage('vi');
+    const vi = getCodedErrorMessage(coded(409, code));
+    expect(vi).toBeDefined();
+    expect(vi).not.toBe(en);
+  });
+
+  it('says what to do first', () => {
+    expect(getCodedErrorMessage(coded(409, 'GROUP_FUND_TREASURER_CANNOT_LEAVE'))).toContain('choose a new Treasurer');
+    expect(getCodedErrorMessage(coded(409, 'GROUP_FUND_MEMBER_HAS_OPEN_TASKS'))).toContain('Complete or cancel');
+  });
+});

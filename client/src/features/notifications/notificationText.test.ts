@@ -191,4 +191,44 @@ describe('getNotificationText', () => {
     expect(notificationTextToString(getNotificationText(baseNotification({ type: 'session.group.cancelled' })))).toBe('Alice Nguyen đã hủy buổi chơi "Friday Pickup Game"');
     await i18n.changeLanguage('en');
   });
+
+  // CLIENT-GROUP-FUND-3: a fund row is on the group and merges tasks, so the text is '{group} - a fixed sentence': the group name bold, no actor,
+  // no amount, whatever the actors list holds.
+  const FUND_TEXT: Array<[NotificationType, string, string]> = [
+    ['group.fund.task.assigned', 'Court Kings - a task waiting for you', 'Court Kings - có một thu/chi đang chờ bạn'],
+    ['group.fund.task.done', 'Court Kings - a task waiting for you', 'Court Kings - có một thu/chi đang chờ bạn'],
+    ['group.fund.task.declined', 'Court Kings - a task waiting for you', 'Court Kings - có một thu/chi đang chờ bạn'],
+    ['group.fund.task.rejected', 'Court Kings - a task waiting for you', 'Court Kings - có một thu/chi đang chờ bạn'],
+    ['group.fund.task.verified', 'Court Kings - your task was verified', 'Court Kings - thu/chi của bạn đã được xác nhận'],
+    ['group.fund.task.cancelled', 'Court Kings - your task was cancelled', 'Court Kings - thu/chi của bạn đã bị hủy'],
+    ['group.fund.task.reminded', 'Court Kings - a reminder about a task', 'Court Kings - nhắc nhở về một thu/chi từ nhóm'],
+    ['group.fund.task.transferred', 'Court Kings - tasks were handed over to you', 'Court Kings - các thu/chi đã được bàn giao cho bạn'],
+    ['group.fund.treasurer.assigned', 'Court Kings - you are now the Treasurer', 'Court Kings - bạn là thủ quỹ'],
+  ];
+
+  it.each(FUND_TEXT)('%s reads the group name and a fixed sentence, only the group bold', (type, en) => {
+    const segments = getNotificationText(baseNotification({ type, entityType: 'GROUP', entityId: '77', entityTitle: 'Court Kings' }));
+    expect(notificationTextToString(segments)).toBe(en);
+    expect(segments.filter((s) => s.bold)).toEqual([{ text: 'Court Kings', bold: true }]);
+    expect(notificationTextToString(segments)).not.toContain('Alice');
+  });
+
+  it.each(FUND_TEXT)('%s reads in Vietnamese', async (type, _en, viText) => {
+    await i18n.changeLanguage('vi');
+    expect(notificationTextToString(getNotificationText(baseNotification({ type, entityType: 'GROUP', entityTitle: 'Court Kings' })))).toBe(viText);
+    await i18n.changeLanguage('en');
+  });
+
+  it('a fund row without a group title says "A group", not bold, and never the generic fallback', () => {
+    const segments = getNotificationText(baseNotification({ type: 'group.fund.task.verified', entityType: 'GROUP', entityTitle: null }));
+    expect(notificationTextToString(segments)).toBe('A group - your task was verified');
+    expect(segments.some((s) => s.bold)).toBe(false);
+  });
+
+  it('does not warn for a fund type (it has a case)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    getNotificationText(baseNotification({ type: 'group.fund.task.transferred', entityType: 'GROUP' }));
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });
