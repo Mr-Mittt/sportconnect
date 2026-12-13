@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-5 · Update the visual baselines for the next release
 
-**Status:** `TODO`
+**Status:** `IN PROGRESS`
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-10, at the close of [BASELINE-UPDATE-4](BASELINE-UPDATE-4_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -29,6 +29,17 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 - A spec that waits for text a state may no longer draw (a collapsed section's summary) never finishes: hide only what is drawn (`count()` guard), BASELINE-UPDATE-4 dry run.
 
 | **none** (derived 2026-12-12 from the visual specs) | CLIENT-GROUP-FUND-3 | Nine new notification texts (`enums:notifications.*`) and three error copies, drawn only for a `GROUP` row the default notification fixture does not hold (`app-notification-bell.spec.ts` renders the default rows); the group-fund seed is used by the functional `notification-bell.spec.ts` only. |
+
+## Re-derived 2026-12-14 (picked up for the group-fund release)
+
+Checked `git diff e68ce91..master -- client/` (`e68ce91` is the BASELINE-UPDATE-4 baseline commit) against every `client/e2e/visual/*.spec.ts`. The client changes since then are CLIENT-SESSION-81, CLIENT-GROUP-FUND-1 to 3 and the e2e-only spec fix `51cb456`; the B29, B30, B31 and B21 commits touched only `client/docs`, and `aac5a8c` only the `package.json` version. The shared files not named in the table draw nothing on a baselined page: `AppShell` (a notification click handler), `MentionInput` and `SessionCommentComposer` (only in a `:add` text), `apiClient` (token renewal), `useUserGroups` (a refactor). The mock changes (`fixtures.ts`, `mockServer.ts`, `groups.ts`) only add fund data and the fund notification seed; the locale changes only add keys. **The expected set stands: 24 images, all from CLIENT-GROUP-FUND-1 (8 surfaces at 375, 768 and 1280); every other baseline must come back byte-identical.**
+
+## To close (owner steps)
+
+1. Run the `client-visual` workflow on `master` (it has every merged fund ticket) with `update-baselines=true`; download the `visual-baselines` artifact.
+2. Give Claude its path: `/updatebaseline <path>` (on a feature branch, never `master`); it checks that only the 24 expected images changed.
+3. Run `client-visual` once more without the box; it must pass.
+4. Close this ticket (row to Done, `PROGRESS.md` line) and file `BASELINE-UPDATE-6`.
 
 **Out of scope:** regenerating on Windows; a new visual state.
 
