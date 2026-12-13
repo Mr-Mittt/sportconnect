@@ -52,7 +52,7 @@ test('Group fund — a plain member sees the Fund tab with the balance and canno
 
   await page.getByRole('tab', { name: 'Fund' }).click();
   await expect(page.getByText('250 000 ₫')).toBeVisible();
-  await expect(page.getByText('Alex Chen')).toBeVisible();
+  await expect(page.getByText('Alex Chen', { exact: true })).toBeVisible(); // the Treasurer line; the task rows say "From Alex Chen" once they load
 
   await page.getByRole('tab', { name: 'Settings' }).click();
   await expect(page.getByRole('switch', { name: SECTION })).toHaveCount(0);
