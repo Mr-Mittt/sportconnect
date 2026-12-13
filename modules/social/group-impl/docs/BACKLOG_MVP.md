@@ -21,6 +21,7 @@
 |---|---|---|---|
 | 2 | [B24](MVP/B24_GROUP_INVITE_AND_ADD_MUST_REFUSE_DEACTIVATED_ACCOUNTS.md) | Group `createInvitation` and `addMember` check only a friendship row, so a deactivated friend can be invited or added: refuse a deactivated target (coded, proposal `404 USER_NOT_FOUND` like `sendFriendRequest`); also decide the accept/approve paths (the deactivated-accounts rule, NEXT_TOPICS) | `TODO` |
 | 3 | [B27](MVP/B27_REMOVE_GET_GROUPS_PUBLIC_REPLACED_BY_SUGGESTED.md) | Remove `GET /api/groups/public` (and its service method, query, DTO, tests): `GET /api/groups/suggested` replaced it and the Join Group dialog no longer calls it; only after the client that dropped the call is out | `TODO` |
+| 4 | [B32](MVP/B32_GROUP_FUND_NOTIFICATIONS_PER_TASK.md) | Group fund notifications per task: each fund task event names its task (one notification per task, a single-task read), so the click can open that task; client half is CLIENT-GROUP-FUND-5 | `TODO` |
 
 ---
 

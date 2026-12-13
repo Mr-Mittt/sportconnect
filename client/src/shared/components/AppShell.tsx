@@ -20,6 +20,7 @@ import { useUserPreferences } from '@/features/profile/useUserPreferences';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useNotificationBellData } from '@/features/notifications/useNotificationBellData';
 import { useNotificationLiveSocket } from '@/features/notifications/useNotificationLiveSocket';
+import { useOpenGroupFromNotification } from '@/features/notifications/useOpenGroupFromNotification';
 import { SessionDetailModal } from '@/features/session/components/SessionDetailModal';
 import { useSessionErrorDialog } from '@/features/session/sessionErrors';
 import { useSessionDetailModalData } from '@/features/session/useSessionDetailModalData';
@@ -197,11 +198,14 @@ export function AppShell() {
   // CLIENT-BRAND-1: the tab icon follows the page's active sport.
   useActiveSportFavicon(sportsByKey);
 
+  const openGroupFromNotification = useOpenGroupFromNotification(user.id);
   const notificationBell = useNotificationBellData(
     setSelectedSessionId,
     (personId, kind) => navigate('/friends', { state: { focusPersonId: personId, focusReason: kind } }),
     // CLIENT-NOTIF-9: the post id stays a string (Snowflake id, FEED-14).
     (postId) => navigate(`/posts/${postId}`),
+    // CLIENT-GROUP-FUND-3: a group fund notification opens that group's Fund tab on the Groups page.
+    (groupId, tab) => void openGroupFromNotification(groupId, tab),
   );
 
   if (sportCatalog.isLoading) {

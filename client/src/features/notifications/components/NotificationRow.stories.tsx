@@ -171,3 +171,22 @@ export const RejectedWithLongReason: Story = {
 export const RejectedWithoutReason: Story = {
   args: { notification: { ...rejected, message: null } },
 };
+
+// CLIENT-GROUP-FUND-3: a group fund row is the group's name plus a fixed sentence, no person and no amount.
+export const GroupFundTaskWaiting: Story = {
+  args: {
+    notification: { ...baseNotification, type: 'group.fund.task.assigned', entityType: 'GROUP', entityId: '77', entityTitle: 'Court Kings' },
+  },
+};
+
+export const GroupFundTreasurerAssigned: Story = {
+  args: {
+    notification: { ...baseNotification, type: 'group.fund.treasurer.assigned', entityType: 'GROUP', entityId: '77', entityTitle: 'Court Kings' },
+  },
+};
+
+export const GroupFundNoGroupName: Story = {
+  args: {
+    notification: { ...baseNotification, type: 'group.fund.task.verified', entityType: 'GROUP', entityId: '77', entityTitle: null },
+  },
+};

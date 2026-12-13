@@ -358,6 +358,29 @@ async function handleAdminRoute(
     return;
   }
 
+  // CLIENT-GROUP-FUND-3: two unread group fund notifications on `mockGroup` (id 1, "Friday Night Football", fund on, Treasurer Alex Chen).
+  if (action === 'seed-group-fund-notifications' && req.method === 'POST') {
+    const now = new Date().toISOString();
+    seedNotificationsState(
+      sessionId,
+      (['group.fund.task.assigned', 'group.fund.task.verified'] as const).map((type, index) => ({
+        id: 9301 + index,
+        type,
+        entityType: 'GROUP',
+        entityId: '1',
+        actorIds: ['actor-1'],
+        actorCount: 1,
+        isRead: false,
+        createdAt: now,
+        updatedAt: now,
+        actors: [{ id: 'actor-1', fullName: 'Alex Chen' }],
+        entityTitle: 'Friday Night Football',
+      })),
+    );
+    sendJson(res, 200, { seeded: true });
+    return;
+  }
+
   const overrideMatch = action.match(/^override\/(.+)$/);
   if (overrideMatch && req.method === 'POST') {
     const name = overrideMatch[1];

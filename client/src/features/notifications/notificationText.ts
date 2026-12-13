@@ -118,6 +118,23 @@ export function getNotificationText(notification: Notification): NotificationTex
       return [actor, plain(i18next.t('enums:notifications.friendRequestCreated'))];
     case 'user.friend_request.accepted':
       return [actor, plain(i18next.t('enums:notifications.friendRequestAccepted'))];
+    // CLIENT-GROUP-FUND-3: '{group} - a short sentence'. A fund row is on the group and merges the tasks of one type, so it names no
+    // person, task or amount (owner, 2026-12-12); it opens the group's Fund tab.
+    case 'group.fund.task.assigned':
+    case 'group.fund.task.done':
+    case 'group.fund.task.declined':
+    case 'group.fund.task.rejected':
+      return [groupSegment(notification), plain(i18next.t('enums:notifications.groupFundTaskWaiting'))];
+    case 'group.fund.task.verified':
+      return [groupSegment(notification), plain(i18next.t('enums:notifications.groupFundTaskVerified'))];
+    case 'group.fund.task.cancelled':
+      return [groupSegment(notification), plain(i18next.t('enums:notifications.groupFundTaskCancelled'))];
+    case 'group.fund.task.reminded':
+      return [groupSegment(notification), plain(i18next.t('enums:notifications.groupFundTaskReminded'))];
+    case 'group.fund.task.transferred':
+      return [groupSegment(notification), plain(i18next.t('enums:notifications.groupFundTaskTransferred'))];
+    case 'group.fund.treasurer.assigned':
+      return [groupSegment(notification), plain(i18next.t('enums:notifications.groupFundTreasurerAssigned'))];
     default: {
       // CLIENT-NOTIF-4 — compile-time exhaustiveness. Every `NotificationType`
       // handled above narrows `notification.type` to `never` here; add a member
@@ -199,4 +216,12 @@ function entitySegment(notification: Notification): NotificationTextSegment {
     return plain(i18next.t('enums:notifications.yourSession'));
   }
   return { text: `"${notification.entityTitle}"`, bold: true };
+}
+
+/** The group of a `GROUP` row: its name in bold, or a neutral word when the server sent no title. */
+function groupSegment(notification: Notification): NotificationTextSegment {
+  if (!notification.entityTitle) {
+    return plain(i18next.t('enums:notifications.aGroup'));
+  }
+  return { text: notification.entityTitle, bold: true };
 }

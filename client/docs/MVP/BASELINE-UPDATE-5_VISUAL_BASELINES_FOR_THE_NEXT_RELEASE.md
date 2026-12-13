@@ -28,6 +28,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 - Windows cannot produce a valid baseline: the local `--update-snapshots` run is a dry run only, restore the images afterwards.
 - A spec that waits for text a state may no longer draw (a collapsed section's summary) never finishes: hide only what is drawn (`count()` guard), BASELINE-UPDATE-4 dry run.
 
+| **none** (derived 2026-12-12 from the visual specs) | CLIENT-GROUP-FUND-3 | Nine new notification texts (`enums:notifications.*`) and three error copies, drawn only for a `GROUP` row the default notification fixture does not hold (`app-notification-bell.spec.ts` renders the default rows); the group-fund seed is used by the functional `notification-bell.spec.ts` only. |
 
 **Out of scope:** regenerating on Windows; a new visual state.
 

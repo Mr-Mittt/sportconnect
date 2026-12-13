@@ -130,6 +130,13 @@
     "postCommentCreated": " commented on a post you are part of",
     "postCommentReplied": " replied to a comment on a post you are part of",
     "friendRequestCreated": " wants to be your friend",
-    "friendRequestAccepted": " is now your friend"
+    "friendRequestAccepted": " is now your friend",
+    "aGroup": "A group",
+    "groupFundTaskWaiting": " - a task waiting for you",
+    "groupFundTaskVerified": " - your task was verified",
+    "groupFundTaskCancelled": " - your task was cancelled",
+    "groupFundTaskReminded": " - a reminder about a task",
+    "groupFundTaskTransferred": " - tasks were handed over to you",
+    "groupFundTreasurerAssigned": " - you are now the Treasurer"
   }
 }

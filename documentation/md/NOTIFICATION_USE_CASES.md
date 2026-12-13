@@ -267,6 +267,8 @@ Every step of a fund task tells the **other person** (no limit, remind included)
 
 **Added 2026-12-12 (CLIENT-GROUP-FUND-2):** a member's **contribution** (`POST /fund/contributions`) sends `group.fund.task.assigned` to the Treasurer (the member is the author); the Treasurer's verify sends `verified`, a decline `declined`, the member's accept of a decline `cancelled`, and sending it back `rejected`. A verify of a declined task by its author now sends `cancelled` (the task ends `CANCELLED`, no money). A Treasurer's own task (done, declined) notifies nobody. The client text for the contribution case ("{user} made a contribution") belongs to CLIENT-GROUP-FUND-3.
 
+**Follow-up filed 2026-12-12 (B32 + CLIENT-GROUP-FUND-5):** the fund task keys are recorded on the group and merge tasks, so a click opens only the Fund tab; one notification per task, opening and highlighting the task, is the follow-up.
+
 ## Group join requests and invitations (built 2026-12-11, group-impl B21, client text CLIENT-GROUP-NOTIF-1)
 **Status:** `BUILT` (server side): the eight keys below are written to the group outbox and recorded as notifications on `GROUP` + the group id (one row per recipient, type and group, aggregating). Client text and click targets: CLIENT-GROUP-NOTIF-1.
 **Source:** the B21 ticket (filed 2026-08-16 from the notification-module vision session), scope locked at the 2026-12-11 pickup.

@@ -130,6 +130,13 @@
     "postCommentCreated": " đã bình luận trong một bài viết bạn tham gia",
     "postCommentReplied": " đã trả lời một bình luận trong bài viết bạn tham gia",
     "friendRequestCreated": " muốn kết bạn với bạn",
-    "friendRequestAccepted": " đã trở thành bạn bè của bạn"
+    "friendRequestAccepted": " đã trở thành bạn bè của bạn",
+    "aGroup": "Một nhóm",
+    "groupFundTaskWaiting": " - có một thu/chi đang chờ bạn",
+    "groupFundTaskVerified": " - thu/chi của bạn đã được xác nhận",
+    "groupFundTaskCancelled": " - thu/chi của bạn đã bị hủy",
+    "groupFundTaskReminded": " - nhắc nhở về một thu/chi từ nhóm",
+    "groupFundTaskTransferred": " - các thu/chi đã được bàn giao cho bạn",
+    "groupFundTreasurerAssigned": " - bạn là thủ quỹ"
   }
 }
