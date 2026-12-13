@@ -106,6 +106,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 37 | [CLIENT-GROUP-NOTIF-1](MVP/CLIENT-GROUP-NOTIF-1_JOIN_REQUEST_AND_INVITATION_NOTIFICATIONS.md) | Group join request and invitation notifications: text and click target for the eight `group.join_request.*` / `group.invitation.*` types, the group name from `entityTitle` (also for the fund types), en/vi; client pair of group B21 | `TODO` |
 | 38 | [CLIENT-GROUP-FUND-4](MVP/CLIENT-GROUP-FUND-4_TREASURER_PICKER_SERVER_SEARCH_PAST_100_MEMBERS.md) | Treasurer picker: search members on the server when a group can hold more than 100 (needs changeable group types first; client search over the loaded list ships in FUND-1) | `TODO` |
 | 39 | [CLIENT-GROUP-FUND-5](MVP/CLIENT-GROUP-FUND-5_FUND_NOTIFICATION_OPENS_ITS_TASK.md) | Group fund: a fund notification opens and highlights its task (client half of B32) | `TODO` |
+| 40 | [CLIENT-ADMIN-GROUP-KEY-1](MVP/CLIENT-ADMIN-GROUP-KEY-1_ADMIN_PAGE_FOR_A_GROUP_API_KEY.md) | Admin page for a group's third-party API key (create, rotate, label, revoke; raw key shown once; hardcoded English like the other admin pages; depends on B33) | `TODO` |
 
 #### Removed / Deferred
 

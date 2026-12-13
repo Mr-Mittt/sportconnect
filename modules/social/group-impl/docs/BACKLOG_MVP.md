@@ -22,6 +22,8 @@
 | 2 | [B24](MVP/B24_GROUP_INVITE_AND_ADD_MUST_REFUSE_DEACTIVATED_ACCOUNTS.md) | Group `createInvitation` and `addMember` check only a friendship row, so a deactivated friend can be invited or added: refuse a deactivated target (coded, proposal `404 USER_NOT_FOUND` like `sendFriendRequest`); also decide the accept/approve paths (the deactivated-accounts rule, NEXT_TOPICS) | `TODO` |
 | 3 | [B27](MVP/B27_REMOVE_GET_GROUPS_PUBLIC_REPLACED_BY_SUGGESTED.md) | Remove `GET /api/groups/public` (and its service method, query, DTO, tests): `GET /api/groups/suggested` replaced it and the Join Group dialog no longer calls it; only after the client that dropped the call is out | `TODO` |
 | 4 | [B32](MVP/B32_GROUP_FUND_NOTIFICATIONS_PER_TASK.md) | Group fund notifications per task: each fund task event names its task (one notification per task, a single-task read), so the click can open that task; client half is CLIENT-GROUP-FUND-5 | `TODO` |
+| 5 | [B33](MVP/B33_GROUP_API_KEY_TABLE_AND_ADMIN_CRUD.md) | Group API key: V131 `group_api_keys` (one hashed key per group) and the ADMIN CRUD `/api/admin/groups/{groupId}/api-key` (create, rotate, label, revoke; raw key shown once); **review gate after it**; design `documentation/md/GROUP_EXTERNAL_API_KEY_DESIGN.md` | `TODO` |
+| 6 | [B34](MVP/B34_EXTERNAL_GROUP_FUND_READ_BY_API_KEY.md) | External group fund read: `GET /api/external/group/fund` by API key, no user caller (depends on B33, A40) | `TODO` |
 
 ---
 
