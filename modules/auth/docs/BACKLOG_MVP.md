@@ -24,6 +24,7 @@
 | 3 | [A30](MVP/A30_REACTIVATION_TICKET_SURVIVES_REDIS_OUTAGE.md) | Low priority, known gap from A26: the re-activation ticket lives only in Redis, so while Redis is down a deactivated password user cannot get or confirm a ticket (503, session ended); keep Redis as the fast path with a database fallback, or accept and document it | `TODO` |
 | 4 | [A38](MVP/A38_REQUIRE_FIRST_NAME_AT_REGISTRATION.md) | First name is required on the Keycloak register page (from SESSION-49; pairs with client ACCOUNT-8) | `TODO` |
 | 5 | [A39](MVP/A39_RENAME_SPORTCONNECT_TO_YOURSPORT_IN_THE_WELCOME_EMAIL.md) | Rename SportConnect to YourSport in the backend welcome email, en and vi (follow-up of CLIENT-BRAND-1) | `TODO` |
+| 6 | [A40](MVP/A40_EXTERNAL_API_KEY_FILTER_CHAIN.md) | The `/api/external/**` API-key filter chain (`ApiKeyAuthFilter` on its own `SecurityFilterChain`, group id from `GroupApiKeyService.verify`; depends on B33) | `TODO` |
 
 ---
 
