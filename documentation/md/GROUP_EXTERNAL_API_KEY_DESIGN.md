@@ -11,7 +11,7 @@ Owner decisions (2026-12-13): exactly one key per group; read-only; no rate limi
 
 ## Design
 
-**Key.** `sck_` + 32 random bytes, base64url. Only its SHA-256 is stored (the key is high-entropy, so a plain hash is enough, and the lookup is by the unique hash, so there is no timing leak). The raw key is returned once, on create and rotate. The first 8 characters are stored as `key_prefix` so an admin can tell which key is live. Header: `X-Group-Api-Key`.
+**Key.** `sck_` + 32 random bytes, base64url. Only its SHA-256 is stored (the key is high-entropy, so a plain hash is enough, and the lookup is by the unique hash, so there is no timing leak). The raw key is returned once, on create and rotate. The first 8 characters are stored as `key_prefix` so an admin can tell which key is live. Sent as `Authorization: Bearer sck_...` (the standard form, so ordinary HTTP clients and gateways work; owner, 2026-12-14, after comparing with GitHub's tokens); `X-Group-Api-Key: sck_...` is accepted too, for a client that cannot set `Authorization`. If both are sent, `Authorization` wins.
 
 **Table `group_api_keys`** (V131, group-impl, no foreign keys): `id`, `group_id` UNIQUE, `key_hash` UNIQUE, `key_prefix`, `label` (nullable), `created_by` (admin uuid), `created_at`, `rotated_at`. It is a table, not a column on `groups`, so the key never rides on the wide `Group` entity that every group read loads. No status column: a row is a valid key, and revoking deletes it. No `last_used`: it would add a write to every external read, and nobody asked for it.
 
@@ -22,7 +22,7 @@ Owner decisions (2026-12-13): exactly one key per group; read-only; no rate limi
 
 **Admin endpoints** (`@PreAuthorize("hasRole('ADMIN')")`), `/api/admin/groups/{groupId}/api-key`: `GET` (metadata only, 404 if none), `POST` (create, 409 `GROUP_API_KEY_EXISTS`, raw key once), `POST /rotate` (raw key once), `PATCH` (label), `DELETE` (revoke). A missing or inactive group is 404 `GROUP_NOT_FOUND`.
 
-**Filter chain.** A second `SecurityFilterChain` for `/api/external/**` in auth-impl `SecurityConfig`, the same pattern as the `/internal/**` chain: stateless, CSRF off, `ApiKeyAuthFilter` created with `new` (never a `@Component`, see the Javadoc on `InternalServiceAuthFilter`), its own 401 JSON body (no `sendError`). The main chain moves one order up. A Bearer JWT on `/api/external/**` is 401; the key is ignored on every other path. The filter calls `GroupApiKeyService.verify(rawKey)` on a group-api interface (auth-impl then depends on group-api, api only; if that makes a module cycle, a small verifier interface in `common` instead). Principal is the group id, authority `ROLE_GROUP_API`.
+**Filter chain.** A second `SecurityFilterChain` for `/api/external/**` in auth-impl `SecurityConfig`, the same pattern as the `/internal/**` chain: stateless, CSRF off, `ApiKeyAuthFilter` created with `new` (never a `@Component`, see the Javadoc on `InternalServiceAuthFilter`), its own 401 JSON body (no `sendError`). The main chain moves one order up. A Bearer value on `/api/external/**` that does not start with `sck_` (a user JWT, say) is 401 without any database lookup; a Bearer `sck_...` is ignored on every other path (that chain only sees a token it cannot verify, so 401). The filter calls `GroupApiKeyService.verify(rawKey)` on a group-api interface (auth-impl then depends on group-api, api only; if that makes a module cycle, a small verifier interface in `common` instead). Principal is the group id, authority `ROLE_GROUP_API`.
 
 **Caller-free reads.** The member-facing services need a member caller, so each gets a separate external method with the shared mapping extracted, not copied: `GroupFundServiceImpl.getExternalState(groupId)` (a new `GroupFundExternalResponse` without the caller flags or the Treasurer id); `SessionStatisticsServiceImpl` and `LeaderboardServiceImpl` external variants that skip the member check, pass no caller (no "my place"), and check the group is active and the sport has statistics themselves. Members are named by the group member numbers (SESSION-81), so no personal data leaves.
 
@@ -43,6 +43,10 @@ New contracts only; no existing endpoint or DTO changes. New methods on `GroupFu
 ## Not changing
 
 Keycloak and the realm, the user JWT flow, the member-facing group, fund and statistics endpoints, rate limiting, key expiry, several keys per group, write endpoints, posts, sessions and member lists, keys managed by the group owner, notifications (none of these events notifies anyone, so nothing to add to `NOTIFICATION_USE_CASES.md`).
+
+## Release order
+
+The group fund (B29 to B32, CLIENT-GROUP-FUND-1 to 5) is released first (owner, 2026-12-14); this key chain follows in a later release, so its release notes go under `## Unreleased` when its tickets land and wait for that release.
 
 ## Chain and review gate
 
