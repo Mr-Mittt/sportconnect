@@ -126,7 +126,13 @@ services:
       - |
         set -e
         mc=/opt/bitnami/minio-client/bin/mc
-        $$mc alias set local http://minio:9000 minioadmin minioadmin
+        # Wait for the S3 port itself: after `docker compose stop` + `up -d` Docker keeps the old health state for a moment and
+        # Compose starts this job before MinIO listens (seen 2026-12-14), so the health wait alone is not enough.
+        for i in $$(seq 1 60); do
+          $$mc alias set local http://minio:9000 minioadmin minioadmin >/dev/null 2>&1 && break
+          [ "$$i" = 60 ] && { echo "minio did not answer on :9000 in 60 s" >&2; exit 1; }
+          sleep 1
+        done
         for b in sc-media-public sc-media-private; do
           $$mc mb --ignore-existing local/$$b
           $$mc ilm rule rm --all --force local/$$b >/dev/null 2>&1 || true

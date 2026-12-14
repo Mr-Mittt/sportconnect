@@ -59,7 +59,8 @@ for b in sc-media-public sc-media-private; do
 done
 
 # 3. running the init again changes nothing: still one lifecycle rule per bucket
-"${compose[@]}" start minio-init >/dev/null 2>&1
+# `up -d` (not `start`): it waits for minio to be healthy first, `start` raced with a minio that was still booting
+"${compose[@]}" up -d minio-init >/dev/null 2>&1
 for _ in $(seq 1 60); do
   s="$(docker inspect -f '{{.State.Status}}' "$("${compose[@]}" ps -a -q minio-init)" 2>/dev/null)"; [ "$s" = "exited" ] && break; sleep 1
 done
@@ -72,6 +73,19 @@ for b in sc-media-public sc-media-private; do
     bad "second init run: $b has $n lifecycle rules (want one: incoming/ after 1 day)"
   fi
 done
+
+# 3b. the init survives a minio that exists on the network but does not listen yet (seen after `docker compose stop` + `up -d`:
+# Docker keeps the old health state for a moment, Compose starts the init at once and `mc` got "connection refused").
+# Stand-in: the same image under the name `minio`, sleeping 6 s before it starts MinIO. The init must still exit 0.
+image="$(grep -m1 -oE 'bitnamilegacy/minio:[A-Za-z0-9._-]+' "$repo/infra/docker-compose.dev.yml")"
+network="$(docker network ls --filter name=sportconnect-dev_default --format '{{.Name}}' | head -1)"
+"${compose[@]}" stop minio >/dev/null 2>&1
+MSYS_NO_PATHCONV=1 docker run -d --name "sc-slow-minio-$$" --network "$network" --network-alias minio   -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin --entrypoint bash "$image"   -c 'sleep 6; exec /opt/bitnami/scripts/minio/entrypoint.sh /opt/bitnami/scripts/minio/run.sh' >/dev/null 2>&1
+"${compose[@]}" run -d --no-deps --name "sc-init-race-$$" minio-init >/dev/null 2>&1
+race_exit="$(docker wait "sc-init-race-$$" 2>/dev/null)"
+docker rm -f "sc-init-race-$$" "sc-slow-minio-$$" >/dev/null 2>&1
+"${compose[@]}" up -d minio >/dev/null 2>&1
+[ "$race_exit" = "0" ] && ok "init started while minio is not listening yet waits for it and exits 0" || bad "init started while minio is not listening yet exited ${race_exit:-?}"
 
 # 4. the live check passes against the dev store
 if out="$(node "$VERIFY" --dev 2>&1)"; then ok "verify-media-storage.mjs --dev passes"; else bad "verify-media-storage.mjs --dev failed"; echo "$out" | grep -E '^(FAIL|Missing)' | sed 's/^/        /'; fi
