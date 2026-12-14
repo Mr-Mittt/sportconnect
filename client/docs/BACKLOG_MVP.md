@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `client` (new SportHub app — the existing CRA app in this folder is being dropped and rebuilt, see `client/CLAUDE.md`)  
-**Last updated:** 2026-11-28 (UI chain CLIENT-SESSION-63: statistics and ranking, then group seasons)
+**Last updated:** 2026-12-14 (BASELINE-UPDATE-5 done, BASELINE-UPDATE-6 filed)
 
 ---
 
@@ -79,7 +79,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 7 | [HF-21](MVP/HF-21_E2E_FLAKE_HOME_FEED_ESCAPE_POPOVER_NOT_REPRODUCED.md) | Home Feed Escape-popover e2e flake (`home-feed-journey.spec.ts:364`): flaky once in CI (2026-10-28), not reproduced in 30 local runs; split out of AUTH-20 — pick up when CI fails on it again, with that run's evidence | `TODO` |
 | 8 | [CLIENT-SESSION-35](MVP/CLIENT-SESSION-35_DISCOVER_FILTERS_FOR_GENDER_SLOTS_AND_GAME_MOOD.md) | Discover filters for per-gender slots and game mood (deferred from CLIENT-SESSION-34; depends on SESSION-47) | `TODO` |
 | 9 | [GRP-12](MVP/GRP-12_GROUP_RECURRENCE_GAME_MOOD.md) | Group recurrence form: game mood for generated sessions (deferred from CLIENT-SESSION-34; depends on B22); **superseded by CLIENT-GROUP-SESSION-5 (2026-11-19)** | `TODO` |
-| 10 | [BASELINE-UPDATE-5](MVP/BASELINE-UPDATE-5_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) | Standing ticket: the visual baselines each client ticket of the next release expects to change, regenerated through the `client-visual` workflow and `/updatebaseline` before it | `IN PROGRESS` |
+| 10 | [BASELINE-UPDATE-6](MVP/BASELINE-UPDATE-6_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) | Standing ticket: the visual baselines each client ticket of the next release expects to change, regenerated through the `client-visual` workflow and `/updatebaseline` before it | `TODO` |
 | 11 | [SPORT-17](MVP/SPORT-17_SEEDED_ATTRIBUTE_DEFAULT_READS_AS_A_USER_EDIT.md) | A schema default seeded by `SportAttributesFields` reads as a user edit in the profile editor and the session detail edit section (same defect as the create-session form fixed in CLIENT-SESSION-34; attributes customise each sport app-wide, so audit every host) | `TODO` |
 | 12 | [ACCOUNT-8](MVP/ACCOUNT-8_REQUIRE_FIRST_NAME_IN_ACCOUNT_SETTINGS.md) | First name is required when editing the profile in account settings (from SESSION-49; pairs with auth A38) | `TODO` |
 | 13 | [CLIENT-SESSION-58](MVP/CLIENT-SESSION-58_RUN_THE_SHARED_RECORD_READER_FIXTURE_IN_VITEST.md) | Run the shared record-reader fixture (filed with SESSION-53, server side) in the client Vitest so the two readers cannot drift; unit test only, no UI, no baseline | `TODO` |
@@ -164,6 +164,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 34 | [BASELINE-UPDATE-5](MVP/BASELINE-UPDATE-5_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) | Visual baselines for the group-fund release: 28 regenerated (24 for the Fund tab and Settings section, 4 for the session detail modal made deterministic); specs fixed for hidden date widths, the preparing body scroll and the owner's Fund tab; the diff run is green | `DONE` (2026-12-14) |
 | 33 | [CLIENT-GROUP-FUND-3](MVP/CLIENT-GROUP-FUND-3_FUND_NOTIFICATIONS_AND_LEAVE_REMOVE_ERRORS.md) | Group fund: notification text and the leave and remove errors (`GROUP_FUND_*`, en/vi); depends on B31 and B29 | `DONE` (2026-12-13) |
 | 32 | [CLIENT-GROUP-FUND-2](MVP/CLIENT-GROUP-FUND-2_FUND_TASKS_HISTORY_AND_DIALOGS.md) | Group fund: balance, history, the Treasurer's and the member's dialogs, "Your tasks" and "Your requests" with filters and row actions; depends on B30 and CLIENT-GROUP-FUND-1 | `DONE` (2026-12-12) |
 | 31 | [CLIENT-GROUP-FUND-1](MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md) | Group fund: the Fund tab (visibility by role and state) and the Settings section (switch with confirmation, Treasurer picker, opening balance); depends on B29 | `DONE` (2026-12-11) |
