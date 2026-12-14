@@ -24,6 +24,8 @@ Everything below was discussed during the Post MVP brainstorm (2026-06-30) and e
 
 ### Media Support
 
+> **2026-12-14 (`/feature media`): the AWS S3 / Lambda wording in this section is superseded.** Storage is Cloudflare R2 (hosting moved to Oracle). The upload pipeline (C1: presigned PUT, confirm, EXIF strip by re-encoding, variants, cleanup) is delivered by **MEDIA-1** in `modules/media/docs/BACKLOG_MVP.md`; C2 and C3 below reuse it (the private bucket, signed reads) and wait on MEDIA-1; the malware scan is MEDIA-2. Design: `documentation/md/MEDIA_STORAGE_DESIGN.md`. The first users of the pipeline are avatars and covers (U30, B35).
+
 **Post media (images + videos)**  
 `PostMedia` entity and `post_media` table already exist. MVP posts are text-only. V1 adds full media support:
 - Switch from raw `mediaUrls: List<String>` to a presigned S3 URL upload flow (`POST /api/media/upload-url` returns presigned URL + `mediaId`; client uploads directly to S3; server stores resolved URLs)
@@ -125,9 +127,9 @@ start, in that order — C12 depends on C11, see C12's Motivation section.)*
 |---|---|---|---|
 | 1 | C11 | Migrate Post ids to Snowflake IDs | moved to the MVP backlog (2026-12-06) |
 | 2 | C12 | Cursor pagination for feed-shaped endpoints | `TODO` |
-| 3 | C1 | Presigned S3 upload flow | `IDEA` |
-| 4 | C2 | Post media (images + video) | `IDEA` |
-| 5 | C3 | Comment image | `IDEA` |
+| 3 | C1 | Presigned upload flow (superseded: delivered by MEDIA-1, media backlog, on Cloudflare R2) | `IDEA` |
+| 4 | C2 | Post media (images + video); waits on MEDIA-1 | `IDEA` |
+| 5 | C3 | Comment image; waits on MEDIA-1 | `IDEA` |
 | 6 | C4 | Comment quote | `IDEA` |
 | 7 | C5 | Visibility enforcement | `IDEA` |
 | 8 | C6 | Post sharing / repost | `IDEA` |

@@ -1,0 +1,33 @@
+# Media Module — Feature Backlog
+
+**Version:** MVP v1
+**Module:** `modules/media` (`media-api`, `media-impl`)
+**Last updated:** 2026-12-14 (module designed, MEDIA-1 and MEDIA-2 filed)
+
+---
+
+## How to use this file
+
+- Pick the first `TODO` ticket in the implementation order
+- Mark it `IN PROGRESS` at the start of the session, `DONE` when implementation + tests are complete
+- Use `/workon media MVP` to resume
+
+The module owns every uploaded file: the `media` table, the Cloudflare R2 client, the upload and confirm endpoints, the processing and the cleanup job. Other domains attach a `mediaId` through `media-api` and keep only the id. The design and the chain (infra, user, group and client tickets around it) are in `documentation/md/MEDIA_STORAGE_DESIGN.md`. Created by the `/feature media` session of 2026-12-14.
+
+**Related tickets in other backlogs:** infra INFRA-33 (DNS to Cloudflare), INFRA-34 (R2 buckets, `cdn.`, settings, dev MinIO); user U30 (avatar and cover), U31 (copy the Google picture); group B35 (avatar and cover); client CLIENT-MEDIA-1, CLIENT-MEDIA-2; post-impl C2 / C3 and chat CHAT-16 wait on MEDIA-1.
+
+---
+
+## Open (TODO / IN PROGRESS)
+
+| # | Ticket | Title | Status |
+|---|---|---|---|
+| 1 | [MEDIA-1](MVP/MEDIA-1_MEDIA_MODULE_UPLOAD_CONFIRM_AND_CLEANUP.md) | The media module: `media` table, `POST /api/media/upload-url` and `/{id}/confirm`, re-encode and variants, `MediaService` (`claim`, `release`, `getUrls`), the hourly sweep, MinIO integration tests; **review gate** after it | `TODO` |
+| 2 | [MEDIA-2](MVP/MEDIA-2_MALWARE_SCAN_OF_UPLOADED_FILES.md) | Malware scan of uploaded files (the old V1 ClamAV idea, redesigned without Lambda); deferred until a surface accepts anything but images | `TODO` |
+
+---
+
+## Done
+
+| # | Ticket | Title | Status |
+|---|---|---|---|
