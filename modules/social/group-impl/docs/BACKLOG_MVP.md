@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `modules/social/group-impl`  
-**Last updated:** 2026-12-11 (B31 done: group fund notifications and the group outbox)
+**Last updated:** 2026-12-14 (B35 filed for the media chain)
 
 ---
 
@@ -24,6 +24,7 @@
 | 4 | [B32](MVP/B32_GROUP_FUND_NOTIFICATIONS_PER_TASK.md) | Group fund notifications per task: each fund task event names its task (one notification per task, a single-task read), so the click can open that task; client half is CLIENT-GROUP-FUND-5 | `TODO` |
 | 5 | [B33](MVP/B33_GROUP_API_KEY_TABLE_AND_ADMIN_CRUD.md) | Group API key: V131 `group_api_keys` (one hashed key per group) and the ADMIN CRUD `/api/admin/groups/{groupId}/api-key` (create, rotate, label, revoke; raw key shown once); **review gate after it**; design `documentation/md/GROUP_EXTERNAL_API_KEY_DESIGN.md` | `TODO` |
 | 6 | [B34](MVP/B34_EXTERNAL_GROUP_FUND_READ_BY_API_KEY.md) | External group fund read: `GET /api/external/group/fund` by API key, no user caller (depends on B33, A40) | `TODO` |
+| 7 | [B35](MVP/B35_GROUP_AVATAR_AND_COVER_FROM_AN_UPLOADED_MEDIA_ID.md) | A group's avatar and cover come from an uploaded `mediaId`: private bucket, signed reads resolved in one batch per page, owner/admin permission checked before the claim, a private group's images never public; depends on MEDIA-1, client CLIENT-MEDIA-2 | `TODO` |
 
 ---
 
