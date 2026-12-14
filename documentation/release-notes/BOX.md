@@ -8,11 +8,13 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Changes
 - The proxy sends link-preview crawlers (Facebook and Messenger, WhatsApp, Telegram, Slack, Discord, Twitter, LinkedIn, Skype; Zalo is a best guess) to the server's share pages when they fetch a shared post, session or region/country board link (`/posts/ID`, `/sessions/ID`, `/leaderboards/regions` or `/countries/ID?sportId=ID`), so a pasted link shows a card (INFRA-31). People and search engines still get the client page. The pages come from server B12 and SESSION-98.
+- `infra/docker-compose.dev.yml` gains the dev object store `minio` and `minio-init` (INFRA-34, a stand-in for Cloudflare R2 for developers). The production override `kc-prod.override.yml` gives both a profile nobody enables, so the box does not start them and its container list does not change.
 
 ### Applied automatically
 - `sportconnect-setup` validates the new `Caddyfile`, writes it in place and runs `caddy reload` (no downtime).
 
 ### Manual actions on the box
+- Before the server release that carries MEDIA-1 (not this one): do the Cloudflare and Vault steps of the guide's section 19 (two R2 buckets, `cdn.yoursport.vn`, a token, the `MEDIA_*` lines in `server.env`). Nothing for this box release; after `sportconnect-setup` the stack looks the same (`docker ps` shows no `minio`).
 - box: `sportconnect-setup` (it changes the Caddyfile and reloads Caddy by itself). Then check from your computer: `curl -s -A "facebookexternalhit/1.1" https://yoursport.vn/posts/PUBLIC_POST_ID` shows the `og:title` tags and the same URL without that agent shows the client page. The server release of the same chain must be deployed first, and `PUBLIC_BASE_URL` set in `server.env` (see `SERVER.md`); until then a crawler gets an error instead of a card. Then paste a link into Zalo, Messenger and Telegram: if Zalo shows no card, tell the developer (its crawler's agent string is a guess).
 
 ### Rollback

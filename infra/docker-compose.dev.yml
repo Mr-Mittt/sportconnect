@@ -87,7 +87,55 @@ services:
       - "1025:1025" # SMTP
       - "8025:8025" # web UI
 
+  # Dev object storage (INFRA-34, media chain): an S3-compatible stand-in for Cloudflare R2, so uploads work locally with no
+  # Cloudflare account. Same API as R2 for what the media module uses (presigned PUT and GET, HEAD, copy, delete, CORS).
+  # S3 API http://localhost:9000, console http://localhost:9001 (minioadmin / minioadmin, a dev default like Keycloak's admin).
+  # The community MinIO image is no longer published on Docker Hub or Quay; this is the last Bitnami build of the same server
+  # (2025-07-23, frozen: no updates, which is acceptable for a dev-only service). The production override disables both
+  # services below (profile `dev-only`), so the box never starts them.
+  minio:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      # The Vite dev origins that PUT to a presigned URL straight from the browser (5173 pnpm dev, 5174 Playwright).
+      MINIO_API_CORS_ALLOW_ORIGIN: "http://localhost:5173,http://localhost:5174"
+    ports:
+      - "9000:9000" # S3 API
+      - "9001:9001" # web console
+    volumes:
+      - sportconnect_dev_minio:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: the two buckets of the media module, the public one readable without a signature (like cdn.yoursport.vn) and
+  # a rule that deletes `incoming/` objects after 1 day in both (the R2 lifecycle rule of the guide's section 19). It can run
+  # again on every `up`: it only makes what is missing and replaces the rule.
+  minio-init:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        mc=/opt/bitnami/minio-client/bin/mc
+        $$mc alias set local http://minio:9000 minioadmin minioadmin
+        for b in sc-media-public sc-media-private; do
+          $$mc mb --ignore-existing local/$$b
+          $$mc ilm rule rm --all --force local/$$b >/dev/null 2>&1 || true
+          $$mc ilm rule add --prefix incoming/ --expire-days 1 local/$$b
+        done
+        $$mc anonymous set download local/sc-media-public
+        $$mc anonymous set none local/sc-media-private
+
 volumes:
   sportconnect_dev_postgres:
   sportconnect_dev_redis:
   sportconnect_dev_rabbitmq:
+  sportconnect_dev_minio:

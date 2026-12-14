@@ -13,6 +13,9 @@
 #    mode 600): pass `--env-file ~/web/stack.env` as start-stack.sh does. A variable that is missing stops `up` with a message.
 #    Postgres and RabbitMQ read their password variables only when their data volume is created; on an existing volume
 #    infra/oracle/scripts/rotate-credentials.sh sets the roles and the user. Redis and Keycloak read theirs at every start.
+#
+# 5. INFRA-34: the dev object store (`minio`, `minio-init`) is switched off here with a profile nobody enables: production
+#    stores media in Cloudflare R2, so the box must not run a second store with a default password.
 services:
   keycloak:
     command: ["start", "--import-realm"]
@@ -53,6 +56,11 @@ services:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
       - "127.0.0.1:8613:61613"
+  # INFRA-34: a profile that no start script enables keeps both out of `up -d` (test-media-storage-dev.sh proves it)
+  minio:
+    profiles: ["dev-only"]
+  minio-init:
+    profiles: ["dev-only"]
   mailpit:
     ports: !override
       - "127.0.0.1:1025:1025"
