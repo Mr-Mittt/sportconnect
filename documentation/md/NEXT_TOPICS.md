@@ -20,23 +20,22 @@ two `GroupErrorCodesIntegrationTest` pin cases passed locally (dev Redis running
 returned a 500 in CI (no Redis). It is the option post `A8` deferred when it chose Testcontainers
 over fallback logic.
 
-**Census of `StringRedisTemplate` use** (6 classes in the Java modules; session and notification do not
-use it, and no other Java Redis client exists, see candidate 3 for the Go chat service):
+**Census of `StringRedisTemplate` use** (taken 2026-10-05; **out of date**: three classes written since use it and were not
+censused, `UserAccessStateCache` (the per-request active gate, 60 s TTL), `ConfirmationCodeStore` and `ReactivationTicketStore`
+(auth); whether each degrades or fails the request when Redis is down is unchecked. The full key list is
+`documentation/md/REDIS_KEYS.md`. No other Java Redis client exists, see candidate 3 for the Go chat service):
 
 | Class | Use | Guarded today? | Ticket |
 |---|---|---|---|
 | `PostServiceImpl`, `CommentServiceImpl` (post) | like/comment counters, comment-preview cache | No, a Redis failure is a 500 on every post read | post [`A19`](../../modules/social/post-impl/docs/MVP/A19_REDIS_OUTAGE_DEGRADATION.md) `TODO` |
-| `TokenRevocationChecker` (auth) | per-request revocation watermark cache, over a DB source of truth | **Yes (A11, 2026-10-09)**, via `common.cache.CacheGuard`; falls back to the DB watermark | auth [`A11`](../../modules/auth/docs/MVP/A11_REDIS_OUTAGE_DEGRADATION_TOKEN_REVOCATION.md) `DONE` |
+| ~~`TokenRevocationChecker` (auth)~~ | Removed with the old token code (A28, Keycloak): there is no revocation watermark any more, so auth `A11` (`DONE`) and `A12` (`DONE`) no longer have a class to guard. `common.cache.CacheGuard` stays. | n/a | auth [`A11`](../../modules/auth/docs/MVP/A11_REDIS_OUTAGE_DEGRADATION_TOKEN_REVOCATION.md) `DONE` |
 | `GroupServiceImpl`, `UserServiceImpl`, `UserFriendServiceImpl` (chat-sync event publish) | `XADD` to the domain-events stream | **Yes**, catch `Exception` + `log.warn` | none needed for the failure mode; see the candidate below |
 
-**Design notes shared by the two tickets.**
+**Design notes** (written for post `A19` and auth `A11`; `A11` is closed and its class is gone).
 - Treat Redis as a cache: on a read failure fall back to the DB, on a write failure skip it, and log
   a `WARN` that Redis could not be reached. One guard helper, not a try/catch per site.
-- Auth needs no fail-open decision: the DB watermark keeps revocation exact; the cost is one DB query
-  per authenticated request while Redis is down. Its log line must be rate-limited (it runs per
-  request).
-- A11 picked up first, so the shared guard is `common.cache.CacheGuard`; post `A19` and auth `A12` reuse it. (Was: file order is free;
-  whichever is picked up first decides where the helper lives.)
+- (Auth's revocation-watermark note was removed: the watermark went with the old token code, A28.)
+- The shared guard is `common.cache.CacheGuard` (built by auth `A11`); post `A19` reuses it.
 
 **Related, already done.** post `A8` (`server:test` Redis via Testcontainers), post `B3` (Redis like
 counters), post `B4` (comment preview cache). `RedisBaseIT` in `server/src/test/java/.../integration/`
@@ -146,57 +145,36 @@ only with the current password (`VERIFICATION_EMAIL_UNAVAILABLE`); a phone code 
 
 ---
 
-## Group fund (planned 2026-12-09)
+## Group fund (planned 2026-12-09; first release 2026-12-14)
 
 **The topic.** A group can switch on a **group fund**: a Treasurer (any member, chosen by the owner) collects money from members
 (InFlow tasks) and pays it out; any member can ask the fund for money (OutFlow request, always to the Treasurer). The balance is a
-stored column moved only when a task is verified. VND only. Scoped over a long `/feature` session on 2026-12-09 (a "session task" idea
-was cut down to this). The full approved design, rules, data model, concurrency guards and endpoints:
+stored column moved only when a task is verified. VND only. The full approved design, rules, data model, concurrency guards and endpoints:
 [`GROUP_FUND_DESIGN.md`](../../modules/social/group-impl/docs/GROUP_FUND_DESIGN.md).
 
-**Owner decisions that shaped it** (not obvious from the code): only the Treasurer creates InFlows and may self-verify entries (a
-message is required), so the fund's power sits with one named, accountable person and the history is always visible to every member;
-the owner can change the Treasurer at any time and the old one's `OPEN` and `DONE` tasks migrate to the new one; leaving or removal
-is refused while a member has an `OPEN` or `DONE` task (never for `VERIFIED`); there is **no `CLOSED` status** and the balance is
-**stored** (an atomic SQL increment in the verify transaction, never read-modify-write); a task is visible only to its author and assignee.
+**Done and released (server 0.7.0, client 0.6.0, 2026-12-14):** `B29` (settings and data model), `B30` (tasks), `B31` (the group
+outbox and the fund notifications), `B21` (join request and invitation notifications on the same outbox, server half),
+`CLIENT-GROUP-FUND-1` (Fund tab and Settings section), `CLIENT-GROUP-FUND-2` (tasks, history, dialogs), `CLIENT-GROUP-FUND-3`
+(notification text and the leave errors), and the visual baselines for them (`BASELINE-UPDATE-5`). Release notes:
+`documentation/release-notes/SERVER.md` and `CLIENT.md`, section 0.7.0 and 0.6.0.
 
-**Ticket chain** (all `TODO`, **filed 2026-12-09**, in this order; the group-impl ones also in `docs/BACKLOG_MVP.md`, B32 in `docs/BACKLOG_V1.md`):
-
-| # | Ticket | Backlog | What | Gate |
-|---|---|---|---|---|
-| 1 | [`B29`](../../modules/social/group-impl/docs/MVP/B29_GROUP_FUND_SETTINGS_AND_DATA_MODEL.md) | group-impl MVP | `group_funds` and `group_fund_tasks` tables, enable and disable, Treasurer pick and change with the task migration, the leave and remove guards, the state endpoint | **review gate: data model** |
-| 2 | [`B30`](../../modules/social/group-impl/docs/MVP/B30_GROUP_FUND_TASKS.md) | group-impl MVP | create InFlow, OutFlow and direct expense, every action (done, decline, verify, reject, cancel, remind), edit, the lists and the history, the compare-and-set transitions, the stored balance, the `ResourceGate`, ITs including the two-thread race on PostgreSQL | |
-| 3 | [`B31`](../../modules/social/group-impl/docs/MVP/B31_GROUP_FUND_NOTIFICATIONS_AND_THE_GROUP_OUTBOX.md) | group-impl MVP (+ a notification-impl consumer) | the group's first outbox table and relay job (the Post outbox pattern, shared with B21), the `group.fund.task.*` events, the consumer; rows in `BACKGROUND_JOBS.md` and `NOTIFICATION_USE_CASES.md` | **review gate: async work** |
-| 4 | [`CLIENT-GROUP-FUND-1`](../../client/docs/MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md) | client MVP | the `fund` tab (visibility rule), the Settings section (switch with confirmation, Treasurer picker, opening balance), the state | |
-| 5 | [`CLIENT-GROUP-FUND-2`](../../client/docs/MVP/CLIENT-GROUP-FUND-2_FUND_TASKS_HISTORY_AND_DIALOGS.md) | client MVP | the Fund tab: balance, history, Treasurer dialogs (InFlow, expense), the member request dialog, "Your tasks" and "Your requests" with filters and per-task actions | |
-| 6 | [`CLIENT-GROUP-FUND-3`](../../client/docs/MVP/CLIENT-GROUP-FUND-3_FUND_NOTIFICATIONS_AND_LEAVE_REMOVE_ERRORS.md) | client MVP | notification rendering and the leave and remove dialogs' new `GROUP_FUND_*` errors (en/vi, `errors:codes`) | |
-| 7 | `B32` (in [`BACKLOG_V1.md`](../../modules/social/group-impl/docs/BACKLOG_V1.md)) | group-impl V1 | the "next consider" collector: session-linked tasks, recurring fees, receipts and attachments, export, payment and bank links, split options, an event log, per-country currency, deleting a group with a non-zero fund | |
-
-Tickets 1 and 2 land together, the client tickets follow, and the release is server then client together. A change to
-`leaveMember`, `removeMember` or the error codes is an API contract change: run the consumer census at filing (the members tab and the
-leave dialog in the client).
-
-**Candidates with no ticket yet:** none. Open for B31's pickup: whether it builds the group outbox itself or reuses B21's (B21's join-request and invitation events want the same table).
-
----
-
-## Production enhancement (noted 2026-12-09)
-
-**The topic.** Five tickets (four now) filed together on 2026-12-09 on the branch `docs/production-enhancement` (not yet committed or merged),
-after the 0.5.0 / 0.4.0 / 0.3.0 release: group system posts in the group feed, a public session
-announced to its region's Home feed (a server and a client ticket), and a collector of session dialog polish. They are independent
-except SESSION-100 and CLIENT-SESSION-78, which are a pair. **CLIENT-SESSION-77** (leaderboard ties, 1, 1, 2) was taken out of this topic on 2026-12-09 (owner: it can wait); it stays a `TODO` ticket in the client backlog.
-
-**Tickets** (B28 is done, the rest `TODO`):
+**Still open, all `TODO`:**
 
 | Ticket | Backlog | What |
 |---|---|---|
-| [`B28`](../../modules/social/group-impl/docs/MVP/B28_SHOW_GROUP_SYSTEM_POSTS_IN_THE_GROUP_FEED.md) | group-impl MVP | Show a group's system posts (B9: member joined, and the session module's group posts) in the group feed to every member; check what the group feed returns and what the client renders for `GROUP_SYSTEM` (the client has no handling of the type today). |
-| [`SESSION-100`](../../modules/session/docs/MVP/SESSION-100_ANNOUNCE_A_PUBLIC_SESSION_WITH_A_REGION_AND_SPORT_SYSTEM_POST.md) | session MVP | A public session with open slots creates a region and sport system post (a new post type, reusing the feed's `targetRegionId`, `targetCountryId` and `sportId`); opening it opens the session. The post content is decided at implementation. |
-| [`CLIENT-SESSION-78`](../../client/docs/MVP/CLIENT-SESSION-78_RENDER_THE_SESSION_ANNOUNCEMENT_POST_IN_THE_HOME_FEED.md) | client MVP | Render that post as an announcement card and open the session on click (depends on SESSION-100). |
-| [`CLIENT-SESSION-79`](../../client/docs/MVP/CLIENT-SESSION-79_SESSION_DIALOG_ENHANCEMENTS_COLLECTOR.md) | client MVP | Session dialog collector: collapse runs of system comments, record row actions in a three-dot menu, the collapsed ONGOING Result section lists only players with records, no scoreboard in a SCHEDULED session, composer scroll to the middle on focus. |
+| [`CLIENT-GROUP-NOTIF-1`](../../client/docs/MVP/CLIENT-GROUP-NOTIF-1_JOIN_REQUEST_AND_INVITATION_NOTIFICATIONS.md) | client MVP | Text for the eight join request and invitation notification types B21 now sends and the group name. **Until it ships, those notifications show the generic "You have a new notification"** (the server already sends them in 0.7.0). |
+| [`B32`](../../modules/social/group-impl/docs/MVP/B32_GROUP_FUND_NOTIFICATIONS_PER_TASK.md) (**MVP**) | group-impl MVP | One notification per task, so a click can open that task. |
+| [`CLIENT-GROUP-FUND-5`](../../client/docs/MVP/CLIENT-GROUP-FUND-5_FUND_NOTIFICATION_OPENS_ITS_TASK.md) | client MVP | A fund notification opens its task; pairs with the MVP `B32`. |
+| [`CLIENT-GROUP-FUND-4`](../../client/docs/MVP/CLIENT-GROUP-FUND-4_TREASURER_PICKER_SERVER_SEARCH_PAST_100_MEMBERS.md) | client MVP | The Treasurer picker searches on the server past 100 members. |
+| `B32` (**V1**, in [`BACKLOG_V1.md`](../../modules/social/group-impl/docs/BACKLOG_V1.md)) | group-impl V1 | The "next consider" collector: session-linked tasks, recurring fees, receipts, export, payment and bank links, split options, an event log, per-country currency, deleting a group with a non-zero fund. **Same id as the MVP `B32` above**; two different tickets. |
 
-**Open points to settle at pickup:** SESSION-100: skip or cap recurrence-generated public group sessions; announcing a session that becomes
-public later is out of scope. B28: **done 2026-12-09** (server stamps the group's sport, client stops sending it).
+Their baseline impact goes into `BASELINE-UPDATE-6` (client).
+
+**The group's third-party API key (designed 2026-12-14, nothing built).** A hidden feature: one secret key per group lets a third party
+read the group's fund summary, statistics and leaderboard. Design: [`GROUP_EXTERNAL_API_KEY_DESIGN.md`](GROUP_EXTERNAL_API_KEY_DESIGN.md).
+Chain, all `TODO`, in this order, with a review gate after `B33`: `B33` (table and admin CRUD, group-impl),
+`A40` (the `/api/external/**` filter chain, auth), `B34` (external fund read, group-impl), `SESSION-103` (external statistics and
+leaderboard, session), `CLIENT-ADMIN-GROUP-KEY-1` (admin page, client). Owner decision: the fund released first, this chain later.
 
 **Candidates with no ticket yet:** none.
+
