@@ -605,7 +605,7 @@ The group fund's Settings section and Fund tab. In the mock (`groupFundState`, h
 
 | Test | Asserts |
 |---|---|
-| the owner turns it on for the first time, the Fund tab appears, and turning it off asks first | No Fund tab at first. In Settings the section's "Turn on the fund" is disabled until a member is chosen; the opening balance shows `500 000`; after turning on, the tab shows 500 000 ₫ and the Treasurer. Turning off opens a confirmation; confirming leaves the tab with the "currently off" note. |
+| the owner sees the Fund tab before setup, turns it on for the first time, and turning it off asks first | The owner already sees the Fund tab on a never-set-up fund, with the "not set up yet" note (a manager sees it once the state is known; its absence is never asserted, it only holds while the state loads). In Settings the section's "Turn on the fund" is disabled until a member is chosen; the opening balance shows `500 000`; after turning on, the tab shows 500 000 ₫ and the Treasurer. Turning off opens a confirmation; confirming leaves the tab with the "currently off" note. |
 | a plain member sees the Fund tab with the balance and cannot change the setting | On `mockGroup` the tab shows 250 000 ₫ and Alex Chen; Settings has no fund switch. |
 
 Related docs: `client/docs/MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md`.

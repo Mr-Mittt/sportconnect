@@ -17,9 +17,12 @@ async function openGroup(page: Page, groupName: string) {
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: new RegExp(groupName) }).click();
 }
 
-test('Group fund — the owner turns it on for the first time, the Fund tab appears, and turning it off asks first', async ({ page }) => {
-  await openGroup(page, OWNED);
-  await expect(page.getByRole('tab', { name: 'Fund' })).toHaveCount(0);
+test('Group fund — the owner sees the Fund tab before setup, turns it on for the first time, and turning it off asks first', async ({ page }) => {
+  await openGroup(page, OWNED);
+  // A manager sees the tab as soon as the fund state is known, even for a fund never set up (isFundTabVisible); only members wait for it to be on.
+  // Never assert its absence here: it is absent only while the state is still loading, so that passes or fails with the timing.
+  await page.getByRole('tab', { name: 'Fund' }).click();
+  await expect(page.getByText(/not set up yet/)).toBeVisible();
 
   await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByRole('button', { name: SECTION, exact: true }).click();
