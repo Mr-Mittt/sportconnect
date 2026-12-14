@@ -7,6 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.6.0 — 2026-12-14
+
+### Changes
 - Group fund screens (CLIENT-GROUP-FUND-1): a Fund tab on the group page showing the balance and the Treasurer (every member while the fund is on; only the owner or an admin while it is off), and a "Group fund" section in the group's Settings (switch with a confirmation when turning off, a Treasurer picker listing every member split into administrators and members, the opening balance on the first enable, Change Treasurer). en and vi. The page now reads the fund state once per selected group.
 - Group fund tasks (CLIENT-GROUP-FUND-2): the Fund tab gets a "Show history" button (a dialog of the entries that moved money, by day, money in `+` green and out `-` red), the Treasurer's "Create InFlow" (member list with search and select all, amount, message, deadline) and "Record expense", a member's "Make a contribution" and "Make a request", and two collapsible lists, "Your tasks" and "Your requests" (status filter, the other person's last response, green check and red cross with a confirmation and an optional reason, edit/cancel/remind in a menu). en and vi. Needs the server release with V130.
 - Group fund notifications and errors (CLIENT-GROUP-FUND-3): the bell now has text for the nine group fund notifications (a task waiting for you, verified, cancelled, a reminder, tasks handed over to you, you are the Treasurer), each as the group's name plus a short sentence (en and vi), and a click opens that group on its Fund tab (the "verified" and "cancelled" ones only mark the row read, because the Fund tab hides settled and cancelled tasks by default). The leave dialog shows localized text when the Treasurer tries to leave or a member with fund tasks in progress does (the Treasurer-removal text is ready for a future removal screen). Needs the server of B29 and B31.
@@ -14,17 +26,11 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Record commands in a session's comment box (CLIENT-SESSION-81): after `:add`, or `:upd` and its record id, the word being typed opens the players list without `@` (type `:add H`, pick Huy, type `K`); a word that matches nobody shows one "Not found" row (en/vi).
 - `:add` takes several games in one message: Shift+Enter or a typed `;` starts a new game (the `;` stays), the players list starts again for each game, an invalid game is dropped without a word and the valid ones are saved in one request (at most 50). `:upd` stays one record.
 
-### Applied automatically
-- none
-
 ### Manual actions on the box
 - none
 
 ### Rollback
 - The previous client still works against the same server; the expired-token 403 and the one-game-per-message commands come back.
-
-### Depends on
-- none
 
 ## 0.5.0 — 2026-12-10
 
