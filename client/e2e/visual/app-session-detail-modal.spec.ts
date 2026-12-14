@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
@@ -46,10 +46,41 @@ import { expect, test } from '../mocks/test.ts';
 const FROZEN_TIME = new Date('2026-07-07T19:00:00');
 const breakpoints = [375, 768, 1280] as const;
 
-/** The mock builds season dates from the real today; the dates line is hidden (it keeps its place), the name and buttons stay. */
+/**
+ * The mock builds season dates from the real today; the dates line is hidden (it keeps its place), the name and buttons stay.
+ * A hidden line still takes its width, so its text is first pinned to a fixed string: with the real dates the footer wrapped
+ * differently from one day to the next (the 375px approval-queue image changed between 2026-12-10 and 2026-12-14).
+ */
 async function hideSeasonDates(dialog: Locator) {
   const dates = dialog.getByTestId('season-hint').locator(':scope > span').nth(1);
-  await dates.evaluate((element) => Object.assign((element as unknown as { style: object }).style, { visibility: 'hidden' }));
+  await dates.evaluate((element) => {
+    const node = element as unknown as { childNodes: ArrayLike<{ nodeType: number; nodeValue: string }>; style: object };
+    for (const child of Array.from(node.childNodes)) if (child.nodeType === 3) child.nodeValue = 'Dec 4, 2026 – Jan 3, 2027';
+    Object.assign(node.style, { visibility: 'hidden' });
+  });
+}
+
+/** The dialog's scrollable parts (the body scrolls inside the dialog), as one expression: the tallest scrollHeight, 0 if none scrolls. */
+const BODY_HEIGHT = `(() => { const d = document.querySelector('[role=dialog]'); return Math.max(0, ...[d, ...d.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.scrollHeight)); })()`;
+const SCROLL_TO_TOP = `(() => { const d = document.querySelector('[role=dialog]'); for (const e of [d, ...d.querySelectorAll('*')]) if (e.scrollTop) e.scrollTop = 0; })()`;
+
+/**
+ * The preparing state's body is a scroll container that a focus scroll leaves scrolled (9px at 768, 81px at 375) and whose Players section
+ * grows by 17px when the participants load, so the crop moved between runs (BASELINE-UPDATE-3, -5). As a backstop to the wait for the
+ * host row, wait until its height has held for three reads, then put it back at the top.
+ */
+async function settleDialogBody(page: Page) {
+  let last = -1;
+  let steady = 0;
+  await expect
+    .poll(async () => {
+      const height = await page.evaluate<number>(BODY_HEIGHT);
+      steady = height === last ? steady + 1 : 0;
+      last = height;
+      return steady;
+    }, { intervals: [200], timeout: 8000 })
+    .toBeGreaterThanOrEqual(3);
+  await page.evaluate(SCROLL_TO_TOP);
 }
 
 for (const width of breakpoints) {
@@ -180,8 +211,11 @@ for (const width of breakpoints) {
     await expect(dialog.getByText('Still missing:')).toBeVisible();
     await expect(dialog.getByText('location, fee, duration')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Mark it scheduled' })).toBeDisabled();
+    // The Players section reads "Loading…" (64px) until the participants arrive, then lists the host (81px): the crop must not be taken in between.
+    await expect(dialog.getByText('(host, you)')).toBeVisible();
     await page.evaluate('document.activeElement && document.activeElement.blur()');
     await page.evaluate('document.fonts.ready');
+    await settleDialogBody(page);
 
     await expect(dialog).toHaveScreenshot(`session-detail-preparing-${width}.png`);
   });

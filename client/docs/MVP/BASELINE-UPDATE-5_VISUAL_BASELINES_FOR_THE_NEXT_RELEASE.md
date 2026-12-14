@@ -27,6 +27,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 - Derive the expected set from the specs' screenshot names and what each opens, not from component names.
 - Windows cannot produce a valid baseline: the local `--update-snapshots` run is a dry run only, restore the images afterwards.
 - A spec that waits for text a state may no longer draw (a collapsed section's summary) never finishes: hide only what is drawn (`count()` guard), BASELINE-UPDATE-4 dry run.
+- A hidden (`visibility: hidden`) line still takes its width: when its text comes from the real date, pin the text to a fixed string first (BASELINE-UPDATE-5, `approval-queue` 375). A scrollable dialog body is not at the top by default: wait for its height to settle and set it to the top before the screenshot (`preparing`).
 
 | **none** (derived 2026-12-12 from the visual specs) | CLIENT-GROUP-FUND-3 | Nine new notification texts (`enums:notifications.*`) and three error copies, drawn only for a `GROUP` row the default notification fixture does not hold (`app-notification-bell.spec.ts` renders the default rows); the group-fund seed is used by the functional `notification-bell.spec.ts` only. |
 
@@ -39,6 +40,16 @@ Checked `git diff e68ce91..master -- client/` (`e68ce91` is the BASELINE-UPDATE-
 `client-visual` was dispatched on `master` with `update-baselines=true`; the artifact was applied with `/updatebaseline` on this branch as `c9beb00`. SHA-256 against the committed set: 264 baselines, 237 byte-identical, 27 different, 0 new, 0 missing. **The 24 expected images changed** (`group-leaderboard`, `group-statistics`, `groups-chat-tab`, `groups-member-posts`, `groups-members-tab`, `groups-owner-posts`, `groups-settings-tab`, `groups-settings-tab-open`, each at 375, 768 and 1280) and were applied; the human check of one breakpoint per surface showed the new Fund tab everywhere and the collapsed "Group fund" section before Leave Group in the two Settings images, with nothing unrelated drifted.
 
 **3 images differed that the derivation did not predict, and were not applied** (owner, 2026-12-14): `session-detail-preparing-768` and `-1280` (245,758 pixels each, the whole body, the known 1px scroll variance, not applied in BASELINE-UPDATE-3 either) and `session-detail-approval-queue-375` (3,423 pixels in the footer: the season name "Autumn ladder" wrapped under the "Remove from season" button instead of beside it, the divider 41px higher; no commit since the last baselines touched that component, so it looks like render timing). Also seen: in `groups-chat-tab-375` the Fund chip is drawn with a hover background (the pointer lands where Chat was before the Fund tab loaded). **Still to do:** the run of `client-visual` without the box on this branch; if it fails on these three or on `groups-chat-tab-375`, fix the spec (set the scroll position; wait for the Fund tab before clicking) and re-run, then close the ticket.
+
+## Run without the box, 2026-12-14: 2 failed, 1 flaky (all in `app-session-detail-modal.spec.ts`)
+
+Failed: `approval-queue` at 375 and `preparing` at 768; flaky: `preparing` at 1280. These are the three images the artifact differed on and that were not applied, so the cause is the spec, not the group fund.
+
+- **`approval-queue` 375:** the mock builds the season dates from the real today (`Dec 4, 2026 – Jan 3, 2027` on 2026-12-14) and the spec hid them with `visibility: hidden`, which keeps their width, so the footer wrapped differently from one day to the next. Fix: `hideSeasonDates` pins the text to a fixed string before hiding it.
+- **`preparing` 768 / 1280 (and 375):** the dialog body is an inner scroll container; a focus scroll leaves it scrolled (9px at 768 and 1280, 81px at 375) and the Players section grows by 17px ("Loading…" 64px, then the host row 81px) when the participants load, about 100 to 230ms after open, so the crop moved between runs (the CI diff was 11,075 pixels in one run and 245,758 in another: a moving element, not a fixed offset). Fix: the spec waits for the host row (`(host, you)`), then `settleDialogBody` waits until the body height has held for three reads and scrolls it back to the top.
+- Checked locally (Windows, not a baseline): the six images of these two states came out byte-identical on three runs in a row; whether CI is now stable is what the next run shows.
+
+**Next round:** the fix changes the images it touches, so they need regenerating: **expected `session-detail-preparing-{375,768,1280}` (the body now starts at the top) and `session-detail-approval-queue-375` (fixed dates text); `session-detail-approval-queue-{768,1280}` and every other baseline must stay byte-identical.** Run `client-visual` with `update-baselines=true` **on this branch** (it carries the spec fix), apply with `/updatebaseline`, then run it again without the box.
 
 ## To close (owner steps)
 
