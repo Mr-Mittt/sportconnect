@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # INFRA-34: proves the dev object store of infra/docker-compose.dev.yml (the stand-in for Cloudflare R2) and that the
 # production override keeps it off the box. Uses the real dev stack services `minio` and `minio-init` (host ports 9000 and
-# 9001), starts them if they are not running and stops what it started.
+# 9000), starts them if they are not running and stops what it started.
 #
 #   infra/scripts/test-media-storage-dev.sh        (needs Docker and Node)
 #
 # Proves: the dev file has minio and minio-init, and dev + kc-prod.override.yml has neither (the box never starts them);
 # minio-init makes both buckets and exits 0, and running it again leaves exactly one lifecycle rule per bucket; the live
 # check infra/scripts/verify-media-storage.mjs passes against it; and that check can FAIL (an origin that is not allowed, a
-# wrong secret, a private bucket made public); ports 9000 and 9001 are registered in infra/documentation/PORTS.md.
+# wrong secret, a private bucket made public); port 9000 is registered in infra/documentation/PORTS.md.
 # Cannot prove: real R2, the Cloudflare cache, the box (see the production guide's section 19).
 set -uo pipefail
 
@@ -87,7 +87,7 @@ if grep -q '^FAIL  private bucket: an unsigned GET is refused' <<<"$out"; then o
 mc anonymous set none local/sc-media-private >/dev/null 2>&1
 
 # 6. the ports are registered
-for p in 9000 9001; do
+for p in 9000; do
   grep -q "^| $p |" "$repo/infra/documentation/PORTS.md" && ok "PORTS.md lists $p" || bad "PORTS.md does not list $p"
 done
 

@@ -26,7 +26,7 @@ The media code (MEDIA-1); proxying the app records (INFRA-33 keeps them DNS only
 
 ## What was done (2026-12-14)
 
-- **Dev MinIO:** `minio` and `minio-init` in `infra/docker-compose.dev.yml` (ports 9000/9001 in `PORTS.md`; two buckets, public one anonymous-read, a 1-day rule on `incoming/` in both, CORS for `http://localhost:5173` and `:5174`). The community `minio/minio` image is no longer pullable from Docker Hub or Quay (checked 2026-12-14), so the stack uses the frozen last Bitnami build `bitnamilegacy/minio:2025.7.23-debian-12-r5`.
+- **Dev MinIO:** `minio` and `minio-init` in `infra/docker-compose.dev.yml` (port 9000 in `PORTS.md`; no web console: this build has none; two buckets, public one anonymous-read, a 1-day rule on `incoming/` in both, CORS for `http://localhost:5173` and `:5174`). The community `minio/minio` image is no longer pullable from Docker Hub or Quay (checked 2026-12-14), so the stack uses the frozen last Bitnami build `bitnamilegacy/minio:2025.7.23-debian-12-r5`.
 - **Not on the box:** `kc-prod.override.yml` gives both services the profile `dev-only`; `config --services` with the override lists neither.
 - **Settings:** the six `MEDIA_*` lines in `infra/oracle/server.env.example` (nothing reads them before MEDIA-1; `application-prod.yml` untouched); R2 token row and rotation steps in `infra/oracle/SECRETS.md` (token rides in the existing `sportconnect-prod-server-env` Vault secret).
 - **Live check:** `infra/scripts/verify-media-storage.mjs` (no dependencies, SigV4 presigned URLs; `--dev` mode). Proven by `infra/scripts/test-media-storage-dev.sh`: 13 checks pass; six mutations (override not disabling minio, no CORS, no lifecycle rule, a non-repeatable init, a public private bucket, missing ports) are each caught.

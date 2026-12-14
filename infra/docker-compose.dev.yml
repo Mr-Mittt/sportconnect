@@ -89,7 +89,9 @@ services:
 
   # Dev object storage (INFRA-34, media chain): an S3-compatible stand-in for Cloudflare R2, so uploads work locally with no
   # Cloudflare account. Same API as R2 for what the media module uses (presigned PUT and GET, HEAD, copy, delete, CORS).
-  # S3 API http://localhost:9000, console http://localhost:9001 (minioadmin / minioadmin, a dev default like Keycloak's admin).
+  # S3 API http://localhost:9000, login minioadmin / minioadmin (a dev default like Keycloak's admin).
+  # There is NO web console: this frozen build has none (port 9001 does not listen, checked 2026-12-14). Look at the buckets with
+  # `docker compose -f infra/docker-compose.dev.yml exec minio mc ...` (alias via MC_HOST_local) or any S3 client on :9000.
   # The community MinIO image is no longer published on Docker Hub or Quay; this is the last Bitnami build of the same server
   # (2025-07-23, frozen: no updates, which is acceptable for a dev-only service). The production override disables both
   # services below (profile `dev-only`), so the box never starts them.
@@ -102,7 +104,6 @@ services:
       MINIO_API_CORS_ALLOW_ORIGIN: "http://localhost:5173,http://localhost:5174"
     ports:
       - "9000:9000" # S3 API
-      - "9001:9001" # web console
     volumes:
       - sportconnect_dev_minio:/bitnami/minio/data
     healthcheck:
