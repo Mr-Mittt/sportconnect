@@ -51,6 +51,12 @@ Failed: `approval-queue` at 375 and `preparing` at 768; flaky: `preparing` at 12
 
 **Next round:** the fix changes the images it touches, so they need regenerating: **expected `session-detail-preparing-{375,768,1280}` (the body now starts at the top) and `session-detail-approval-queue-375` (fixed dates text); `session-detail-approval-queue-{768,1280}` and every other baseline must stay byte-identical.** Run `client-visual` with `update-baselines=true` **on this branch** (it carries the spec fix), apply with `/updatebaseline`, then run it again without the box.
 
+## Executed 2026-12-14 (second round, after the spec fix)
+
+`client-visual` was dispatched on this branch with `update-baselines=true` after `8ac2fd2`; the artifact was applied as `cc7e460`. SHA-256 against the committed set: 264 baselines, **exactly the 4 predicted changed** (`session-detail-approval-queue-375`, `session-detail-preparing-{375,768,1280}`), the other 260 byte-identical. Human check: `approval-queue` 375 has the footer divider about 40px higher and the season label under the "Remove from season" button (the layout the fixed dates text gives every day); the three `preparing` images now start at the top of the body, so the "Still missing: location, fee, duration" notice that the spec asserts is finally in the picture (the old baselines were scrolled about 64px down and cut it off), all six sections and the loaded host row show, and the disabled "Mark it scheduled" button is in the footer; at 375 the host row is partly under the footer because the body scrolls. Before this round the run without the box failed on exactly these four (the old baselines against the fixed spec), with stable diffs (696 pixels for `approval-queue`, 8,901 to 11,209 for `preparing`), which is how the fix was confirmed to be deterministic.
+
+**Still to do:** one run of `client-visual` without the box on this branch must pass (all 264); then close this ticket (Done row, `PROGRESS.md` line) and file `BASELINE-UPDATE-6`.
+
 ## To close (owner steps)
 
 1. Run the `client-visual` workflow on `master` (it has every merged fund ticket) with `update-baselines=true`; download the `visual-baselines` artifact.
