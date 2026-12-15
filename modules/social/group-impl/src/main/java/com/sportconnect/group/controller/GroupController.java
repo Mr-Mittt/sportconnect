@@ -6,6 +6,7 @@ import com.sportconnect.group.api.dto.CreateGroupRequest;
 import com.sportconnect.group.api.dto.CreateInvitationRequest;
 import com.sportconnect.group.api.dto.CreateJoinRequestRequest;
 import com.sportconnect.group.api.dto.GroupGeneralDataResponse;
+import com.sportconnect.group.api.dto.GroupPicture;
 import com.sportconnect.group.api.dto.GroupInfoResponse;
 import com.sportconnect.group.api.dto.GroupInvitationResponse;
 import com.sportconnect.group.api.dto.GroupMemberResponse;
@@ -19,6 +20,7 @@ import com.sportconnect.group.api.dto.PinPostRequest;
 import com.sportconnect.group.api.dto.PinnedPostResponse;
 import com.sportconnect.group.api.dto.RejectInvitationRequest;
 import com.sportconnect.group.api.dto.UpdateGroupGeneralDataRequest;
+import com.sportconnect.group.api.dto.SetGroupPictureRequest;
 import com.sportconnect.group.api.dto.UpdateGroupRequest;
 import com.sportconnect.group.api.dto.UpdateGroupSettingsRequest;
 import com.sportconnect.group.api.service.GroupService;
@@ -475,6 +477,64 @@ public class GroupController {
             @Valid @RequestBody UpdateGroupGeneralDataRequest request) {
         GroupGeneralDataResponse response = groupService.updateGroupGeneralData(groupId, SecurityUtils.extractUserId(authentication), request);
         return ResponseEntity.ok(ApiResponse.success("Group general data updated successfully", response));
+    }
+
+    // B35: a group's pictures are set and removed through their own calls, never through the general update
+
+    @Operation(summary = "Set a group's avatar", description = "Owner or admin only. Body: the mediaId of a picture the caller uploaded "
+            + "and confirmed through /api/media (purpose GROUP_AVATAR). The previous uploaded avatar is released. "
+            + "Returns the group's general data with the new signed URL.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Avatar set"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "MEDIA_NOT_READY"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not owner/admin"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Group or media not found"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "MEDIA_EXPIRED or MEDIA_ALREADY_USED")
+    })
+    @PutMapping("/{groupId}/avatar")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<GroupGeneralDataResponse>> setGroupAvatar(
+            @PathVariable Long groupId,
+            Authentication authentication,
+            @Valid @RequestBody SetGroupPictureRequest request) {
+        GroupGeneralDataResponse response = groupService.setGroupPicture(
+                groupId, SecurityUtils.extractUserId(authentication), GroupPicture.AVATAR, request.getMediaId());
+        return ResponseEntity.ok(ApiResponse.success("Group avatar updated successfully", response));
+    }
+
+    @Operation(summary = "Remove a group's avatar", description = "Owner or admin only. Releases the uploaded avatar; a group with no avatar is unchanged.")
+    @PreAuthorize("hasRole('USER')")
+    @DeleteMapping("/{groupId}/avatar")
+    public ResponseEntity<ApiResponse<GroupGeneralDataResponse>> removeGroupAvatar(
+            @PathVariable Long groupId,
+            Authentication authentication) {
+        GroupGeneralDataResponse response = groupService.removeGroupPicture(
+                groupId, SecurityUtils.extractUserId(authentication), GroupPicture.AVATAR);
+        return ResponseEntity.ok(ApiResponse.success("Group avatar removed successfully", response));
+    }
+
+    @Operation(summary = "Set a group's cover", description = "Owner or admin only. Same rules as the avatar (purpose GROUP_COVER).")
+    @PutMapping("/{groupId}/cover")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<GroupGeneralDataResponse>> setGroupCover(
+            @PathVariable Long groupId,
+            Authentication authentication,
+            @Valid @RequestBody SetGroupPictureRequest request) {
+        GroupGeneralDataResponse response = groupService.setGroupPicture(
+                groupId, SecurityUtils.extractUserId(authentication), GroupPicture.COVER, request.getMediaId());
+        return ResponseEntity.ok(ApiResponse.success("Group cover updated successfully", response));
+    }
+
+    @Operation(summary = "Remove a group's cover", description = "Owner or admin only. Releases the uploaded cover; a group with no cover is unchanged.")
+    @PreAuthorize("hasRole('USER')")
+    @DeleteMapping("/{groupId}/cover")
+    public ResponseEntity<ApiResponse<GroupGeneralDataResponse>> removeGroupCover(
+            @PathVariable Long groupId,
+            Authentication authentication) {
+        GroupGeneralDataResponse response = groupService.removeGroupPicture(
+                groupId, SecurityUtils.extractUserId(authentication), GroupPicture.COVER);
+        return ResponseEntity.ok(ApiResponse.success("Group cover removed successfully", response));
     }
 
     // Group Settings

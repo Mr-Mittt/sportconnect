@@ -1,6 +1,6 @@
 # CLIENT-MEDIA-1 · Image upload hook and the user's avatar and cover
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (merged 2026-12-15, PR #538; client-ci green)
 **Type:** Feature · **Depends on:** MEDIA-1 and U30 (server), INFRA-34 for a real environment (the dev MinIO and MSW cover development).
 **Filed:** 2026-12-14, from `/feature media`. Design: `documentation/md/MEDIA_STORAGE_DESIGN.md` § 9.
 

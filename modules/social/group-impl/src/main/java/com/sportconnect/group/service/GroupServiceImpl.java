@@ -13,6 +13,7 @@ import com.sportconnect.group.api.dto.GroupInfoResponse;
 import com.sportconnect.group.api.dto.GroupInvitationResponse;
 import com.sportconnect.group.api.dto.GroupMemberResponse;
 import com.sportconnect.group.api.dto.GroupMemberSearchResultResponse;
+import com.sportconnect.group.api.dto.GroupPicture;
 import com.sportconnect.group.api.dto.GroupResponse;
 import com.sportconnect.group.api.dto.GroupSearchResponse;
 import com.sportconnect.group.api.dto.SuggestedGroupResponse;
@@ -106,6 +107,7 @@ public class GroupServiceImpl implements GroupService {
     private final ReferenceService referenceService;
     private final GroupFundService groupFundService;
     private final GroupMembershipEventPublisher membershipEvents;
+    private final GroupPictures groupPictures;
 
     // services/chat (the first non-Java service in this repo) consumes this stream to keep its
     // own local authorization cache in sync — see services/chat/docs/SYNC_DESIGN.md for the full
@@ -141,8 +143,10 @@ public class GroupServiceImpl implements GroupService {
             ObjectMapper objectMapper,
             ReferenceService referenceService,
             GroupFundService groupFundService,
-            GroupMembershipEventPublisher membershipEvents) {
+            GroupMembershipEventPublisher membershipEvents,
+            GroupPictures groupPictures) {
         this.membershipEvents = membershipEvents;
+        this.groupPictures = groupPictures;
         this.referenceService = referenceService;
         this.groupFundService = groupFundService;
         this.groupRepository = groupRepository;
@@ -192,6 +196,10 @@ public class GroupServiceImpl implements GroupService {
     @Override
     @Transactional
     public GroupResponse createGroup(UUID userId, CreateGroupRequest request) {
+        // B35: a picture is set by uploading it (PUT /avatar, /cover after the group exists); a new group has no stored URL to echo
+        groupPictures.requireRawUrlUnchanged(request.getAvatarUrl(), null);
+        groupPictures.requireRawUrlUnchanged(request.getCoverUrl(), null);
+
         // Validate group name uniqueness
         if (groupRepository.existsByGroupName(request.getGroupName())) {
             throw new ConflictException("GROUP_NAME_TAKEN", "Group name already exists", null);
@@ -218,8 +226,6 @@ public class GroupServiceImpl implements GroupService {
                 .regionId(geo[1])
                 .groupName(request.getGroupName())
                 .description(request.getDescription())
-                .avatarUrl(request.getAvatarUrl())
-                .coverUrl(request.getCoverUrl())
                 .isPrivate(request.getIsPrivate() != null ? request.getIsPrivate() : false)
                 .isActive(true)
                 .createdBy(userId)
@@ -337,9 +343,12 @@ public class GroupServiceImpl implements GroupService {
                 : groupRoleRepository.findAllById(roleIds).stream()
                         .collect(Collectors.toMap(GroupRole::getId, r -> r));
 
+        // B35: the page's pictures resolved in one call
+        Map<UUID, String> imageUrls = groupPictures.urlsFor(groupsById.values());
+
         return memberships.map(membership -> {
             Group group = groupsById.get(membership.getGroupId());
-            return mapToGroupResponse(group, creatorsById, memberCountsById, rolesById, membership.getRoleId(), timezones);
+            return mapToGroupResponse(group, creatorsById, memberCountsById, rolesById, membership.getRoleId(), timezones, imageUrls);
         });
     }
 
@@ -367,6 +376,9 @@ public class GroupServiceImpl implements GroupService {
         Map<UUID, String> creatorNames = userService.getUserSummariesByIds(new ArrayList<>(creatorIds)).values().stream()
                 .collect(Collectors.toMap(UserSummaryResponse::getId, UserSummaryResponse::getFullName));
 
+        // B35: the page's avatars resolved in one call (a signed URL for an uploaded picture, else the legacy string)
+        Map<UUID, String> imageUrls = groupPictures.urlsFor(rawPage.getContent().stream().map(row -> (Group) row[0]).toList());
+
         List<GroupSearchResponse> sorted = rawPage.getContent().stream()
                 .map(row -> {
                     Group g = (Group) row[0];
@@ -377,7 +389,7 @@ public class GroupServiceImpl implements GroupService {
                             .sportId(g.getSportId())
                             .groupName(g.getGroupName())
                             .description(g.getDescription())
-                            .avatarUrl(g.getAvatarUrl())
+                            .avatarUrl(groupPictures.avatarUrl(g, imageUrls))
                             .memberCount(memberCount)
                             .createdByFullName(creatorNames.getOrDefault(g.getCreatedBy(), "Unknown User"))
                             .isMember(isMember)
@@ -428,6 +440,9 @@ public class GroupServiceImpl implements GroupService {
         Map<Long, SuggestedGroupRow> groupsById = groupRepository.findSuggestedGroupRows(pageCandidates.stream().map(SuggestedGroupCandidate::id).toList())
                 .stream().collect(Collectors.toMap(SuggestedGroupRow::id, group -> group));
 
+        // B35: the page's avatars resolved in one call
+        Map<UUID, String> imageUrls = groupPictures.urlsForIds(groupsById.values().stream().map(SuggestedGroupRow::avatarMediaId).toList());
+
         List<SuggestedGroupResponse> content = new ArrayList<>();
         for (SuggestedGroupCandidate candidate : pageCandidates) {
             SuggestedGroupRow group = groupsById.get(candidate.id());
@@ -438,7 +453,7 @@ public class GroupServiceImpl implements GroupService {
                     .id(group.id())
                     .sportId(group.sportId())
                     .groupName(group.groupName())
-                    .avatarUrl(group.avatarUrl())
+                    .avatarUrl(GroupPictures.effectiveUrl(group.avatarMediaId(), group.avatarUrl(), imageUrls))
                     .memberCount(candidate.memberCount().intValue())
                     .countryId(group.countryId())
                     .regionId(group.regionId())
@@ -490,13 +505,9 @@ public class GroupServiceImpl implements GroupService {
             group.setDescription(request.getDescription());
         }
 
-        if (request.getAvatarUrl() != null) {
-            group.setAvatarUrl(request.getAvatarUrl());
-        }
-
-        if (request.getCoverUrl() != null) {
-            group.setCoverUrl(request.getCoverUrl());
-        }
+        // B35: the pictures change only through setGroupPicture / removeGroupPicture; a raw URL is accepted only when it is the stored one
+        groupPictures.requireRawUrlUnchanged(request.getAvatarUrl(), group.getAvatarUrl());
+        groupPictures.requireRawUrlUnchanged(request.getCoverUrl(), group.getCoverUrl());
 
         if (request.getCountryId() != null || request.getRegionId() != null) {
             requireCompleteValidGeo(request.getCountryId(), request.getRegionId());
@@ -998,7 +1009,7 @@ public class GroupServiceImpl implements GroupService {
                     .build();
         }
 
-        return mapToGroupInfoResponse(group);
+        return mapToGroupInfoResponse(group, groupPictures.urlsFor(List.of(group)));
     }
 
     @Override
@@ -1015,7 +1026,7 @@ public class GroupServiceImpl implements GroupService {
                     .build();
         }
 
-        return mapToGroupGeneralDataResponse(group);
+        return mapToGroupGeneralDataResponse(group, groupPictures.urlsFor(List.of(group)));
     }
 
     // Shared by getGroupInfo/getGroupGeneralData — same privacy gate as getGroup, but the callers
@@ -1048,13 +1059,9 @@ public class GroupServiceImpl implements GroupService {
             group.setDescription(request.getDescription());
         }
 
-        if (request.getAvatarUrl() != null) {
-            group.setAvatarUrl(request.getAvatarUrl());
-        }
-
-        if (request.getCoverUrl() != null) {
-            group.setCoverUrl(request.getCoverUrl());
-        }
+        // B35: the pictures change only through setGroupPicture / removeGroupPicture; a raw URL is accepted only when it is the stored one
+        groupPictures.requireRawUrlUnchanged(request.getAvatarUrl(), group.getAvatarUrl());
+        groupPictures.requireRawUrlUnchanged(request.getCoverUrl(), group.getCoverUrl());
 
         if (request.getRules() != null) {
             group.setRules(request.getRules());
@@ -1072,31 +1079,68 @@ public class GroupServiceImpl implements GroupService {
         }
         log.info("Updated general data for group {} by user {}", groupId, userId);
 
-        return mapToGroupGeneralDataResponse(group);
+        return mapToGroupGeneralDataResponse(group, groupPictures.urlsFor(List.of(group)));
     }
 
-    private GroupInfoResponse mapToGroupInfoResponse(Group group) {
+    /** {@inheritDoc} */
+    @Override
+    @Transactional
+    public GroupGeneralDataResponse setGroupPicture(Long groupId, UUID userId, GroupPicture picture, UUID mediaId) {
+        Group group = lockGroupForPictureChange(groupId, userId);
+        groupPictures.set(group, picture, mediaId, userId);
+        group = groupRepository.save(group);
+        log.info("Set the {} of group {} by user {}", picture, groupId, userId);
+        return mapToGroupGeneralDataResponse(group, groupPictures.urlsFor(List.of(group)));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Transactional
+    public GroupGeneralDataResponse removeGroupPicture(Long groupId, UUID userId, GroupPicture picture) {
+        Group group = lockGroupForPictureChange(groupId, userId);
+        groupPictures.remove(group, picture);
+        group = groupRepository.save(group);
+        log.info("Removed the {} of group {} by user {}", picture, groupId, userId);
+        return mapToGroupGeneralDataResponse(group, groupPictures.urlsFor(List.of(group)));
+    }
+
+    /**
+     * B35: the common start of a picture change. The group row is locked first (two admins changing the same picture serialize; the second
+     * sees the first one's result), then the caller must be the owner or an admin and an active account. The active check is explicit:
+     * the request filter already refuses a deactivated token, but a picture change is a new interaction and does not rely on it, and it
+     * runs before {@code claim}. A deactivated caller is refused as one who may not manage the group.
+     */
+    private Group lockGroupForPictureChange(Long groupId, UUID userId) {
+        Group group = groupRepository.findActiveByIdForUpdate(groupId)
+                .orElseThrow(() -> new NotFoundException("GROUP_NOT_FOUND", "Group not found", null));
+        if (!canManageMembers(groupId, userId) || !userService.getActiveUserIds(List.of(userId)).contains(userId)) {
+            throw new ForbiddenException("GROUP_ADMIN_REQUIRED", "Only group owner or admin can update group", null);
+        }
+        return group;
+    }
+
+    private GroupInfoResponse mapToGroupInfoResponse(Group group, Map<UUID, String> imageUrls) {
         return GroupInfoResponse.builder()
                 .groupId(group.getId())
                 .groupName(group.getGroupName())
                 .isPrivate(group.getIsPrivate())
                 .description(group.getDescription())
-                .avatarUrl(group.getAvatarUrl())
-                .coverUrl(group.getCoverUrl())
+                .avatarUrl(groupPictures.avatarUrl(group, imageUrls))
+                .coverUrl(groupPictures.coverUrl(group, imageUrls))
                 .rules(group.getRules())
                 .schedule(group.getSchedule())
                 .updatedAt(group.getUpdatedAt())
                 .build();
     }
 
-    private GroupGeneralDataResponse mapToGroupGeneralDataResponse(Group group) {
+    private GroupGeneralDataResponse mapToGroupGeneralDataResponse(Group group, Map<UUID, String> imageUrls) {
         return GroupGeneralDataResponse.builder()
                 .groupId(group.getId())
                 .groupName(group.getGroupName())
                 .isPrivate(group.getIsPrivate())
                 .description(group.getDescription())
-                .avatarUrl(group.getAvatarUrl())
-                .coverUrl(group.getCoverUrl())
+                .avatarUrl(groupPictures.avatarUrl(group, imageUrls))
+                .coverUrl(groupPictures.coverUrl(group, imageUrls))
                 .rules(group.getRules())
                 .schedule(group.getSchedule())
                 .updatedAt(group.getUpdatedAt())
@@ -1804,6 +1848,7 @@ public class GroupServiceImpl implements GroupService {
         long memberCount = groupMemberRepository.countByGroupId(group.getId());
 
         String currentUserRole = currentUserId != null ? getUserRoleInGroup(group.getId(), currentUserId) : null;
+        Map<UUID, String> imageUrls = groupPictures.urlsFor(List.of(group));
 
         return GroupResponse.builder()
                 .id(group.getId())
@@ -1813,8 +1858,8 @@ public class GroupServiceImpl implements GroupService {
                 .timezone(referenceService.getRegionTimezones(List.of(group.getRegionId())).get(group.getRegionId()))
                 .groupName(group.getGroupName())
                 .description(group.getDescription())
-                .avatarUrl(group.getAvatarUrl())
-                .coverUrl(group.getCoverUrl())
+                .avatarUrl(groupPictures.avatarUrl(group, imageUrls))
+                .coverUrl(groupPictures.coverUrl(group, imageUrls))
                 .isPrivate(group.getIsPrivate())
                 .isActive(group.getIsActive())
                 .createdBy(group.getCreatedBy())
@@ -1831,7 +1876,8 @@ public class GroupServiceImpl implements GroupService {
                                               Map<Long, Long> memberCountsById,
                                               Map<Integer, GroupRole> rolesById,
                                               Integer currentUserRoleId,
-                                              Map<Long, String> timezones) {
+                                              Map<Long, String> timezones,
+                                              Map<UUID, String> imageUrls) {
         UserSummaryResponse creator = creatorsById.get(group.getCreatedBy());
         String createdByFullName = creator != null ? creator.getFullName() : "Unknown User";
 
@@ -1848,8 +1894,8 @@ public class GroupServiceImpl implements GroupService {
                 .timezone(timezones.get(group.getRegionId()))
                 .groupName(group.getGroupName())
                 .description(group.getDescription())
-                .avatarUrl(group.getAvatarUrl())
-                .coverUrl(group.getCoverUrl())
+                .avatarUrl(groupPictures.avatarUrl(group, imageUrls))
+                .coverUrl(groupPictures.coverUrl(group, imageUrls))
                 .isPrivate(group.getIsPrivate())
                 .isActive(group.getIsActive())
                 .createdBy(group.getCreatedBy())

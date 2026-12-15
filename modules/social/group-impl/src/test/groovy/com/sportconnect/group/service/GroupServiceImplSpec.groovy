@@ -55,6 +55,8 @@ class GroupServiceImplSpec extends Specification {
     // B29: the leave and remove guard of the group fund
     GroupFundService groupFundService = Mock()
     GroupMembershipEventPublisher membershipEvents = Mock()
+    com.sportconnect.media.api.service.MediaService mediaService = Mock()
+    GroupPictures groupPictures = new GroupPictures(mediaService)
     // B25: the timezone of region 1; every response now carries a derived timezone.
     ReferenceService referenceService = Mock {
         getRegionTimezones(_) >> [(1L): 'Asia/Ho_Chi_Minh']
@@ -83,7 +85,8 @@ class GroupServiceImplSpec extends Specification {
             objectMapper,
             referenceService,
             groupFundService,
-            membershipEvents)
+            membershipEvents,
+            groupPictures)
 
     // A7: createGroup now resolves the sport before the profile gate, so every createGroup
     // test has to stub SportService. Two fixtures cover the only distinction that matters.
@@ -4282,7 +4285,7 @@ class GroupServiceImplSpec extends Specification {
     }
 
     private SuggestedGroupRow groupRow(long id) {
-        new SuggestedGroupRow(id, 1L, "Group " + id, "a" + id, 1L, 10L)
+        new SuggestedGroupRow(id, 1L, "Group " + id, "a" + id, null, 1L, 10L)
     }
 
     /** The unfiltered call: no keyword, no sports, no place. */
@@ -4503,5 +4506,259 @@ class GroupServiceImplSpec extends Specification {
         1 * groupRepository.findSportIdById(6L) >> []
         noSport == null
         unknown == null
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // B35: a group's avatar and cover come from an uploaded mediaId (dedicated PUT/DELETE, signed reads in one batch per page)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private GroupMember pictureManager(Integer roleId) {
+        GroupMember.builder().groupId(testGroup.id).userId(userId).roleId(roleId).build()
+    }
+
+    /** Stubs the owner/admin permission lookups (canManageMembers) for the caller. */
+    private void callerHasRole(GroupRole role) {
+        groupMemberRepository.findByGroupIdAndUserId(testGroup.id, userId) >> Optional.of(pictureManager(role.id))
+        groupRoleRepository.findById(role.id) >> Optional.of(role)
+    }
+
+    def "B35 setGroupPicture AVATAR claims the media for the caller as GROUP_AVATAR, releases the old one, stores the id and clears the legacy URL"() {
+        given: "an owner and a group that has an old uploaded avatar and a legacy URL"
+        callerHasRole(ownerRole)
+        def oldMedia = UUID.randomUUID()
+        def newMedia = UUID.randomUUID()
+        testGroup.avatarMediaId = oldMedia
+        testGroup.avatarUrl = "https://old.example/a.png"
+
+        when:
+        def response = groupService.setGroupPicture(testGroup.id, userId, com.sportconnect.group.api.dto.GroupPicture.AVATAR, newMedia)
+
+        then: "the row is locked, the caller must be active"
+        1 * groupRepository.findActiveByIdForUpdate(testGroup.id) >> Optional.of(testGroup)
+        1 * userService.getActiveUserIds({ it as Set == [userId] as Set }) >> ([userId] as Set)
+
+        and: "claim for this caller and purpose, the old picture released, in that order"
+        1 * mediaService.claim(newMedia, userId, com.sportconnect.media.api.model.MediaPurpose.GROUP_AVATAR)
+        1 * mediaService.release(oldMedia)
+        1 * groupRepository.save({ Group g -> g.avatarMediaId == newMedia && g.avatarUrl == null }) >> testGroup
+
+        and: "the reply carries the new signed URL, from one batch call"
+        1 * mediaService.getUrls({ it as Set == [newMedia] as Set }) >> [(newMedia): "https://signed.example/new"]
+        response.avatarUrl == "https://signed.example/new"
+    }
+
+    def "B35 setGroupPicture COVER uses the GROUP_COVER purpose and leaves the avatar alone"() {
+        given:
+        callerHasRole(adminRole)
+        def avatar = UUID.randomUUID()
+        def cover = UUID.randomUUID()
+        testGroup.avatarMediaId = avatar
+
+        when:
+        groupService.setGroupPicture(testGroup.id, userId, com.sportconnect.group.api.dto.GroupPicture.COVER, cover)
+
+        then:
+        1 * groupRepository.findActiveByIdForUpdate(testGroup.id) >> Optional.of(testGroup)
+        1 * userService.getActiveUserIds(_) >> ([userId] as Set)
+        1 * mediaService.claim(cover, userId, com.sportconnect.media.api.model.MediaPurpose.GROUP_COVER)
+        0 * mediaService.release(_)
+        1 * groupRepository.save({ Group g -> g.coverMediaId == cover && g.avatarMediaId == avatar }) >> testGroup
+        1 * mediaService.getUrls(_) >> [:]
+    }
+
+    def "B35 setGroupPicture with the id the group already has is nothing to do (no claim, no release)"() {
+        given:
+        callerHasRole(ownerRole)
+        def same = UUID.randomUUID()
+        testGroup.coverMediaId = same
+
+        when:
+        groupService.setGroupPicture(testGroup.id, userId, com.sportconnect.group.api.dto.GroupPicture.COVER, same)
+
+        then:
+        1 * groupRepository.findActiveByIdForUpdate(testGroup.id) >> Optional.of(testGroup)
+        1 * userService.getActiveUserIds(_) >> ([userId] as Set)
+        0 * mediaService.claim(_, _, _)
+        0 * mediaService.release(_)
+        1 * groupRepository.save(_ as Group) >> testGroup
+        1 * mediaService.getUrls(_) >> [:]
+    }
+
+    def "B35 setGroupPicture by a plain member is refused with GROUP_ADMIN_REQUIRED before anything is claimed"() {
+        given:
+        callerHasRole(memberRole)
+
+        when:
+        groupService.setGroupPicture(testGroup.id, userId, com.sportconnect.group.api.dto.GroupPicture.AVATAR, UUID.randomUUID())
+
+        then:
+        1 * groupRepository.findActiveByIdForUpdate(testGroup.id) >> Optional.of(testGroup)
+        0 * mediaService.claim(_, _, _)
+        0 * mediaService.release(_)
+        0 * groupRepository.save(_)
+        def ex = thrown(ForbiddenException)
+        ex.errorCode == 'GROUP_ADMIN_REQUIRED'
+    }
+
+    def "B35 setGroupPicture by a deactivated owner is refused before claim (explicit active check, not the filter)"() {
+        given: "an owner whose account is deactivated"
+        callerHasRole(ownerRole)
+
+        when:
+        groupService.setGroupPicture(testGroup.id, userId, com.sportconnect.group.api.dto.GroupPicture.AVATAR, UUID.randomUUID())
+
+        then:
+        1 * groupRepository.findActiveByIdForUpdate(testGroup.id) >> Optional.of(testGroup)
+        1 * userService.getActiveUserIds(_) >> ([] as Set)
+        0 * mediaService.claim(_, _, _)
+        0 * groupRepository.save(_)
+        def ex = thrown(ForbiddenException)
+        ex.errorCode == 'GROUP_ADMIN_REQUIRED'
+    }
+
+    def "B35 setGroupPicture on a missing or inactive group is GROUP_NOT_FOUND, checked before the permission"() {
+        when:
+        groupService.setGroupPicture(999L, userId, com.sportconnect.group.api.dto.GroupPicture.AVATAR, UUID.randomUUID())
+
+        then:
+        1 * groupRepository.findActiveByIdForUpdate(999L) >> Optional.empty()
+        0 * groupMemberRepository._
+        0 * mediaService.claim(_, _, _)
+        def ex = thrown(NotFoundException)
+        ex.errorCode == 'GROUP_NOT_FOUND'
+    }
+
+    def "B35 removeGroupPicture releases the uploaded picture and clears the id and the legacy URL"() {
+        given:
+        callerHasRole(ownerRole)
+        def media = UUID.randomUUID()
+        testGroup.coverMediaId = media
+        testGroup.coverUrl = "https://legacy.example/c.png"
+
+        when:
+        def response = groupService.removeGroupPicture(testGroup.id, userId, com.sportconnect.group.api.dto.GroupPicture.COVER)
+
+        then:
+        1 * groupRepository.findActiveByIdForUpdate(testGroup.id) >> Optional.of(testGroup)
+        1 * userService.getActiveUserIds(_) >> ([userId] as Set)
+        1 * mediaService.release(media)
+        1 * groupRepository.save({ Group g -> g.coverMediaId == null && g.coverUrl == null }) >> testGroup
+        0 * mediaService.getUrls(_)
+        response.coverUrl == null
+    }
+
+    def "B35 removeGroupPicture on a group with no picture releases nothing"() {
+        given:
+        callerHasRole(ownerRole)
+
+        when:
+        groupService.removeGroupPicture(testGroup.id, userId, com.sportconnect.group.api.dto.GroupPicture.AVATAR)
+
+        then:
+        1 * groupRepository.findActiveByIdForUpdate(testGroup.id) >> Optional.of(testGroup)
+        1 * userService.getActiveUserIds(_) >> ([userId] as Set)
+        0 * mediaService.release(_)
+        1 * groupRepository.save(_ as Group) >> testGroup
+    }
+
+    def "B35 updateGroup refuses a raw avatarUrl that is not the stored one, and saves nothing"() {
+        given:
+        callerHasRole(ownerRole)
+        testGroup.avatarUrl = "https://legacy.example/a.png"
+        def request = UpdateGroupRequest.builder().avatarUrl("https://evil.example/x.png").build()
+
+        when:
+        groupService.updateGroup(testGroup.id, userId, request)
+
+        then:
+        1 * groupRepository.findByIdAndIsActiveTrue(testGroup.id) >> Optional.of(testGroup)
+        0 * groupRepository.save(_)
+        def ex = thrown(BadRequestException)
+        ex.errorCode == 'MEDIA_RAW_URL_NOT_ALLOWED'
+        testGroup.avatarUrl == "https://legacy.example/a.png"
+    }
+
+    def "B35 updateGroupGeneralData accepts the stored legacy URL echoed back and never changes it"() {
+        given:
+        callerHasRole(ownerRole)
+        testGroup.coverUrl = "https://legacy.example/c.png"
+        def request = UpdateGroupGeneralDataRequest.builder().coverUrl("https://legacy.example/c.png").description("New text").build()
+
+        when:
+        groupService.updateGroupGeneralData(testGroup.id, userId, request)
+
+        then:
+        1 * groupRepository.findByIdAndIsActiveTrue(testGroup.id) >> Optional.of(testGroup)
+        1 * groupRepository.save({ Group g -> g.coverUrl == "https://legacy.example/c.png" && g.description == "New text" }) >> testGroup
+    }
+
+    def "B35 updateGroupGeneralData refuses a raw coverUrl for a group whose cover is an uploaded picture (its stored legacy string is empty)"() {
+        given:
+        callerHasRole(ownerRole)
+        testGroup.coverMediaId = UUID.randomUUID()
+        def request = UpdateGroupGeneralDataRequest.builder().coverUrl("https://signed.example/old").build()
+
+        when:
+        groupService.updateGroupGeneralData(testGroup.id, userId, request)
+
+        then:
+        1 * groupRepository.findByIdAndIsActiveTrue(testGroup.id) >> Optional.of(testGroup)
+        0 * groupRepository.save(_)
+        thrown(BadRequestException)
+    }
+
+    def "B35 createGroup refuses a raw avatarUrl (a new group has no stored URL to echo)"() {
+        given:
+        def request = CreateGroupRequest.builder().sportId(1L).groupName("Brand New").avatarUrl("https://x.example/a.png").build()
+
+        when:
+        groupService.createGroup(userId, request)
+
+        then:
+        0 * groupRepository.existsByGroupName(_)
+        0 * groupRepository.save(_)
+        def ex = thrown(BadRequestException)
+        ex.errorCode == 'MEDIA_RAW_URL_NOT_ALLOWED'
+    }
+
+    def "B35 getPublicGroups resolves the avatars of the whole page with ONE getUrls call and falls back to the legacy string"() {
+        given: "three public groups: two with an uploaded avatar, one with a legacy URL"
+        def m1 = UUID.randomUUID()
+        def m2 = UUID.randomUUID()
+        def g1 = Group.builder().id(11L).groupName("G11").createdBy(userId).avatarMediaId(m1).build()
+        def g2 = Group.builder().id(12L).groupName("G12").createdBy(userId).avatarMediaId(m2).build()
+        def g3 = Group.builder().id(13L).groupName("G13").createdBy(userId).avatarUrl("https://legacy.example/g13.png").build()
+        def pageable = PageRequest.of(0, 10)
+        def rawPage = new PageImpl<Object[]>([[g1, 1L] as Object[], [g2, 2L] as Object[], [g3, 3L] as Object[]])
+
+        when:
+        def result = groupService.getPublicGroups(null, null, null, null, pageable)
+
+        then:
+        1 * groupRepository.searchPublicGroupsAnon(null, null, pageable) >> rawPage
+        1 * userService.getUserSummariesByIds(_) >> [(userId): testUser]
+        1 * mediaService.getUrls({ it as Set == [m1, m2] as Set }) >> [(m1): "signed-1", (m2): "signed-2"]
+        0 * mediaService.getUrls(_)
+
+        and:
+        result.content.collectEntries { [(it.id): it.avatarUrl] } == [11L: "signed-1", 12L: "signed-2", 13L: "https://legacy.example/g13.png"]
+    }
+
+    def "B35 getSuggestedGroups resolves the card avatars of the page with ONE getUrls call"() {
+        given: "two candidates, one with an uploaded avatar"
+        def base = Instant.parse("2026-12-01T00:00:00Z")
+        def m1 = UUID.randomUUID()
+        groupRepository.findSuggestedCandidates(userId, null, null, null, null) >> [candidate(1, base.plusSeconds(10), 3), candidate(2, base.plusSeconds(30), 5)]
+        postService.getActiveBroadcastCreatedAt(_) >> [:]
+
+        when:
+        def page = suggested()
+
+        then:
+        1 * groupRepository.findSuggestedGroupRows(_) >> [
+                new SuggestedGroupRow(1L, 1L, "Group 1", "legacy-1", m1, 1L, 10L),
+                new SuggestedGroupRow(2L, 1L, "Group 2", "legacy-2", null, 1L, 10L)]
+        1 * mediaService.getUrls({ it as Set == [m1] as Set }) >> [(m1): "signed-1"]
+        page.content.collectEntries { [(it.id): it.avatarUrl] } == [1L: "signed-1", 2L: "legacy-2"]
     }
 }

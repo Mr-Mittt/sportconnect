@@ -8,6 +8,7 @@ import com.sportconnect.group.api.dto.GroupInfoResponse;
 import com.sportconnect.group.api.dto.GroupInvitationResponse;
 import com.sportconnect.group.api.dto.GroupMemberResponse;
 import com.sportconnect.group.api.dto.GroupMemberSearchResultResponse;
+import com.sportconnect.group.api.dto.GroupPicture;
 import com.sportconnect.group.api.dto.GroupResponse;
 import com.sportconnect.group.api.dto.GroupSearchResponse;
 import com.sportconnect.group.api.dto.SuggestedGroupResponse;
@@ -198,6 +199,27 @@ public interface GroupService {
      * doesn't need the wider {@link UpdateGroupRequest} shape.
      */
     GroupGeneralDataResponse updateGroupGeneralData(Long groupId, UUID userId, UpdateGroupGeneralDataRequest request);
+
+    /**
+     * B35: sets a group's avatar or cover from a picture the caller uploaded and confirmed through the media module.
+     *
+     * <p>Flow: locks the active group row, checks the caller is its owner or an admin ({@link #canManageMembers}) and still active, claims the
+     * media id for this group purpose (it must be the caller's own, confirmed and unused), releases the previous uploaded picture of that
+     * field in the same transaction, stores the id and clears the legacy URL string. The reply is the group's general data with the new
+     * signed URL. A failure anywhere undoes the claim and the release with the transaction.
+     *
+     * @throws com.sportconnect.common.exception.NotFoundException  {@code GROUP_NOT_FOUND}; {@code MEDIA_NOT_FOUND} for an id that is not the caller's or not a picture for this purpose
+     * @throws com.sportconnect.common.exception.ForbiddenException {@code GROUP_ADMIN_REQUIRED}
+     * @throws com.sportconnect.common.exception.ConflictException  {@code MEDIA_EXPIRED}, {@code MEDIA_ALREADY_USED}
+     * @throws com.sportconnect.common.exception.BadRequestException {@code MEDIA_NOT_READY}
+     */
+    GroupGeneralDataResponse setGroupPicture(Long groupId, UUID userId, GroupPicture picture, UUID mediaId);
+
+    /**
+     * B35: removes a group's avatar or cover: releases the uploaded picture (if any) and clears the media id and the legacy URL string.
+     * Same permission, locking and error rules as {@link #setGroupPicture}; removing a picture that is not there changes nothing.
+     */
+    GroupGeneralDataResponse removeGroupPicture(Long groupId, UUID userId, GroupPicture picture);
 
     // Group Settings
     GroupSettingsResponse getGroupSettings(Long groupId, UUID userId);

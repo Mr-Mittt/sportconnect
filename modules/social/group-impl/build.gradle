@@ -10,6 +10,8 @@ dependencies {
     implementation project(':modules:reference:reference-api')
     implementation project(':modules:sport:sport-api')
     implementation project(':modules:social:post-api')
+    // B35: a group's avatar and cover are uploaded pictures; claim, release and the URL go through media-api (interface only, depends on common alone).
+    implementation project(':modules:media:media-api')
     // B31: the group outbox relay publishes to sportconnect.events through RabbitTemplate (not transitive from common)
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
     // Spring Boot

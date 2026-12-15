@@ -145,6 +145,8 @@ CREATE TABLE IF NOT EXISTS groups (
     description VARCHAR(500),
     avatar_url VARCHAR(500),
     cover_url VARCHAR(500),
+    avatar_media_id UUID,
+    cover_media_id UUID,
     is_private BOOLEAN DEFAULT FALSE,
     is_active BOOLEAN DEFAULT TRUE,
     rules VARCHAR(2000) NOT NULL DEFAULT '',

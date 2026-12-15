@@ -1,12 +1,12 @@
 # CLIENT-MEDIA-2 · Group avatar and cover upload
 
 **Status:** `TODO`
-**Type:** Feature · **Depends on:** CLIENT-MEDIA-1 (the shared hook), B35 (server).
+**Type:** Feature · **Depends on:** CLIENT-MEDIA-1 (the shared hook, now merged), B35 (server, built 2026-12-15, `PUT/DELETE /api/groups/{groupId}/avatar|cover`; ships with this ticket's release).
 **Filed:** 2026-12-14, from `/feature media`. Design: `documentation/md/MEDIA_STORAGE_DESIGN.md` § 9.
 
 ## What to build
 
-1. **Group create form and the group Settings tab:** change and remove the group avatar and cover with the CLIENT-MEDIA-1 hook; the forms send `avatarMediaId` / `coverMediaId`, never a raw URL; only the people who may edit the group see the controls (the same rule the settings tab already applies).
+1. **Group create form and the group Settings tab (scope changed 2026-12-15 by B35):** the picture is NOT a field of the group forms. Upload with the CLIENT-MEDIA-1 hook (and its crop dialog, cover ratio 3:1), then call `PUT /api/groups/{groupId}/avatar` or `/cover` with `{mediaId}` (and `DELETE` on the same paths to remove); the answer is the group's general data with the new signed URL. The forms stop sending `avatarUrl` / `coverUrl` (`UpdateGroupPayload` / `UpdateGroupGeneralDataPayload` in `client/src/features/feed/types.ts`): the server refuses any value other than the stored legacy string with `MEDIA_RAW_URL_NOT_ALLOWED`. **Create:** `POST /api/groups` takes no picture; the form creates the group, then calls the two endpoints with the chosen pictures; if an upload or a call fails after the group exists, the group stays without that picture and the user is told to retry from Settings (the group is never rolled back). Only owner or admin see the controls (the server answers `403 GROUP_ADMIN_REQUIRED` otherwise). The group page cover is a 96 px-high strip (`h-24`, object-cover), the crop dialog still uses the 3:1 cover ratio.
 2. **Signed URLs expire:** group images come back as **signed URLs** (a private bucket). When a group image fails to load, invalidate that group's query **once** to fetch a fresh URL (no retry loop; a second failure shows the placeholder). Check the TanStack Query `staleTime` of the group lists and detail against the one-hour rounded expiry.
 3. **Types, MSW handlers and e2e mocks** for the changed group requests and responses.
 4. **i18n (en and vi):** new labels; the MEDIA error codes are already added by CLIENT-MEDIA-1, reuse them and add the `I18N-4` census row for each group form that can show a server error.
@@ -21,4 +21,4 @@ Vitest for the form and the one-time refetch on an image error; the happy path f
 
 ## Out of scope
 
-User images (CLIENT-MEDIA-1); a cropper UI; group share-preview images.
+User images (CLIENT-MEDIA-1); group share-preview images. (The cropper exists since CLIENT-MEDIA-1 and is reused, not built here.)
