@@ -31,7 +31,7 @@ Hosting moved from AWS to Oracle (INFRA-12), so the V1 plan (S3 presigned URLs, 
 - **Public bucket** `sc-media-public`, custom domain `cdn.yoursport.vn` (a proxied record Cloudflare creates when the domain is attached). Holds user avatars and covers. URLs are stable, so the chat service's `avatar_url` cache, notifications and link previews keep working with no change.
 - **Private bucket** `sc-media-private`, no public access. Holds every group image. The server returns **signed URLs** at read time (a local HMAC calculation, no network call, so no N+1 concern). The expiry is rounded to the hour, so everyone gets the same URL inside the window and the browser can cache it.
 - A signed URL expires, so a client list cached past the expiry can show a broken image; the client refetches the group once on an image error (CLIENT-MEDIA-2).
-- Objects: the upload lands at `incoming/{mediaId}`; confirm writes the variants to `m/{mediaId}/{variant}` and deletes the original. Variants: avatar 64 / 256 / 512 px, cover 640 / 1600 px.
+- Objects: the upload lands at `incoming/{mediaId}`; confirm writes the variants to `m/{mediaId}/{variant}` and deletes the original. Variants (longest side, set by `app.media.variants.*`; MEDIA-3, 2026-12-15): avatar FULL 256 / THUMB 96 px, cover FULL 1200 / THUMB 480 px (the client crops a cover to 3:1, so 1200 x 400 and 480 x 160); one set for user and group images; the client keeps its own resize constants.
 - R2 lifecycle rule: delete `incoming/` after 1 day (backstop for the sweep).
 
 ## 4. Module and data model

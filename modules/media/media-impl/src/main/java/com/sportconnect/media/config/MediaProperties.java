@@ -46,14 +46,18 @@ public class MediaProperties {
     private Variants variants = new Variants();
     private Sweep sweep = new Sweep();
 
-    /** Longest side, in pixels, of each variant; a picture is only ever shrunk to fit, never enlarged. */
+    /**
+     * Longest side, in pixels, of each variant; a picture is only ever shrunk to fit, never enlarged. One set serves user and group
+     * images. MEDIA-3: the largest avatar the app draws is 120 px (256 is about 2x) and a cover is cropped by the client to 3:1, so
+     * 1200 gives 1200 x 400 (the largest slot is 928 x 309). The client keeps its own resize constants ({@code imageResize.ts}).
+     */
     @Getter
     @Setter
     public static class Variants {
         private int avatarThumb = 96;
-        private int avatarFull = 512;
+        private int avatarFull = 256;
         private int coverThumb = 480;
-        private int coverFull = 1600;
+        private int coverFull = 1200;
     }
 
     @Getter

@@ -39,12 +39,12 @@ class MediaImageProcessorSpec extends Specification {
         when:
         def result = processor.process(encode(picture(1200, 900), 'jpeg'), MediaPurpose.USER_AVATAR)
 
-        then: 'the longest side fits 512 and 96, the ratio is kept'
-        result.width() == 512
-        result.height() == 384
+        then: 'the longest side fits 256 and 96, the ratio is kept'
+        result.width() == 256
+        result.height() == 192
         def full = readWebp(result.variants()[MediaVariant.FULL])
         def thumb = readWebp(result.variants()[MediaVariant.THUMB])
-        full.width == 512 && full.height == 384
+        full.width == 256 && full.height == 192
         thumb.width == 96 && thumb.height == 72
         and: 'a real WebP file'
         new String(result.variants()[MediaVariant.FULL], 0, 4, StandardCharsets.US_ASCII) == 'RIFF'
@@ -56,9 +56,11 @@ class MediaImageProcessorSpec extends Specification {
         def result = processor.process(encode(picture(3000, 1000), 'png'), MediaPurpose.GROUP_COVER)
 
         then:
-        result.width() == 1600
-        result.height() == 533
-        readWebp(result.variants()[MediaVariant.THUMB]).width == 480
+        result.width() == 1200
+        result.height() == 400
+        readWebp(result.variants()[MediaVariant.FULL]).width == 1200
+        def thumb = readWebp(result.variants()[MediaVariant.THUMB])
+        thumb.width == 480 && thumb.height == 160
     }
 
     def "a picture smaller than a variant is never enlarged"() {
