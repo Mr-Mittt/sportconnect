@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -40,9 +41,32 @@ public class UpdateProfileRequest {
     @Size(max = 500, message = "Bio must not exceed 500 characters")
     private String bio;
 
+    /**
+     * Accepted only when it equals the stored value (an edit that does not touch the picture can echo it, including a Google or
+     * legacy URL); any other value is {@code 400 MEDIA_RAW_URL_NOT_ALLOWED} (U30). A new picture is set with {@link #avatarMediaId}.
+     */
     private String avatarUrl;
 
+    /** Same rule as {@link #avatarUrl}; a new cover is set with {@link #coverMediaId}. */
     private String coverUrl;
+
+    /**
+     * U30: the id of a picture uploaded through {@code POST /api/media/upload-url} and confirmed. The server claims it for the
+     * caller, releases the previous one and stores the public CDN URL in {@code avatarUrl}. {@code null} skips the field.
+     */
+    private UUID avatarMediaId;
+
+    /** U30: as {@link #avatarMediaId}, for the cover. */
+    private UUID coverMediaId;
+
+    /**
+     * U30: {@code true} removes the avatar (the previous uploaded picture is released, the URL cleared). {@code null} and
+     * {@code false} skip. Together with {@link #avatarMediaId} it is {@code 400 MEDIA_CHANGE_CONFLICT}.
+     */
+    private Boolean removeAvatar;
+
+    /** U30: as {@link #removeAvatar}, for the cover. */
+    private Boolean removeCover;
 
     private LocationRequest location;
 

@@ -94,6 +94,14 @@ public class User implements Persistable<UUID> {
     @Column(name = "cover_url", length = 500)
     private String coverUrl;
 
+    /** U30: the uploaded picture behind {@link #avatarUrl}; null for no picture, a Google URL or a legacy URL. No foreign key (media is another domain). */
+    @Column(name = "avatar_media_id")
+    private UUID avatarMediaId;
+
+    /** U30: the uploaded picture behind {@link #coverUrl}; null when there is none or the URL is a legacy one. */
+    @Column(name = "cover_media_id")
+    private UUID coverMediaId;
+
     @Column(columnDefinition = "geography(Point, 4326)")
     private Point location;
 

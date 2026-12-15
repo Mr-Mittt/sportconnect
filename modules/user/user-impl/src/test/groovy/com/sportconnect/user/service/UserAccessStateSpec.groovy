@@ -1,5 +1,6 @@
 package com.sportconnect.user.service
 
+import com.sportconnect.media.api.service.MediaService
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sportconnect.common.cache.CacheGuard
 import com.sportconnect.reference.api.service.ReferenceService
@@ -27,7 +28,7 @@ class UserAccessStateSpec extends Specification {
     @Subject
     UserServiceImpl userService = new UserServiceImpl(userRepository, Mock(AccountConfirmationService), Mock(KeycloakCredentialService),
             Mock(UserFriendService), Mock(UserSportProfileService), Mock(StringRedisTemplate),
-            new ObjectMapper(), Mock(ReferenceService), Mock(UserPreferenceRepository), cache, Mock(UserProvisioningLock))
+            new ObjectMapper(), Mock(ReferenceService), Mock(UserPreferenceRepository), cache, Mock(UserProvisioningLock), Mock(MediaService))
 
     private static User user(UUID id, boolean active) {
         User.builder().id(id).email("a@x.com").isActive(active)

@@ -16,6 +16,8 @@ dependencies {
     implementation project(':modules:sport:sport-api')
     // U16: country/region/language links and validation. reference-api depends only on common, so no cycle.
     implementation project(':modules:reference:reference-api')
+    // U30: avatar and cover are uploaded pictures; claim, release and the URL go through media-api (interface only, depends on common alone).
+    implementation project(':modules:media:media-api')
     
     // Spring Boot
     implementation 'org.springframework.boot:spring-boot-starter-web'

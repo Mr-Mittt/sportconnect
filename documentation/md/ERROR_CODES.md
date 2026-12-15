@@ -361,6 +361,8 @@ The only user-reachable error is `PUT /api/notifications/{id}/read`, raised by t
 | `MEDIA_ALREADY_USED` | 409 | none | Claim of a picture that is already attached to something. |
 | `MEDIA_BUSY` | 503 | none | Confirm when every decode slot (2) is taken; retry in a moment. |
 | `MEDIA_STORAGE_UNAVAILABLE` | 503 | none | The object store did not answer or refused; retry. |
+| `MEDIA_RAW_URL_NOT_ALLOWED` | 400 | none | `PUT /api/users/{id}/profile` (U30) with an `avatarUrl` or `coverUrl` that is not the stored value: a picture is set by uploading it and sending its `mediaId`, never a URL. Echoing the stored URL is accepted. |
+| `MEDIA_CHANGE_CONFLICT` | 400 | none | `PUT /api/users/{id}/profile` (U30) with an `avatarMediaId` and `removeAvatar: true` (or the cover pair) together. A defensive code: the client sends one or the other. |
 
 Deliberately **not coded**: `GET /api/notifications` and `GET /api/notifications/unread-count` (scoped to the caller, no error path; an empty result is a 200); the STOMP `CONNECT` rejection (`StompAuthenticationException`, a WebSocket frame error outside the `ApiResponse` contract; the client reconnects after a token refresh); and the RabbitMQ consumers (no user surface). A deactivated caller gets the same answers as anyone else on REST and STOMP (U12 known gap, no check added).
 

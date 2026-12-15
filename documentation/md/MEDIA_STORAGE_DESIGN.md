@@ -128,7 +128,7 @@ The chat service (user avatars stay stable public URLs); post, comment and chat 
 2. iNET: does it accept custom nameservers for a `.vn` domain, and is DNSSEC on? (INFRA-33: the change worked, so iNET accepted custom nameservers; the DNSSEC state was not reported.)
 3. Re-encode format: **WebP** (owner, 2026-12-14); needs one library, chosen at MEDIA-1 Phase 2 (arm64 box, `noexec` `/tmp`).
 4. Where a non-member can see a **private** group today (invitations, join requests, search, notifications) and what each shows as its avatar. List queries already filter `isPrivate = false`; the rest is a consumer census at B35's pickup.
-5. How a field is cleared (§ 5), at U30's pickup.
+5. ~~How a field is cleared (§ 5)~~ decided at U30's pickup (2026-12-15): explicit `removeAvatar` / `removeCover` booleans on `UpdateProfileRequest` (a UUID cannot carry the empty string the other fields use, and a null `mediaId` already means "skip"); a `mediaId` together with its remove flag is `400 MEDIA_CHANGE_CONFLICT`. Groups (B35) take the same form unless their request already has a clearing convention.
 
 ## History
 
