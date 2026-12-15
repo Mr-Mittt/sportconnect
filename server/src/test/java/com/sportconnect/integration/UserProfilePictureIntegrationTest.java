@@ -21,8 +21,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.List;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,9 +32,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * U30 end to end: a user's avatar and cover are set from an uploaded {@code mediaId}. A real upload to a real S3 server (the dev MinIO
@@ -50,35 +45,12 @@ import org.testcontainers.utility.DockerImageName;
  */
 class UserProfilePictureIntegrationTest extends RedisBaseIT {
 
-    private static final String PUBLIC_BUCKET = "sc-media-public";
-    private static final String PRIVATE_BUCKET = "sc-media-private";
-
-    private static final GenericContainer<?> MINIO =
-            new GenericContainer<>(DockerImageName.parse("bitnamilegacy/minio:2025.7.23-debian-12-r5"))
-                    .withEnv("MINIO_ROOT_USER", "minioadmin")
-                    .withEnv("MINIO_ROOT_PASSWORD", "minioadmin")
-                    .withExposedPorts(9000)
-                    .waitingFor(Wait.forHttp("/minio/health/live").forPort(9000).forStatusCode(200)
-                            .withStartupTimeout(Duration.ofSeconds(120)));
-
-    static {
-        MINIO.start();
-        try {
-            for (String bucket : List.of(PUBLIC_BUCKET, PRIVATE_BUCKET)) {
-                MINIO.execInContainer("sh", "-c", "/opt/bitnami/minio-client/bin/mc alias set local http://localhost:9000 minioadmin "
-                        + "minioadmin >/dev/null && /opt/bitnami/minio-client/bin/mc mb --ignore-existing local/" + bucket);
-            }
-            // the public bucket is read without a signature (in production: the cdn. domain; in dev: the compose minio-init does this)
-            MINIO.execInContainer("sh", "-c", "/opt/bitnami/minio-client/bin/mc alias set local http://localhost:9000 minioadmin "
-                    + "minioadmin >/dev/null && /opt/bitnami/minio-client/bin/mc anonymous set download local/" + PUBLIC_BUCKET);
-        } catch (Exception e) {
-            throw new IllegalStateException("Could not create the test buckets", e);
-        }
-    }
+    private static final String PUBLIC_BUCKET = MinioTestContainer.PUBLIC_BUCKET;
+    private static final String PRIVATE_BUCKET = MinioTestContainer.PRIVATE_BUCKET;
 
     @DynamicPropertySource
     static void mediaProperties(DynamicPropertyRegistry registry) {
-        String endpoint = "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000);
+        String endpoint = MinioTestContainer.endpoint();
         registry.add("app.media.endpoint", () -> endpoint);
         registry.add("app.media.public-base-url", () -> endpoint + "/" + PUBLIC_BUCKET);
     }
@@ -304,7 +276,13 @@ class UserProfilePictureIntegrationTest extends RedisBaseIT {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(upload.at("/data/uploadUrl").asText()))
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(body));
         upload.at("/data/headers").fields().forEachRemaining(header -> request.header(header.getKey(), header.getValue().asText()));
-        assertThat(http.send(request.build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);
+        try {
+            assertThat(http.send(request.build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);
+        } catch (java.io.IOException e) {
+            // a dead object store and a bad request look alike from here: print what the container says before failing
+            System.err.println(MinioTestContainer.diagnostics());
+            throw e;
+        }
     }
 
     private static byte[] png(int width, int height) throws Exception {
