@@ -106,6 +106,21 @@ app:
   # B12: the public address of the web app; shared links and link-preview cards are built on it. The default is the
   # local Vite server; application-prod.yml requires the real value (PUBLIC_BASE_URL).
   public-base-url: ${PUBLIC_BASE_URL:http://localhost:5173}
+  # MEDIA-1: uploaded pictures. The defaults are the dev MinIO of infra/docker-compose.dev.yml (endpoint, keys, buckets); every other
+  # value has its default in MediaProperties. application-prod.yml requires the real Cloudflare R2 values with no defaults.
+  media:
+    endpoint: http://localhost:9000
+    region: us-east-1
+    access-key-id: minioadmin
+    secret-access-key: minioadmin
+    public-bucket: sc-media-public
+    private-bucket: sc-media-private
+    # dev: the public bucket is read anonymously through MinIO itself; production serves it at https://cdn.yoursport.vn
+    public-base-url: http://localhost:9000/sc-media-public
+    sweep:
+      # hourly; also the retry clock of a failed delete (5 attempts). async=false drains on the calling thread (the ITs do)
+      enabled: true
+      async: true
   location:
     # LOC-5: at start-up, link venues that have coordinates but no country yet (idempotent, bounded, see LocationGeoBackfillRunner)
     geo-backfill:

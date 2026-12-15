@@ -352,4 +352,7 @@
     <!-- CLIENT-GROUP-FUND-2: contribution kind, accepted declines end CANCELLED -->
     <include file="db/changelog/changes/V130__group_fund_contribution_and_cancelled_declines.sql" relativeToChangelogFile="false"/>
 
+    <!-- MEDIA-1: the media table (uploaded pictures) -->
+    <include file="db/changelog/changes/V131__create_media.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

@@ -1,0 +1,53 @@
+plugins {
+    id 'groovy'
+}
+
+dependencies {
+    // The media domain depends on its own api, common and user-api (the controller's active-caller check) only
+    implementation project(':modules:media:media-api')
+    implementation project(':modules:common')
+    implementation project(':modules:user:user-api')
+
+    // Spring Boot
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+
+    // Object storage: Cloudflare R2 in production, MinIO in dev and tests (both speak the S3 API). Not managed by the Spring
+    // Boot BOM, so the version is pinned. The async Netty client is not used.
+    // The JDK-based HTTP client, not the Apache one: the SDK's Apache client needs httpclient5 5.3+ and Spring Boot 3.2's BOM pins
+    // 5.2.1 (NoClassDefFoundError TlsSocketStrategy at start-up, found by MediaIntegrationTest). Changing that global pin would touch
+    // every other user of httpclient5.
+    implementation('software.amazon.awssdk:s3:2.60.4') {
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+        exclude group: 'software.amazon.awssdk', module: 'apache-client'
+    }
+    implementation 'software.amazon.awssdk:url-connection-client:2.60.4'
+
+    // WebP for ImageIO (the JDK has no WebP codec). Native code: it unpacks a library into com.luciad.imageio.webp.tmpdir,
+    // which production points at the exec tmpfs /opt/native (infra/oracle/scripts/sportconnect-deploy.sh).
+    implementation 'com.github.usefulness:webp-imageio:0.11.0'
+
+    // OpenAPI annotations for controller documentation (same version as the other controllers)
+    compileOnly 'io.swagger.core.v3:swagger-annotations-jakarta:2.2.19'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // Testing - Spock Framework
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation platform('org.spockframework:spock-bom:2.3-groovy-4.0')
+    testImplementation 'org.spockframework:spock-core'
+    testImplementation 'org.spockframework:spock-spring'
+    testImplementation 'org.apache.groovy:groovy:4.0.15'
+    testImplementation 'org.mockito:mockito-core:5.7.0'
+
+    testCompileOnly 'org.projectlombok:lombok'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+}
+
+test {
+    useJUnitPlatform()
+}

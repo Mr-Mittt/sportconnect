@@ -23,7 +23,7 @@ Hosting moved from AWS to Oracle (INFRA-12), so the V1 plan (S3 presigned URLs, 
 | Raw URLs on write | Not kept: a client write takes a `mediaId`; a raw `avatarUrl` / `coverUrl` is accepted only when it equals the stored value. | Owner, 2026-12-14 |
 | Google avatar | Stays hotlinked (A36); copying it into R2 is follow-up U31. | Owner asked to check it; kept as is |
 | DNS | Move the `yoursport.vn` zone from iNET to Cloudflare (so `cdn.yoursport.vn` can front the public bucket). | Owner, 2026-12-14 |
-| **All group images in the private bucket, public groups included** | Design choice by Claude, 2026-12-14, so a group flipping public/private never moves objects. **Not yet confirmed by the owner**; reversible (a public group's images could go to the public bucket later). | Proposed |
+| **All group images in the private bucket, public groups included** | Design choice by Claude, 2026-12-14, so a group flipping public/private never moves objects; reversible (a public group's images could go to the public bucket later). | **Confirmed by the owner, 2026-12-14 (MEDIA-1 pickup)** |
 | Dev storage | MinIO in `infra/docker-compose.dev.yml` and in the integration tests (same S3 API), so no Cloudflare account is needed locally. | Proposed |
 
 ## 3. Architecture
@@ -78,7 +78,7 @@ Holder columns (each domain owns its own):
 
 ### Error codes (C12 contract; en/vi client copy in the same change)
 
-`MEDIA_TYPE_NOT_ALLOWED`, `MEDIA_TOO_LARGE`, `MEDIA_NOT_FOUND` (also another owner's or another purpose's id: no leak), `MEDIA_NOT_READY`, `MEDIA_INVALID_IMAGE`, `MEDIA_ALREADY_USED`, `MEDIA_BUSY`, `MEDIA_STORAGE_UNAVAILABLE` (503), `MEDIA_RAW_URL_NOT_ALLOWED`. Registered in `documentation/md/ERROR_CODES.md` and `errors:codes` on the client.
+`MEDIA_TYPE_NOT_ALLOWED`, `MEDIA_TOO_LARGE`, `MEDIA_NOT_FOUND` (also another owner's or another purpose's id: no leak), `MEDIA_NOT_READY`, `MEDIA_INVALID_IMAGE`, `MEDIA_ALREADY_USED`, `MEDIA_BUSY`, `MEDIA_STORAGE_UNAVAILABLE` (503), `MEDIA_NOT_UPLOADED` (400, confirm before the file arrived), `MEDIA_EXPIRED` (409, the caller's own upload is gone: evicted, expired or released; the client uploads again by itself), and `MEDIA_RAW_URL_NOT_ALLOWED` (U30's, not MEDIA-1's). Registered in `documentation/md/ERROR_CODES.md` and `errors:codes` on the client.
 
 ## 6. Account lifecycle
 
@@ -124,9 +124,9 @@ The chat service (user avatars stay stable public URLs); post, comment and chat 
 
 ## 13. Open points (to settle at pickup)
 
-1. Confirm "all group images in the private bucket" (§ 2).
+1. ~~Confirm "all group images in the private bucket"~~ confirmed 2026-12-14.
 2. iNET: does it accept custom nameservers for a `.vn` domain, and is DNSSEC on? (INFRA-33: the change worked, so iNET accepted custom nameservers; the DNSSEC state was not reported.)
-3. Re-encode format: WebP needs an extra library (ImageIO has no WebP writer); JPEG/PNG need none. Decide in MEDIA-1.
+3. Re-encode format: **WebP** (owner, 2026-12-14); needs one library, chosen at MEDIA-1 Phase 2 (arm64 box, `noexec` `/tmp`).
 4. Where a non-member can see a **private** group today (invitations, join requests, search, notifications) and what each shows as its avatar. List queries already filter `isPrivate = false`; the rest is a consumer census at B35's pickup.
 5. How a field is cleared (§ 5), at U30's pickup.
 

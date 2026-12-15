@@ -18,6 +18,7 @@
 #   3. the REAL flags: works
 #   4. the real flags without the JAVA_TOOL_OPTIONS entry: fails (the setting is needed)
 #   5. the real flags without the /opt/native mount: fails (the mount is needed)
+#   3b/3c (MEDIA-1). the real flags: the WebP encoder loads and writes; without its own option in JAVA_TOOL_OPTIONS it does not
 #   6. /tmp is still noexec under the real flags, and the native folder is exec but not suid or dev (the exception stays narrow)
 # Needs Docker, javac (JDK 21), unzip. Removes everything it created. Takes about a minute (the engine builds its index each run).
 set -uo pipefail
@@ -82,6 +83,14 @@ public class Probe {
     public static void main(String[] args) {
         TimeZoneEngine engine = TimeZoneEngine.initialize();
         System.out.println("PROBE zone=" + engine.query(16.0590991, 108.1800478).map(z -> z.getId()).orElse("none"));
+        // MEDIA-1: the WebP encoder loads its own native library the same way
+        try {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            boolean written = javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB), "webp", out);
+            System.out.println("PROBE webp=" + (written && out.size() > 12 ? "ok" : "none"));
+        } catch (Throwable t) {
+            System.out.println("PROBE webp=failed " + t);
+        }
     }
 }
 JAVA
@@ -94,6 +103,7 @@ probe() {
     java -Xmx1g -cp "/probe:/probe/lib/*" Probe 2>&1
 }
 works() { echo "$1" | grep -q 'PROBE zone=Asia/Ho_Chi_Minh'; }
+webp_works() { echo "$1" | grep -q 'PROBE webp=ok'; }
 
 out="$(probe)"
 works "$out" && ok "1. without any hardening the engine starts and answers Asia/Ho_Chi_Minh" || { no "1. without any hardening the engine starts"; echo "$out" | tail -5; }
@@ -105,6 +115,14 @@ else no "2. control: the old flags fail, but not with the reported error"; echo 
 
 out="$(probe "${REAL_FLAGS[@]}")"
 works "$out" && ok "3. the real flags: the engine starts and answers Asia/Ho_Chi_Minh" || { no "3. the real flags: the engine starts"; echo "$out" | grep -E 'PROBE|Exception|Error|Cannot|failed' | head -4; }
+
+webp_works "$out" && ok "3b. the real flags: the WebP encoder loads and writes a picture" || { no "3b. the real flags: the WebP encoder loads and writes a picture"; echo "$out" | grep -E 'PROBE webp|UnsatisfiedLink|failed' | head -4; }
+
+# 3c: the same flags with only the zstd option in JAVA_TOOL_OPTIONS: the timezone engine is fine, the WebP encoder must fail (its option is needed)
+ONLY_ZSTD=()
+for f in "${REAL_FLAGS[@]}"; do ONLY_ZSTD+=("${f//-Dcom.luciad.imageio.webp.tmpdir=\/opt\/native/}"); done
+out3c="$(probe "${ONLY_ZSTD[@]}")"
+webp_works "$out3c" && no "3c. without the WebP option the encoder still loads (the option is not needed?)" || ok "3c. without the WebP option the encoder does not load (the option is needed)"
 
 to_array NO_ENV < <(without '^JAVA_TOOL_OPTIONS=' "${REAL_FLAGS[@]}")
 out="$(probe "${NO_ENV[@]}")"

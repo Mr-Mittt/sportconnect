@@ -208,8 +208,10 @@ replace_container() {
   # LOC-7). /opt/native is a second, small tmpfs that allows exec and holds only that library, and JAVA_TOOL_OPTIONS points zstd-jni at it.
   # Both live here, not in the image, so a box patch plus `sportconnect-deploy --recreate=server` fixes a running server with no new image.
   # The variable is set after --env-file, so it wins over one in server.env; a JVM option someone adds there must be repeated here.
+  # MEDIA-1: the WebP encoder (webp-imageio, behind ImageIO) unpacks its native library the same way, into the folder named by
+  # com.luciad.imageio.webp.tmpdir; the same exec tmpfs holds it, so a second option joins the same variable.
   # /tmp stays noexec. infra/scripts/test-server-native-lib.sh reads this line.
-  [ "$c" = server ] && flags+=(--tmpfs /tmp --tmpfs /opt/native:rw,exec,nosuid,nodev,size=16m -e JAVA_TOOL_OPTIONS=-DZstdTempFolder=/opt/native -v "$cn-logs:/var/log/sportconnect")
+  [ "$c" = server ] && flags+=(--tmpfs /tmp --tmpfs /opt/native:rw,exec,nosuid,nodev,size=16m -e "JAVA_TOOL_OPTIONS=-DZstdTempFolder=/opt/native -Dcom.luciad.imageio.webp.tmpdir=/opt/native" -v "$cn-logs:/var/log/sportconnect")
   docker run -d --name "$cn" --restart unless-stopped --network "$NET" --env-file "$ENV_DIR/$c.env" "${flags[@]}" "$ref" >/dev/null \
     || { FAIL_REASON="docker run failed for $ref"; return 1; }
   if [ "$c" = server ]; then wait_server_healthy "$cn"; else wait_chat_healthy "$cn"; fi
