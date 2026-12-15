@@ -2,7 +2,7 @@
 
 **Version:** MVP v1
 **Module:** `modules/session/session-impl`
-**Last updated:** 2026-12-02 (SESSION-92 done)
+**Last updated:** 2026-12-15 (SESSION-104 filed)
 
 ---
 
@@ -52,6 +52,7 @@
 | 31 | [SESSION-101](MVP/SESSION-101_ANNOUNCE_PUBLIC_GROUP_SESSIONS_WHEN_A_GROUP_CAN_MAKE_ONE_PUBLIC.md) | Announce a public group session in the Home feed, once a group can make a session public (generated sessions: skip, cap or announce; becoming public later); follow-up of SESSION-100 | `TODO` |
 | 32 | [SESSION-102](MVP/SESSION-102_BATCH_READ_OF_THE_SESSION_ANNOUNCEMENT_CARD_FIELDS.md) | Batch read of the session announcement card fields (status, location, time, slots, fee) for many session ids, no N+1; server half of CLIENT-SESSION-80 | `TODO` |
 | 33 | [SESSION-103](MVP/SESSION-103_EXTERNAL_GROUP_STATISTICS_AND_LEADERBOARD_BY_API_KEY.md) | External group statistics and leaderboard by API key (`/api/external/group/stats` and `/leaderboard`, caller-free variants; depends on B33, A40) | `TODO` |
+| 34 | [SESSION-104](MVP/SESSION-104_OWNER_OR_ADMIN_PUTS_A_GROUP_MEMBER_IN_OR_OUT_OF_A_SESSION.md) | Owner or admin puts a group member in or out of a SCHEDULED or PREPARING group session (API only): one call, IN = join, OUT = leave, 409 when already so, no capacity check, skips the 15-minute leave rule | `TODO` |
 
 ---
 
