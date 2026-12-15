@@ -2,7 +2,7 @@
 
 **Version:** MVP v1
 **Module:** `modules/media` (`media-api`, `media-impl`)
-**Last updated:** 2026-12-15 (MEDIA-1 built; review gate pending)
+**Last updated:** 2026-12-15 (MEDIA-3 filed)
 
 ---
 
@@ -23,6 +23,7 @@ The module owns every uploaded file: the `media` table, the Cloudflare R2 client
 | # | Ticket | Title | Status |
 |---|---|---|---|
 | 1 | [MEDIA-2](MVP/MEDIA-2_MALWARE_SCAN_OF_UPLOADED_FILES.md) | Malware scan of uploaded files (the old V1 ClamAV idea, redesigned without Lambda); deferred until a surface accepts anything but images | `TODO` |
+| 2 | [MEDIA-3](MVP/MEDIA-3_SMALLER_IMAGE_VARIANTS_AVATAR_256_COVER_1200.md) | Smaller image variants: `avatarFull` 512 to 256 and `coverFull` 1600 to 1200 (THUMB 96 / 480 unchanged), one set for profile and group images; the client keeps its own constants (CLIENT-MEDIA-2) | `TODO` |
 
 ---
 

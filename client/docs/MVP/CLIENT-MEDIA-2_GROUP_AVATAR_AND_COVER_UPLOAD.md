@@ -11,6 +11,8 @@
 3. **Types, MSW handlers and e2e mocks** for the changed group requests and responses.
 4. **i18n (en and vi):** new labels; the MEDIA error codes are already added by CLIENT-MEDIA-1, reuse them and add the `I18N-4` census row for each group form that can show a server error.
 
+5. **Resize constants for profile AND group (owner, 2026-12-15, with server ticket MEDIA-3, `modules/media/docs/MVP/`):** change `client/src/shared/lib/imageResize.ts` from `AVATAR_SIDE = 512` / `COVER_LONGEST_SIDE = 1600` to **avatar 256** and **cover 1200** (the cover is cropped to 3:1, so 1200 x 400), and fix the file's comments and `imageResize` tests. This is one shared hook, so profile (CLIENT-MEDIA-1) and group both change. The server keeps its own copy of the numbers (variants FULL 256 / THUMB 96 for an avatar, FULL 1200 x 400 / THUMB 480 x 160 for a cover): the client's resize decides what is uploaded, the server's what is stored; do not make one read the other.
+
 ## Census (at pickup)
 
 Every component that renders a group avatar or cover (`GroupsPage`, the group header and Settings tab, `GroupSettingsTab`, suggested groups, the share and invite dialogs, notifications that show a group) and the group MSW handlers; verdict for each.
