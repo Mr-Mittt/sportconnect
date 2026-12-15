@@ -12,6 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
+| `profile-posts`, `profile-memories`, `profile-settings`, `profile-settings-inactive`, `profile-statistics` at 375/768/1280 (15), and `profile-edit-profile-modal` at 375/768/1280 (3) | CLIENT-MEDIA-1 | The profile header changed: 3:1 cover, 120 px avatar overlapping the cover, name + `@username · location` on one line with the bio under it; the Edit profile modal now has two picture fields (avatar, cover) instead of two URL inputs. The dialog-only shots (`account-settings-*`, `profile-place-board`) are unaffected. No friends baseline exists, so the friends page change (card frame, 3:1 cover, compact mode, merged Friends section) has none to regenerate. |
 | _none yet_ | | The client tickets still to come (CLIENT-GROUP-NOTIF-1, CLIENT-GROUP-FUND-4, CLIENT-GROUP-FUND-5, the group API key admin page) each add their row when they land. |
 
 ## Learned in earlier baseline tickets

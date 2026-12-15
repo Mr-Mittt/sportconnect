@@ -20,15 +20,12 @@
     "empty": "Nothing here yet.",
     "noMatches": "No matches.",
     "sections": {
-      "online": "Online",
       "friendRequests": "Friend Requests",
-      "offline": "Offline",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "friends": "Friends"
     }
   },
   "profile": {
-    "achievements": "Achievements",
-    "comingSoon": "Coming soon.",
     "friend": "Friend",
     "unfriend": "Unfriend"
   },

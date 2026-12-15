@@ -21,7 +21,7 @@ const sports: SportProfile[] = [
 
 function renderPanel(
   overrides: Partial<SelectedPerson> = {},
-  propOverrides: { isUnfriendError?: boolean; isActionPending?: boolean } = {},
+  propOverrides: { isUnfriendError?: boolean; isActionPending?: boolean; compact?: boolean } = {},
 ) {
   const onSendRequest = vi.fn();
   const onAccept = vi.fn();
@@ -42,6 +42,7 @@ function renderPanel(
       onUnfriendDialogClose={onUnfriendDialogClose}
       isUnfriendError={propOverrides.isUnfriendError ?? false}
       isActionPending={propOverrides.isActionPending ?? false}
+      compact={propOverrides.compact}
     />,
   );
   return { onSendRequest, onAccept, onDecline, onCancel, onUnfriend, onUnfriendDialogClose };
@@ -55,13 +56,23 @@ describe('FriendProfilePanel', () => {
     expect(screen.getByText('Basketball')).toBeInTheDocument();
   });
 
-  it('Achievements starts collapsed and expands on click', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-    expect(screen.queryByText('Coming soon.')).not.toBeInTheDocument();
+  it('shows the cover in full mode and no cover in compact mode, with the action in both', () => {
+    renderPanel({ coverUrl: 'https://cdn.example.com/c.webp', friendshipStatus: 'NONE' });
+    expect(document.querySelector('img[src="https://cdn.example.com/c.webp"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Send a friend request' })).toBeInTheDocument();
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Achievements' }));
-    expect(screen.getByText('Coming soon.')).toBeInTheDocument();
+  it('compact mode: no cover and no sports, but the name, bio and action remain', () => {
+    renderPanel({ coverUrl: 'https://cdn.example.com/c.webp', friendshipStatus: 'FRIENDS' }, { compact: true });
+    expect(document.querySelector('img[src="https://cdn.example.com/c.webp"]')).toBeNull();
+    expect(screen.queryByText('Basketball')).not.toBeInTheDocument();
+    expect(screen.getByText('Priya Shah')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Friend' })).toBeInTheDocument();
+  });
+
+  it('has no Achievements section (removed for now)', () => {
+    renderPanel();
+    expect(screen.queryByRole('button', { name: 'Achievements' })).not.toBeInTheDocument();
   });
 
   it('FRIENDS: shows only the "Friend" menu button, no request/accept/decline actions', () => {

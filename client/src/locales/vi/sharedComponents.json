@@ -153,5 +153,31 @@
   "mention": {
     "chipLabel": "Nhắc đến: {{name}}",
     "lengthCounter": "{{count}} / {{max}}"
+  },
+  "imageUpload": {
+    "change": "Đổi {{label}}",
+    "changeText": "Đổi",
+    "remove": "Xóa {{label}}",
+    "removeText": "Xóa",
+    "cancel": "Hủy tải lên {{label}}",
+    "cancelText": "Hủy",
+    "retry": "Thử tải lại {{label}}",
+    "retryText": "Thử lại",
+    "fileInput": "Tệp {{label}}",
+    "progressLabel": "Tiến độ tải lên {{label}}",
+    "resizing": "Đang chuẩn bị ảnh…",
+    "uploading": "Đang tải lên… {{percent}}%",
+    "confirming": "Đang kiểm tra ảnh…",
+    "done": "Đã sẵn sàng. Lưu để áp dụng.",
+    "failed": "Không thể tải ảnh lên. Hãy thử lại."
+  },
+  "imageCrop": {
+    "title": "Điều chỉnh {{label}}",
+    "hint": "Kéo khung trên ảnh để chọn phần giữ lại và dùng thanh trượt để thu phóng.",
+    "cancel": "Hủy",
+    "confirm": "Dùng vùng cắt này",
+    "size": "Thu phóng",
+    "frame": "Khung cắt",
+    "hintCover": "Kéo khung trên ảnh để chọn phần giữ lại và dùng thanh trượt để thu phóng. Vòng tròn nét đứt cho biết vị trí ảnh đại diện của bạn."
   }
 }

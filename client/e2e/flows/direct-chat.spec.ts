@@ -24,9 +24,9 @@ test('Direct chat — send, persist, edit, delete, and real-time push', async ({
   await installFakeChatSocket(page);
   await seedAuthenticatedSession(page, '/friends');
 
-  const offlineSection = page.getByRole('region', { name: 'Offline' });
+  const friendsSection = page.getByRole('region', { name: 'Friends' });
   const openDirectChat = async () => {
-    await offlineSection.getByText('Priya Shah').click();
+    await friendsSection.getByText('Priya Shah').click();
   };
   await openDirectChat();
 

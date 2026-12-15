@@ -113,10 +113,9 @@ interface FriendRailProps {
   onBack: () => void;
   collapsedSections: Record<FriendSectionKey, boolean>;
   onToggleSection: (key: FriendSectionKey) => void;
-  onlineFriends: FriendUser[];
   friendRequestRows: FriendRequestRow[];
   totalFriendRequestsCount: number;
-  offlineFriends: FriendUser[];
+  acceptedFriends: FriendUser[];
   totalFriendsCount: number;
   blockedFriends: FriendUser[];
   selectedPersonId: string | undefined;
@@ -132,7 +131,7 @@ interface FriendRailProps {
  * ungrouped directory-search results section (Add mode), per
  * `design-reference-friend.html`. Presentational/controlled: every list is
  * already resolved and filtered by `useFriendsPageData` — this component
- * only renders what it's given. Online/Blocked are always empty (no
+ * only renders what it's given. Blocked is always empty (no
  * presence system or block/blacklist backend concept exists) — rendered
  * the same "Nothing here yet." way any other genuinely-empty section would
  * be, not a special-cased message, since from this component's point of
@@ -149,10 +148,9 @@ export function FriendRail({
   onBack,
   collapsedSections,
   onToggleSection,
-  onlineFriends,
   friendRequestRows,
   totalFriendRequestsCount,
-  offlineFriends,
+  acceptedFriends,
   totalFriendsCount,
   blockedFriends,
   selectedPersonId,
@@ -165,7 +163,7 @@ export function FriendRail({
   const trimmedQuery = query.trim();
 
   return (
-    <div className={cn('flex w-57.5 shrink-0 flex-col gap-1', className)}>
+    <div className={cn('flex w-(--side-rail-width) shrink-0 flex-col gap-1', className)}>
       <div className="mb-1.5 flex items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Input
@@ -235,27 +233,6 @@ export function FriendRail({
           <>
             <FriendSection
               t={t}
-              sectionKey="online"
-              label={t('rail.sections.online')}
-              isCollapsed={collapsedSections.online}
-              onToggle={onToggleSection}
-              count={onlineFriends.length}
-              totalCount={onlineFriends.length}
-            >
-              {onlineFriends.map((friend) => (
-                <RailRow
-                  key={friend.id}
-                  id={friend.id}
-                  name={friend.fullName}
-                  avatarUrl={friend.avatarUrl}
-                  isSelected={selectedPersonId === friend.id}
-                  onSelect={onSelectPerson}
-                />
-              ))}
-            </FriendSection>
-
-            <FriendSection
-              t={t}
               sectionKey="friendRequests"
               label={t('rail.sections.friendRequests')}
               isCollapsed={collapsedSections.friendRequests}
@@ -277,14 +254,14 @@ export function FriendRail({
 
             <FriendSection
               t={t}
-              sectionKey="offline"
-              label={t('rail.sections.offline')}
-              isCollapsed={collapsedSections.offline}
+              sectionKey="friends"
+              label={t('rail.sections.friends')}
+              isCollapsed={collapsedSections.friends}
               onToggle={onToggleSection}
-              count={offlineFriends.length}
+              count={acceptedFriends.length}
               totalCount={totalFriendsCount}
             >
-              {offlineFriends.map((friend) => (
+              {acceptedFriends.map((friend) => (
                 <RailRow
                   key={friend.id}
                   id={friend.id}

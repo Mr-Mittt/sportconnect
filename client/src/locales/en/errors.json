@@ -245,6 +245,19 @@
     "SESSION_SEASON_NOT_CANCELLABLE": "Only a scheduled or ongoing season can be cancelled.",
     "SESSION_SEASON_LINKS_NOT_ALLOWED": "The sessions of this season cannot be changed now.",
     "SESSION_SEASON_SESSION_INVALID": "That session cannot be part of this season.",
-    "SESSION_SEASON_NOT_FINALISABLE": "Only a completed season can be finalised."
+    "SESSION_SEASON_NOT_FINALISABLE": "Only a completed season can be finalised.",
+    "MEDIA_TYPE_NOT_ALLOWED": "Choose a JPEG, PNG or WebP picture.",
+    "MEDIA_TOO_LARGE": "That picture is too large. Choose one under 5 MB.",
+    "MEDIA_NOT_FOUND": "That upload is no longer available. Choose the picture again.",
+    "MEDIA_NOT_UPLOADED": "The picture did not finish uploading. Try again.",
+    "MEDIA_EXPIRED": "That upload expired. Choose the picture again.",
+    "MEDIA_NOT_READY": "The picture is not ready yet. Try again in a moment.",
+    "MEDIA_INVALID_IMAGE": "We could not read that picture. Choose another one.",
+    "MEDIA_ALREADY_USED": "That picture is already in use. Choose it again.",
+    "MEDIA_BUSY": "The picture service is busy. Try again in a moment.",
+    "MEDIA_STORAGE_UNAVAILABLE": "Pictures cannot be saved right now. Try again in a moment.",
+    "MEDIA_RAW_URL_NOT_ALLOWED": "Pictures must be uploaded, not linked.",
+    "MEDIA_CHANGE_CONFLICT": "A picture cannot be changed and removed at once.",
+    "MEDIA_UPLOAD_FAILED": "The upload did not go through. Check your connection and try again."
   }
 }

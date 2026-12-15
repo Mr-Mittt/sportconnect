@@ -79,7 +79,7 @@ export function GroupTabs({ activeTab, onChange, showFund = false, i18nOverrideP
       role="tablist"
       aria-orientation={isRail ? 'vertical' : 'horizontal'}
       aria-label={t('tabs.ariaLabel')}
-      className="flex flex-row flex-wrap gap-1 sm:w-[clamp(7.5rem,24%,9.375rem)] sm:shrink-0 sm:flex-col sm:gap-0.5"
+      className="flex flex-row flex-wrap gap-1 sm:w-(--side-rail-width) sm:shrink-0 sm:flex-col sm:gap-0.5"
     >
       {TABS.map((tab, index) => {
         const isActive = tab.key === activeTab;

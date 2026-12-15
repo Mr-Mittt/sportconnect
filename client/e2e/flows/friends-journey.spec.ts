@@ -5,7 +5,7 @@ import { expect, test } from '../mocks/test.ts';
  * FRIEND-1: the rail's 4 status-grouped sections + search filter, Add-mode
  * directory search (real GET /users/search), sending a friend request,
  * accepting an incoming one, and the profile+chat panel split. Fixtures:
- * mockFriend ("Priya Shah", Offline), mockIncomingFriendRequest ("Hana
+ * mockFriend ("Priya Shah", Friends), mockIncomingFriendRequest ("Hana
  * Kim" -> the test user), mockSearchResultUser ("Owen Clarke", no
  * relationship yet, Add-mode-only).
  */
@@ -15,27 +15,27 @@ test('Friends page — rail sections, search, directory search + send request, a
 }) => {
   await seedAuthenticatedSession(page, '/friends');
 
-  const onlineSection = page.getByRole('region', { name: 'Online' });
   const requestsSection = page.getByRole('region', { name: 'Friend Requests' });
-  const offlineSection = page.getByRole('region', { name: 'Offline' });
+  const friendsSection = page.getByRole('region', { name: 'Friends' });
   const blockedSection = page.getByRole('region', { name: 'Blocked' });
 
-  await test.step('1. all 4 sections render — Online/Blocked always empty, real friend + request data', async () => {
-    await expect(onlineSection.getByText('Nothing here yet.')).toBeVisible();
+  await test.step('1. the 3 sections render — Blocked always empty, real friend + request data', async () => {
+    await expect(page.getByRole('region', { name: 'Online' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Offline' })).toHaveCount(0);
     await expect(requestsSection.getByText('Hana Kim')).toBeVisible();
-    await expect(offlineSection.getByText('Priya Shah')).toBeVisible();
+    await expect(friendsSection.getByText('Priya Shah')).toBeVisible();
     await expect(blockedSection.getByText('Nothing here yet.')).toBeVisible();
   });
 
-  await test.step('2. the rail search filters the Offline/Friend Requests sections in place', async () => {
+  await test.step('2. the rail search filters the Friends/Friend Requests sections in place', async () => {
     await page.getByLabel('Search friends').fill('priya');
-    await expect(offlineSection.getByText('Priya Shah')).toBeVisible();
+    await expect(friendsSection.getByText('Priya Shah')).toBeVisible();
     await expect(requestsSection.getByText('No matches.')).toBeVisible();
     await page.getByLabel('Search friends').fill('');
   });
 
   await test.step('3. selecting an existing friend shows the profile + chat split with the "Friend" menu button', async () => {
-    await offlineSection.getByText('Priya Shah').click();
+    await friendsSection.getByText('Priya Shah').click();
     await expect(page.getByText('Weekend hooper, always down for pickup.')).toBeVisible();
     await expect(page.getByLabel('Message')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send a friend request' })).not.toBeVisible();
@@ -75,10 +75,10 @@ test('Friends page — rail sections, search, directory search + send request, a
 
   await test.step('6. the default friend list is intact', async () => {
     await expect(page.getByRole('button', { name: /back to friend list/i })).not.toBeVisible();
-    await expect(offlineSection.getByText('Priya Shah')).toBeVisible();
+    await expect(friendsSection.getByText('Priya Shah')).toBeVisible();
   });
 
-  await test.step('7. accepting an incoming request moves it into Offline and keeps the new friend selected', async () => {
+  await test.step('7. accepting an incoming request moves it into Friends and keeps the new friend selected', async () => {
     await requestsSection.getByText('Hana Kim').click();
     // exact: true — CLIENT-SESSION-12's mockInvitedSession ("Tuesday drop-in") now also renders
     // in this page's own Upcoming rail (shared useUpcomingMatches), with its own accessible name
@@ -87,7 +87,7 @@ test('Friends page — rail sections, search, directory search + send request, a
     await page.getByRole('button', { name: 'Accept', exact: true }).click();
 
     await expect(requestsSection.getByText('Hana Kim')).not.toBeVisible();
-    await expect(offlineSection.getByText('Hana Kim')).toBeVisible();
+    await expect(friendsSection.getByText('Hana Kim')).toBeVisible();
     // Hana stays selected — the panel re-resolves her to a friend (the `Friend`
     // menu button), it does not fall back to the empty-selection placeholder.
     await expect(page.getByRole('button', { name: 'Friend', exact: true })).toBeVisible();
@@ -97,7 +97,7 @@ test('Friends page — rail sections, search, directory search + send request, a
   });
 
   await test.step('8. unfriending via the Friend menu removes the friend and clears the panel', async () => {
-    await offlineSection.getByText('Priya Shah').click();
+    await friendsSection.getByText('Priya Shah').click();
     await page.getByRole('button', { name: 'Friend', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Unfriend' }).click();
 
@@ -105,7 +105,7 @@ test('Friends page — rail sections, search, directory search + send request, a
     await expect(confirm.getByText('Do you really want to unfriend Priya Shah?')).toBeVisible();
     await confirm.getByRole('button', { name: 'Unfriend', exact: true }).click();
 
-    await expect(offlineSection.getByText('Priya Shah')).not.toBeVisible();
+    await expect(friendsSection.getByText('Priya Shah')).not.toBeVisible();
     await expect(page.getByText('Select a friend to view their profile and chat.')).toBeVisible();
   });
 

@@ -20,15 +20,12 @@
     "empty": "Chưa có gì ở đây.",
     "noMatches": "Không có kết quả phù hợp.",
     "sections": {
-      "online": "Trực tuyến",
       "friendRequests": "Lời mời kết bạn",
-      "offline": "Ngoại tuyến",
-      "blocked": "Đã chặn"
+      "blocked": "Đã chặn",
+      "friends": "Bạn bè"
     }
   },
   "profile": {
-    "achievements": "Thành tích",
-    "comingSoon": "Sắp ra mắt.",
     "friend": "Bạn bè",
     "unfriend": "Hủy kết bạn"
   },

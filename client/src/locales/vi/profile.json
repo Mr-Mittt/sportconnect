@@ -1,8 +1,8 @@
 {
   "title": "Chỉnh sửa hồ sơ",
   "field": {
-    "avatarUrl": "URL ảnh đại diện",
-    "coverUrl": "URL ảnh bìa"
+    "avatar": "Ảnh đại diện",
+    "cover": "Ảnh bìa"
   },
   "save": "Lưu thay đổi",
   "saving": "Đang lưu…"

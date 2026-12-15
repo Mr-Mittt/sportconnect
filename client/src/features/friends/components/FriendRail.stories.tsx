@@ -11,9 +11,8 @@ const friendRequestRows: FriendRequestRow[] = [
 ];
 
 const expandedSections: Record<FriendSectionKey, boolean> = {
-  online: false,
   friendRequests: false,
-  offline: false,
+  friends: false,
   blocked: false,
 };
 
@@ -41,10 +40,9 @@ const meta = {
     onBack: () => {},
     collapsedSections: expandedSections,
     onToggleSection: () => {},
-    onlineFriends: [],
     friendRequestRows,
     totalFriendRequestsCount: friendRequestRows.length,
-    offlineFriends: [priya, marcus],
+    acceptedFriends: [priya, marcus],
     totalFriendsCount: 2,
     blockedFriends: [],
     selectedPersonId: undefined,
@@ -63,7 +61,7 @@ export const Populated: Story = {};
 
 /** No friends, no pending requests at all. */
 export const Empty: Story = {
-  args: { friendRequestRows: [], totalFriendRequestsCount: 0, offlineFriends: [], totalFriendsCount: 0 },
+  args: { friendRequestRows: [], totalFriendRequestsCount: 0, acceptedFriends: [], totalFriendsCount: 0 },
 };
 
 /** A row is selected (highlighted background). */
@@ -74,7 +72,7 @@ export const RowSelected: Story = {
 /** All 4 sections collapsed. */
 export const AllCollapsed: Story = {
   args: {
-    collapsedSections: { online: true, friendRequests: true, offline: true, blocked: true },
+    collapsedSections: { friendRequests: true, friends: true, blocked: true },
   },
 };
 

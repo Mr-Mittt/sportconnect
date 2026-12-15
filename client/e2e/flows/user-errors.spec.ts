@@ -77,7 +77,7 @@ test('an unfriend of someone who is already not a friend shows the coded message
     });
   });
 
-  await page.getByRole('region', { name: 'Offline' }).getByText('Priya Shah').click();
+  await page.getByRole('region', { name: 'Friends' }).getByText('Priya Shah').click();
   await page.getByRole('button', { name: 'Friend', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Unfriend' }).click();
   const confirm = page.getByRole('dialog');

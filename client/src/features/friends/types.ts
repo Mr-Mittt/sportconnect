@@ -76,7 +76,7 @@ export interface FriendRequest {
   createdAt: string; // ISO timestamp
 }
 
-export type FriendSectionKey = 'online' | 'friendRequests' | 'offline' | 'blocked';
+export type FriendSectionKey = 'friendRequests' | 'friends' | 'blocked';
 
 /** One row in the rail's merged "Friend Requests" section — `id` is always
  * the OTHER person's id (the sender for an incoming request, the receiver

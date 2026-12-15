@@ -22,7 +22,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -37,9 +36,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * MEDIA-1 end to end: upload URL, a real PUT to a real S3 server (the dev MinIO image: the same API as R2), confirm (real WebP re-encode),
@@ -54,33 +50,13 @@ import org.testcontainers.utility.DockerImageName;
 @TestPropertySource(properties = "app.media.max-unused-per-owner=3")
 class MediaIntegrationTest extends RedisBaseIT {
 
-    private static final String PUBLIC_BUCKET = "sc-media-public";
-    private static final String PRIVATE_BUCKET = "sc-media-private";
+    private static final String PUBLIC_BUCKET = MinioTestContainer.PUBLIC_BUCKET;
+    private static final String PRIVATE_BUCKET = MinioTestContainer.PRIVATE_BUCKET;
     private static final String GPS_MARKER = "GPS-LATITUDE-10.77-LONGITUDE-106.70";
-
-    private static final GenericContainer<?> MINIO =
-            new GenericContainer<>(DockerImageName.parse("bitnamilegacy/minio:2025.7.23-debian-12-r5"))
-                    .withEnv("MINIO_ROOT_USER", "minioadmin")
-                    .withEnv("MINIO_ROOT_PASSWORD", "minioadmin")
-                    .withExposedPorts(9000)
-                    .waitingFor(Wait.forHttp("/minio/health/live").forPort(9000).forStatusCode(200)
-                            .withStartupTimeout(Duration.ofSeconds(120)));
-
-    static {
-        MINIO.start();
-        try {
-            for (String bucket : List.of(PUBLIC_BUCKET, PRIVATE_BUCKET)) {
-                MINIO.execInContainer("sh", "-c", "/opt/bitnami/minio-client/bin/mc alias set local http://localhost:9000 minioadmin "
-                        + "minioadmin >/dev/null && /opt/bitnami/minio-client/bin/mc mb --ignore-existing local/" + bucket);
-            }
-        } catch (Exception e) {
-            throw new IllegalStateException("Could not create the test buckets", e);
-        }
-    }
 
     @DynamicPropertySource
     static void mediaProperties(DynamicPropertyRegistry registry) {
-        String endpoint = "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000);
+        String endpoint = MinioTestContainer.endpoint();
         registry.add("app.media.endpoint", () -> endpoint);
         registry.add("app.media.public-base-url", () -> endpoint + "/" + PUBLIC_BUCKET);
     }

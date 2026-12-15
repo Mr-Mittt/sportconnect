@@ -26,13 +26,13 @@ test('a direct chat that is forbidden shows an inline line and the friends page 
   await forbid(page, '**/conversations/open/direct/**');
   await seedAuthenticatedSession(page, '/friends');
 
-  await page.getByRole('region', { name: 'Offline' }).getByText('Priya Shah').click();
+  await page.getByRole('region', { name: 'Friends' }).getByText('Priya Shah').click();
 
   await expect(page.getByText("You can't chat with this person right now.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
   await expect(page.getByLabel('Message', { exact: true })).toBeDisabled();
   // The rest of the page still works: the list is still there and another friend can be selected.
-  await expect(page.getByRole('region', { name: 'Offline' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Friends' })).toBeVisible();
 });
 
 test('a group chat that is forbidden shows an inline line and the Groups page keeps working', async ({ page }) => {
@@ -51,7 +51,7 @@ test('a group chat that is forbidden shows an inline line and the Groups page ke
 test('a failed send keeps the draft and Retry sends it', async ({ page }) => {
   await installFakeChatSocket(page);
   await seedAuthenticatedSession(page, '/friends');
-  await page.getByRole('region', { name: 'Offline' }).getByText('Priya Shah').click();
+  await page.getByRole('region', { name: 'Friends' }).getByText('Priya Shah').click();
   await expect(page.getByText('No messages yet.')).toBeVisible();
 
   let failNext = true;

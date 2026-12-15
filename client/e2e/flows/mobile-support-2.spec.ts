@@ -31,12 +31,11 @@ test('Friends — one picker holds the rail, picking a friend shows profile and 
   await page.getByRole('button', { name: 'Choose a friend' }).click();
   const picker = page.getByRole('dialog');
   await picker.getByLabel('Search friends').fill('priya');
-  await picker.getByRole('region', { name: 'Offline' }).getByText('Priya Shah').click();
+  await picker.getByRole('region', { name: 'Friends' }).getByText('Priya Shah').click();
 
   await expect(picker).toBeHidden(); // the picker closed on selection
   await expect(page.getByRole('button', { name: 'Choose a friend' })).toContainText('Priya Shah');
   await expect(page.getByText('Weekend hooper, always down for pickup.')).toBeVisible();
-  await expect(page.getByText('Achievements')).toBeHidden();
 
   const composer = page.getByLabel('Message');
   await expect(composer).toBeVisible();

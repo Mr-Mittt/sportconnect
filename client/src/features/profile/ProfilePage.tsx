@@ -313,9 +313,7 @@ export function ProfilePage() {
             }}
             user={profileQuery.data}
             onSave={(payload) =>
-              updateMyProfile.updateProfile(payload, {
-                onSuccess: () => setIsEditProfileOpen(false),
-              })
+              updateMyProfile.updateProfileAsync(payload).then(() => setIsEditProfileOpen(false))
             }
             isSaving={updateMyProfile.isPending}
             errorMessage={updateMyProfile.errorMessage}

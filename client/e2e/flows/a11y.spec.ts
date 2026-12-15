@@ -94,7 +94,7 @@ test('friends page — friend selected — axe reports no critical/serious viola
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await seedAuthenticatedSession(page, '/friends');
-  await page.getByRole('region', { name: 'Offline' }).getByText('Priya Shah').click();
+  await page.getByRole('region', { name: 'Friends' }).getByText('Priya Shah').click();
   await expect(page.getByLabel('Message')).toBeVisible();
   expect(await gatingViolations(page)).toEqual([]);
 });
