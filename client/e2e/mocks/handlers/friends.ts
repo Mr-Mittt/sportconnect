@@ -28,6 +28,7 @@ import { matchesName } from '../../../src/shared/lib/nameMatch.ts';
 import { getOverrides } from '../overrides.ts';
 import { createSessionStore, sessionIdFromRequest } from '../sessionStore.ts';
 import { rejectProof } from './auth.ts';
+import { mockMediaUrl } from './media.ts';
 import { mockCountries, mockRegionsByCountryId } from './reference.ts';
 
 function apiResponse<T>(data: T, message = 'Success'): ApiResponse<T> {
@@ -467,9 +468,16 @@ export const friendHandlers: HttpHandler[] = [
       phoneStatus = typed === '' ? null : digits >= 9 && digits <= 15 ? 'VALID' : 'INVALID';
     }
 
+    // U30: pictures arrive as confirmed media ids (or a remove flag), never a URL; the server stores the CDN URL.
+    const { avatarMediaId, coverMediaId, removeAvatar, removeCover, ...profileFields } = body;
+    const avatarUrl = avatarMediaId ? mockMediaUrl(avatarMediaId, 'avatar') : removeAvatar ? null : current.avatarUrl;
+    const coverUrl = coverMediaId ? mockMediaUrl(coverMediaId, 'cover') : removeCover ? null : current.coverUrl;
+
     const updated: UserResponse = {
       ...current,
-      ...body,
+      ...profileFields,
+      avatarUrl,
+      coverUrl,
       phoneNumber,
       phoneStatus,
       gender: body.gender === undefined || body.gender === null ? current.gender : body.gender === '' ? null : body.gender,

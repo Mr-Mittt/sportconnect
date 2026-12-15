@@ -19,6 +19,7 @@ import { sportIdForKey } from '@/features/feed/sportIdMap';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { FriendChatPanel } from './components/FriendChatPanel';
 import { FriendProfilePanel } from './components/FriendProfilePanel';
+import { useCompactProfile } from './useCompactProfile';
 import { FriendPicker } from './components/FriendPicker';
 import { FriendRail } from './components/FriendRail';
 import { FriendRequestUnavailableDialog } from './components/FriendRequestUnavailableDialog';
@@ -150,6 +151,9 @@ export function FriendsPage() {
   };
 
   const h1Ref = useRef<HTMLHeadingElement>(null);
+  const contentColumn = useRef<HTMLDivElement>(null);
+  const profileWrapper = useRef<HTMLDivElement>(null);
+  const isProfileCompact = useCompactProfile(contentColumn, profileWrapper, data.selectedPerson?.id);
   const modalAnchorBottom = useAnchorBottom(h1Ref);
 
   return (
@@ -159,7 +163,8 @@ export function FriendsPage() {
           {t('page.heading')}
         </h1>
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[2.1fr_0.9fr]">
-          <div className="flex min-w-0 flex-col gap-3.5 md:flex-row">
+          {/* CLIENT-MEDIA-1: one card holding the rail and the content, the same frame as the group page (tabs + content). */}
+          <div className="border-hairline flex min-w-0 flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 md:h-[calc(100dvh-10.5rem)] md:min-h-[28rem] md:flex-row md:gap-3.5">
             <div className="md:hidden">
               <FriendPicker
                 selectedName={data.selectedPerson?.fullName ?? null}
@@ -176,10 +181,9 @@ export function FriendsPage() {
                   onBack={data.clearQuery}
                   collapsedSections={data.collapsedSections}
                   onToggleSection={data.toggleSection}
-                  onlineFriends={data.onlineFriends}
                   friendRequestRows={data.friendRequestRows}
                   totalFriendRequestsCount={data.totalFriendRequestsCount}
-                  offlineFriends={data.offlineFriends}
+                  acceptedFriends={data.acceptedFriends}
                   totalFriendsCount={data.totalFriendsCount}
                   blockedFriends={data.blockedFriends}
                   selectedPersonId={data.selectedPersonId}
@@ -190,8 +194,10 @@ export function FriendsPage() {
                 />
               </FriendPicker>
             </div>
-            <div className="max-md:hidden">
+            {/* The wrapper carries the responsive width: a percentage on the rail itself resolves against a wrapper with no width of its own, so it came out fixed. */}
+            <div className="w-(--side-rail-width) shrink-0 max-md:hidden md:min-h-0 md:overflow-y-auto">
               <FriendRail
+                className="w-full"
                 query={data.query}
                 onQueryChange={data.setQuery}
                 onClear={data.clearQuery}
@@ -200,10 +206,9 @@ export function FriendsPage() {
                 onBack={data.clearQuery}
                 collapsedSections={data.collapsedSections}
                 onToggleSection={data.toggleSection}
-                onlineFriends={data.onlineFriends}
                 friendRequestRows={data.friendRequestRows}
                 totalFriendRequestsCount={data.totalFriendRequestsCount}
-                offlineFriends={data.offlineFriends}
+                acceptedFriends={data.acceptedFriends}
                 totalFriendsCount={data.totalFriendsCount}
                 blockedFriends={data.blockedFriends}
                 selectedPersonId={data.selectedPersonId}
@@ -218,18 +223,19 @@ export function FriendsPage() {
                 const { selectedPerson } = data;
                 if (selectedPerson === undefined) {
                   return (
-                    <div className="border-hairline flex h-[calc(100dvh-14rem)] min-h-80 items-center justify-center rounded-xl border-border bg-surface-2 text-2sm text-text-muted md:h-160">
+                    <div className="border-hairline flex h-[calc(100dvh-14rem)] min-h-80 items-center justify-center rounded-xl border-border bg-surface-2 text-2sm text-text-muted md:h-full">
                       {t('page.selectPrompt')}
                     </div>
                   );
                 }
                 const { requestId } = selectedPerson;
                 return (
-                  <div key={selectedPerson.id} className="flex h-[calc(100dvh-14rem)] min-h-112 flex-col gap-3.5 md:h-160">
+                  <div ref={contentColumn} key={selectedPerson.id} className="flex h-[calc(100dvh-14rem)] min-h-112 flex-col gap-3.5 md:h-full md:min-h-0">
                     {/* CLIENT-MOBILE-SUPPORT-2: below `md` the profile keeps its own height (at most 40%, scrolling) and the chat takes the rest, so the composer sits at the bottom of the screen. */}
-                    <div className="min-h-0 shrink-0 max-md:max-h-[40%] max-md:overflow-y-auto md:h-1/2">
+                    <div ref={profileWrapper} className="shrink-0">
                       <FriendProfilePanel
                         person={selectedPerson}
+                        compact={isProfileCompact}
                         sports={data.selectedSports}
                         isSportsLoading={data.isSelectedSportsLoading}
                         onSendRequest={() => data.sendRequest(selectedPerson.id)}
@@ -249,7 +255,7 @@ export function FriendsPage() {
                         }
                       />
                     </div>
-                    <div className="min-h-0 flex-1 md:h-1/2 md:flex-none">
+                    <div className="min-h-0 flex-1">
                       <FriendChatPanel userId={selectedPerson.id} currentUserId={user.id} />
                     </div>
                   </div>

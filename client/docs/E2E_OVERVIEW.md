@@ -418,7 +418,7 @@ selection, known friends included). The caller's own sport reads moved to the ca
 
 | Fixture | id | Notes |
 |---|---|---|
-| `mockFriend` | `priya-shah` | Same person as `mockComment`'s commenter — an accepted friend, renders under Offline (Online always empty, no presence system exists). GRP-4 reuses it as `group-members.spec.ts`'s invitable-friend fixture — not a member/not already invited to `mockOwnedGroup` |
+| `mockFriend` | `priya-shah` | Same person as `mockComment`'s commenter — an accepted friend, renders under Friends (no Online/Offline split, no presence system exists). GRP-4 reuses it as `group-members.spec.ts`'s invitable-friend fixture — not a member/not already invited to `mockOwnedGroup` |
 | `mockIncomingFriendRequest` | `req-incoming-1`, sender `hana-kim` | Sent TO the test user — Friend Requests row + the profile panel's Accept/Decline action bar |
 | `mockSentFriendRequest` | `req-outgoing-1`, receiver `diego-alvarez` | Sent BY the test user — Friend Requests row + the profile panel's "Waiting for response" status and "Cancel request" button (CLIENT-NOTIF-5) |
 | `mockSearchResultUser` | `owen-clarke`, `friendshipStatus: 'NONE'` | Only reachable via Add mode's directory search, never in the default friend list |
@@ -768,19 +768,19 @@ owner/admin approval-queue journey, and `mockPublicGroup` ("Riverside Hoopers", 
 
 ### `e2e/flows/friends-journey.spec.ts` (FRIEND-1 + CLIENT-NOTIF-5 + FRIEND-2, one `test()` with 8 steps)
 
-Uses `mockFriend` ("Priya Shah", Offline), `mockIncomingFriendRequest` ("Hana Kim" → the test user,
+Uses `mockFriend` ("Priya Shah", Friends), `mockIncomingFriendRequest` ("Hana Kim" → the test user,
 Friend Requests), `mockSentFriendRequest` ("Diego Alvarez", outgoing, also Friend Requests), and
 `mockSearchResultUser` ("Owen Clarke", `friendshipStatus: 'NONE'`, Add-mode-only).
 
 | Step | What it checks | Notes |
 |---|---|---|
-| 1. all 4 sections render | Online/Blocked "Nothing here yet." (no presence system/blacklist backend exists); Friend Requests shows Hana Kim; Offline shows Priya Shah | |
-| 2. rail search filters in place | Typing "priya" narrows Offline to Priya Shah, empties Friend Requests to "No matches." | No debounce — this is the rail's local filter, not Add mode's directory search |
-| 3. select an existing friend | Profile panel shows bio; chat panel visible; no "Send a friend request" button; the `FRIENDS`-status action bar shows the "Friend" menu button (FRIEND-2) | |
+| 1. the 3 sections render | No Online or Offline region (no presence system); Blocked "Nothing here yet." (no blacklist backend); Friend Requests shows Hana Kim; Friends shows Priya Shah | CLIENT-MEDIA-1 merged Online and Offline into Friends |
+| 2. rail search filters in place | Typing "priya" narrows Friends to Priya Shah, empties Friend Requests to "No matches." | No debounce — this is the rail's local filter, not Add mode's directory search |
+| 3. select an existing friend | Profile panel shows bio; chat panel visible; no "Send a friend request" button; the `FRIENDS`-status action (on the sports line) shows the "Friend" menu button (FRIEND-2) | |
 | 4. Add friend searches the real directory + sends a request | "Add friend" → type "Owen" → `Matches for "Owen"` → select → real `POST /users/friends/requests` → panel shows "Waiting for response" status **+ a "Cancel request" button** (CLIENT-NOTIF-5) | Exercises the debounced `GET /users/search` end-to-end, not MSW-bypassed |
 | 5. cancel withdraws an outgoing request but keeps the person selected (CLIENT-NOTIF-5 + FRIEND-2) | Clear search → select "Diego Alvarez" (`mockSentFriendRequest`, outgoing) from Friend Requests → "Cancel request" → real `DELETE /users/friends/requests/{id}` → row disappears from Friend Requests, **panel stays open on Diego re-resolved to `NONE`** ("Send a friend request" button, not the placeholder) | Exercises the stateful MSW delete handler (drops the row from `sentRequestsState`); `useFriendsPageData` carries the real `requestId` for `PENDING_SENT` and, FRIEND-2, keeps the selection via `keepSelectedAfterCancelId` |
-| 6. the default friend list is intact | Add-mode "back to friend list" gone; Offline still shows Priya Shah | |
-| 7. accept moves the request **and keeps the new friend selected** | Select Hana Kim (Accept/Decline visible) → Accept → disappears from Friend Requests, appears in Offline; the panel re-resolves her to a friend (the `Friend` menu button is shown, not the empty-selection placeholder) | Exercises the stateful MSW accept handler (moves the row from `receivedRequestsState` into `friendsState`); regression guard for the FRIEND-2 fix that widened the auto-clear gate to `isFetching` so the refetch race can't drop the selection |
+| 6. the default friend list is intact | Add-mode "back to friend list" gone; Friends still shows Priya Shah | |
+| 7. accept moves the request **and keeps the new friend selected** | Select Hana Kim (Accept/Decline visible) → Accept → disappears from Friend Requests, appears in Friends; the panel re-resolves her to a friend (the `Friend` menu button is shown, not the empty-selection placeholder) | Exercises the stateful MSW accept handler (moves the row from `receivedRequestsState` into `friendsState`); regression guard for the FRIEND-2 fix that widened the auto-clear gate to `isFetching` so the refetch race can't drop the selection |
 | 8. unfriend via the Friend menu (FRIEND-2) | Select Priya Shah → "Friend" button → `Unfriend` menuitem → `UnfriendConfirmDialog` ("Do you really want to unfriend Priya Shah?") → confirm → real `DELETE /users/friends/{id}` → row disappears from Offline, panel back to the "Select a friend…" placeholder | Exercises the new stateful MSW delete handler (drops the row from `friendsState`); `useFriendsPageData.unfriend` clears the selection on success, same as decline/cancel. The dialog is chrome-light — no header bar; its `DialogTitle` is `sr-only` |
 
 **Removed (CHAT-9, 2026-07-28):** a 7th step asserted `FriendChatPanel`'s old local-state-only mock
@@ -815,7 +815,7 @@ scope. Attachments (CHAT-16) aren't shipped yet, not covered.
 
 Same shape and scope as `group-chat.spec.ts` above, for `FriendChatPanel` (CHAT-9) instead — see that
 entry for the shared design notes (fake WebSocket, happy-path-only scope, mock chat backend). Uses
-`mockFriend` ("Priya Shah", id `priya-shah`), selected via the Offline section rather than a group
+`mockFriend` ("Priya Shah", id `priya-shah`), selected via the Friends section rather than a group
 switcher + tab click.
 
 | Step | What it checks | Notes |
@@ -1186,7 +1186,7 @@ Profile save, and the Memories placeholder.
 | 4. comment modal | Opens empty on the new post, adds a comment via `dialog.getByLabel('Add a comment')`, comment count bumps to 1 |
 | 5. Settings tab | Skill level starts `intermediate`, Save disabled; changes skill level to `advanced` **and** the `SportAttributesFields` "Racket brand" attribute (a top-level `gear` field; SPORT-7 made the schema v3/nested but this step still edits the loose one), Save enables, saves, Save disables again and both values persist |
 | 5b. Settings tab — CLIENT-SESSION-19 | Save starts disabled again; clicks "Add" on the `DEFINITION_LIST` attribute "Rackets you own", fills the `AddDefinitionRecordModal` (Model/Weight), submits — dialog closes, "Item 1" + the entered model render inline, Save enables — saves, Save disables again and the record still renders |
-| 6. Edit Profile modal (**ACCOUNT-1**) | Avatar URL + Cover URL only (no First name/Bio); fills Cover URL, Save — the `PUT ./profile` body is exactly `{ coverUrl }`; modal closes |
+| 6. Edit Profile modal (**ACCOUNT-1**, **CLIENT-MEDIA-1**) | Avatar and Cover upload fields only (no First name/Bio); picks `e2e/mocks/assets/crop-test-picture.png` for the cover; the crop dialog shows the picture with the frame inside it (ratio 3:1) and the dashed avatar guide; the slider zooms the picture while the frame keeps its size; dragging moves the frame, not the picture; "Use this crop" uploads through the mock `upload-url` / PUT / `confirm` handlers; Save — the `PUT ./profile` body is exactly `{ coverMediaId }`; modal closes |
 | 7. Account settings modal (**ACCOUNT-1**, was step 6 Edit Profile; **CLIENT-REF-3**, expanded) | Opened from the avatar dropdown ("Your account" → "Account settings"). Prefilled ("Jordan" in First name); the legacy-country hint renders (`mockMyProfile.country` = "USA", `countryId` `null`); changes Bio; grants geolocation and clicks "Use my current location" (same `reference.ts` coordinate fixture `signup-locale.spec.ts` uses) — fills Region "Ho Chi Minh City" and Language "Tiếng Việt" (both untouched until now); Save — the `PUT .../profile` request body carries `countryId`/`regionId`/`location`; modal closes, new bio + `ProfileHeader`'s "@jordanlee · Ho Chi Minh City" render; reopening it via the dropdown shows it translated ("Cài đặt tài khoản" — the language save switched the UI locale live via `useSyncUserLocale`) **ACCOUNT-2:** also picks Gender "FEMALE" — the `PUT` body carries `gender: "FEMALE"` (the mock now 400s any value outside `MALE`/`FEMALE`, like U20), and the reopened (`vi`) modal shows `Giới tính` = `FEMALE`. |
 | 8. Memories tab | `ComingSoonPage` placeholder (step 7 already left the UI locale on `vi`, so the tab/heading are asserted as "Kỷ niệm" (CLIENT-I18N-6) and the body as "Sắp ra mắt." (CLIENT-I18N-3)) |
 

@@ -1,8 +1,8 @@
 {
   "title": "Edit profile",
   "field": {
-    "avatarUrl": "Avatar URL",
-    "coverUrl": "Cover URL"
+    "avatar": "Avatar",
+    "cover": "Cover"
   },
   "save": "Save changes",
   "saving": "Saving…"

@@ -32,10 +32,10 @@ function matchesQuery(name: string, normalizedQuery: string): boolean {
  * so `FriendsPage`/`FriendRail`/`FriendProfilePanel` stay presentational and
  * controlled per client/CLAUDE.md.
  *
- * Online and Blocked always resolve to `[]` — no presence system or
- * block/blacklist concept exists in the backend at all (FRIEND-1's own
- * scoping decision, mirrors GRP-3's Blacklist treatment) — every accepted
- * friend renders under Offline instead.
+ * Blocked always resolves to `[]` — no block/blacklist concept exists in the
+ * backend at all (FRIEND-1's own scoping decision, mirrors GRP-3's Blacklist
+ * treatment). There is no presence system either, so there is no Online/Offline
+ * split: every accepted friend renders under one "Friends" section.
  *
  * Selected-person resolution never re-fetches data another query already
  * has: a friend-list row is used as-is (already the full `UserResponse`
@@ -104,9 +104,8 @@ export function useFriendsPageData(
     setSelectedPersonId(personId);
   };
   const [collapsedSections, setCollapsedSections] = useState<Record<FriendSectionKey, boolean>>({
-    online: false,
     friendRequests: false,
-    offline: false,
+    friends: false,
     blocked: false,
   });
 
@@ -145,7 +144,7 @@ export function useFriendsPageData(
 
   const normalizedQuery = query.trim().toLowerCase();
 
-  const offlineFriends = useMemo(
+  const acceptedFriends = useMemo(
     () => (friendsQuery.data ?? []).filter((friend) => matchesQuery(friend.fullName, normalizedQuery)),
     [friendsQuery.data, normalizedQuery],
   );
@@ -333,8 +332,7 @@ export function useFriendsPageData(
     toggleSection: (key: FriendSectionKey) =>
       setCollapsedSections((previous) => ({ ...previous, [key]: !previous[key] })),
 
-    onlineFriends: [] as FriendUser[],
-    offlineFriends,
+    acceptedFriends,
     totalFriendsCount: friends.length,
     friendRequestRows,
     totalFriendRequestsCount: received.length + sent.length,

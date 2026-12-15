@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import {
   seedAuthenticatedSession,
   seedSoftDeletedSportProfileOnNextLoad,
@@ -121,23 +122,65 @@ test('Profile journey', async ({ page, context }) => {
     await expect(page.getByLabel('Model')).toHaveValue('Yonex Astrox 99 Pro');
   });
 
-  await test.step('6. Edit Profile modal — avatar/cover URL only (ACCOUNT-1), saves just the changed field', async () => {
+  await test.step('6. Edit Profile modal — avatar/cover are uploads (CLIENT-MEDIA-1): pick, crop the frame, upload, save sends only the cover mediaId', async () => {
     await page.getByRole('button', { name: 'Edit profile' }).click();
     const dialog = page.getByRole('dialog', { name: 'Edit profile' });
-    await expect(dialog.getByLabel('Avatar URL')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Change Avatar' })).toBeVisible();
     // Everything else moved to Account settings.
     await expect(dialog.getByLabel('First name')).toHaveCount(0);
     await expect(dialog.getByLabel('Bio')).toHaveCount(0);
 
-    await dialog.getByLabel('Cover URL').fill('https://cdn.example.com/cover.png');
+    await dialog.getByLabel('Cover file').setInputFiles(fileURLToPath(new URL('../mocks/assets/crop-test-picture.png', import.meta.url)));
+
+    // The crop dialog shows the picture with a frame over it, inside the picture.
+    const crop = page.getByRole('dialog', { name: 'Adjust Cover' });
+    const picture = crop.getByTestId('crop-image');
+    const frame = crop.getByTestId('crop-selection');
+    await expect(picture).toBeVisible();
+    await expect(frame).toBeVisible();
+    const pictureBox = (await picture.boundingBox())!;
+    const frameBox = (await frame.boundingBox())!;
+    expect(frameBox.x).toBeGreaterThanOrEqual(pictureBox.x - 1);
+    expect(frameBox.x + frameBox.width).toBeLessThanOrEqual(pictureBox.x + pictureBox.width + 1);
+    // The dashed avatar guide sits inside the frame's left part, a third of it hanging below the frame's bottom edge.
+    const guide = (await crop.getByTestId('crop-avatar-guide').boundingBox())!;
+    expect(guide.x).toBeGreaterThan(frameBox.x);
+    expect(guide.x + guide.width).toBeLessThan(frameBox.x + frameBox.width / 2);
+    expect(guide.y + guide.height).toBeGreaterThan(frameBox.y + frameBox.height);
+    expect(guide.y).toBeLessThan(frameBox.y + frameBox.height);
+    expect(frameBox.width / frameBox.height).toBeCloseTo(3, 1);
+
+    // The slider zooms the picture; the frame keeps its size on screen.
+    await crop.getByRole('slider').fill('2');
+    await expect.poll(async () => (await picture.boundingBox())!.width).toBeGreaterThan(pictureBox.width * 1.9);
+    const zoomedFrame = (await frame.boundingBox())!;
+    expect(zoomedFrame.width).toBeCloseTo(frameBox.width, -1);
+
+    // Dragging moves the frame over the picture; the picture does not move.
+    const before = { frame: (await frame.boundingBox())!, picture: (await picture.boundingBox())! };
+    await page.mouse.move(before.frame.x + before.frame.width / 2, before.frame.y + before.frame.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(before.frame.x + before.frame.width / 2 - 20, before.frame.y + before.frame.height / 2 + 15, { steps: 5 });
+    await page.mouse.up();
+    const after = { frame: (await frame.boundingBox())!, picture: (await picture.boundingBox())! };
+    const offset = (box: { frame: { x: number; y: number }; picture: { x: number; y: number } }) => ({
+      x: box.frame.x - box.picture.x,
+      y: box.frame.y - box.picture.y,
+    });
+    expect(offset(after).x).toBeLessThan(offset(before).x - 5);
+    expect(offset(after).y).toBeGreaterThan(offset(before).y + 5);
+
+    await crop.getByRole('button', { name: 'Use this crop' }).click();
+    await expect(dialog.getByText('Ready. Save to apply.')).toBeVisible();
+
     const profileUpdateRequest = page.waitForRequest(
       (request) => request.url().includes('/api/users/') && request.url().includes('/profile') && request.method() === 'PUT',
     );
     await dialog.getByRole('button', { name: 'Save changes' }).click();
 
-    expect((await profileUpdateRequest).postDataJSON()).toEqual({
-      coverUrl: 'https://cdn.example.com/cover.png',
-    });
+    const body = (await profileUpdateRequest).postDataJSON() as Record<string, unknown>;
+    expect(Object.keys(body)).toEqual(['coverMediaId']);
+    expect(body.coverMediaId).toMatch(/^[0-9a-f-]{36}$/);
     await expect(dialog).not.toBeVisible();
   });
 

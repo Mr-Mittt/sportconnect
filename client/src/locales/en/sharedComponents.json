@@ -153,5 +153,31 @@
   "mention": {
     "chipLabel": "Mention: {{name}}",
     "lengthCounter": "{{count}} / {{max}}"
+  },
+  "imageUpload": {
+    "change": "Change {{label}}",
+    "changeText": "Change",
+    "remove": "Remove {{label}}",
+    "removeText": "Remove",
+    "cancel": "Cancel uploading {{label}}",
+    "cancelText": "Cancel",
+    "retry": "Retry uploading {{label}}",
+    "retryText": "Retry",
+    "fileInput": "{{label}} file",
+    "progressLabel": "{{label}} upload progress",
+    "resizing": "Preparing picture…",
+    "uploading": "Uploading… {{percent}}%",
+    "confirming": "Checking picture…",
+    "done": "Ready. Save to apply.",
+    "failed": "The picture could not be uploaded. Try again."
+  },
+  "imageCrop": {
+    "title": "Adjust {{label}}",
+    "hint": "Drag the frame over the picture to choose what to keep, and use the slider to zoom.",
+    "cancel": "Cancel",
+    "confirm": "Use this crop",
+    "size": "Zoom",
+    "frame": "Crop frame",
+    "hintCover": "Drag the frame over the picture to choose what to keep, and use the slider to zoom. The dashed circle shows where your avatar will sit."
   }
 }

@@ -11,9 +11,8 @@ const incomingRequest: FriendRequestRow = { id: 'f3', name: 'Hana Kim', directio
 const outgoingRequest: FriendRequestRow = { id: 'f4', name: 'Diego Alvarez', direction: 'outgoing' };
 
 const collapsedSections: Record<FriendSectionKey, boolean> = {
-  online: false,
   friendRequests: false,
-  offline: false,
+  friends: false,
   blocked: false,
 };
 
@@ -27,10 +26,9 @@ function baseProps() {
     onBack: vi.fn(),
     collapsedSections,
     onToggleSection: vi.fn(),
-    onlineFriends: [] as FriendUser[],
     friendRequestRows: [incomingRequest, outgoingRequest],
     totalFriendRequestsCount: 2,
-    offlineFriends: [priya, marcus],
+    acceptedFriends: [priya, marcus],
     totalFriendsCount: 2,
     blockedFriends: [] as FriendUser[],
     selectedPersonId: undefined as string | undefined,
@@ -42,20 +40,21 @@ function baseProps() {
 }
 
 describe('FriendRail', () => {
-  it('renders all four sections with counts, in order', () => {
+  it('renders the three sections with counts, in order', () => {
     render(<FriendRail {...baseProps()} />);
     const headers = screen.getAllByRole('button', { name: /\(\d+\)/ });
     expect(headers.map((h) => h.textContent)).toEqual([
-      'Online (0)',
       'Friend Requests (2)',
-      'Offline (2)',
+      'Friends (2)',
       'Blocked (0)',
     ]);
   });
 
-  it('Online and Blocked show "Nothing here yet." when empty', () => {
+  it('Blocked shows "Nothing here yet." when empty, and there is no Online or Offline section', () => {
     render(<FriendRail {...baseProps()} />);
-    expect(screen.getAllByText('Nothing here yet.')).toHaveLength(2);
+    expect(screen.getAllByText('Nothing here yet.')).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Online' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Offline' })).not.toBeInTheDocument();
   });
 
   it('shows an incoming-request badge only for incoming rows', () => {
@@ -76,8 +75,8 @@ describe('FriendRail', () => {
     const user = userEvent.setup();
     const props = baseProps();
     render(<FriendRail {...props} />);
-    await user.click(screen.getByRole('button', { name: 'Offline (2)' }));
-    expect(props.onToggleSection).toHaveBeenCalledWith('offline');
+    await user.click(screen.getByRole('button', { name: 'Friends (2)' }));
+    expect(props.onToggleSection).toHaveBeenCalledWith('friends');
   });
 
   it('the clear button only renders once the query is non-empty, and calls onClear', async () => {
@@ -94,7 +93,7 @@ describe('FriendRail', () => {
     expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
   });
 
-  it('Add mode renders Back + results instead of the 4 sections', () => {
+  it('Add mode renders Back + results instead of the 3 sections', () => {
     const searchResults: UserSearchResult[] = [
       {
         id: 'u1',
@@ -112,7 +111,7 @@ describe('FriendRail', () => {
     expect(screen.getByRole('button', { name: /back to friend list/i })).toBeInTheDocument();
     expect(screen.getByText('Matches for "Owen"')).toBeInTheDocument();
     expect(screen.getByText('Owen Clarke')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Online (0)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Blocked (0)' })).not.toBeInTheDocument();
   });
 
   it('Add mode with zero results shows the "no users found" message', () => {
@@ -141,17 +140,17 @@ describe('FriendRail', () => {
       <FriendRail
         {...baseProps()}
         totalFriendsCount={0}
-        offlineFriends={[]}
-        collapsedSections={{ ...collapsedSections, online: true, friendRequests: true }}
+        acceptedFriends={[]}
+        collapsedSections={{ ...collapsedSections, friends: true, friendRequests: true }}
       />,
     );
-    expect(within(screen.getByRole('region', { name: 'Online' })).getByText('Nothing here yet.')).toHaveClass('text-center');
+    expect(within(screen.getByRole('region', { name: 'Friends' })).getByText('Nothing here yet.')).toHaveClass('text-center');
     // Friend Requests is collapsed too but has two rows: no hint
     expect(within(screen.getByRole('region', { name: 'Friend Requests' })).queryByText('Nothing here yet.')).toBeNull();
   });
 
   it('an open empty section shows the hint once', () => {
-    render(<FriendRail {...baseProps()} totalFriendsCount={0} offlineFriends={[]} />);
-    expect(within(screen.getByRole('region', { name: 'Online' })).getAllByText('Nothing here yet.')).toHaveLength(1);
+    render(<FriendRail {...baseProps()} totalFriendsCount={0} acceptedFriends={[]} />);
+    expect(within(screen.getByRole('region', { name: 'Friends' })).getAllByText('Nothing here yet.')).toHaveLength(1);
   });
 });

@@ -18,8 +18,11 @@ export interface UpdateProfilePayload {
   lastName?: string;
   username?: string;
   bio?: string;
-  avatarUrl?: string;
-  coverUrl?: string;
+  /** U30: a confirmed upload replaces the picture; never a raw URL (the server refuses one). */
+  avatarMediaId?: string;
+  coverMediaId?: string;
+  removeAvatar?: boolean;
+  removeCover?: boolean;
   phoneNumber?: string;
   dateOfBirth?: string;
   gender?: string;
@@ -41,8 +44,6 @@ export interface ProfileEditDraft {
   lastName: string;
   username: string;
   bio: string;
-  avatarUrl: string;
-  coverUrl: string;
   phoneNumber: string;
   dateOfBirth: string;
   gender: string;
@@ -58,8 +59,6 @@ export function toProfileEditDraft(user: UserResponse): ProfileEditDraft {
     lastName: user.lastName ?? '',
     username: user.username ?? '',
     bio: user.bio ?? '',
-    avatarUrl: user.avatarUrl ?? '',
-    coverUrl: user.coverUrl ?? '',
     phoneNumber: user.phoneNumber ?? '',
     dateOfBirth: user.dateOfBirth ?? '',
     gender: user.gender ?? '',
@@ -67,6 +66,32 @@ export function toProfileEditDraft(user: UserResponse): ProfileEditDraft {
     weightKg: user.weightKg?.toString() ?? '',
     shoeSizeMm: user.shoeSizeMm?.toString() ?? '',
   };
+}
+
+/**
+ * CLIENT-MEDIA-1: what the user did to one picture in the form. `mediaId` is a confirmed upload waiting for Save;
+ * `removed` is a request to clear it. Picking after a remove wins (a new picture replaces), removing after a pick drops it.
+ */
+export interface PictureEdit {
+  mediaId: string | null;
+  removed: boolean;
+}
+
+export const NO_PICTURE_EDIT: PictureEdit = { mediaId: null, removed: false };
+
+/** Adds the picture fields to a built payload. An untouched picture adds nothing (U30: an edit not touching a picture sends nothing for it). */
+export function applyPictureEdits(
+  payload: UpdateProfilePayload,
+  user: UserResponse,
+  avatar: PictureEdit,
+  cover: PictureEdit,
+): UpdateProfilePayload {
+  const result = { ...payload };
+  if (avatar.mediaId !== null) result.avatarMediaId = avatar.mediaId;
+  else if (avatar.removed && user.avatarUrl !== null) result.removeAvatar = true;
+  if (cover.mediaId !== null) result.coverMediaId = cover.mediaId;
+  else if (cover.removed && user.coverUrl !== null) result.removeCover = true;
+  return result;
 }
 
 /** Geo selection change — compared against the profile's original `countryId`/`regionId` and
@@ -106,7 +131,7 @@ export function applyGeoSelection(
  * rewrite untouched columns for no reason.
  *
  * Known limit inherited from that same null-means-skip rule: text fields
- * (`bio`/`city`/`country`/`phoneNumber`/`gender`/`avatarUrl`/`coverUrl`)
+ * (`bio`/`city`/`country`/`phoneNumber`/`gender`)
  * *can* be cleared back to `''` — an empty string is still non-null, so it
  * reaches the server and clears the column. `dateOfBirth`/`heightCm`/
  * `weightKg`/`shoeSizeMm` cannot: an emptied `dateOfBirth` would send an
@@ -127,8 +152,6 @@ export function buildProfileUpdatePayload(
   if (draft.lastName !== original.lastName) payload.lastName = draft.lastName;
   if (draft.username !== original.username) payload.username = draft.username;
   if (draft.bio !== original.bio) payload.bio = draft.bio;
-  if (draft.avatarUrl !== original.avatarUrl) payload.avatarUrl = draft.avatarUrl;
-  if (draft.coverUrl !== original.coverUrl) payload.coverUrl = draft.coverUrl;
   if (draft.phoneNumber !== original.phoneNumber) payload.phoneNumber = draft.phoneNumber;
   if (draft.gender !== original.gender) payload.gender = draft.gender;
 

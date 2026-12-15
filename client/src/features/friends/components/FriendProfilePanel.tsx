@@ -4,7 +4,6 @@ import { IconChevronDown } from '@tabler/icons-react';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +43,8 @@ interface FriendProfilePanelProps {
   /** CLIENT-ERR-3: coded unfriend failure text (`NOT_FRIENDS`), shown instead of the generic line. */
   unfriendErrorText?: string;
   isActionPending: boolean;
+  /** Not enough height for the cover: shown as a single row (avatar, name, bio, action), no cover and no sports. */
+  compact?: boolean;
 }
 
 /**
@@ -60,16 +61,15 @@ interface FriendProfilePanelProps {
  * resolution logic). `FRIENDS` shows a single `Friend` button that opens a
  * menu (just `Unfriend` for now) → a confirm dialog.
  *
- * Achievements starts collapsed (user decision, 2026-07-22 — reduces empty
- * space for a friend with few sports/no bio, since the section's body is
- * just static "Coming soon" text). Local state, not lifted to the page: the
- * parent remounts this component via `key={person.id}` on every selection
- * change, which already resets it for free per person.
+ * CLIENT-MEDIA-1: the cover is 3:1 at the panel's width and the avatar 100 px, a third of it over the content below. The
+ * panel takes its natural height and the page scrolls it (no inner scroll: it would clip the avatar's overlap). The
+ * Achievements section was removed for now (owner, 2026-12-15). The parent remounts this component via `key={person.id}`
+ * on every selection change.
  *
  * CLIENT-I18N-5: the `NONE`/`PENDING_SENT`/`PENDING_RECEIVED` action text above — the strings that
  * literally differ per `friendshipStatus` value — read `enums:friendship.*` via the i18next
  * singleton directly (`i18next.t()`), matching this ticket's other client-mirrored-enum call
- * sites. CLIENT-I18N-8: the `FRIENDS`-state "Friend"/"Unfriend" menu and "Achievements"/"Coming soon." are
+ * sites. CLIENT-I18N-8: the `FRIENDS`-state "Friend"/"Unfriend" menu is
  * general Friends-page copy, read from the `friends` namespace via `useOverridableText`.
  */
 export function FriendProfilePanel({
@@ -86,9 +86,9 @@ export function FriendProfilePanel({
   isUnfriendError,
   unfriendErrorText,
   isActionPending,
+  compact = false,
 }: FriendProfilePanelProps) {
   const t = useOverridableText('friends', i18nOverridePrefix);
-  const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
   const [isUnfriendConfirmOpen, setIsUnfriendConfirmOpen] = useState(false);
 
   function closeUnfriendConfirm() {
@@ -96,56 +96,10 @@ export function FriendProfilePanel({
     onUnfriendDialogClose();
   }
 
-  return (
-    <div className="border-hairline flex h-full flex-col overflow-hidden rounded-xl border-border bg-surface-2">
-      <div className="relative h-18 shrink-0 bg-surface-1">
-        {person.coverUrl !== null && (
-          <img src={person.coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
-        )}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4">
-        <div className="-mt-7 mb-2.5 flex items-end gap-3">
-          <Avatar className="size-16 border-3 border-surface-2">
-            {person.avatarUrl !== null && <AvatarImage src={person.avatarUrl} alt="" />}
-            <AvatarFallback className="text-lg">{initialsFor(person.fullName)}</AvatarFallback>
-          </Avatar>
-          <div className="pb-1.5 text-base font-medium text-text-primary">{person.fullName}</div>
-        </div>
-
-        {person.bio !== null && person.bio !== '' && (
-          <p className="mb-2.5 text-2sm text-text-secondary">{person.bio}</p>
-        )}
-
-        {!isSportsLoading && sports.length > 0 && (
-          <div className="mb-3.5 flex flex-wrap gap-1.5">
-            {sports.map((sport) => (
-              <span
-                key={sport.key}
-                className="rounded-full bg-surface-1 px-2.25 py-0.75 text-2xs text-text-primary"
-              >
-                {sport.label}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <Collapsible
-          open={isAchievementsOpen}
-          onOpenChange={setIsAchievementsOpen}
-          // CLIENT-MOBILE-SUPPORT-2: not shown on a small screen (the page keeps the profile short above the chat).
-          className="border-hairline-t border-border pt-2.5 pb-3.5 max-md:hidden"
-        >
-          <CollapsibleTrigger>
-            <span className="text-2sm font-medium text-text-primary">{t('profile.achievements')}</span>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-1">
-            <p className="text-2xs text-text-muted">{t('profile.comingSoon')}</p>
-          </CollapsibleContent>
-        </Collapsible>
-      </div>
-
+  const actions = (
+    <>
       {person.friendshipStatus !== 'FRIENDS' && (
-        <div className="border-hairline-t flex shrink-0 justify-end border-border px-4 py-3">
+        <div className="flex shrink-0 justify-end">
           {person.friendshipStatus === 'NONE' && (
             <Button type="button" variant="primary" onClick={onSendRequest} disabled={isActionPending}>
               {i18next.t('enums:friendship.sendRequest')}
@@ -173,7 +127,7 @@ export function FriendProfilePanel({
       )}
 
       {person.friendshipStatus === 'FRIENDS' && (
-        <div className="border-hairline-t flex shrink-0 justify-end border-border px-4 py-3">
+        <div className="flex shrink-0 justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -208,6 +162,63 @@ export function FriendProfilePanel({
           />
         </div>
       )}
+    </>
+  );
+
+  const nameAndBio = (
+    <div className="min-w-0 flex-1">
+      <div className="truncate text-base font-medium text-text-primary">{person.fullName}</div>
+      {person.bio !== null && person.bio !== '' && (
+        <p className={compact ? 'line-clamp-2 text-2sm text-text-secondary' : 'mt-1 text-2sm text-text-secondary'}>
+          {person.bio}
+        </p>
+      )}
+    </div>
+  );
+
+  if (compact) {
+    return (
+      <div className="border-hairline flex items-center gap-3 rounded-xl border-border bg-surface-2 px-4 py-3">
+        <Avatar className="size-14 shrink-0">
+          {person.avatarUrl !== null && <AvatarImage src={person.avatarUrl} alt="" />}
+          <AvatarFallback className="text-lg">{initialsFor(person.fullName)}</AvatarFallback>
+        </Avatar>
+        {nameAndBio}
+        <div className="self-end">{actions}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-hairline flex flex-col overflow-hidden rounded-xl border-border bg-surface-2">
+      <div className="relative aspect-[3/1] shrink-0 bg-surface-1">
+        {person.coverUrl !== null && (
+          <img src={person.coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
+        )}
+      </div>
+      <div className="px-4 pb-3.5">
+        {/* The avatar overlaps the cover by two thirds; the name and bio sit beside it. */}
+        <div className="flex items-start gap-3">
+          <Avatar className="-mt-[67px] size-[100px] shrink-0 border-3 border-surface-2">
+            {person.avatarUrl !== null && <AvatarImage src={person.avatarUrl} alt="" />}
+            <AvatarFallback className="text-2xl">{initialsFor(person.fullName)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1 pt-2">{nameAndBio}</div>
+        </div>
+
+        {/* The sports and the friendship action share one line: the pills on the left, the action on the right. */}
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap gap-1.5">
+            {!isSportsLoading &&
+              sports.map((sport) => (
+                <span key={sport.key} className="rounded-full bg-surface-1 px-2.25 py-0.75 text-2xs text-text-primary">
+                  {sport.label}
+                </span>
+              ))}
+          </div>
+          <div className="shrink-0">{actions}</div>
+        </div>
+      </div>
     </div>
   );
 }

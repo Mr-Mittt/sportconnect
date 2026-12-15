@@ -545,7 +545,7 @@ export const mockComment: Comment = {
 };
 
 // FRIEND-1 fixtures. mockFriend is mockUser's one accepted friend (renders
-// under Offline — Online always empty, no presence system exists).
+// under Friends — there is no presence system, so no Online/Offline split).
 export const mockFriend: FriendUser = {
   id: 'priya-shah',
   fullName: 'Priya Shah',

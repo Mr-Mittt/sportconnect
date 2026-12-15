@@ -13,9 +13,8 @@ import type { FriendSectionKey, FriendUser, SelectedPerson } from './types';
  * components. English output is covered by each component's own existing test file.
  */
 const collapsedSections: Record<FriendSectionKey, boolean> = {
-  online: false,
   friendRequests: false,
-  offline: false,
+  friends: false,
   blocked: false,
 };
 
@@ -29,10 +28,9 @@ function railProps(overrides = {}) {
     onBack: vi.fn(),
     collapsedSections,
     onToggleSection: vi.fn(),
-    onlineFriends: [] as FriendUser[],
     friendRequestRows: [],
     totalFriendRequestsCount: 0,
-    offlineFriends: [] as FriendUser[],
+    acceptedFriends: [] as FriendUser[],
     totalFriendsCount: 0,
     blockedFriends: [] as FriendUser[],
     selectedPersonId: undefined,
@@ -84,7 +82,7 @@ describe('Friends feature i18n', () => {
     expect(screen.getByLabelText('Tìm bạn bè')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Thêm bạn' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lời mời kết bạn (0)' })).toBeInTheDocument();
-    expect(screen.getAllByText('Chưa có gì ở đây.')).toHaveLength(4);
+    expect(screen.getAllByText('Chưa có gì ở đây.')).toHaveLength(3);
   });
 
   it('FriendRail interpolates the query in Add mode (vi)', async () => {
@@ -118,7 +116,7 @@ describe('Friends feature i18n', () => {
         isActionPending={false}
       />,
     );
-    expect(screen.getByText('Thành tích')).toBeInTheDocument();
+    expect(screen.queryByText('Thành tích')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bạn bè' })).toBeInTheDocument();
   });
 

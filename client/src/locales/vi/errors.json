@@ -245,6 +245,19 @@
     "SESSION_SEASON_NOT_CANCELLABLE": "Chỉ có thể hủy mùa giải sắp diễn ra hoặc đang diễn ra.",
     "SESSION_SEASON_LINKS_NOT_ALLOWED": "Hiện chưa thể thay đổi các buổi của mùa giải này.",
     "SESSION_SEASON_SESSION_INVALID": "Buổi đó không thể thuộc mùa giải này.",
-    "SESSION_SEASON_NOT_FINALISABLE": "Chỉ có thể chốt một mùa giải đã kết thúc."
+    "SESSION_SEASON_NOT_FINALISABLE": "Chỉ có thể chốt một mùa giải đã kết thúc.",
+    "MEDIA_TYPE_NOT_ALLOWED": "Hãy chọn ảnh JPEG, PNG hoặc WebP.",
+    "MEDIA_TOO_LARGE": "Ảnh quá lớn. Hãy chọn ảnh dưới 5 MB.",
+    "MEDIA_NOT_FOUND": "Ảnh tải lên không còn nữa. Hãy chọn lại ảnh.",
+    "MEDIA_NOT_UPLOADED": "Ảnh chưa tải lên xong. Hãy thử lại.",
+    "MEDIA_EXPIRED": "Lượt tải lên đã hết hạn. Hãy chọn lại ảnh.",
+    "MEDIA_NOT_READY": "Ảnh chưa sẵn sàng. Hãy thử lại sau giây lát.",
+    "MEDIA_INVALID_IMAGE": "Không đọc được ảnh này. Hãy chọn ảnh khác.",
+    "MEDIA_ALREADY_USED": "Ảnh này đã được sử dụng. Hãy chọn lại.",
+    "MEDIA_BUSY": "Dịch vụ ảnh đang bận. Hãy thử lại sau giây lát.",
+    "MEDIA_STORAGE_UNAVAILABLE": "Hiện chưa thể lưu ảnh. Hãy thử lại sau giây lát.",
+    "MEDIA_RAW_URL_NOT_ALLOWED": "Ảnh phải được tải lên, không dùng liên kết.",
+    "MEDIA_CHANGE_CONFLICT": "Không thể vừa đổi vừa xóa cùng một ảnh.",
+    "MEDIA_UPLOAD_FAILED": "Tải lên chưa thành công. Hãy kiểm tra kết nối và thử lại."
   }
 }

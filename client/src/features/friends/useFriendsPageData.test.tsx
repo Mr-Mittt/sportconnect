@@ -351,15 +351,15 @@ describe('useFriendsPageData', () => {
     expect(result.current.selectedPersonId).toBe('f3');
   });
 
-  it('filters the Offline section and Friend Requests section by the rail search, case-insensitively', async () => {
+  it('filters the Friends section and Friend Requests section by the rail search, case-insensitively', async () => {
     mockGet({ friends: [priya, hana] });
     const { result } = renderHook(() => useFriendsPageData(), { wrapper });
 
     await waitFor(() => expect(result.current.isFriendsLoading).toBe(false));
-    expect(result.current.offlineFriends).toHaveLength(2);
+    expect(result.current.acceptedFriends).toHaveLength(2);
 
     act(() => result.current.setQuery('priya'));
-    expect(result.current.offlineFriends.map((f) => f.fullName)).toEqual(['Priya Shah']);
+    expect(result.current.acceptedFriends.map((f) => f.fullName)).toEqual(['Priya Shah']);
     expect(result.current.friendRequestRows.map((r) => r.name)).toEqual([]);
   });
 

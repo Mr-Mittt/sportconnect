@@ -7,6 +7,9 @@
  * has no token here, add the token first (see client/CLAUDE.md).
  */
 @theme {
+  /* Left rail of a two-column page: the group tabs and the friends list share it (CLIENT-MEDIA-1). */
+  --side-rail-width: clamp(7.5rem, 24%, 9.375rem);
+
   /* Surfaces */
   --color-surface-0: #f7f7f4;
   --color-surface-1: #f1efe8;

@@ -44,21 +44,27 @@ export function ProfileHeader({ user, onEditProfile }: ProfileHeaderProps) {
 
   return (
     <div className="border-hairline mb-3.5 overflow-hidden rounded-xl border-border bg-surface-2">
-      <div className="relative h-27.5 bg-surface-1">
+      <div className="relative aspect-[3/1] bg-surface-1">
         {user.coverUrl !== null && (
           <img src={user.coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
         )}
       </div>
       <div className="flex items-end justify-between gap-3.5 px-3.5 pb-3">
-        <div className="flex min-w-0 items-end gap-3.5">
-          <Avatar className="-mt-6.5 size-16 shrink-0 border-3 border-surface-2">
+        <div className="flex min-w-0 items-start gap-3.5">
+          {/* 120 px, two thirds (80 px) over the cover and one third (40 px) over this row (CLIENT-MEDIA-1). */}
+          <Avatar className="-mt-[80px] size-[120px] shrink-0 border-3 border-surface-2">
             {user.avatarUrl !== null && <AvatarImage src={user.avatarUrl} alt="" />}
-            <AvatarFallback className="text-lg">{initialsFor(user.fullName)}</AvatarFallback>
+            <AvatarFallback className="text-3xl">{initialsFor(user.fullName)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 pt-3">
-            <div className="truncate text-base font-medium text-text-primary">{user.fullName}</div>
-            {handleParts.length > 0 && (
-              <div className="truncate text-2sm text-text-muted">{handleParts.join(' · ')}</div>
+            <div className="flex min-w-0 items-baseline gap-2">
+              <span className="min-w-0 truncate text-base font-medium text-text-primary">{user.fullName}</span>
+              {handleParts.length > 0 && (
+                <span className="truncate text-2sm text-text-muted">{handleParts.join(' · ')}</span>
+              )}
+            </div>
+            {user.bio !== null && user.bio !== '' && (
+              <p className="mt-1 max-w-150 text-2sm text-text-primary italic">&ldquo;{user.bio}&rdquo;</p>
             )}
           </div>
         </div>
@@ -67,11 +73,6 @@ export function ProfileHeader({ user, onEditProfile }: ProfileHeaderProps) {
           {t('editProfile')}
         </Button>
       </div>
-      {user.bio !== null && user.bio !== '' && (
-        <div className="px-3.5 pb-3.5">
-          <p className="max-w-150 text-2sm text-text-primary italic">&ldquo;{user.bio}&rdquo;</p>
-        </div>
-      )}
     </div>
   );
 }
