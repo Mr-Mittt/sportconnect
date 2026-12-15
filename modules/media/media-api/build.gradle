@@ -1,0 +1,11 @@
+plugins {
+    id 'java'
+}
+
+dependencies {
+    // the coded exceptions the contract documents
+    implementation project(':modules:common')
+
+    // Bean-validation annotations on the request records
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+}

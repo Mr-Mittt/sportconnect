@@ -48,8 +48,12 @@ const hmac = (key, data) => crypto.createHmac('sha256', key).update(data).digest
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const rfc3986 = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
-/** A presigned URL for `method` on `/bucket/key` (path style), valid 5 minutes. `extra` are additional query parameters. */
-function presign(method, bucket, key = '', extra = {}) {
+/**
+ * A presigned URL for `method` on `/bucket/key` (path style), valid 5 minutes. `extra` are additional query parameters;
+ * `signed` are extra headers that go into the signature (lower-case name to value), like the server's upload URLs sign
+ * content-type and content-length (MEDIA-1).
+ */
+function presign(method, bucket, key = '', extra = {}, signed = {}) {
   const url = new URL(`${ENDPOINT}/${[bucket, ...key.split('/').filter(Boolean)].map(rfc3986).join('/')}`);
   const now = new Date();
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
@@ -61,10 +65,13 @@ function presign(method, bucket, key = '', extra = {}) {
     'X-Amz-Credential': `${KEY_ID}/${scope}`,
     'X-Amz-Date': amzDate,
     'X-Amz-Expires': '300',
-    'X-Amz-SignedHeaders': 'host',
+    'X-Amz-SignedHeaders': ['host', ...Object.keys(signed)].sort().join(';'),
   };
+  const headerNames = ['host', ...Object.keys(signed)].sort();
+  const headerValues = { host: url.host, ...signed };
   const canonicalQuery = Object.keys(query).sort().map((k) => `${rfc3986(k)}=${rfc3986(query[k])}`).join('&');
-  const canonical = [method, url.pathname, canonicalQuery, `host:${url.host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const canonicalHeaders = headerNames.map((h) => `${h}:${String(headerValues[h]).trim()}\n`).join('');
+  const canonical = [method, url.pathname, canonicalQuery, canonicalHeaders, headerNames.join(';'), 'UNSIGNED-PAYLOAD'].join('\n');
   const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canonical)].join('\n');
   const signingKey = hmac(hmac(hmac(hmac(`AWS4${SECRET}`, date), REGION), 's3'), 'aws4_request');
   const signature = crypto.createHmac('sha256', signingKey).update(toSign).digest('hex');
@@ -115,6 +122,27 @@ try {
   // 3. Private bucket: a presigned PUT works, an unsigned read is refused, a signed read returns the bytes.
   const putPrivate = await put(PRIVATE_BUCKET, PRIVATE_KEY, PNG);
   check('private bucket: presigned PUT', putPrivate.status === 200, `HTTP ${putPrivate.status}`);
+  // 3b. The exact shape of the server's upload URL: content-type and content-length are part of the signature. Proven on MinIO by the
+  // integration test; this is the check against R2 itself (MEDIA-1). A body of another length must not be accepted either.
+  const signedKey = `incoming/verify-signed-${run}.png`;
+  const signedHeaders = { 'content-length': String(PNG.length), 'content-type': 'image/png' };
+  const signedPut = await call('PUT', presign('PUT', PRIVATE_BUCKET, signedKey, {}, signedHeaders), { body: PNG, headers: { 'Content-Type': 'image/png' } });
+  if (signedPut.ok) created.push([PRIVATE_BUCKET, signedKey]);
+  check('private bucket: presigned PUT with content-type and content-length signed (the server\'s upload URL)', signedPut.status === 200,
+    `HTTP ${signedPut.status}`);
+  const wrongKey = `incoming/verify-wrong-${run}.png`;
+  // a server may answer 4xx or just drop the connection: both are a refusal
+  let wrongStatus;
+  try {
+    const wrongPut = await call('PUT', presign('PUT', PRIVATE_BUCKET, wrongKey, {}, { ...signedHeaders, 'content-length': String(PNG.length + 10) }),
+      { body: PNG, headers: { 'Content-Type': 'image/png' } });
+    if (wrongPut.ok) created.push([PRIVATE_BUCKET, wrongKey]);
+    wrongStatus = wrongPut.status;
+  } catch (error) {
+    wrongStatus = `connection dropped (${error.cause?.code ?? error.message})`;
+  }
+  check('private bucket: a body that does not match the signed content-length is refused', typeof wrongStatus === 'string' || wrongStatus >= 400,
+    `HTTP ${wrongStatus}`);
   const head = await call('HEAD', presign('HEAD', PRIVATE_BUCKET, PRIVATE_KEY));
   check('private bucket: HEAD shows the uploaded size', head.status === 200 && Number(head.headers.get('content-length')) === PNG.length,
     `HTTP ${head.status}, content-length=${head.headers.get('content-length')}`);

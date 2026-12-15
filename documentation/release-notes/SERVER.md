@@ -7,14 +7,25 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- New media module (MEDIA-1, `modules/media`): pictures are uploaded straight to the object store (Cloudflare R2; MinIO in dev) with a presigned URL and confirmed by the server. `POST /api/media/upload-url` (the caller's purpose `USER_AVATAR`, `USER_COVER`, `GROUP_AVATAR` or `GROUP_COVER`, content type, size; JPEG, PNG or WebP up to 5 MB) returns a media id and a URL to PUT the file to; `POST /api/media/{id}/confirm` decodes it (at most 4000 px a side and 12 megapixels), strips everything but the pixels (no EXIF or GPS) and writes two WebP variants, thumb and full, to the public bucket for user pictures and to the private bucket for every group picture. Raw uploads always sit in the private bucket under `incoming/` and are deleted at confirm. Nothing uses it yet: users, groups and posts take it over in U30, B35 and the client tickets.
+- At 10 unused uploads (`app.media.max-unused-per-owner`) the oldest unused one of the caller is evicted instead of refusing the new one; an evicted upload answers `MEDIA_EXPIRED` (409) so the client uploads it again by itself.
+- A sweep (`MediaSweepJob`, hourly, own thread; `docs: BACKGROUND_JOBS.md`) deletes the objects of uploads never confirmed (1 h), confirmed but never attached (24 h) and released pictures, and purges finished rows after 90 days. New table `media` (migration `V131`).
+- New error codes `MEDIA_TYPE_NOT_ALLOWED`, `MEDIA_TOO_LARGE`, `MEDIA_NOT_FOUND`, `MEDIA_NOT_UPLOADED`, `MEDIA_INVALID_IMAGE`, `MEDIA_EXPIRED`, `MEDIA_NOT_READY`, `MEDIA_ALREADY_USED`, `MEDIA_BUSY`, `MEDIA_STORAGE_UNAVAILABLE` (registered in `ERROR_CODES.md`). `ServiceUnavailableException` can now carry its own code (the 27 existing uses keep `SERVICE_UNAVAILABLE`).
 
 ### Applied automatically
+- Liquibase `V131__create_media.sql` creates the `media` table and two indexes when the server starts (an empty table; nothing to back-fill).
 
 ### Manual actions on the box
+- BEFORE this release: add six lines to the `server.env` Vault secret, or the server does not start (they have no defaults in the prod profile on purpose): `MEDIA_R2_ENDPOINT`, `MEDIA_R2_ACCESS_KEY_ID`, `MEDIA_R2_SECRET_ACCESS_KEY`, `MEDIA_PUBLIC_BUCKET`, `MEDIA_PRIVATE_BUCKET`, `MEDIA_PUBLIC_BASE_URL`. The Cloudflare side (two buckets, `cdn.yoursport.vn`, the API token) is section 19 of the production deployment guide; run `node infra/scripts/verify-media-storage.mjs` against R2 first.
+- Install the box release that adds `-Dcom.luciad.imageio.webp.tmpdir=/opt/native` to the server container's `JAVA_TOOL_OPTIONS` (BOX.md) and recreate the server container before this release; without it every confirm returns a 500.
+- Not checked against R2 yet (only against MinIO): that R2 accepts the presigned PUT with its signed `content-length`. Run the live check once before the client uses it; if R2 refuses the signed length, the fix is to drop that one header from the signature.
 
 ### Rollback
+- The previous server image runs against the new database (the `media` table is simply unused) and ignores the six `MEDIA_*` lines. Objects already in the buckets stay; the sweep stops with the old image, so unconfirmed raw uploads under `incoming/` would stay until the bucket lifecycle rule (INFRA-34) removes them.
 
 ### Depends on
+- box >= the release that carries the `JAVA_TOOL_OPTIONS` change (BOX.md, MEDIA-1)
+- INFRA-34 (buckets, token, `server.env` lines) done on the box
 
 ## 0.7.0 — 2026-12-14
 

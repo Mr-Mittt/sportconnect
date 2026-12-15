@@ -68,6 +68,16 @@ logging:
 app:
   # B12: required, no default (a wrong link must never be generated silently); e.g. https://yoursport.vn
   public-base-url: ${PUBLIC_BASE_URL}
+  # MEDIA-1: the object store. No defaults on purpose: the server does not start without them. The same names as
+  # infra/oracle/server.env.example (INFRA-34); the R2 values are added to the server.env secret BEFORE the release that ships this.
+  media:
+    endpoint: ${MEDIA_R2_ENDPOINT}
+    region: auto
+    access-key-id: ${MEDIA_R2_ACCESS_KEY_ID}
+    secret-access-key: ${MEDIA_R2_SECRET_ACCESS_KEY}
+    public-bucket: ${MEDIA_PUBLIC_BUCKET}
+    private-bucket: ${MEDIA_PRIVATE_BUCKET}
+    public-base-url: ${MEDIA_PUBLIC_BASE_URL}
   # A25: no defaults in production (INFRA-14 provides the real Keycloak)
   keycloak:
     issuer-uri: ${KEYCLOAK_ISSUER_URI}

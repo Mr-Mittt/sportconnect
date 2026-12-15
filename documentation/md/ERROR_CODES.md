@@ -347,6 +347,21 @@ The only user-reachable error is `PUT /api/notifications/{id}/read`, raised by t
 | `NOTIFICATION_NOT_FOUND` | 404 | none | Marking read a notification id that does not exist. |
 | `NOTIFICATION_FORBIDDEN` | 403 | none | Marking read a notification that belongs to another user. |
 
+#### media (MEDIA-1, `MediaUploadService`, `MediaServiceImpl`, `MediaController`)
+
+| Code | Status | Params | When |
+|---|---|---|---|
+| `MEDIA_TYPE_NOT_ALLOWED` | 400 | `allowed` | `POST /api/media/upload-url` with a content type other than JPEG, PNG or WebP. |
+| `MEDIA_TOO_LARGE` | 400 | `maxBytes` | `POST /api/media/upload-url` with a size over the limit (5 MB), or a confirm whose uploaded object is over it. |
+| `MEDIA_NOT_FOUND` | 404 | none | Confirm or claim of a media id that does not exist, belongs to someone else, or is of another purpose (one answer for all three, so ids cannot be probed). |
+| `MEDIA_NOT_UPLOADED` | 400 | none | Confirm before the file reached the store (the PUT did not happen or failed). The client uploads again with the same URL while it is valid. |
+| `MEDIA_INVALID_IMAGE` | 400 | `reason` (`FORMAT`, `UNREADABLE`, `DIMENSIONS`) | Confirm of bytes that are not a readable JPEG, PNG or WebP, or are over 4000 px a side or 12 megapixels. The row stays `PENDING`; the client asks for a new upload URL. |
+| `MEDIA_EXPIRED` | 409 | none | The caller's own upload is gone (evicted by newer uploads, expired by the sweep, or released). The client uploads the file again by itself; this is not a failure the user should see. |
+| `MEDIA_NOT_READY` | 400 | none | Claim of the caller's own upload that was never confirmed. |
+| `MEDIA_ALREADY_USED` | 409 | none | Claim of a picture that is already attached to something. |
+| `MEDIA_BUSY` | 503 | none | Confirm when every decode slot (2) is taken; retry in a moment. |
+| `MEDIA_STORAGE_UNAVAILABLE` | 503 | none | The object store did not answer or refused; retry. |
+
 Deliberately **not coded**: `GET /api/notifications` and `GET /api/notifications/unread-count` (scoped to the caller, no error path; an empty result is a 200); the STOMP `CONNECT` rejection (`StompAuthenticationException`, a WebSocket frame error outside the `ApiResponse` contract; the client reconnects after a token refresh); and the RabbitMQ consumers (no user surface). A deactivated caller gets the same answers as anyone else on REST and STOMP (U12 known gap, no check added).
 
 That completes the Phase B audits: every module's section is above.

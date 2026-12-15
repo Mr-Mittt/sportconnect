@@ -2,7 +2,7 @@
 
 **Version:** MVP v1
 **Module:** `modules/media` (`media-api`, `media-impl`)
-**Last updated:** 2026-12-14 (module designed, MEDIA-1 and MEDIA-2 filed)
+**Last updated:** 2026-12-15 (MEDIA-1 built; review gate pending)
 
 ---
 
@@ -22,8 +22,7 @@ The module owns every uploaded file: the `media` table, the Cloudflare R2 client
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | [MEDIA-1](MVP/MEDIA-1_MEDIA_MODULE_UPLOAD_CONFIRM_AND_CLEANUP.md) | The media module: `media` table, `POST /api/media/upload-url` and `/{id}/confirm`, re-encode and variants, `MediaService` (`claim`, `release`, `getUrls`), the hourly sweep, MinIO integration tests; **review gate** after it | `TODO` |
-| 2 | [MEDIA-2](MVP/MEDIA-2_MALWARE_SCAN_OF_UPLOADED_FILES.md) | Malware scan of uploaded files (the old V1 ClamAV idea, redesigned without Lambda); deferred until a surface accepts anything but images | `TODO` |
+| 1 | [MEDIA-2](MVP/MEDIA-2_MALWARE_SCAN_OF_UPLOADED_FILES.md) | Malware scan of uploaded files (the old V1 ClamAV idea, redesigned without Lambda); deferred until a surface accepts anything but images | `TODO` |
 
 ---
 
@@ -31,3 +30,4 @@ The module owns every uploaded file: the `media` table, the Cloudflare R2 client
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 1 | [MEDIA-1](MVP/MEDIA-1_MEDIA_MODULE_UPLOAD_CONFIRM_AND_CLEANUP.md) | The media module: `media` table, `POST /api/media/upload-url` and `/{id}/confirm`, re-encode and variants, `MediaService` (`claim`, `release`, `getUrls`), the hourly sweep, MinIO integration tests; **review gate** after it | `DONE` 2026-12-15 |

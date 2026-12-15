@@ -810,3 +810,23 @@ CREATE TABLE IF NOT EXISTS group_fund_tasks (
     CONSTRAINT chk_group_fund_tasks_amount CHECK (amount BETWEEN 1 AND 1000000000000),
     CONSTRAINT chk_group_fund_tasks_direct CHECK (NOT is_direct OR (status = 'VERIFIED' AND message IS NOT NULL AND message <> ''))
 );
+
+-- MEDIA-1: mirror of V131__create_media.sql
+CREATE TABLE IF NOT EXISTS media (
+    id UUID PRIMARY KEY,
+    owner_user_id UUID NOT NULL,
+    purpose VARCHAR(16) NOT NULL,
+    bucket VARCHAR(7) NOT NULL,
+    status VARCHAR(10) NOT NULL,
+    content_type VARCHAR(20) NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    width INTEGER,
+    height INTEGER,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    failure_reason VARCHAR(20),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    confirmed_at TIMESTAMP WITH TIME ZONE,
+    status_changed_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_media_status_changed ON media (status, status_changed_at);
+CREATE INDEX IF NOT EXISTS idx_media_owner_status ON media (owner_user_id, status, created_at);

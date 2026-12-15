@@ -85,6 +85,8 @@ MSYS_NO_PATHCONV=1 docker run -d --name "sc-slow-minio-$$" --network "$network" 
 race_exit="$(docker wait "sc-init-race-$$" 2>/dev/null)"
 docker rm -f "sc-init-race-$$" "sc-slow-minio-$$" >/dev/null 2>&1
 "${compose[@]}" up -d minio >/dev/null 2>&1
+# `up -d` returns before minio listens (the same race the init retry loop handles); the live check below must not start into a reset connection
+for _ in $(seq 1 60); do curl -fs http://localhost:9000/minio/health/live >/dev/null 2>&1 && break; sleep 1; done
 [ "$race_exit" = "0" ] && ok "init started while minio is not listening yet waits for it and exits 0" || bad "init started while minio is not listening yet exited ${race_exit:-?}"
 
 # 4. the live check passes against the dev store

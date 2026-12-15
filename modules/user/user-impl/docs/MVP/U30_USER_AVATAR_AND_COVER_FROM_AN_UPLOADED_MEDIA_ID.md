@@ -13,7 +13,7 @@
 3. **Raw URLs:** a client-sent `avatarUrl` / `coverUrl` is accepted only when it equals the stored value (so an edit that does not touch the picture still works, including a Google or legacy URL); any other value is `400` `MEDIA_RAW_URL_NOT_ALLOWED`. The server-side Google fill (`applyGoogleAvatarOnce`, A36) is not a client write and is untouched.
 4. **Clearing a picture:** decide at pickup after reading `updateProfile` (an explicit `removeAvatar` / `removeCover`, or a null `mediaId`); the previous media is `release`d.
 5. **Account lifecycle:** `updateProfile` is already an authenticated service call; state in the conclusion how a deactivated caller is refused there (do not assume the filter), and that `claim` is only reached after that check.
-6. **Errors:** the MEDIA-1 codes surface through this endpoint; no new code except `MEDIA_RAW_URL_NOT_ALLOWED` if MEDIA-1 did not register it.
+6. **Errors:** the MEDIA-1 codes surface through this endpoint; the one new code is `MEDIA_RAW_URL_NOT_ALLOWED` (400): MEDIA-1 did **not** register it (checked 2026-12-15; it is this ticket's), so U30 adds it to `ERROR_CODES.md` and to the client's `errors:codes` (CLIENT-MEDIA-1 lists it already).
 
 ## Census (at pickup, before writing)
 

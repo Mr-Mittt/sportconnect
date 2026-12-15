@@ -9,11 +9,13 @@ writes a fresh template and uses the section as the release PR description. Vers
 ### Changes
 - The proxy sends link-preview crawlers (Facebook and Messenger, WhatsApp, Telegram, Slack, Discord, Twitter, LinkedIn, Skype; Zalo is a best guess) to the server's share pages when they fetch a shared post, session or region/country board link (`/posts/ID`, `/sessions/ID`, `/leaderboards/regions` or `/countries/ID?sportId=ID`), so a pasted link shows a card (INFRA-31). People and search engines still get the client page. The pages come from server B12 and SESSION-98.
 - `infra/docker-compose.dev.yml` gains the dev object store `minio` and `minio-init` (INFRA-34, a stand-in for Cloudflare R2 for developers). The production override `kc-prod.override.yml` gives both a profile nobody enables, so the box does not start them and its container list does not change.
+- `sportconnect-deploy` starts the server container with a second JVM option in `JAVA_TOOL_OPTIONS`, `-Dcom.luciad.imageio.webp.tmpdir=/opt/native` (MEDIA-1): the WebP encoder the server now uses unpacks a native library the way the timezone engine's does, and only the exec tmpfs `/opt/native` may hold it (`/tmp` stays noexec). `infra/scripts/test-server-native-lib.sh` proves it (cases 3b and 3c, on x86 only: the box is arm64 and the arm64 library is bundled but was not loaded in this test).
 
 ### Applied automatically
 - `sportconnect-setup` validates the new `Caddyfile`, writes it in place and runs `caddy reload` (no downtime).
 
 ### Manual actions on the box
+- Install this box release BEFORE the server release that carries MEDIA-1, then run `sportconnect-deploy --recreate=server` so the running server container gets the new `JAVA_TOOL_OPTIONS`. A MEDIA-1 server without it starts, but every picture confirm fails with a 500 (the encoder cannot load its library from the noexec `/tmp`).
 - Before the server release that carries MEDIA-1 (not this one): do the Cloudflare and Vault steps of the guide's section 19 (two R2 buckets, `cdn.yoursport.vn`, a token, the `MEDIA_*` lines in `server.env`). Nothing for this box release; after `sportconnect-setup` the stack looks the same (`docker ps` shows no `minio`).
 - box: `sportconnect-setup` (it changes the Caddyfile and reloads Caddy by itself). Then check from your computer: `curl -s -A "facebookexternalhit/1.1" https://yoursport.vn/posts/PUBLIC_POST_ID` shows the `og:title` tags and the same URL without that agent shows the client page. The server release of the same chain must be deployed first, and `PUBLIC_BASE_URL` set in `server.env` (see `SERVER.md`); until then a crawler gets an error instead of a card. Then paste a link into Zalo, Messenger and Telegram: if Zalo shows no card, tell the developer (its crawler's agent string is a guess).
 
@@ -21,7 +23,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - The previous box image still works (`sportconnect-setup` with it restores the old Caddyfile): shared links then show no preview card in chat apps; nothing else changes.
 
 ### Depends on
-- server >= 0.5.0
+- server >= 0.5.0 (an older server just ignores the extra option; the option only matters to a server that has MEDIA-1)
 
 ## 0.3.0 — 2026-12-08
 
