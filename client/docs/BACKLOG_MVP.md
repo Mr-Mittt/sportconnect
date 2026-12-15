@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `client` (new SportHub app — the existing CRA app in this folder is being dropped and rebuilt, see `client/CLAUDE.md`)  
-**Last updated:** 2026-12-15 (CLIENT-MEDIA-1 done)
+**Last updated:** 2026-12-16 (CLIENT-MEDIA-2 done)
 
 ---
 
@@ -107,7 +107,6 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 38 | [CLIENT-GROUP-FUND-4](MVP/CLIENT-GROUP-FUND-4_TREASURER_PICKER_SERVER_SEARCH_PAST_100_MEMBERS.md) | Treasurer picker: search members on the server when a group can hold more than 100 (needs changeable group types first; client search over the loaded list ships in FUND-1) | `TODO` |
 | 39 | [CLIENT-GROUP-FUND-5](MVP/CLIENT-GROUP-FUND-5_FUND_NOTIFICATION_OPENS_ITS_TASK.md) | Group fund: a fund notification opens and highlights its task (client half of B32) | `TODO` |
 | 40 | [CLIENT-ADMIN-GROUP-KEY-1](MVP/CLIENT-ADMIN-GROUP-KEY-1_ADMIN_PAGE_FOR_A_GROUP_API_KEY.md) | Admin page for a group's third-party API key (create, rotate, label, revoke; raw key shown once; hardcoded English like the other admin pages; depends on B33) | `TODO` |
-| 42 | [CLIENT-MEDIA-2](MVP/CLIENT-MEDIA-2_GROUP_AVATAR_AND_COVER_UPLOAD.md) | Group avatar and cover upload in the create form and the Settings tab; one refetch when a signed URL has expired; depends on CLIENT-MEDIA-1 and B35 | `TODO` |
 
 #### Removed / Deferred
 
@@ -165,6 +164,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 36 | [CLIENT-MEDIA-2](MVP/CLIENT-MEDIA-2_GROUP_AVATAR_AND_COVER_UPLOAD.md) | Group avatar and cover are uploads: Settings (owner/admin, applied at once) and the create form (applied after the group exists), one refetch for an expired picture link, upload sizes 256 / 1200, the group header in the profile layout; en/vi; scoped Vitest and 62 scoped e2e green | `DONE` (2026-12-16) |
 | 35 | [CLIENT-MEDIA-1](MVP/CLIENT-MEDIA-1_IMAGE_UPLOAD_HOOK_AND_USER_AVATAR_AND_COVER.md) | Shared image upload hook and component (canvas resize, presigned PUT, confirm) and the user's avatar and cover in Account Settings and the profile; en/vi for every MEDIA error code; depends on MEDIA-1 and U30 · done 2026-12-15 (PR #538) | `DONE` |
 | 34 | [BASELINE-UPDATE-5](MVP/BASELINE-UPDATE-5_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) | Visual baselines for the group-fund release: 28 regenerated (24 for the Fund tab and Settings section, 4 for the session detail modal made deterministic); specs fixed for hidden date widths, the preparing body scroll and the owner's Fund tab; the diff run is green | `DONE` (2026-12-14) |
 | 33 | [CLIENT-GROUP-FUND-3](MVP/CLIENT-GROUP-FUND-3_FUND_NOTIFICATIONS_AND_LEAVE_REMOVE_ERRORS.md) | Group fund: notification text and the leave and remove errors (`GROUP_FUND_*`, en/vi); depends on B31 and B29 | `DONE` (2026-12-13) |

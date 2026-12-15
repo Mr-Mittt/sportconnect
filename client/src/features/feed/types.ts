@@ -300,8 +300,8 @@ export interface CreateGroupPayload {
 export interface UpdateGroupPayload {
   groupName?: string;
   description?: string;
-  avatarUrl?: string;
-  coverUrl?: string;
+  // No avatarUrl / coverUrl (CLIENT-MEDIA-2, B35): a group's pictures are set from an uploaded picture through
+  // PUT/DELETE /api/groups/{groupId}/avatar|cover; the server refuses any URL here (MEDIA_RAW_URL_NOT_ALLOWED).
   isPrivate?: boolean;
   rules?: string;
   schedule?: string;
@@ -309,6 +309,9 @@ export interface UpdateGroupPayload {
   countryId?: number;
   regionId?: number;
 }
+
+/** CLIENT-MEDIA-2: which of a group's two pictures; the path segment of `PUT|DELETE /api/groups/{groupId}/avatar|cover` (B35). */
+export type GroupPictureKind = 'avatar' | 'cover';
 
 // UpdateGroupGeneralDataRequest (PUT /api/groups/{groupId}/generalData, B19)
 // — owner or admin only, partial update. GRP-9's dedicated write path for
@@ -320,8 +323,7 @@ export interface UpdateGroupPayload {
 export interface UpdateGroupGeneralDataPayload {
   groupName?: string;
   description?: string;
-  avatarUrl?: string;
-  coverUrl?: string;
+  // No avatarUrl / coverUrl either (CLIENT-MEDIA-2, B35): see UpdateGroupPayload.
   rules?: string;
   schedule?: string;
 }

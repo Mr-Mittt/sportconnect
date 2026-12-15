@@ -17,6 +17,8 @@ export const feedKeys = {
   groupFeed: (groupId: number) => [...feedKeys.all, 'group', groupId] as const,
   hashtagPosts: (tag: string) => [...feedKeys.all, 'hashtag', tag] as const,
   broadcasts: () => [...feedKeys.all, 'broadcasts'] as const,
+  /** Every user-groups list (each carries the groups' picture URLs); a picture change refreshes them all. */
+  userGroupsAll: () => [...feedKeys.all, 'user-groups'] as const,
   userGroups: (userId: string) => [...feedKeys.all, 'user-groups', userId] as const,
   comments: (postId: string) => [...feedKeys.all, 'comments', postId] as const,
   post: (postId: string) => [...feedKeys.all, 'post', postId] as const,

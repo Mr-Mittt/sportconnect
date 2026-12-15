@@ -12,6 +12,7 @@ import { ChoiceDialog } from '../sessionConfig/components/ChoiceDialog';
 import { GroupSessionsConfigSection } from '../sessionConfig/components/GroupSessionsConfigSection';
 import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
 import { GroupGeoSection } from './GroupGeoSection';
+import { GroupPicturesSection } from './GroupPicturesSection';
 import { GroupFundSection } from '../fund/components/GroupFundSection';
 import type { GroupFundSettingData } from '../fund/useGroupFundSetting';
 import { GroupStatisticsSection } from '../sessionConfig/components/GroupStatisticsSection';
@@ -306,6 +307,8 @@ export function GroupSettingsTab({
           {!canEdit && (
             <p className="-mt-2.5 text-2xs text-text-muted">{t('settings.ownerAdminOnly')}</p>
           )}
+
+          {canEdit && <GroupPicturesSection groupId={group.id} avatarUrl={group.avatarUrl} coverUrl={group.coverUrl} />}
 
           <GroupGeoSection
             key={`${group.id}-${group.countryId}-${group.regionId}`}

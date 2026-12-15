@@ -37,6 +37,7 @@ import {
   mockUser,
 } from '../fixtures.ts';
 import { mockRegionsByCountryId } from './reference.ts';
+import { mockMediaUrl } from './media.ts';
 import type { CreateSeasonPayload, FittingSeason, Season, SeasonLinksPayload, SeasonSession, SeasonStatus, UpdateSeasonPayload } from '../../../src/features/groups/seasons/types.ts';
 import type {
   EffectiveStatsConfig,
@@ -843,8 +844,6 @@ export const groupHandlers: HttpHandler[] = [
       ...(body.countryId !== undefined && body.regionId !== undefined ? { countryId: body.countryId, regionId: body.regionId } : {}),
       ...(body.groupName !== undefined ? { groupName: body.groupName } : {}),
       ...(body.description !== undefined ? { description: body.description } : {}),
-      ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
-      ...(body.coverUrl !== undefined ? { coverUrl: body.coverUrl } : {}),
       ...(body.isPrivate !== undefined ? { isPrivate: body.isPrivate } : {}),
       updatedAt: new Date().toISOString(),
     };
@@ -917,14 +916,57 @@ export const groupHandlers: HttpHandler[] = [
       ...existingInfo,
       ...(body.groupName !== undefined ? { groupName: body.groupName } : {}),
       ...(body.description !== undefined ? { description: body.description } : {}),
-      ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
-      ...(body.coverUrl !== undefined ? { coverUrl: body.coverUrl } : {}),
       ...(body.rules !== undefined ? { rules: body.rules } : {}),
       ...(body.schedule !== undefined ? { schedule: body.schedule } : {}),
       updatedAt: new Date().toISOString(),
     };
     session.groupInfoState[groupId] = updatedInfo;
     return HttpResponse.json(apiResponse(updatedInfo, 'Group general data updated successfully'));
+  }),
+
+  // CLIENT-MEDIA-2 (B35): a group's avatar and cover are set from a confirmed upload (`{mediaId}`) and removed with DELETE;
+  // the answer is the group's general data with the picture's URL (the real one is a signed URL, here the same stand-in
+  // the profile uses). `mock-fail-set-picture` in the group name makes a PUT answer 409 MEDIA_EXPIRED, for the failure paths.
+  ...(['avatar', 'cover'] as const).flatMap((kind) => {
+    const field = kind === 'avatar' ? 'avatarUrl' : 'coverUrl';
+    const apply = (request: Request, groupId: number, url: string | null) => {
+      const session = groupsSessions.get(sessionIdFromRequest(request));
+      const existing = session.userGroupsState.find((candidate) => candidate.id === groupId);
+      const info = session.groupInfoState[groupId];
+      if (!existing || !info) return null;
+      session.userGroupsState = session.userGroupsState.map((candidate) =>
+        candidate.id === groupId ? { ...candidate, [field]: url, updatedAt: new Date().toISOString() } : candidate,
+      );
+      const updated: GroupInfo = { ...info, [field]: url, updatedAt: new Date().toISOString() };
+      session.groupInfoState[groupId] = updated;
+      return { info: updated, group: existing };
+    };
+    return [
+      http.put(`/api/groups/:groupId/${kind}`, async ({ request, params }) => {
+        const unauthorized = requireAuth(request);
+        if (unauthorized) return unauthorized;
+        const body = (await request.json()) as { mediaId?: string };
+        if (!body.mediaId) {
+          return HttpResponse.json(apiError('mediaId is required'), { status: 400 });
+        }
+        const groupId = Number(params.groupId);
+        const session = groupsSessions.get(sessionIdFromRequest(request));
+        const group = session.userGroupsState.find((candidate) => candidate.id === groupId);
+        if (group?.groupName.includes('mock-fail-set-picture')) {
+          return codedError(409, 'MEDIA_EXPIRED', 'Expired');
+        }
+        const done = apply(request, groupId, mockMediaUrl(body.mediaId, kind));
+        if (!done) return HttpResponse.json(apiError('Group not found'), { status: 404 });
+        return HttpResponse.json(apiResponse(done.info, `Group ${kind} updated successfully`));
+      }),
+      http.delete(`/api/groups/:groupId/${kind}`, ({ request, params }) => {
+        const unauthorized = requireAuth(request);
+        if (unauthorized) return unauthorized;
+        const done = apply(request, Number(params.groupId), null);
+        if (!done) return HttpResponse.json(apiError('Group not found'), { status: 404 });
+        return HttpResponse.json(apiResponse(done.info, `Group ${kind} removed successfully`));
+      }),
+    ];
   }),
 
   http.get('/api/groups/:groupId/settings', ({ request, params }) => {

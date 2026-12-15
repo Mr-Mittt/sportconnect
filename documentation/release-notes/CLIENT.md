@@ -8,6 +8,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Changes
 - Profile pictures are uploaded, not linked (CLIENT-MEDIA-1): Edit profile now has Change / Remove for the avatar and the cover instead of two URL boxes. A picked picture opens a crop dialog (a frame you move over the still picture, a zoom slider, a dashed circle on the cover crop showing where the avatar sits; avatar square, cover 3:1), is resized in the browser (WebP, JPEG fallback, 5 MB limit), uploaded straight to the picture store with a progress bar, and saved with the profile. A silently expired upload is re-sent by itself; other failures show a message in English or Vietnamese (13 new `MEDIA_*` codes). The shared upload hook and field are reused by the group pictures (CLIENT-MEDIA-2).
+- Group pictures are uploads (CLIENT-MEDIA-2): the group's Settings > General has Change / Remove for the avatar and the cover (owner or admin; applied at once, no Save), and Create group has the same two fields (the group is created first, then the pictures are applied; if one fails the group stays and a message says to add it again from Settings). The avatar shows in Groups you may want to join and the group list; an expired picture link is refetched once. Upload sizes shrink for every picture, profile included: avatar 256 px, cover 1200 px wide.
 - Profile header: 3:1 cover, 120 px avatar two thirds over the cover, the name and `@username · location` on one line with the bio under it.
 - Friends page: the rail and the content sit in one card like the group page, the rail takes the group tabs' responsive width (120 to 150 px), the card fills the screen, Online and Offline are one "Friends" section (Bạn bè), the friend's profile shows a 3:1 cover with the friendship action on the sports line and falls back to a compact avatar-only row when the screen is too short. The Achievements section is removed for now.
 
@@ -21,7 +22,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - The previous client sends a raw `avatarUrl` / `coverUrl` for pictures, which the server (U30) now refuses with `MEDIA_RAW_URL_NOT_ALLOWED`; rolling back this client alone would leave the picture fields of Edit profile failing, so roll back the server release with it.
 
 ### Depends on
-- The server release that carries MEDIA-1 and U30 (the media endpoints and `avatarMediaId` / `coverMediaId` on the profile update). Release the server first or together.
+- The server release that carries MEDIA-1 and U30 (the media endpoints and `avatarMediaId` / `coverMediaId` on the profile update), and B35 plus MEDIA-3 (the group picture endpoints and the 256 / 1200 stored sizes). Release the server first or together.
 
 ## 0.6.0 — 2026-12-14
 
