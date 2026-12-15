@@ -9,6 +9,7 @@ import com.sportconnect.session.api.dto.GroupSessionHistoryDatesResponse;
 import com.sportconnect.session.api.dto.FeeType;
 import com.sportconnect.session.api.dto.ParticipantStatus;
 import com.sportconnect.session.api.dto.RejectParticipantRequest;
+import com.sportconnect.session.api.dto.SetParticipantRequest;
 import com.sportconnect.session.api.dto.SessionDiscoverDateCountsResponse;
 import com.sportconnect.session.api.dto.SessionHistoryDatesResponse;
 import com.sportconnect.session.api.dto.SessionParticipantResponse;
@@ -479,6 +480,26 @@ public class SessionController {
             Authentication authentication) {
         sessionService.leaveSession(sessionId, SecurityUtils.extractUserId(authentication));
         return ResponseEntity.ok(ApiResponse.success("Left session successfully", null));
+    }
+
+    @Operation(summary = "Put a group member in or out of a session", description = "SESSION-104: the owner or an admin of the session's group puts an active member of that group on the session's player list (IN, the member's own join) or takes them off it (OUT, the member's own leave, the 15-minute rule applies). Only a group session in SCHEDULED or PREPARING. No capacity or slot check.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Done"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "action missing"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Caller is not an active owner or admin of the session's group, or the session is standalone (SESSION_GROUP_ADMIN_REQUIRED)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Session not found (SESSION_NOT_FOUND)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Status not SCHEDULED/PREPARING (SESSION_PARTICIPANT_EDIT_NOT_ALLOWED); target not an active group member (SESSION_TARGET_NOT_GROUP_MEMBER); IN when already JOINED (SESSION_ALREADY_PARTICIPANT); OUT when not JOINED (SESSION_NOT_PARTICIPANT) or too late (SESSION_LEAVE_TOO_LATE)")
+    })
+    @PutMapping("/{sessionId}/participants/{userId}")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<Void>> setParticipant(
+            @PathVariable Long sessionId,
+            @PathVariable UUID userId,
+            @Valid @RequestBody SetParticipantRequest request,
+            Authentication authentication) {
+        sessionService.setParticipant(sessionId, SecurityUtils.extractUserId(authentication), userId, request.getAction());
+        return ResponseEntity.ok(ApiResponse.success("Participant updated", null));
     }
 
     @Operation(summary = "List a session's participants", description = "status omitted defaults to JOINED and stays public. Any other status (e.g. REQUESTED, the approval queue) requires creator/owner-admin gating.")
