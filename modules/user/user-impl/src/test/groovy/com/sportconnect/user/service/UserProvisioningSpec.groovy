@@ -1,5 +1,6 @@
 package com.sportconnect.user.service
 
+import com.sportconnect.media.api.service.MediaService
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sportconnect.common.exception.BadRequestException
 import com.sportconnect.common.exception.ConflictException
@@ -37,7 +38,7 @@ class UserProvisioningSpec extends Specification {
     @Subject
     UserServiceImpl userService = new UserServiceImpl(userRepository, accountConfirmation, keycloakCredentials, userFriendService,
             userSportProfileService, stringRedisTemplate, new ObjectMapper(), referenceService,
-            userPreferenceRepository, accessStateCache, provisioningLock)
+            userPreferenceRepository, accessStateCache, provisioningLock, Mock(MediaService))
 
 
     private final UUID sub = UUID.randomUUID()

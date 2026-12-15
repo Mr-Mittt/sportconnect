@@ -6,6 +6,8 @@ import com.sportconnect.common.exception.BadRequestException;
 import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.ForbiddenException;
 import com.sportconnect.common.exception.ResourceNotFoundException;
+import com.sportconnect.media.api.model.MediaPurpose;
+import com.sportconnect.media.api.service.MediaService;
 import com.sportconnect.user.api.dto.ChangeEmailRequest;
 import com.sportconnect.user.api.dto.ConfirmationCodeResponse;
 import com.sportconnect.user.api.dto.EmailVerificationResponse;
@@ -52,6 +54,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -87,6 +90,8 @@ public class UserServiceImpl implements UserService {
     private final UserAccessStateCache accessStateCache;
     // A26: serialises the first sign-in of one subject (Postgres advisory lock; a no-op elsewhere)
     private final UserProvisioningLock provisioningLock;
+    // U30: avatar and cover are uploaded pictures; claim, release and the CDN URL go through media-api (interface only)
+    private final MediaService mediaService;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
     public UserServiceImpl(
@@ -100,7 +105,9 @@ public class UserServiceImpl implements UserService {
             ReferenceService referenceService,
             UserPreferenceRepository userPreferenceRepository,
             UserAccessStateCache accessStateCache,
-            UserProvisioningLock provisioningLock) {
+            UserProvisioningLock provisioningLock,
+            MediaService mediaService) {
+        this.mediaService = mediaService;
         this.accessStateCache = accessStateCache;
         this.provisioningLock = provisioningLock;
         this.referenceService = referenceService;
@@ -234,8 +241,21 @@ public class UserServiceImpl implements UserService {
             throw new ForbiddenException("USER_PROFILE_NOT_OWNED", "You can only update your own profile", null);
         }
 
-        User user = userRepository.findByIdAndIsActiveTrue(userId)
+        // U30: a request that changes a picture takes the row lock first. Two saves of one user that both replace the avatar would
+        // otherwise read the same old media id, release it twice and leave the other save's picture attached with nothing pointing at
+        // it. The second save waits here and then sees the first one's result. The active check is the same either way.
+        boolean picturesChange = request.getAvatarMediaId() != null || request.getCoverMediaId() != null
+                || Boolean.TRUE.equals(request.getRemoveAvatar()) || Boolean.TRUE.equals(request.getRemoveCover());
+        User user = (picturesChange
+                ? userRepository.findByIdForUpdate(userId).filter(found -> Boolean.TRUE.equals(found.getIsActive()))
+                : userRepository.findByIdAndIsActiveTrue(userId))
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+
+        // U30: both pictures are decided before any field is touched, so a refused one saves nothing.
+        PictureEdit avatarEdit = resolvePicture(request.getAvatarMediaId(), request.getRemoveAvatar(), request.getAvatarUrl(),
+                user.getAvatarUrl(), user.getAvatarMediaId());
+        PictureEdit coverEdit = resolvePicture(request.getCoverMediaId(), request.getRemoveCover(), request.getCoverUrl(),
+                user.getCoverUrl(), user.getCoverMediaId());
 
         // U16: validated first so a bad selection fails before any other field is touched.
         applyGeoSelection(user, request);
@@ -285,12 +305,7 @@ public class UserServiceImpl implements UserService {
         if (request.getBio() != null) {
             user.setBio(request.getBio());
         }
-        if (request.getAvatarUrl() != null) {
-            user.setAvatarUrl(request.getAvatarUrl());
-        }
-        if (request.getCoverUrl() != null) {
-            user.setCoverUrl(request.getCoverUrl());
-        }
+        applyPictures(user, userId, avatarEdit, coverEdit);
         if (request.getLocation() != null) {
             Point point = geometryFactory.createPoint(
                 new Coordinate(request.getLocation().getLongitude(), request.getLocation().getLatitude())
@@ -724,6 +739,82 @@ public class UserServiceImpl implements UserService {
             log.info("Re-activated user: {}", user.getId());
         }
         return toUserResponse(user);
+    }
+
+    /** What one request does to one picture (avatar or cover): nothing, a new uploaded picture, or removal. */
+    private record PictureEdit(PictureAction action, UUID mediaId) {
+        static final PictureEdit NONE = new PictureEdit(PictureAction.NONE, null);
+    }
+
+    private enum PictureAction { NONE, SET, REMOVE }
+
+    /**
+     * U30: decides what a request does to one picture, before anything is changed. A {@code mediaId} together with the remove flag is
+     * {@code MEDIA_CHANGE_CONFLICT}; a raw URL is accepted only when it equals the stored one (a blank stored value equals ""), so an
+     * edit that does not touch the picture can echo it. The stored media id again is nothing to do (claiming it would fail as already
+     * used). Removing a picture that is not there is nothing to do.
+     */
+    private PictureEdit resolvePicture(UUID mediaId, Boolean remove, String rawUrl, String storedUrl, UUID storedMediaId) {
+        boolean removing = Boolean.TRUE.equals(remove);
+        if (mediaId != null && removing) {
+            throw new BadRequestException("MEDIA_CHANGE_CONFLICT", "Send either a new picture or the remove flag, not both", null);
+        }
+        if (rawUrl != null && !Objects.toString(storedUrl, "").equals(rawUrl)) {
+            throw new BadRequestException("MEDIA_RAW_URL_NOT_ALLOWED",
+                    "A picture is set by uploading it, not by sending a URL", null);
+        }
+        if (mediaId != null) {
+            return mediaId.equals(storedMediaId) ? PictureEdit.NONE : new PictureEdit(PictureAction.SET, mediaId);
+        }
+        if (removing && (storedMediaId != null || !isBlank(storedUrl))) {
+            return new PictureEdit(PictureAction.REMOVE, null);
+        }
+        return PictureEdit.NONE;
+    }
+
+    /**
+     * U30: applies the two decided picture edits. A new picture is claimed for the caller (it must be theirs, confirmed and unused),
+     * the previous uploaded picture of that field is released, and the public CDN URL of the new one is stored with its id; both
+     * URLs come from one {@code getUrls} call. A removal releases the previous uploaded picture and clears the id and the URL (a
+     * Google or legacy URL has no media id, only the URL goes). {@code claim} and {@code release} join this transaction, so a
+     * failure anywhere in the save undoes them with it.
+     */
+    private void applyPictures(User user, UUID userId, PictureEdit avatar, PictureEdit cover) {
+        List<UUID> claimed = new ArrayList<>(2);
+        if (avatar.action() == PictureAction.SET) {
+            mediaService.claim(avatar.mediaId(), userId, MediaPurpose.USER_AVATAR);
+            claimed.add(avatar.mediaId());
+        }
+        if (cover.action() == PictureAction.SET) {
+            mediaService.claim(cover.mediaId(), userId, MediaPurpose.USER_COVER);
+            claimed.add(cover.mediaId());
+        }
+        Map<UUID, String> urls = claimed.isEmpty() ? Map.of() : mediaService.getUrls(claimed);
+        if (avatar.action() != PictureAction.NONE) {
+            releaseIfUploaded(user.getAvatarMediaId());
+            user.setAvatarMediaId(avatar.mediaId());
+            user.setAvatarUrl(avatar.action() == PictureAction.SET ? urlOf(urls, avatar.mediaId()) : null);
+        }
+        if (cover.action() != PictureAction.NONE) {
+            releaseIfUploaded(user.getCoverMediaId());
+            user.setCoverMediaId(cover.mediaId());
+            user.setCoverUrl(cover.action() == PictureAction.SET ? urlOf(urls, cover.mediaId()) : null);
+        }
+    }
+
+    private void releaseIfUploaded(UUID previousMediaId) {
+        if (previousMediaId != null) {
+            mediaService.release(previousMediaId);
+        }
+    }
+
+    /** The claim just succeeded, so a missing URL is a bug in the media module, not a user error. */
+    private static String urlOf(Map<UUID, String> urls, UUID mediaId) {
+        String url = urls.get(mediaId);
+        if (url == null) {
+            throw new IllegalStateException("No URL for the claimed picture " + mediaId);
+        }
+        return url;
     }
 
     /**

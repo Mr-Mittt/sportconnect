@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
     bio TEXT,
     avatar_url VARCHAR(500),
     cover_url VARCHAR(500),
+    avatar_media_id UUID,
+    cover_media_id UUID,
     location GEOMETRY(Point, 4326),
     city VARCHAR(100),
     country VARCHAR(100),

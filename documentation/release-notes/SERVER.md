@@ -10,10 +10,12 @@ writes a fresh template and uses the section as the release PR description. Vers
 - New media module (MEDIA-1, `modules/media`): pictures are uploaded straight to the object store (Cloudflare R2; MinIO in dev) with a presigned URL and confirmed by the server. `POST /api/media/upload-url` (the caller's purpose `USER_AVATAR`, `USER_COVER`, `GROUP_AVATAR` or `GROUP_COVER`, content type, size; JPEG, PNG or WebP up to 5 MB) returns a media id and a URL to PUT the file to; `POST /api/media/{id}/confirm` decodes it (at most 4000 px a side and 12 megapixels), strips everything but the pixels (no EXIF or GPS) and writes two WebP variants, thumb and full, to the public bucket for user pictures and to the private bucket for every group picture. Raw uploads always sit in the private bucket under `incoming/` and are deleted at confirm. Nothing uses it yet: users, groups and posts take it over in U30, B35 and the client tickets.
 - At 10 unused uploads (`app.media.max-unused-per-owner`) the oldest unused one of the caller is evicted instead of refusing the new one; an evicted upload answers `MEDIA_EXPIRED` (409) so the client uploads it again by itself.
 - A sweep (`MediaSweepJob`, hourly, own thread; `docs: BACKGROUND_JOBS.md`) deletes the objects of uploads never confirmed (1 h), confirmed but never attached (24 h) and released pictures, and purges finished rows after 90 days. New table `media` (migration `V131`).
+- A user's avatar and cover are set from an uploaded picture (U30): `PUT /api/users/{id}/profile` takes `avatarMediaId` / `coverMediaId` (and `removeAvatar` / `removeCover` to clear). The server claims the picture, releases the replaced one and stores the public CDN URL in `avatarUrl` / `coverUrl`, so every reader of those fields is unchanged. A client-sent `avatarUrl` / `coverUrl` is now accepted only when it equals the stored value, any other value is `400 MEDIA_RAW_URL_NOT_ALLOWED`; a `mediaId` together with its remove flag is `400 MEDIA_CHANGE_CONFLICT`. **Behaviour change for the current client:** its profile form can send a changed raw URL, which is now refused; release this with the client that carries CLIENT-MEDIA-1.
 - New error codes `MEDIA_TYPE_NOT_ALLOWED`, `MEDIA_TOO_LARGE`, `MEDIA_NOT_FOUND`, `MEDIA_NOT_UPLOADED`, `MEDIA_INVALID_IMAGE`, `MEDIA_EXPIRED`, `MEDIA_NOT_READY`, `MEDIA_ALREADY_USED`, `MEDIA_BUSY`, `MEDIA_STORAGE_UNAVAILABLE` (registered in `ERROR_CODES.md`). `ServiceUnavailableException` can now carry its own code (the 27 existing uses keep `SERVICE_UNAVAILABLE`).
 
 ### Applied automatically
 - Liquibase `V131__create_media.sql` creates the `media` table and two indexes when the server starts (an empty table; nothing to back-fill).
+- Liquibase `V132__users_avatar_and_cover_media_id.sql` adds two nullable columns to `users` (`avatar_media_id`, `cover_media_id`); existing rows stay as they are (their Google or legacy URLs keep working).
 
 ### Manual actions on the box
 - BEFORE this release: add six lines to the `server.env` Vault secret, or the server does not start (they have no defaults in the prod profile on purpose): `MEDIA_R2_ENDPOINT`, `MEDIA_R2_ACCESS_KEY_ID`, `MEDIA_R2_SECRET_ACCESS_KEY`, `MEDIA_PUBLIC_BUCKET`, `MEDIA_PRIVATE_BUCKET`, `MEDIA_PUBLIC_BASE_URL`. The Cloudflare side (two buckets, `cdn.yoursport.vn`, the API token) is section 19 of the production deployment guide; run `node infra/scripts/verify-media-storage.mjs` against R2 first.
@@ -22,10 +24,12 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Rollback
 - The previous server image runs against the new database (the `media` table is simply unused) and ignores the six `MEDIA_*` lines. Objects already in the buckets stay; the sweep stops with the old image, so unconfirmed raw uploads under `incoming/` would stay until the bucket lifecycle rule (INFRA-34) removes them.
+- U30: the previous image ignores `users.avatar_media_id` / `cover_media_id` and keeps serving the stored `avatarUrl` / `coverUrl`, so pictures set meanwhile still show. They stay `ATTACHED` and are never released while the old image runs (no replace or remove, no sweep).
 
 ### Depends on
 - box >= the release that carries the `JAVA_TOOL_OPTIONS` change (BOX.md, MEDIA-1)
 - INFRA-34 (buckets, token, `server.env` lines) done on the box
+- client release with CLIENT-MEDIA-1 (U30 refuses raw picture URLs the current profile form may still send)
 
 ## 0.7.0 — 2026-12-14
 

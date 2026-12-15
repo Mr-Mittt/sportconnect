@@ -1,5 +1,6 @@
 package com.sportconnect.user.service
 
+import com.sportconnect.media.api.service.MediaService
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sportconnect.common.exception.BadRequestException
 import com.sportconnect.common.exception.ForbiddenException
@@ -45,13 +46,14 @@ class UserServiceImplSpec extends Specification {
     StringRedisTemplate stringRedisTemplate = Mock()
     ReferenceService referenceService = Mock()
     UserPreferenceRepository userPreferenceRepository = Mock()
+    MediaService mediaService = Mock()
     // Real instance, not a Mock() — a pure value-converter with no side effects, and using the
     // real one lets tests assert on the actual serialized payload publishDomainEvent produces.
     ObjectMapper objectMapper = new ObjectMapper()
     GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326)
 
     @Subject
-    UserServiceImpl userService = new UserServiceImpl(userRepository, accountConfirmation, keycloakCredentials, userFriendService, userSportProfileService, stringRedisTemplate, objectMapper, referenceService, userPreferenceRepository, Mock(UserAccessStateCache), Mock(UserProvisioningLock))
+    UserServiceImpl userService = new UserServiceImpl(userRepository, accountConfirmation, keycloakCredentials, userFriendService, userSportProfileService, stringRedisTemplate, objectMapper, referenceService, userPreferenceRepository, Mock(UserAccessStateCache), Mock(UserProvisioningLock), mediaService)
 
     def "getUserById should return user when found and active"() {
         given:
@@ -278,8 +280,6 @@ class UserServiceImplSpec extends Specification {
                 .dateOfBirth(LocalDate.of(1990, 1, 1))
                 .gender("MALE")
                 .bio("Updated bio")
-                .avatarUrl("https://example.com/avatar.jpg")
-                .coverUrl("https://example.com/cover.jpg")
                 .city("New York")
                 .countryId(7L)
                 .regionId(80L)
@@ -312,19 +312,21 @@ class UserServiceImplSpec extends Specification {
         // test at all before this; see services/chat/docs/SYNC_DESIGN.md.
         given:
         def userId = UUID.randomUUID()
+        def mediaId = UUID.randomUUID()
         def user = User.builder()
                 .id(userId).email("old@example.com").firstName("Old").lastName("Name")
                 .isActive(true).build()
         def request = UpdateProfileRequest.builder()
                 .firstName("New").lastName("Name").username("newusername")
-                .avatarUrl("https://example.com/avatar.jpg").build()
+                .avatarMediaId(mediaId).build()
         def streamOps = Mock(StreamOperations)
 
         when:
         userService.updateProfile(userId, userId, request)
 
         then:
-        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user)
+        1 * mediaService.getUrls([mediaId]) >> [(mediaId): 'https://example.com/avatar.jpg']
         1 * userRepository.save(_) >> { User savedUser -> savedUser }
 
         and: "a user.profile_updated event is published with the new values"

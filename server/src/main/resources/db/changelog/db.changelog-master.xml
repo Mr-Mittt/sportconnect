@@ -355,4 +355,7 @@
     <!-- MEDIA-1: the media table (uploaded pictures) -->
     <include file="db/changelog/changes/V131__create_media.sql" relativeToChangelogFile="false"/>
 
+    <!-- U30: users.avatar_media_id and cover_media_id -->
+    <include file="db/changelog/changes/V132__users_avatar_and_cover_media_id.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

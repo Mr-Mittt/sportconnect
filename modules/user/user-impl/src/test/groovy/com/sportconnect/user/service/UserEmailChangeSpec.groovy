@@ -1,5 +1,6 @@
 package com.sportconnect.user.service
 
+import com.sportconnect.media.api.service.MediaService
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sportconnect.auth.api.service.KeycloakCredentialService
 import com.sportconnect.common.exception.BadRequestException
@@ -49,7 +50,7 @@ class UserEmailChangeSpec extends Specification {
     @Subject
     UserServiceImpl userService = new UserServiceImpl(userRepository, accountConfirmation, keycloakCredentials,
             userFriendService, userSportProfileService, stringRedisTemplate, objectMapper, referenceService,
-            userPreferenceRepository, accessStateCache, Mock(UserProvisioningLock))
+            userPreferenceRepository, accessStateCache, Mock(UserProvisioningLock), Mock(MediaService))
 
     def setup() {
         // The user's stored language (Vietnamese): the mail is written in it.
