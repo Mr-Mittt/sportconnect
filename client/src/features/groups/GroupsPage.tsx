@@ -5,6 +5,7 @@ import { useAuthStore } from '@/app/authStore';
 import { useGroupsPageStore } from '@/app/groupsPageStore';
 import { useCancelJoinRequest } from '@/features/feed/hooks/useCancelJoinRequest';
 import { useCreateGroup } from '@/features/feed/hooks/useCreateGroup';
+import { useApplyGroupPictures } from './useApplyGroupPictures';
 import { useDeleteGroup } from '@/features/feed/hooks/useDeleteGroup';
 import { useJoinRequests } from '@/features/feed/hooks/useJoinRequests';
 import { useJoinGroup } from '@/features/feed/hooks/useJoinGroup';
@@ -359,6 +360,7 @@ export function GroupsPage() {
   );
   const hashtagResultsData = useHashtagResultsData(activeHashtag, activeHashtag !== null);
   const createGroupMutation = useCreateGroup(currentUserId);
+  const applyGroupPictures = useApplyGroupPictures();
   const addSportMutation = useAddSportProfile(currentUserId);
   const askToJoinMutation = useJoinGroup();
   const inactiveSportPill = useInactiveSportPillSelect({
@@ -1179,11 +1181,13 @@ export function GroupsPage() {
           isSubmitting={createGroupMutation.isPending}
           isError={createGroupMutation.isError}
           errorText={getCodedErrorMessage(createGroupMutation.error)}
-          onSubmit={(payload) =>
+          onSubmit={(payload, pictures) =>
             createGroupMutation.mutate(payload, {
               onSuccess: (group) => {
                 selectGroupAndShowPosts(group.id, group.sportId);
                 setIsCreateGroupOpen(false);
+                // CLIENT-MEDIA-2: the group exists now; its pictures are applied after, a failure never undoes it.
+                void applyGroupPictures(group.id, pictures);
               },
             })
           }

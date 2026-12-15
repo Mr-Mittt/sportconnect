@@ -11,7 +11,8 @@
     "error": "Couldn't create the group. Try again.",
     "submitting": "Creating…",
     "submit": "Create group",
-    "geoHint": "Pre-filled from your profile. You can change it."
+    "geoHint": "Pre-filled from your profile. You can change it.",
+    "picturesHint": "Optional. You can also add or change them later in Settings."
   },
   "deleteGroup": {
     "title": "Delete {{groupName}}?",
@@ -693,5 +694,17 @@
     "loading": "Loading sessions…",
     "error": "Couldn't load these sessions.",
     "retry": "Try again"
+  },
+  "pictures": {
+    "avatar": "Group avatar",
+    "cover": "Group cover",
+    "createDone": "Ready. Applied when you create the group.",
+    "applyError": "The picture could not be saved. Try again.",
+    "removeError": "The picture could not be removed. Try again.",
+    "settingsTitle": "Pictures",
+    "partialFailure": "The group was created, but the {{pictures}} could not be saved. Add it again from the group's Settings.",
+    "partialAvatar": "avatar",
+    "partialCover": "cover",
+    "partialBoth": "avatar and cover"
   }
 }

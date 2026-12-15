@@ -5,6 +5,7 @@ import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import { initialsFor } from './initialsFor';
+import { useGroupImageRefresh } from '../useGroupImageRefresh';
 
 interface SuggestedGroupCardProps {
   group: SuggestedGroup;
@@ -27,12 +28,14 @@ interface SuggestedGroupCardProps {
  */
 export function SuggestedGroupCard({ group, ramp, isRequesting, onAskToJoin, i18nOverridePrefix }: SuggestedGroupCardProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
+  // CLIENT-MEDIA-2: an expired signed avatar URL is refetched once.
+  const imageRefresh = useGroupImageRefresh();
   const placeName = usePlaceName(group.countryId, group.regionId, ' - ');
   return (
     <article className="border-hairline flex flex-col gap-2.5 rounded-xl border-border bg-surface-2 p-3.5">
       <div className="flex items-center gap-3">
         <Avatar className="size-11 shrink-0">
-          {group.avatarUrl !== null && <AvatarImage src={group.avatarUrl} alt="" />}
+          {group.avatarUrl !== null && <AvatarImage src={group.avatarUrl} alt="" onLoadingStatusChange={imageRefresh.onStatus(group.id, 'avatar')} />}
           <AvatarFallback className={`text-sm font-medium ${getRampBadgeClasses(ramp)}`}>
             {initialsFor(group.groupName)}
           </AvatarFallback>

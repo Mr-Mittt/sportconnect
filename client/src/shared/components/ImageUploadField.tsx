@@ -24,6 +24,8 @@ interface ImageUploadFieldProps {
   onRemove: () => void;
   onCancel: () => void;
   onRetry: () => void;
+  /** The line shown once the upload is ready; defaults to "Ready. Save to apply." (a form with no Save button says what applies it). */
+  doneText?: string;
 }
 
 /** The line for a failed upload: the client's copy for the code (`errors:codes`), else a generic one. Never server prose. */
@@ -50,6 +52,7 @@ export function ImageUploadField({
   onRemove,
   onCancel,
   onRetry,
+  doneText,
 }: ImageUploadFieldProps) {
   const { t } = useTranslation('sharedComponents');
   const input = useRef<HTMLInputElement>(null);
@@ -65,7 +68,7 @@ export function ImageUploadField({
         : state.status === 'confirming'
           ? t('imageUpload.confirming')
           : state.status === 'done'
-            ? t('imageUpload.done')
+            ? (doneText ?? t('imageUpload.done'))
             : null;
 
   return (

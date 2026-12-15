@@ -5,7 +5,7 @@ import {
   MAX_GROUP_NAME_LENGTH,
   MIN_GROUP_NAME_LENGTH,
 } from '@/features/feed/types';
-import type { CreateGroupPayload } from '@/features/feed/types';
+import type { CreateGroupPayload, GroupPictureKind } from '@/features/feed/types';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
@@ -15,6 +15,13 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Select } from '@/shared/ui/select';
 import { GroupGeoFields, type GroupGeo } from './GroupGeoFields';
+import { GroupPictureFields } from './GroupPictureFields';
+
+/** CLIENT-MEDIA-2: the confirmed uploads (media ids) chosen in the form; the group has no picture until the page applies them after it exists. */
+export interface GroupPicturesDraft {
+  avatarMediaId: string | null;
+  coverMediaId: string | null;
+}
 
 interface CreateGroupModalProps {
   isOpen: boolean;
@@ -26,7 +33,7 @@ interface CreateGroupModalProps {
   /** CLIENT-GROUP-GEO-1: the country and region the form starts on, the signed-in owner's profile (`null` for one the profile has none of). A profile that
    * arrives after the form opened fills them in, unless the user already picked one. */
   initialGeo: GroupGeo;
-  onSubmit: (payload: CreateGroupPayload) => void;
+  onSubmit: (payload: CreateGroupPayload, pictures: GroupPicturesDraft) => void;
   isSubmitting: boolean;
   isError: boolean;
   /** CLIENT-ERR-5: the specific localized line for a coded failure; falls back to `createGroup.error`. */
@@ -89,6 +96,10 @@ export function CreateGroupModal({
   }
   const [description, setDescription] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
+  // CLIENT-MEDIA-2: `POST /groups` takes no picture; the ids wait here and the page applies them once the group exists.
+  const [pictures, setPictures] = useState<GroupPicturesDraft>({ avatarMediaId: null, coverMediaId: null });
+  const [removedPictures, setRemovedPictures] = useState<Record<GroupPictureKind, boolean>>({ avatar: false, cover: false });
+  const [isUploadingPicture, setIsUploadingPicture] = useState(false);
 
   const effectiveSport = selectedSport;
   const isValid =
@@ -109,7 +120,7 @@ export function CreateGroupModal({
       isPrivate,
       countryId: geo.countryId,
       regionId: geo.regionId,
-    });
+    }, pictures);
   };
 
   return (
@@ -172,6 +183,25 @@ export function CreateGroupModal({
               className="w-full resize-none rounded-lg border-hairline border-border-strong bg-surface-2 px-3 py-2.5 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:border-border-accent focus-visible:ring-3 focus-visible:ring-bg-accent"
             />
           </div>
+          <div>
+            <GroupPictureFields
+              idPrefix="create-group"
+              avatarUrl={null}
+              coverUrl={null}
+              removed={removedPictures}
+              doneText={t('pictures.createDone')}
+              onBusyChange={setIsUploadingPicture}
+              onPicture={async (kind, mediaId) => {
+                setRemovedPictures((current) => ({ ...current, [kind]: false }));
+                setPictures((current) => (kind === 'avatar' ? { ...current, avatarMediaId: mediaId } : { ...current, coverMediaId: mediaId }));
+              }}
+              onRemove={(kind) => {
+                setRemovedPictures((current) => ({ ...current, [kind]: true }));
+                setPictures((current) => (kind === 'avatar' ? { ...current, avatarMediaId: null } : { ...current, coverMediaId: null }));
+              }}
+            />
+            <p className="mt-1 text-2xs text-text-muted">{t('createGroup.picturesHint')}</p>
+          </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-text-primary select-none">
             <input
               type="checkbox"
@@ -191,7 +221,7 @@ export function CreateGroupModal({
           <Button
             variant="primary"
             onClick={submit}
-            disabled={!isValid || isSubmitting}
+            disabled={!isValid || isSubmitting || isUploadingPicture}
             className={cn('cursor-pointer disabled:cursor-default', POST_BUTTON_DISABLED_OVERRIDE)}
           >
             {isSubmitting ? t('createGroup.submitting') : t('createGroup.submit')}

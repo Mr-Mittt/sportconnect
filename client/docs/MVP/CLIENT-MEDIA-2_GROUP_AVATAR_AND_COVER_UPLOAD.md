@@ -1,6 +1,6 @@
 # CLIENT-MEDIA-2 · Group avatar and cover upload
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-16, not yet merged)
 **Type:** Feature · **Depends on:** CLIENT-MEDIA-1 (the shared hook, now merged), B35 (server, built 2026-12-15, `PUT/DELETE /api/groups/{groupId}/avatar|cover`; ships with this ticket's release).
 **Filed:** 2026-12-14, from `/feature media`. Design: `documentation/md/MEDIA_STORAGE_DESIGN.md` § 9.
 
@@ -24,3 +24,13 @@ Vitest for the form and the one-time refetch on an image error; the happy path f
 ## Out of scope
 
 User images (CLIENT-MEDIA-1); group share-preview images. (The cropper exists since CLIENT-MEDIA-1 and is reused, not built here.)
+
+## Implementation summary (2026-12-16, not yet merged)
+
+**Built.** `imageResize.ts` avatar 256 / cover 1200 (profile too). New hooks `useSetGroupPicture` / `useRemoveGroupPicture` (`PUT|DELETE /groups/{id}/avatar|cover`, answer cached in `groupInfo`, `feedKeys.userGroupsAll()` invalidated) and `useApplyGroupPictures` (after create: avatar then cover, a failure keeps the group and toasts `pictures.partialFailure`). New `GroupPictureFields` (two `ImageUploadField`s + crop dialog; one silent re-upload on `MEDIA_NOT_FOUND`; apply failure shown under the picture) used by `GroupPicturesSection` (Settings > General, owner/admin only, applied at once, no Save) and `CreateGroupModal` (ids held until the group exists; Create disabled while an upload runs; `onSubmit(payload, pictures)`). `ImageUploadField` gained `doneText`. `useGroupImageRefresh`: one refetch of `feedKeys.all` per group and picture on an image error, re-armed by a load, a no-op without a QueryClient (so stories stay bare); wired into `GroupCoverBanner`, `SuggestedGroupCard`, `GroupDiscoveryPanel`. `avatarUrl` / `coverUrl` removed from `UpdateGroupPayload` and `UpdateGroupGeneralDataPayload`. en/vi `groups:pictures.*`, `createGroup.picturesHint`; I18N-4 census row added.
+
+**Decisions (owner, at the plan).** Settings applies each upload at once; the discovery list circle shows the avatar (it showed the cover); a picture whose upload had failed before Create is simply not applied (no toast: the failure was already under its field). **Added at the UI review (owner, 2026-12-16):** `GroupCoverBanner` takes the profile header layout (3:1 cover, 120 px avatar two thirds over it, name, members and place on one line).
+
+**Census.** Group picture renderers: `GroupCoverBanner`, `SuggestedGroupCard` (also the Join dialog list), `GroupDiscoveryPanel`: updated here. Notifications, invite dialogs, the group switcher and member lists show no group picture: compatible as-is. `avatarUrl` / `coverUrl` writers: only the two payload types (dropped) and the MSW `PUT /groups/:id` and `generalData` handlers (dropped).
+
+**Verification.** `tsc` and `eslint` clean on the changed files. Vitest: `src/features/groups` and the image-field and profile-modal tests green after fixing two create-modal tests for the new second argument (new: picture hooks, refresh guard, `GroupPictureFields`, a create-modal picture case). Playwright `e2e`, scoped: `group-settings`, `feed-groups-journey`, `group-errors`, `group-geo`, `group-pictures` (4 new cases), `a11y`: 62 passed. Not run: the full Vitest and e2e suites (CI runs them), visual regression (expected baselines listed in BASELINE-UPDATE-6), mutation checks, a real R2 upload, the real server (MSW only).

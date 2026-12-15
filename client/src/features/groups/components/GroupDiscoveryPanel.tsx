@@ -13,6 +13,7 @@ import { GroupInvitationsSection } from './GroupInvitationsSection';
 import { initialsFor } from './initialsFor';
 import type { SuggestedGroupsViewModel } from './SuggestedGroupsList';
 import { SuggestedGroupsSection } from './SuggestedGroupsSection';
+import { useGroupImageRefresh } from '../useGroupImageRefresh';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
 interface GroupDiscoveryPanelProps {
@@ -111,6 +112,8 @@ export function GroupDiscoveryPanel({
   i18nOverridePrefix,
 }: GroupDiscoveryPanelProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
+  // CLIENT-MEDIA-2: an expired signed avatar URL is refetched once.
+  const imageRefresh = useGroupImageRefresh();
   // Transient UI input, same "component owns its own input state" precedent
   // as CreatePostForm's textarea — read at click time by whichever button
   // fires, matching the design reference's single shared input.
@@ -202,7 +205,9 @@ export function GroupDiscoveryPanel({
                     inspection instead. AvatarFallback covers the null and
                     broken-image cases either way. */}
                 <Avatar className="size-11 shrink-0">
-                  {group.coverUrl !== null && <AvatarImage src={group.coverUrl} alt="" />}
+                  {group.avatarUrl !== null && (
+                    <AvatarImage src={group.avatarUrl} alt="" onLoadingStatusChange={imageRefresh.onStatus(group.id, 'avatar')} />
+                  )}
                   <AvatarFallback
                     className={`text-sm font-medium ${getRampBadgeClasses(ramp ?? '')}`}
                   >

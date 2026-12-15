@@ -52,6 +52,22 @@ const region = () => screen.getByLabelText('Region') as HTMLSelectElement;
 const sport = () => screen.getByLabelText('Sport') as HTMLSelectElement;
 const submitButton = () => screen.getByRole('button', { name: 'Create group' });
 
+let uploadStatus: 'idle' | 'uploading' = 'idle';
+vi.mock('@/shared/hooks/useImageUpload', () => ({
+  useImageUpload: () => ({
+    state: uploadStatus === 'uploading' ? { status: 'uploading', progress: 0.3 } : { status: 'done', mediaId: 'm-9' },
+    previewUrl: null,
+    start: vi.fn(async () => 'm-9'),
+    cancel: vi.fn(),
+    retry: vi.fn(),
+    reset: vi.fn(),
+  }),
+}));
+vi.mock('@/shared/components/ImageCropDialog', () => ({
+  ImageCropDialog: ({ file, onConfirm }: { file: File | null; onConfirm: (a: unknown) => void }) =>
+    file ? <button onClick={() => onConfirm({ x: 0, y: 0, width: 1, height: 1 })}>crop-ok</button> : null,
+}));
+
 describe('CreateGroupModal', () => {
   beforeEach(() => {
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
@@ -77,7 +93,7 @@ describe('CreateGroupModal', () => {
     await user.selectOptions(sport(), 'tennis');
     await user.type(screen.getByLabelText('Group name'), 'Riverside Ballers');
     await user.click(submitButton());
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ sportId: 2 }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ sportId: 2 }), expect.anything());
   });
 
   it('starts with an empty sport select, and Create disabled, while there is no active sport', async () => {
@@ -176,7 +192,27 @@ describe('CreateGroupModal', () => {
       isPrivate: true,
       countryId: 1,
       regionId: 102,
-    });
+    }, { avatarMediaId: null, coverMediaId: null });
+  });
+
+  it('passes the confirmed picture ids to the page, and keeps Create disabled while one is uploading', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    uploadStatus = 'uploading';
+    const { unmount } = renderModal({ onSubmit });
+    await user.type(screen.getByLabelText('Group name'), 'Riverside Ballers');
+    await waitFor(() => expect(region().value).toBe('101'));
+    await waitFor(() => expect(submitButton()).toBeDisabled());
+    unmount();
+    uploadStatus = 'idle';
+    renderModal({ onSubmit });
+    await user.type(screen.getByLabelText('Group name'), 'Riverside Ballers');
+    await waitFor(() => expect(region().value).toBe('101'));
+    await user.upload(screen.getByLabelText('Group avatar file'), new File(['x'], 'a.png', { type: 'image/png' }));
+    await user.click(screen.getByText('crop-ok'));
+    await waitFor(() => expect(screen.getAllByText('Ready. Applied when you create the group.').length).toBeGreaterThan(0));
+    await user.click(submitButton());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ groupName: 'Riverside Ballers' }), { avatarMediaId: 'm-9', coverMediaId: null });
   });
 
   it('shows a "Creating…" label and disables submit while submitting', () => {

@@ -12,9 +12,14 @@ const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
 /** What the server accepts as an upload. */
 export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
-/** Longest side of the pictures the server keeps (`MediaImageProcessor`): sending more only costs bandwidth. */
-const AVATAR_SIDE = 512;
-const COVER_LONGEST_SIDE = 1600;
+/**
+ * Longest side of the pictures we upload (CLIENT-MEDIA-2, with server ticket MEDIA-3: avatar 256, cover 1200, one set for the
+ * profile and the group). The server keeps its own copy of these numbers (its FULL variants are 256 for an avatar and 1200 x 400
+ * for a cover, THUMB 96 and 480 x 160): this file decides what is sent, that one what is stored, and neither reads the other.
+ * A cover is cropped to 3:1 in the crop dialog, so 1200 wide is 1200 x 400.
+ */
+const AVATAR_SIDE = 256;
+const COVER_LONGEST_SIDE = 1200;
 const ENCODE_QUALITY = 0.85;
 
 /** The frame the crop dialog shows, as width over height. A cover is 3:1 everywhere it is displayed. */
@@ -57,8 +62,8 @@ export interface ResizePlan {
 }
 
 /**
- * The geometry only (no canvas): an avatar takes the largest centered square and is drawn at most 512 px; a cover
- * keeps its whole picture and is shrunk so its longest side is at most 1600 px. A picture is never enlarged.
+ * The geometry only (no canvas): an avatar takes the largest centered square and is drawn at most 256 px; a cover
+ * keeps its whole picture and is shrunk so its longest side is at most 1200 px. A picture is never enlarged.
  */
 export function planResize(kind: ImageKind, width: number, height: number, crop?: CropArea): ResizePlan {
   if (crop !== undefined) {
