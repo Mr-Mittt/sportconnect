@@ -358,4 +358,7 @@
     <!-- U30: users.avatar_media_id and cover_media_id -->
     <include file="db/changelog/changes/V132__users_avatar_and_cover_media_id.sql" relativeToChangelogFile="false"/>
 
+    <!-- B35: groups.avatar_media_id and cover_media_id -->
+    <include file="db/changelog/changes/V133__groups_avatar_and_cover_media_id.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

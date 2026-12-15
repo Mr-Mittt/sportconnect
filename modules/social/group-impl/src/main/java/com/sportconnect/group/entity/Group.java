@@ -46,6 +46,14 @@ public class Group {
     @Column(name = "cover_url", length = 500)
     private String coverUrl;
 
+    /** B35: the uploaded avatar (media module); null for a group with no picture or a legacy {@link #avatarUrl}. Never a URL: the private bucket signs one at read time. */
+    @Column(name = "avatar_media_id")
+    private UUID avatarMediaId;
+
+    /** B35: the uploaded cover, same rules as {@link #avatarMediaId}. */
+    @Column(name = "cover_media_id")
+    private UUID coverMediaId;
+
     @Column(columnDefinition = "TEXT")
     @Builder.Default
     private String rules = "";

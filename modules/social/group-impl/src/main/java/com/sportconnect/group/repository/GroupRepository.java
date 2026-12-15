@@ -22,6 +22,15 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
 
     Optional<Group> findByIdAndIsActiveTrue(Long id);
 
+    /**
+     * B35: the active group with an exclusive row lock held until the transaction ends. A picture change takes it, so two admins
+     * replacing the same picture at once cannot both read the same old media id, release it twice and leave the other's picture
+     * attached with nothing pointing at it.
+     */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM Group g WHERE g.id = :id AND g.isActive = true")
+    Optional<Group> findActiveByIdForUpdate(@Param("id") Long id);
+
     /** B28: just the group's sport (a projection, never the entity); empty only for an unknown id, a null column is a null value. */
     @Query("SELECT g.sportId FROM Group g WHERE g.id = :id")
     List<Long> findSportIdById(@Param("id") Long id);
@@ -136,10 +145,10 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
             @Param("countryId") Long countryId,
             @Param("regionId") Long regionId);
 
-    /** B26: the card columns of the given groups (a projection of six columns, not the whole row). */
+    /** B26: the card columns of the given groups (a projection of seven columns, not the whole row). */
     @Query("""
             SELECT new com.sportconnect.group.repository.SuggestedGroupRow(
-                       g.id, g.sportId, g.groupName, g.avatarUrl, g.countryId, g.regionId)
+                       g.id, g.sportId, g.groupName, g.avatarUrl, g.avatarMediaId, g.countryId, g.regionId)
             FROM Group g WHERE g.id IN :ids
             """)
     List<SuggestedGroupRow> findSuggestedGroupRows(@Param("ids") List<Long> ids);

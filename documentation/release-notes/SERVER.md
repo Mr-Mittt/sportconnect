@@ -11,10 +11,12 @@ writes a fresh template and uses the section as the release PR description. Vers
 - At 10 unused uploads (`app.media.max-unused-per-owner`) the oldest unused one of the caller is evicted instead of refusing the new one; an evicted upload answers `MEDIA_EXPIRED` (409) so the client uploads it again by itself.
 - A sweep (`MediaSweepJob`, hourly, own thread; `docs: BACKGROUND_JOBS.md`) deletes the objects of uploads never confirmed (1 h), confirmed but never attached (24 h) and released pictures, and purges finished rows after 90 days. New table `media` (migration `V131`).
 - A user's avatar and cover are set from an uploaded picture (U30): `PUT /api/users/{id}/profile` takes `avatarMediaId` / `coverMediaId` (and `removeAvatar` / `removeCover` to clear). The server claims the picture, releases the replaced one and stores the public CDN URL in `avatarUrl` / `coverUrl`, so every reader of those fields is unchanged. A client-sent `avatarUrl` / `coverUrl` is now accepted only when it equals the stored value, any other value is `400 MEDIA_RAW_URL_NOT_ALLOWED`; a `mediaId` together with its remove flag is `400 MEDIA_CHANGE_CONFLICT`. **Behaviour change for the current client:** its profile form can send a changed raw URL, which is now refused; release this with the client that carries CLIENT-MEDIA-1.
+- A group's avatar and cover are set from an uploaded picture (B35): new `PUT /api/groups/{groupId}/avatar` and `.../cover` (body `{mediaId}`) and `DELETE` on the same paths, owner or admin only; the previous uploaded picture is released. Every group picture lives in the private bucket and every group response (`GroupResponse`, `GroupSearchResponse`, `SuggestedGroupResponse`, `GroupInfoResponse`, `GroupGeneralDataResponse`) now returns a **signed URL that expires** (the same text for an hour), resolved in one batch per page; an old group keeps its legacy URL string. A raw `avatarUrl` / `coverUrl` on `POST /api/groups`, `PUT /api/groups/{id}` and `PUT /api/groups/{id}/generalData` is refused (`MEDIA_RAW_URL_NOT_ALLOWED`) unless it equals the stored legacy string.
 - New error codes `MEDIA_TYPE_NOT_ALLOWED`, `MEDIA_TOO_LARGE`, `MEDIA_NOT_FOUND`, `MEDIA_NOT_UPLOADED`, `MEDIA_INVALID_IMAGE`, `MEDIA_EXPIRED`, `MEDIA_NOT_READY`, `MEDIA_ALREADY_USED`, `MEDIA_BUSY`, `MEDIA_STORAGE_UNAVAILABLE` (registered in `ERROR_CODES.md`). `ServiceUnavailableException` can now carry its own code (the 27 existing uses keep `SERVICE_UNAVAILABLE`).
 
 ### Applied automatically
 - Liquibase `V131__create_media.sql` creates the `media` table and two indexes when the server starts (an empty table; nothing to back-fill).
+- Liquibase `V133__groups_avatar_and_cover_media_id.sql` adds two nullable columns to `groups` (`avatar_media_id`, `cover_media_id`); existing rows stay as they are (their legacy URL strings keep showing).
 - Liquibase `V132__users_avatar_and_cover_media_id.sql` adds two nullable columns to `users` (`avatar_media_id`, `cover_media_id`); existing rows stay as they are (their Google or legacy URLs keep working).
 
 ### Manual actions on the box
@@ -24,12 +26,14 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Rollback
 - The previous server image runs against the new database (the `media` table is simply unused) and ignores the six `MEDIA_*` lines. Objects already in the buckets stay; the sweep stops with the old image, so unconfirmed raw uploads under `incoming/` would stay until the bucket lifecycle rule (INFRA-34) removes them.
+- B35: the previous image ignores `groups.avatar_media_id` / `cover_media_id`, does not have the four new endpoints, and returns the legacy `avatar_url` / `cover_url` strings, so a group picture set meanwhile shows no picture (it stays `ATTACHED`, never released while the old image runs).
 - U30: the previous image ignores `users.avatar_media_id` / `cover_media_id` and keeps serving the stored `avatarUrl` / `coverUrl`, so pictures set meanwhile still show. They stay `ATTACHED` and are never released while the old image runs (no replace or remove, no sweep).
 
 ### Depends on
 - box >= the release that carries the `JAVA_TOOL_OPTIONS` change (BOX.md, MEDIA-1)
 - INFRA-34 (buckets, token, `server.env` lines) done on the box
 - client release with CLIENT-MEDIA-1 (U30 refuses raw picture URLs the current profile form may still send)
+- client release with CLIENT-MEDIA-2 for the group forms (B35 has no client of its own; until then no group picture can be set from the app, and a group's signed URL expires, so the client refetches once on an image error)
 
 ## 0.7.0 — 2026-12-14
 
