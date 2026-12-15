@@ -285,3 +285,13 @@ Every step of a fund task tells the **other person** (no limit, remind included)
 | `group.invitation.declined_by_owner` | every inviter | an owner or admin declined before it reached the invitee (new key) |
 
 Not notified, on purpose: cancelling a request or an invitation, a second member inviting someone already invited, the actor's own action, removal, leave, role change, ownership transfer. Open: whether a removal or a role change should tell the member (not decided; add a row here when it is).
+
+## SESSION-104 (owner/admin puts a group member in or out of a session, 2026-12-15): candidate triggers, none built
+**Status:** `OPEN` (decided at pickup: no new notification in this ticket)
+**Source:** `/workon session mvp session-104` (`PUT /api/sessions/{id}/participants/{userId}`, API only).
+
+The call runs the member's own join and leave steps, so the other JOINED participants get the usual `session.participant.joined` / `session.participant.left` notification and the thread gets the usual system comment, both naming the member (the member is the event's actor, as when a request is approved). Candidate notifications for the day it exists:
+- the **member put IN** by an owner or admin ("{admin} added you to {session}"): today the member is the event's actor, so the fan-out leaves them out and they are not told;
+- the **member put OUT** ("{admin} took you off {session}"), same reason;
+- a member whose pending **request was answered by an IN** (the "your request was approved" message that approving normally sends is not sent).
+Open: whether these need their own keys (three words, `session.*.*`) carrying the admin as the actor, so the text can say who did it; and whether the thread's system comment should say "added by {admin}" instead of "{member} joined".

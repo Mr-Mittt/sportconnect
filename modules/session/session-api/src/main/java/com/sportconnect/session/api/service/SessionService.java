@@ -4,6 +4,7 @@ import com.sportconnect.session.api.dto.CancelSessionRequest;
 import com.sportconnect.session.api.dto.CreateSessionRequest;
 import com.sportconnect.session.api.dto.GroupSessionHistoryDatesResponse;
 import com.sportconnect.session.api.dto.FeeType;
+import com.sportconnect.session.api.dto.ParticipantAction;
 import com.sportconnect.session.api.dto.ParticipantStatus;
 import com.sportconnect.session.api.dto.RejectParticipantRequest;
 import com.sportconnect.session.api.dto.SessionShareResponse;
@@ -310,6 +311,23 @@ public interface SessionService {
      * ({@code INVITED}) and cancelling a request ({@code REQUESTED}) are not subject to it.
      */
     void leaveSession(Long sessionId, UUID userId);
+
+    /**
+     * SESSION-104: an owner or admin of a group puts one of its members in ({@code IN}, the member's own join) or out
+     * ({@code OUT}, the member's own leave) of a {@code SCHEDULED} or {@code PREPARING} session of that group.
+     *
+     * <p>Every refusal comes before any write, in this order: 404 {@code SESSION_NOT_FOUND} (no session, or its group is
+     * gone); 403 {@code SESSION_GROUP_ADMIN_REQUIRED} for a deactivated caller, a standalone session, and a caller who is
+     * not owner or admin of the group; 409 {@code SESSION_PARTICIPANT_EDIT_NOT_ALLOWED} for any other status; 409
+     * {@code SESSION_TARGET_NOT_GROUP_MEMBER} unless the target is an active member of an active account; then the action.
+     * {@code IN} makes the row {@code JOINED} whatever it was (none, {@code INVITED}, {@code REQUESTED}, {@code LEFT}),
+     * with no approval step and no capacity or slot check; 409 {@code SESSION_ALREADY_PARTICIPANT} when it already is.
+     * {@code OUT} turns {@code JOINED} into {@code LEFT}; 409 {@code SESSION_NOT_PARTICIPANT} when the row is not
+     * {@code JOINED}, and the 15-minute rule of {@link #leaveSession} applies (409 {@code SESSION_LEAVE_TOO_LATE}).
+     * The effects are those of the member's own join or leave: the same outbox event (the member is the actor) and the
+     * same system comment. The session row is locked for the call, so two calls on one session run one after the other.
+     */
+    void setParticipant(Long sessionId, UUID callerId, UUID targetUserId, ParticipantAction action);
 
     /**
      * SESSION-69: first gated like the detail ({@code SessionDetailGate}: 404 {@code SESSION_NOT_FOUND}, then 403

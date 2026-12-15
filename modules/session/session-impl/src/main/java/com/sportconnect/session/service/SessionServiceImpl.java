@@ -16,6 +16,7 @@ import com.sportconnect.session.api.dto.CreateSessionRequest;
 import com.sportconnect.session.api.dto.FeeType;
 import com.sportconnect.session.api.dto.GroupAudience;
 import com.sportconnect.session.api.dto.GroupSessionHistoryDatesResponse;
+import com.sportconnect.session.api.dto.ParticipantAction;
 import com.sportconnect.session.api.dto.ParticipantStatus;
 import com.sportconnect.session.api.dto.RejectParticipantRequest;
 import com.sportconnect.session.api.dto.SessionDiscoverDateCount;
@@ -71,6 +72,7 @@ import com.sportconnect.user.api.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -1022,11 +1024,79 @@ public class SessionServiceImpl implements SessionService {
                     .recipientUserId(session.getCreatedBy())
                     .build());
         } else if (targetStatus == ParticipantStatus.JOINED) {
-            sessionOutboxWriter.record("session.participant.joined", SessionParticipantJoinedEvent.builder()
+            recordJoined(session, userId);
+        }
+    }
+
+    /**
+     * The two effects of a genuine move to {@code JOINED}, shared by the member's own join and the owner/admin's
+     * {@code IN} (SESSION-104): the {@code session.participant.joined} outbox row (the member is the actor, as in
+     * {@code approveParticipant}) and the system comment (rule 9).
+     */
+    private void recordJoined(Session session, UUID userId) {
+        sessionOutboxWriter.record("session.participant.joined", SessionParticipantJoinedEvent.builder()
+                .sessionId(session.getId())
+                .actorId(userId)
+                .build());
+        writeParticipantComment(session, userId, SystemCode.SESSION_JOINED, " joined the session");
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Transactional
+    public void setParticipant(Long sessionId, UUID callerId, UUID targetUserId, ParticipantAction action) {
+        // Availability first: the session exists and, for a group session, its group is still active. The row is locked
+        // for the rest of the call, so two calls on one session run one after the other (SESSION-104, "two at once").
+        Session session = sessionRepository.findByIdForUpdate(sessionId)
+                .orElseThrow(() -> ResourceNotFoundException.coded("SESSION_NOT_FOUND", "Session not found with id: '" + sessionId + "'", null));
+        Long groupId = session.getGroupId();
+        if (groupId != null && !groupService.isGroupActive(groupId)) {
+            throw ResourceNotFoundException.coded("SESSION_NOT_FOUND", "Session not found with id: '" + sessionId + "'", null);
+        }
+        // Visibility: an active account that owns or admins the group. A standalone session has no group, so nobody
+        // passes: the same 403 as a plain member, which also tells a stranger nothing about a private session. A deactivated
+        // caller is refused by an explicit check, not by the request filter (CLAUDE.md, account lifecycle).
+        if (groupId == null
+                || !userService.getActiveUserIds(List.of(callerId)).contains(callerId)
+                || !groupService.canManageMembers(groupId, callerId)) {
+            throw new ForbiddenException("SESSION_GROUP_ADMIN_REQUIRED",
+                    "Only an owner or admin of the session's group can put a member in or out", null);
+        }
+        if (session.getStatus() != SessionStatus.SCHEDULED && session.getStatus() != SessionStatus.PREPARING) {
+            throw new ConflictException("SESSION_PARTICIPANT_EDIT_NOT_ALLOWED",
+                    "The player list can be changed only while the session is scheduled or being prepared", null);
+        }
+        // A new interaction with the target: an active member of an active account (a display lookup would not do).
+        if (!groupService.isGroupMember(groupId, targetUserId)
+                || !userService.getActiveUserIds(List.of(targetUserId)).contains(targetUserId)) {
+            throw new ConflictException("SESSION_TARGET_NOT_GROUP_MEMBER",
+                    "The user is not an active member of this group", null);
+        }
+
+        Optional<SessionParticipant> existing = sessionParticipantRepository.findBySessionIdAndUserId(sessionId, targetUserId);
+        ParticipantStatus previous = existing.map(SessionParticipant::getStatus).orElse(null);
+        if (action == ParticipantAction.IN) {
+            if (previous == ParticipantStatus.JOINED) {
+                throw new ConflictException("SESSION_ALREADY_PARTICIPANT", "The member is already on the player list", null);
+            }
+            SessionParticipant participant = existing.orElseGet(() -> SessionParticipant.builder()
                     .sessionId(sessionId)
-                    .actorId(userId)
+                    .userId(targetUserId)
                     .build());
-            writeParticipantComment(session, userId, SystemCode.SESSION_JOINED, " joined the session");
+            participant.setStatus(ParticipantStatus.JOINED);
+            try {
+                // Flushed now so a row the member's own (unlocked) join made a moment ago is the 409 it should be, here,
+                // and not a duplicate-key error at commit time.
+                sessionParticipantRepository.saveAndFlush(participant);
+            } catch (DataIntegrityViolationException e) {
+                throw new ConflictException("SESSION_ALREADY_PARTICIPANT", "The member is already on the player list", null);
+            }
+            recordJoined(session, targetUserId);
+        } else {
+            if (previous != ParticipantStatus.JOINED) {
+                throw new ConflictException("SESSION_NOT_PARTICIPANT", "Not currently a participant in this session", null);
+            }
+            leaveJoined(session, existing.get());
         }
     }
 
@@ -1117,36 +1187,38 @@ public class SessionServiceImpl implements SessionService {
                         || p.getStatus() == ParticipantStatus.INVITED
                         || p.getStatus() == ParticipantStatus.REQUESTED)
                 .orElseThrow(() -> new ConflictException("SESSION_NOT_PARTICIPANT", "Not currently a participant in this session", null));
-        // SESSION-65: only a JOINED participant is held to the cutoff, in every session status (CANCELLED
-        // included) and for group sessions alike. Declining an invitation (INVITED) and cancelling a join
-        // request (REQUESTED) are not giving up a place anyone counted on, so they stay possible at any
-        // time. Refused BEFORE any write, so a refused call leaves no row change, event or comment.
         if (participant.getStatus() == ParticipantStatus.JOINED) {
-            Instant cutoffAt = session.getScheduledStart().minus(LEAVE_CUTOFF);
-            if (clock.instant().isAfter(cutoffAt)) {
-                throw new ConflictException("SESSION_LEAVE_TOO_LATE",
-                        "You can leave only until 15 minutes before the session starts",
-                        Map.of("cutoffAt", cutoffAt.toString()));
-            }
+            leaveJoined(session, participant);
+            return;
         }
-        // SESSION-19: read BEFORE the flip below — the row is mutated in place, so after
-        // setStatus(LEFT) there is no way left to tell which of the three allowed source states
-        // this leave actually came from.
-        ParticipantStatus previousStatus = participant.getStatus();
+        // INVITED -> LEFT (declining an invite) and REQUESTED -> LEFT (cancelling a join request): not giving up a place
+        // anyone counted on (SESSION-65), so no cutoff; SESSION-19: and deliberately no event and no comment, no one was
+        // ever counting on a person who had not actually joined.
         participant.setStatus(ParticipantStatus.LEFT);
         sessionParticipantRepository.save(participant);
+    }
 
-        // SESSION-19: only a genuine JOINED -> LEFT notifies. The INVITED -> LEFT (declining an
-        // invite) and REQUESTED -> LEFT (cancelling a join request) transitions this same method
-        // also serves deliberately notify nobody — no one was ever counting on a person who had
-        // not actually joined.
-        if (previousStatus == ParticipantStatus.JOINED) {
-            sessionOutboxWriter.record("session.participant.left", SessionParticipantLeftEvent.builder()
-                    .sessionId(sessionId)
-                    .actorId(userId)
-                    .build());
-            writeParticipantComment(session, userId, SystemCode.SESSION_LEFT, " left the session");
+    /**
+     * A {@code JOINED} participant leaves, shared by the member's own leave and the owner/admin's {@code OUT}
+     * (SESSION-104). SESSION-65: held to the cutoff in every session status (CANCELLED included) and for group sessions
+     * alike, refused BEFORE any write so a refused call leaves no row change, event or comment. SESSION-19: a genuine
+     * {@code JOINED -> LEFT} notifies the others ({@code session.participant.left}, the member is the actor) and writes
+     * the system comment (rule 9).
+     */
+    private void leaveJoined(Session session, SessionParticipant participant) {
+        Instant cutoffAt = session.getScheduledStart().minus(LEAVE_CUTOFF);
+        if (clock.instant().isAfter(cutoffAt)) {
+            throw new ConflictException("SESSION_LEAVE_TOO_LATE",
+                    "You can leave only until 15 minutes before the session starts",
+                    Map.of("cutoffAt", cutoffAt.toString()));
         }
+        participant.setStatus(ParticipantStatus.LEFT);
+        sessionParticipantRepository.save(participant);
+        sessionOutboxWriter.record("session.participant.left", SessionParticipantLeftEvent.builder()
+                .sessionId(session.getId())
+                .actorId(participant.getUserId())
+                .build());
+        writeParticipantComment(session, participant.getUserId(), SystemCode.SESSION_LEFT, " left the session");
     }
 
     @Override
