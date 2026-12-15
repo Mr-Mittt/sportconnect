@@ -41,6 +41,12 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures += 1;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  -> ${detail}`}`);
 };
+/** The S3 error code and message of an XML error body, for the failure lines (no secret is ever in it). */
+const xmlCode = (body) => {
+  const code = /<Code>([^<]*)<\/Code>/.exec(body)?.[1];
+  const message = /<Message>([^<]*)<\/Message>/.exec(body)?.[1];
+  return code ? `${code}${message ? `: ${message}` : ''}` : '(no error body)';
+};
 const skip = (name, why) => console.log(`SKIP  ${name}  (${why})`);
 
 // --- SigV4 presigned URL (query-string authentication, only the host header signed) -----------------------------------
@@ -76,6 +82,34 @@ function presign(method, bucket, key = '', extra = {}, signed = {}) {
   const signingKey = hmac(hmac(hmac(hmac(`AWS4${SECRET}`, date), REGION), 's3'), 'aws4_request');
   const signature = crypto.createHmac('sha256', signingKey).update(toSign).digest('hex');
   return `${url.origin}${url.pathname}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+/**
+ * A request signed with an Authorization header (SigV4, empty body), as an SDK sends it. R2 refuses a presigned (query-string) URL on a
+ * bucket-level route ("Unsupported search param X-Amz-Algorithm": found by the first production run, 2026-12-16), so the checks of bucket
+ * settings (creating a bucket, the lifecycle rules, listing buckets) use this and not `presign`, or their answer says nothing about the token.
+ */
+function headerSigned(method, bucket = '', query = {}) {
+  const url = new URL(`${ENDPOINT}/${bucket ? rfc3986(bucket) : ''}`);
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const date = amzDate.slice(0, 8);
+  const scope = `${date}/${REGION}/s3/aws4_request`;
+  const payloadHash = sha256('');
+  const headers = { host: url.host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate };
+  const names = Object.keys(headers).sort();
+  const canonicalQuery = Object.keys(query).sort().map((k) => `${rfc3986(k)}=${rfc3986(query[k])}`).join('&');
+  const canonical = [method, url.pathname, canonicalQuery, names.map((n) => `${n}:${headers[n]}\n`).join(''), names.join(';'), payloadHash].join('\n');
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canonical)].join('\n');
+  const signingKey = hmac(hmac(hmac(hmac(`AWS4${SECRET}`, date), REGION), 's3'), 'aws4_request');
+  const signature = crypto.createHmac('sha256', signingKey).update(toSign).digest('hex');
+  const { host, ...sent } = headers;
+  void host;
+  return fetch(`${url.origin}${url.pathname}${canonicalQuery ? `?${canonicalQuery}` : ''}`, {
+    method,
+    redirect: 'manual',
+    headers: { ...sent, Authorization: `AWS4-HMAC-SHA256 Credential=${KEY_ID}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}` },
+  });
 }
 
 const call = (method, url, options = {}) => fetch(url, { method, redirect: 'manual', ...options });
@@ -146,8 +180,11 @@ try {
   const head = await call('HEAD', presign('HEAD', PRIVATE_BUCKET, PRIVATE_KEY));
   check('private bucket: HEAD shows the uploaded size', head.status === 200 && Number(head.headers.get('content-length')) === PNG.length,
     `HTTP ${head.status}, content-length=${head.headers.get('content-length')}`);
+  // Refused means: an error status and not the bytes. R2 answers an anonymous request on its S3 endpoint with 400 or 403 depending on the
+  // request, so the status is not the test; the body is.
   const unsigned = await call('GET', `${ENDPOINT}/${PRIVATE_BUCKET}/${PRIVATE_KEY}`);
-  check('private bucket: an unsigned GET is refused', unsigned.status === 403 || unsigned.status === 401, `HTTP ${unsigned.status}`);
+  const unsignedBody = Buffer.from(await unsigned.arrayBuffer());
+  check('private bucket: an unsigned GET is refused', unsigned.status >= 400 && !unsignedBody.equals(PNG), `HTTP ${unsigned.status}${unsigned.status < 400 ? ' (bytes served)' : ` ${xmlCode(unsignedBody.toString())}`}`);
   const signed = await call('GET', presign('GET', PRIVATE_BUCKET, PRIVATE_KEY));
   const signedBody = Buffer.from(await signed.arrayBuffer());
   check('private bucket: a signed GET returns the same bytes', signed.status === 200 && signedBody.equals(PNG), `HTTP ${signed.status}, ${signedBody.length} bytes`);
@@ -175,9 +212,12 @@ try {
 
   // 5. Token scope: it must not be able to make buckets, and a listing may show only the two media buckets.
   if (IS_R2) {
-    const probe = await call('PUT', presign('PUT', `sc-media-scope-probe-${run}`));
-    check('token scope: creating another bucket is refused', probe.status === 403 || probe.status === 401, `HTTP ${probe.status}`);
-    const list = await call('GET', presign('GET', ''));
+    const probe = await headerSigned('PUT', `sc-media-scope-probe-${run}`);
+    // A 400 may be a refusal or a malformed request, so the error code is printed and the bucket is looked for afterwards (HEAD answers 200 only if it exists).
+    const probeCode = xmlCode(await probe.text());
+    const probeHead = await headerSigned('HEAD', `sc-media-scope-probe-${run}`);
+    check('token scope: creating another bucket is refused', (probe.status === 403 || probe.status === 401) && probeHead.status !== 200, `PUT HTTP ${probe.status} ${probeCode}, bucket HEAD ${probeHead.status}`);
+    const list = await headerSigned('GET');
     if (list.status === 200) {
       const names = [...(await list.text()).matchAll(/<Name>([^<]+)<\/Name>/g)].map((m) => m[1]);
       check('token scope: a bucket listing shows only the media buckets', names.every((n) => n === PUBLIC_BUCKET || n === PRIVATE_BUCKET), `lists ${names.join(', ')}`);
@@ -190,14 +230,14 @@ try {
 
   // 6. The lifecycle rule on incoming/ (readable only with an admin token; an object-only token is the expected, safer case).
   for (const bucket of [PUBLIC_BUCKET, PRIVATE_BUCKET]) {
-    const response = await call('GET', presign('GET', bucket, '', { lifecycle: '' }));
+    const response = await headerSigned('GET', bucket, { lifecycle: '' });
     if (response.status === 200) {
       const xml = await response.text();
       check(`lifecycle: ${bucket} expires incoming/ after 1 day`, xml.includes('incoming/') && /<Days>1<\/Days>/.test(xml), 'no incoming/ rule of 1 day in the configuration');
     } else if (response.status === 403 || response.status === 401) {
       skip(`lifecycle: ${bucket}`, 'the token cannot read bucket settings (object-only, as intended): check the rule in the Cloudflare console');
     } else {
-      check(`lifecycle: ${bucket} rule readable`, false, `HTTP ${response.status}`);
+      check(`lifecycle: ${bucket} rule readable`, false, `HTTP ${response.status} ${xmlCode(await response.text())}`);
     }
   }
 } catch (error) {
