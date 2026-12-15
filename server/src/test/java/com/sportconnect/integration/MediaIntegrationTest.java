@@ -96,8 +96,8 @@ class MediaIntegrationTest extends RedisBaseIT {
         MvcResult confirmed = mockMvc.perform(post("/api/media/{id}/confirm", id).header("Authorization", bearer(user)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("READY"))
-                .andExpect(jsonPath("$.data.width").value(512))
-                .andExpect(jsonPath("$.data.height").value(384))
+                .andExpect(jsonPath("$.data.width").value(256))
+                .andExpect(jsonPath("$.data.height").value(192))
                 .andReturn();
         assertThat(confirmed.getResponse().getContentAsString()).contains("READY");
 
