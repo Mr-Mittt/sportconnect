@@ -87,7 +87,8 @@ for (const width of breakpoints) {
 
     await page.getByRole('button', { name: 'Edit profile' }).click();
     const dialog = page.getByRole('dialog', { name: 'Edit profile' });
-    await expect(dialog.getByLabel('Avatar URL')).toBeVisible();
+    // CLIENT-MEDIA-1: the avatar and cover are uploads now (no URL inputs), so wait for the avatar field's Change button.
+    await expect(dialog.getByRole('button', { name: 'Change Avatar' })).toBeVisible();
     // CLIENT-SESSION-12: blur the autofocused field first — an open text
     // input's blinking caret is a real, reproducible flakiness source for
     // this kind of dialog-scoped screenshot.

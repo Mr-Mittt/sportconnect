@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-6 · Update the visual baselines for the next release
 
-**Status:** `TODO`
+**Status:** `IN PROGRESS`
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-14, at the close of [BASELINE-UPDATE-5](BASELINE-UPDATE-5_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -13,8 +13,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 | Baselines | Ticket | Change |
 |---|---|---|
 | `profile-posts`, `profile-memories`, `profile-settings`, `profile-settings-inactive`, `profile-statistics` at 375/768/1280 (15), and `profile-edit-profile-modal` at 375/768/1280 (3) | CLIENT-MEDIA-1 | The profile header changed: 3:1 cover, 120 px avatar overlapping the cover, name + `@username · location` on one line with the bio under it; the Edit profile modal now has two picture fields (avatar, cover) instead of two URL inputs. The dialog-only shots (`account-settings-*`, `profile-place-board`) are unaffected. No friends baseline exists, so the friends page change (card frame, 3:1 cover, compact mode, merged Friends section) has none to regenerate. |
-| `app-groups` create-group dialog (every baseline that opens it) and the group Settings General section for an owner (derive from the spec's screenshot names; not run) | CLIENT-MEDIA-2 | The create dialog gains the Group avatar and Group cover fields above Private group; Settings > General gains a Pictures block (owner/admin) above the place section. The Groups-you-may-want-to-join card and the discovery list circle now draw the avatar. |
-| Every baseline that shows the group page banner (`app-groups` and the group tab specs at 375/768/1280; derive from the screenshot names; not run) | CLIENT-MEDIA-2 | `GroupCoverBanner` takes the profile header layout: 3:1 cover, 120 px avatar over its bottom edge, name, members and place on one line. |
+| `groups-owner-posts`, `groups-member-posts`, `groups-members-tab`, `groups-settings-tab`, `groups-settings-tab-open`, `groups-chat-tab` (`app-groups`), `group-statistics` (`app-group-statistics`) and `group-leaderboard` (`app-leaderboard`), each at 375/768/1280 (24) | CLIENT-MEDIA-2 | `GroupCoverBanner` takes the profile header layout: 3:1 cover, 120 px avatar over its bottom edge, name, members and place on one line. `groups-settings-tab-open` (General open, owner group) also shows the new Pictures block (owner/admin) above the place section. No visual spec opens the create-group dialog, so it has no baseline; `groups-discovery` is unchanged (no banner, and the mock groups have no avatar URL, so the circle and card fall back as before); the dialog-only shots (`reactivate-nudge-group`) do not draw the banner. Derived 2026-12-16 from the specs' screenshot names. |
 | _none yet_ | | The client tickets still to come (CLIENT-GROUP-NOTIF-1, CLIENT-GROUP-FUND-4, CLIENT-GROUP-FUND-5, the group API key admin page) each add their row when they land. |
 
 ## Learned in earlier baseline tickets
