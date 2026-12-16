@@ -280,13 +280,20 @@ public class UserServiceImpl implements UserService {
         // U20: same reasoning - validated before any field is touched, so a bad gender saves nothing.
         String resolvedGender = resolveGender(request.getGender());
         // U23/U25: same reasoning - the phone is classified and checked before any field is touched. null skips the field,
-        // a blank value clears it. A number that does not parse is saved as typed with status INVALID (the client shows a
-        // hint), but it is not an identifier: a user with no email cannot clear or replace their only phone with one.
+        // a blank value clears it. U34: a number that does not parse is refused with INVALID_PHONE_NUMBER (400) and saves
+        // nothing, except the one the account already holds as INVALID (a legacy row from U25), re-sent unchanged, so such an
+        // account can still save its other fields. A user with no email still cannot clear their only phone.
         boolean phoneProvided = request.getPhoneNumber() != null;
         PhoneNumbers.Classified resolvedPhone = null;
         if (phoneProvided) {
             resolvedPhone = PhoneNumbers.classify(request.getPhoneNumber());
-            if (isBlank(user.getEmail()) && (resolvedPhone == null || resolvedPhone.status() == PhoneStatus.INVALID)) {
+            if (resolvedPhone != null && resolvedPhone.status() == PhoneStatus.INVALID) {
+                boolean legacyResent = user.getPhoneStatus() == PhoneStatus.INVALID
+                        && resolvedPhone.number().equals(user.getPhoneNumber());
+                if (!legacyResent) {
+                    throw PhoneNumbers.invalid();
+                }
+            } else if (resolvedPhone == null && isBlank(user.getEmail())) {
                 throw new BadRequestException("IDENTIFIER_REQUIRED", "An account needs an email or a phone number", null);
             }
             if (resolvedPhone != null && resolvedPhone.status() == PhoneStatus.VALID

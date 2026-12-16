@@ -119,21 +119,54 @@ class UserIdentifiersSpec extends Specification {
         user.phoneNumber == "+84901234567"
     }
 
-    def "updateProfile saves a phone that does not parse as typed with status INVALID, no 400 (U25)"() {
+    def "updateProfile refuses a phone that does not parse with INVALID_PHONE_NUMBER and saves nothing (U34)"() {
         given:
         def id = UUID.randomUUID()
         def user = existing(id, "me@example.com", "+84901234567")
         user.phoneStatus = PhoneStatus.VALID
 
         when:
-        def result = userService.updateProfile(id, id, UpdateProfileRequest.builder().phoneNumber("555-0100").build())
+        userService.updateProfile(id, id, UpdateProfileRequest.builder().phoneNumber("555-0100").bio("changed").build())
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(id) >> Optional.of(user)
+        def e = thrown(BadRequestException)
+        e.errorCode == "INVALID_PHONE_NUMBER"
+        0 * userRepository.save(_)
+        user.phoneNumber == "+84901234567"
+        user.phoneStatus == PhoneStatus.VALID
+    }
+
+    def "updateProfile lets a legacy INVALID phone be re-sent unchanged and keeps its status (U34)"() {
+        given:
+        def id = UUID.randomUUID()
+        def user = existing(id, "me@example.com", "555-0100")
+        user.phoneStatus = PhoneStatus.INVALID
+
+        when:
+        def result = userService.updateProfile(id, id, UpdateProfileRequest.builder().phoneNumber(" 555-0100 ").bio("changed").build())
 
         then:
         1 * userRepository.findByIdAndIsActiveTrue(id) >> Optional.of(user)
         0 * userRepository.existsByPhoneNumber(_)
         0 * userRepository.existsByPhoneNumberAndIdNot(_, _)
-        1 * userRepository.save({ User u -> u.phoneNumber == "555-0100" && u.phoneStatus == PhoneStatus.INVALID }) >> { User u -> u }
+        1 * userRepository.save({ User u -> u.phoneNumber == "555-0100" && u.phoneStatus == PhoneStatus.INVALID && u.bio == "changed" }) >> { User u -> u }
         result.phoneStatus == PhoneStatus.INVALID
+    }
+
+    def "updateProfile refuses a different unparseable phone on an account that holds a legacy INVALID one (U34)"() {
+        given:
+        def id = UUID.randomUUID()
+        def user = existing(id, "me@example.com", "555-0100")
+        user.phoneStatus = PhoneStatus.INVALID
+
+        when:
+        userService.updateProfile(id, id, UpdateProfileRequest.builder().phoneNumber("555-0199").build())
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(id) >> Optional.of(user)
+        thrown(BadRequestException)
+        0 * userRepository.save(_)
     }
 
     def "updateProfile gives a corrected number the VALID status and checks it is free (U25)"() {
@@ -187,7 +220,7 @@ class UserIdentifiersSpec extends Specification {
         1 * userRepository.save({ User u -> u.phoneNumber == null && u.phoneStatus == null }) >> { User u -> u }
     }
 
-    def "updateProfile will not replace the only identifier of a phone-only account with an invalid number (U25)"() {
+    def "updateProfile gives a phone-only account INVALID_PHONE_NUMBER, not IDENTIFIER_REQUIRED, for an unparseable replacement (U25, U34)"() {
         given:
         def id = UUID.randomUUID()
         def user = existing(id, null, "+84901234567")
@@ -200,7 +233,7 @@ class UserIdentifiersSpec extends Specification {
         1 * userRepository.findByIdAndIsActiveTrue(id) >> Optional.of(user)
         0 * userRepository.save(_)
         def e = thrown(BadRequestException)
-        e.errorCode == "IDENTIFIER_REQUIRED"
+        e.errorCode == "INVALID_PHONE_NUMBER"
         user.phoneNumber == "+84901234567"
     }
 

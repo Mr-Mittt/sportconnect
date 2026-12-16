@@ -3,6 +3,7 @@ package com.sportconnect.integration;
 import com.sportconnect.user.api.dto.FriendRequestStatus;
 import com.sportconnect.user.entity.FriendRequest;
 import com.sportconnect.user.entity.Friendship;
+import com.sportconnect.user.api.dto.PhoneStatus;
 import com.sportconnect.user.entity.User;
 import com.sportconnect.user.repository.FriendRequestRepository;
 import com.sportconnect.user.repository.FriendshipRepository;
@@ -209,6 +210,35 @@ class UserErrorCodesIntegrationTest extends RedisBaseIT {
         User stored = userRepository.findById(me).orElseThrow();
         assertThat(stored.getUsername()).isEqualTo("u21-me");
         assertThat(stored.getBio()).isNotEqualTo("changed");
+    }
+
+    @Test
+    void updateProfile_unparseablePhone_is400InvalidPhoneNumber_andSavesNothing() throws Exception {
+        authenticateAs(me);
+
+        updateProfile(me, "{\"phoneNumber\": \"555-0100\", \"bio\": \"changed\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_PHONE_NUMBER"));
+
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getPhoneNumber()).isNull();
+        assertThat(stored.getBio()).isNotEqualTo("changed");
+    }
+
+    @Test
+    void updateProfile_legacyInvalidPhoneResentUnchanged_savesTheOtherFields() throws Exception {
+        User legacy = userRepository.findById(me).orElseThrow();
+        legacy.setPhoneNumber("555-0100");
+        legacy.setPhoneStatus(PhoneStatus.INVALID);
+        userRepository.save(legacy);
+        authenticateAs(me);
+
+        updateProfile(me, "{\"phoneNumber\": \"555-0100\", \"bio\": \"changed\"}").andExpect(status().isOk());
+
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getPhoneNumber()).isEqualTo("555-0100");
+        assertThat(stored.getPhoneStatus()).isEqualTo(PhoneStatus.INVALID);
+        assertThat(stored.getBio()).isEqualTo("changed");
     }
 
     @Test
