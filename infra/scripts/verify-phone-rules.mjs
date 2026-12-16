@@ -122,6 +122,7 @@ async function loginWith(typed, password = PASSWORD) {
 
 const email = (tag) => `a27-${RUN}-${tag}@example.test`;
 const ALREADY_USED = /already used by another account/;
+const INVALID_PHONE = /That phone number doesn.t look right/;
 const NEEDS_IDENTIFIER = /email address or a valid phone number/;
 
 async function main() {
@@ -155,16 +156,15 @@ async function main() {
   check('phone-only user has the E.164 number as username', userB?.username === toE164(phoneB), JSON.stringify(userB));
   check('phone-only user signs in by phone', (await loginWith(phoneB))?.phone_number === toE164(phoneB));
 
-  // 5. a phone that does not parse never blocks, is kept as typed and compared as typed
+  // 5. A41: a phone that does not parse is refused (it used to be kept as typed), with its own message, once
   const raw = `ext-${RUN}`;
   const c = await register({ email: email('c'), phoneNumber: raw });
-  check('register with email + unparseable phone succeeds', c.ok, c.html?.slice(0, 200));
+  check('register with email + unparseable phone is refused', !c.ok && INVALID_PHONE.test(c.html), c.html?.slice(0, 200));
+  check('the unparseable phone also shows only that message (not "already used")', !ALREADY_USED.test(c.html ?? ''));
   const [userC] = await usersWhere(`email=${encodeURIComponent(email('c'))}&exact=true`);
-  check('unparseable phone is stored as typed', userC?.attributes?.phoneNumber?.[0] === raw, JSON.stringify(userC?.attributes));
-  const cDup = await register({ email: email('c2'), phoneNumber: raw });
-  check('the same unparseable text is refused as taken', !cDup.ok && ALREADY_USED.test(cDup.html), cDup.html?.slice(0, 200));
+  check('no account was created for the refused registration', userC === undefined, JSON.stringify(userC?.attributes));
   const cOnly = await register({ phoneNumber: `only-${RUN}` });
-  check('an unparseable phone alone is not an identifier', !cOnly.ok && NEEDS_IDENTIFIER.test(cOnly.html), cOnly.html?.slice(0, 200));
+  check('an unparseable phone alone is refused too', !cOnly.ok && INVALID_PHONE.test(cOnly.html), cOnly.html?.slice(0, 200));
 
   // 6. profile update through the admin API runs the same validators
   const phoneD = randomPhone();
@@ -175,6 +175,11 @@ async function main() {
     body: JSON.stringify({ ...userD, attributes: { ...userD.attributes, phoneNumber: [toE164(phoneA)] } }),
   });
   check('changing a phone to a taken one is refused (admin API)', d.ok && clash.status === 400, `status ${clash.status}`);
+  const bad = await admin(`/users/${userD.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ ...userD, attributes: { ...userD.attributes, phoneNumber: [`bad-${RUN}`] } }),
+  });
+  check('changing a phone to one that does not parse is refused (admin API)', bad.status === 400, `status ${bad.status}`);
   const same = await admin(`/users/${userD.id}`, { method: 'PUT', body: JSON.stringify(userD) });
   check('saving a user with their own phone is not a clash', same.status === 204, `status ${same.status}`);
 }

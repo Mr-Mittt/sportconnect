@@ -8,15 +8,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Changes
 - The first name is required (A38): the realm user profile marks `firstName` required for the `user` role, so the register page, the "Update Account Information" page and the account console refuse an empty one (the admin API, which the backend uses, is not bound by it). `apply-realm-production.sh` gets a step (`set-realm-first-name-required.sh`) and a `check` line for it. An existing account with no first name is stopped once at its next sign-in on "Update Account Information", and a Google sign-in that arrives without a first name lands on the same page. The committed realm file carries the same value, so a re-seeded realm has it.
+- A phone number that does not parse is refused (A41): the register page, "Update Account Information" and the admin API show "That phone number doesn’t look right. Check it and try again." (en/vi) for a typed phone that is not a real number (before, it was saved as typed). The Keycloak extensions JAR adds the validator `sc-valid-phone`; an existing account whose stored phone does not parse is stopped once at its next sign-in on "Update Account Information".
 
 ### Applied automatically
 - none
 
 ### Manual actions on the box
+- box, before the release: count the accounts that will be stopped once: in the app database `SELECT count(*) FROM users WHERE phone_status = 'INVALID';` (A41; tell the owner the number, nothing blocks on it).
+- box: after `sportconnect-setup` and a Keycloak restart (the extensions JAR carries the validator; the setup script prints the restart command), from the owner's computer through the SSH tunnel (`KEYCLOAK_URL=http://localhost:18081`): `infra/scripts/apply-realm-phone-rules.sh` (idempotent; adds `sc-valid-phone` to the `phoneNumber` attribute; if the phone rules were never applied on the live realm it also applies the rest, see the deployment guide step 5, INFRA-14), then `infra/scripts/verify-phone-rules.mjs` only if the owner accepts that it registers and deletes three test accounts in the live realm.
 - box: `sportconnect-setup`, then `bash ~/sportconnect/infra/oracle/scripts/apply-realm-production.sh apply`, then `... check` (all lines `ok`; the new line `firstName is required in the user profile (roles: user)` must say `ok`). `apply` also re-applies the other production realm settings, as before (INFRA-14). The live realm does not read the realm file again, so without this step nothing changes.
 
 ### Rollback
-- The previous box image still works. The setting stays on the live realm until it is turned off by hand (Keycloak admin console, Realm settings, User profile, `firstName`, remove the required rule).
+- The previous box image still works. The settings stay on the live realm until they are turned off by hand: A38 (Keycloak admin console, Realm settings, User profile, `firstName`, remove the required rule) and A41 (the same page, attribute `phoneNumber`, validations, remove `sc-valid-phone`; a realm that lists the validator while the JAR does not load it makes Keycloak fail, so remove it before rolling the JAR back).
 
 ### Depends on
 - none

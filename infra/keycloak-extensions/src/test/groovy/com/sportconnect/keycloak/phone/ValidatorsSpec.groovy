@@ -68,16 +68,36 @@ class ValidatorsSpec extends Specification {
         result.isValid()
     }
 
-    def "an unparseable phone is compared as typed"() {
-        given:
-        def ctx = contextFor(null)
-
+    def "a phone that does not parse is refused with phoneNumberInvalid (A41)"() {
         when:
-        def result = new UniquePhoneValidator().validate("  ext-12 ", "phoneNumber", ctx, ValidatorConfig.EMPTY)
+        def result = new ValidPhoneValidator().validate(typed, "phoneNumber", contextFor(null), ValidatorConfig.EMPTY)
 
         then:
-        1 * users.searchForUserByUserAttributeStream(realm, "phoneNumber", "ext-12") >> Stream.of(user("other"))
         !result.isValid()
+        result.errors.first().message == "phoneNumberInvalid"
+
+        where:
+        typed << ["555-0100", "ext-12", "  abc  ", ["12"], "0901"]
+    }
+
+    def "a phone that parses, a blank one and none are not refused as invalid (A41)"() {
+        when:
+        def result = new ValidPhoneValidator().validate(typed, "phoneNumber", contextFor(null), ValidatorConfig.EMPTY)
+
+        then:
+        result.isValid()
+
+        where:
+        typed << ["0901234567", "+84901234567", " 0901 234 567 ", null, "", "  ", []]
+    }
+
+    def "the unique check skips a phone that does not parse, so one bad phone shows one error (A41)"() {
+        when:
+        def result = new UniquePhoneValidator().validate("  ext-12 ", "phoneNumber", contextFor(null), ValidatorConfig.EMPTY)
+
+        then:
+        0 * users._
+        result.isValid()
     }
 
     def "no phone is nothing to compare"() {

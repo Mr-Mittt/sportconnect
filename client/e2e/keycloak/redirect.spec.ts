@@ -186,6 +186,23 @@ test('A38: the first name is required: the form marks it and cannot be submitted
   await expect(page.getByRole('button', { name: 'Your account' })).toBeVisible();
 });
 
+test('A41: an email with a phone number that does not parse is refused on the register page, with its message', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  await page.locator('#email').fill(`e2e-badphone-${Date.now()}@example.test`);
+  await page.locator('#firstName').fill('E2E');
+  await page.locator('#lastName').fill('Phone');
+  await page.locator('#phoneNumber').fill('555-0100');
+  await page.locator('#password').fill('Pw-badphone-aA1!');
+  await page.locator('#password-confirm').fill('Pw-badphone-aA1!');
+  await page.getByRole('button', { name: 'Create an account' }).click();
+
+  // Keycloak's own server-side field error, on the register page again (no account was made).
+  await expect(page.getByText('That phone number doesn’t look right. Check it and try again.')).toBeVisible();
+  await expect(page).toHaveURL(/\/login-actions\/registration/);
+});
+
 test('the zone block is optional: registering without choosing one still works', async ({ page }) => {
   await page.goto('/register');
   await page.waitForURL(KEYCLOAK_PAGE);
