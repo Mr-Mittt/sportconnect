@@ -14,7 +14,7 @@ describe('TopBar', () => {
   });
 
   it('shows the user initials', () => {
-    render(<TopBar user={user} onLogout={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
+    render(<TopBar user={user} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
     expect(screen.getByText('JL')).toBeInTheDocument();
   });
 
@@ -55,7 +55,7 @@ describe('TopBar', () => {
         <TopBar
           user={{ ...user, avatarUrl: 'https://lh3.googleusercontent.com/a/photo=s96-c' }}
           onLogout={vi.fn()}
-          onOpenAccountSettings={vi.fn()}
+          onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()}
           notificationBell={null}
         />,
       );
@@ -67,7 +67,7 @@ describe('TopBar', () => {
     });
 
     it('keeps the initials when there is no avatar', () => {
-      const { container } = render(<TopBar user={user} onLogout={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
+      const { container } = render(<TopBar user={user} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
       expect(container.querySelector('img')).toBeNull();
       expect(screen.getByText('JL')).toBeInTheDocument();
     });
@@ -75,7 +75,7 @@ describe('TopBar', () => {
     it('falls back to the initials when the picture cannot be loaded', async () => {
       stubImage('error');
       const { container } = render(
-        <TopBar user={{ ...user, avatarUrl: 'https://lh3.googleusercontent.com/gone' }} onLogout={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />,
+        <TopBar user={{ ...user, avatarUrl: 'https://lh3.googleusercontent.com/gone' }} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />,
       );
       expect(screen.getByText('JL')).toBeInTheDocument();
       await Promise.resolve();
@@ -92,7 +92,7 @@ describe('TopBar', () => {
         user={user}
         onSearchClick={onSearchClick}
         onLogout={onLogout}
-        onOpenAccountSettings={vi.fn()}
+        onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()}
         notificationBell={<button type="button">Notifications</button>}
       />,
     );
@@ -105,7 +105,7 @@ describe('TopBar', () => {
 
   it('opens the account menu on click, showing the identity header', async () => {
     const player = userEvent.setup();
-    render(<TopBar user={user} onLogout={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
+    render(<TopBar user={user} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
 
     expect(screen.queryByText('jordan@example.com')).not.toBeInTheDocument();
     await player.click(screen.getByRole('button', { name: 'Your account' }));
@@ -117,7 +117,7 @@ describe('TopBar', () => {
   it('calls onLogout when the Log out item is selected', async () => {
     const player = userEvent.setup();
     const onLogout = vi.fn();
-    render(<TopBar user={user} onLogout={onLogout} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
+    render(<TopBar user={user} onLogout={onLogout} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
 
     await player.click(screen.getByRole('button', { name: 'Your account' }));
     await player.click(screen.getByRole('menuitem', { name: 'Log out' }));
@@ -128,7 +128,7 @@ describe('TopBar', () => {
   it('closes the menu on Escape without calling onLogout', async () => {
     const player = userEvent.setup();
     const onLogout = vi.fn();
-    render(<TopBar user={user} onLogout={onLogout} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
+    render(<TopBar user={user} onLogout={onLogout} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
 
     await player.click(screen.getByRole('button', { name: 'Your account' }));
     expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeInTheDocument();
@@ -145,7 +145,7 @@ describe('TopBar', () => {
   it('renders the Log out item in Vietnamese when the locale is vi (CLIENT-I18N-1)', async () => {
     const player = userEvent.setup();
     await i18n.changeLanguage('vi');
-    render(<TopBar user={user} onLogout={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
+    render(<TopBar user={user} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />);
 
     await player.click(screen.getByRole('button', { name: 'Tài khoản của bạn' }));
 
@@ -161,6 +161,7 @@ describe('TopBar', () => {
       <TopBar
         user={user}
         onLogout={onLogout}
+        onOpenProfile={vi.fn()}
         onOpenAccountSettings={onOpenAccountSettings}
         notificationBell={null}
       />,
@@ -171,5 +172,44 @@ describe('TopBar', () => {
 
     expect(onOpenAccountSettings).toHaveBeenCalledTimes(1);
     expect(onLogout).not.toHaveBeenCalled();
+  });
+
+  it('lists Profile first in the account menu and opens the profile page without the other actions (CLIENT-MOBILE-SUPPORT-3)', async () => {
+    const player = userEvent.setup();
+    const onLogout = vi.fn();
+    const onOpenProfile = vi.fn();
+    const onOpenAccountSettings = vi.fn();
+    render(
+      <TopBar
+        user={user}
+        onLogout={onLogout}
+        onOpenProfile={onOpenProfile}
+        onOpenAccountSettings={onOpenAccountSettings}
+        notificationBell={null}
+      />,
+    );
+
+    await player.click(screen.getByRole('button', { name: 'Your account' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Profile', 'Account settings', 'Log out']);
+    await player.click(screen.getByRole('menuitem', { name: 'Profile' }));
+
+    expect(onOpenProfile).toHaveBeenCalledTimes(1);
+    expect(onOpenAccountSettings).not.toHaveBeenCalled();
+    expect(onLogout).not.toHaveBeenCalled();
+  });
+
+  it('reaches Profile from the keyboard: the menu opens on Enter and focus starts on Profile (CLIENT-MOBILE-SUPPORT-3)', async () => {
+    const player = userEvent.setup();
+    const onOpenProfile = vi.fn();
+    render(
+      <TopBar user={user} onLogout={vi.fn()} onOpenProfile={onOpenProfile} onOpenAccountSettings={vi.fn()} notificationBell={null} />,
+    );
+
+    screen.getByRole('button', { name: 'Your account' }).focus();
+    await player.keyboard('{Enter}');
+    expect(screen.getByRole('menuitem', { name: 'Profile' })).toHaveFocus();
+    await player.keyboard('{Enter}');
+
+    expect(onOpenProfile).toHaveBeenCalledTimes(1);
   });
 });

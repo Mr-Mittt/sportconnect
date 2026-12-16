@@ -12,6 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
+| **Every `*-375.png` baseline** of an app page (all pages sit under the shell): the 4 px gap below the header (`pb-1`) moves every page's content down, on top of the page-specific changes listed after it. 768 and 1280 should not change. Page-specific: `home-feed-default`, `home-feed-empty`, `home-feed-pickleball` (the hidden sport pill row no longer leaves a 16 px gap; also the groups and profile pages), the groups and profile surfaces (`groups-*`, `group-leaderboard`, `group-statistics`, `profile-*`) | CLIENT-MOBILE-SUPPORT-3 | Smaller headers (80 px avatar, info under it, icon-only Edit profile, tighter gaps), one-line scrolling pills and tabs, pinned top bar and nav, Chat tab without the rail and the shortcut, 4 px between header and page. Derived from the diff, not run: Windows cannot render baselines. |
 | _none yet_ | | The client tickets still to come (CLIENT-GROUP-NOTIF-1, CLIENT-GROUP-FUND-4, CLIENT-GROUP-FUND-5, the group API key admin page) each add their row when they land. |
 
 ## Learned in earlier baseline tickets

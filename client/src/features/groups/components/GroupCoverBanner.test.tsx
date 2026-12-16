@@ -76,4 +76,13 @@ describe('GroupCoverBanner', () => {
     expect(container.querySelector('img.object-cover')).not.toBeInTheDocument();
     expect(container.querySelector('img')).toHaveAttribute('src', sport.iconUrl);
   });
+
+  // CLIENT-MOBILE-SUPPORT-3
+  it('has an 80px avatar below md (120px from md) and a small bottom gap below md', () => {
+    const { container } = render(<GroupCoverBanner group={group} sport={sport} onBack={() => {}} />);
+    const avatar = container.querySelector('span.rounded-full') as HTMLElement;
+    expect(avatar).toHaveClass('size-20', 'md:size-[120px]');
+    expect(container.firstElementChild).toHaveClass('mb-1', 'md:mb-3.5');
+  });
+
 });

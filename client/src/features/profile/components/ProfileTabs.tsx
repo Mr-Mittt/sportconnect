@@ -1,6 +1,7 @@
 import { IconChartBar, IconMessage2, IconPhotoHeart, IconSettings } from '@tabler/icons-react';
 import { useRef } from 'react';
 import { useMinWidth } from '@/shared/hooks/useMinWidth';
+import { useScrollSelectedIntoView } from '@/shared/hooks/useScrollSelectedIntoView';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 
@@ -28,6 +29,9 @@ const TABS: { key: ProfileTabKey; Icon: typeof IconMessage2 }[] = [
 export function ProfileTabs({ activeTab, onChange, i18nOverridePrefix }: ProfileTabsProps) {
   const t = useOverridableText('profilePage', i18nOverridePrefix);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // CLIENT-MOBILE-SUPPORT-3: the row (below 640px) stays on one line and scrolls sideways; the active tab is kept in sight.
+  const rowRef = useRef<HTMLDivElement>(null);
+  useScrollSelectedIntoView(rowRef, activeTab);
   // CLIENT-SESSION-65: the 150px rail from 640px of viewport, a wrapping row above the content below it (the rail left about 160px for the content on a phone).
   const isRail = useMinWidth(640);
 
@@ -49,10 +53,11 @@ export function ProfileTabs({ activeTab, onChange, i18nOverridePrefix }: Profile
 
   return (
     <div
+      ref={rowRef}
       role="tablist"
       aria-orientation={isRail ? 'vertical' : 'horizontal'}
       aria-label={t('tabs.ariaLabel')}
-      className="flex flex-row flex-wrap gap-1 sm:w-[clamp(7.5rem,24%,9.375rem)] sm:shrink-0 sm:flex-col sm:gap-0.5"
+      className="-my-0.5 flex flex-row gap-1 overflow-x-auto py-0.5 sm:my-0 sm:w-[clamp(7.5rem,24%,9.375rem)] sm:shrink-0 sm:flex-col sm:gap-0.5 sm:overflow-visible sm:py-0"
     >
       {TABS.map((tab, index) => {
         const isActive = tab.key === activeTab;
@@ -68,7 +73,7 @@ export function ProfileTabs({ activeTab, onChange, i18nOverridePrefix }: Profile
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              'flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-2sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent',
+              'flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left whitespace-nowrap text-2sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent',
               isActive
                 ? 'bg-bg-accent font-medium text-text-accent'
                 : 'text-text-secondary hover:bg-surface-1',

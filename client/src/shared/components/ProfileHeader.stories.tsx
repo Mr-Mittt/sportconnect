@@ -71,3 +71,9 @@ export const WithAvatarAndCover: Story = {
 export const NoUsernameOrRegion: Story = {
   args: { user: { ...baseUser, username: null, regionId: null, regionName: null } },
 };
+
+/** CLIENT-MOBILE-SUPPORT-3: below `md` the avatar is 40 px, the name block sits under it and Edit profile is icon-only. */
+export const Phone: Story = {
+  args: { user: baseUser },
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
+};

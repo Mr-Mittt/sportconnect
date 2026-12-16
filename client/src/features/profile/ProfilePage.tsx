@@ -199,7 +199,8 @@ export function ProfilePage() {
     <ModalAnchorProvider value={modalAnchorBottom}>
       <main className="md:py-4">
         <h1 className="sr-only">{t('page.title')}</h1>
-        <div className="mb-4" ref={sportSwitcherRef}>
+        {/* CLIENT-MOBILE-SUPPORT-3: below `md` the pill row is hidden (the dropdown is in the header), so its wrapper takes no margin. */}
+        <div className="md:mb-4" ref={sportSwitcherRef}>
           <SportSwitcher
             sports={sportProfilesQuery.data}
             active={activeSport}

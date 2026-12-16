@@ -94,4 +94,19 @@ describe('ProfileHeader', () => {
 
     expect(onEditProfile).toHaveBeenCalledTimes(1);
   });
+
+  // CLIENT-MOBILE-SUPPORT-3
+  it('keeps "Edit profile" as the accessible name while the text is visually hidden below md', () => {
+    renderHeader();
+    const button = screen.getByRole('button', { name: 'Edit profile' });
+    expect(button.querySelector('span')).toHaveClass('max-md:sr-only');
+  });
+
+  it('has an 80px avatar below md (120px from md) and a small bottom gap below md', () => {
+    const { container } = render(<ProfileHeader user={baseUser} onEditProfile={() => {}} />);
+    const avatar = container.querySelector('[data-slot="avatar"], span.rounded-full') as HTMLElement;
+    expect(avatar).toHaveClass('size-20', 'md:size-[120px]');
+    expect(container.firstElementChild).toHaveClass('mb-1', 'md:mb-3.5');
+  });
+
 });

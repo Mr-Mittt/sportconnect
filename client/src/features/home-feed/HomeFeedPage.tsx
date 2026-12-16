@@ -254,7 +254,8 @@ export function HomeFeedPage() {
       <main className="md:py-4">
         {/* The rail cards introduce h2s; give the page its h1 for AT users (HF-8) */}
         <h1 className="sr-only">{t('pageHeading')}</h1>
-        <div className="mb-4" ref={sportSwitcherRef}>
+        {/* CLIENT-MOBILE-SUPPORT-3: below `md` the pill row is hidden (the dropdown is in the header), so its wrapper takes no margin. */}
+        <div className="md:mb-4" ref={sportSwitcherRef}>
           <SportSwitcher
             sports={data.sportProfiles}
             active={resolvedSport}

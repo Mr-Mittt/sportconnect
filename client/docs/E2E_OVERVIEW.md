@@ -438,6 +438,11 @@ line by default; `profile-journey.spec.ts` step 6 picks a real country/region/la
 
 ## 6. Full test case catalog
 
+### `e2e/flows/mobile-support-3.spec.ts` (CLIENT-MOBILE-SUPPORT-3, 8 `test()`s, seven at 375 px and one at 1280 px)
+- **375 px:** the top bar and main nav stay at the top after the page scrolls; Profile has an 80 px avatar, an icon-only Edit profile that keeps its accessible name, and all tabs on one line; Groups has the pills on one line, and on the Chat tab no right rail, no Next session shortcut, the composer inside the viewport and the page scroll frozen; the Account menu's Profile item opens `/profile`.
+- **375 px, on `/`, `/groups` and `/profile`:** the hidden sport pill row leaves no margin or height behind.
+- **1280 px:** the same Profile item works and the bars are not pinned (`position: static`).
+
 ### `e2e/flows/smoke.spec.ts`
 
 | Test | What it checks | Notes |

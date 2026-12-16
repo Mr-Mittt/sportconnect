@@ -117,4 +117,23 @@ describe('GroupSpaceSwitcher', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalled();
   });
+
+  // CLIENT-MOBILE-SUPPORT-3
+  it('keeps the pills on one scrolling line below md and wraps them from md', () => {
+    render(
+      <GroupSpaceSwitcher
+        groups={[group({ id: 1, groupName: 'Alpha' }), group({ id: 2, groupName: 'Beta' })]}
+        selectedGroupId={1}
+        onSelect={vi.fn()}
+        sportsByKey={sportsByKey}
+        isLoading={false}
+        isError={false}
+        onRetry={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole('group');
+    expect(row).toHaveClass('flex-nowrap', 'overflow-x-auto', 'md:flex-wrap');
+    for (const pill of screen.getAllByRole('button')) expect(pill).toHaveClass('shrink-0');
+  });
+
 });

@@ -48,6 +48,7 @@ import { ReactivateSportNudgeDialog } from '@/shared/components/ReactivateSportN
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
 import { useAnchorBottom, ModalAnchorProvider } from '@/shared/lib/modalAnchor';
+import { cn } from '@/shared/lib/utils';
 import { getApiError, getErrorMessage } from '@/shared/lib/apiError';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { getPageAccessNoSportsPrompt } from '@/shared/lib/noSportsPrompt';
@@ -89,6 +90,9 @@ import { useGroupFundSetting } from './fund/useGroupFundSetting';
 // exists, destination doesn't yet" pattern as HF-3/HF-4/HF-7's other no-ops.
 // Hashtag click-through is real now (FEED-6, via HashtagPostsModal).
 const noop = () => {};
+
+/** CLIENT-MOBILE-SUPPORT-3: the least height (rem) of the Chat tab's frame; on a screen too short for it the page scrolls instead of freezing. */
+const CHAT_BOX_MIN_HEIGHT_REM = 20;
 
 /**
  * Groups page (FEED-4, rail + create/join FEED-5) — the actual home of
@@ -749,8 +753,12 @@ export function GroupsPage() {
   // internally (unlike Members/Posts), so there's no risk of clipping a
   // long conversation the way a min-height tab without that internal
   // scroll would just grow past the viewport instead.
+  // CLIENT-MOBILE-SUPPORT-3: `100dvh` (the visible height: a phone's address bar and keyboard change it, `100vh` does not follow), and a
+  // minimum so a very short screen (a phone in landscape) keeps a usable chat and scrolls the page instead (see the effect below).
   const groupChatBoxHeight =
-    modalAnchorBottom !== null ? `calc(100vh - ${modalAnchorBottom}px - 1.5rem)` : undefined;
+    modalAnchorBottom !== null
+      ? `max(calc(100dvh - ${modalAnchorBottom}px - 1.5rem), ${CHAT_BOX_MIN_HEIGHT_REM}rem)`
+      : undefined;
 
   // The height above is measured via getBoundingClientRect(), which is
   // viewport-relative — if the page itself can still scroll, scrolling it
@@ -760,20 +768,25 @@ export function GroupsPage() {
   // active removes the only thing that could move the anchor, keeping the
   // height stable — the message list's own internal scroll (already
   // present) is what the user actually scrolls at that point.
+  // CLIENT-MOBILE-SUPPORT-3: only while the frame fits the screen. On a screen too short for the minimum height the page keeps its own
+  // scroll, otherwise the composer could not be reached at all.
   useEffect(() => {
-    if (activeGroupTab !== 'chat' || selectedGroupId === null) return undefined;
+    if (activeGroupTab !== 'chat' || selectedGroupId === null || modalAnchorBottom === null) return undefined;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    if (window.innerHeight - modalAnchorBottom - 1.5 * rem < CHAT_BOX_MIN_HEIGHT_REM * rem) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [activeGroupTab, selectedGroupId]);
+  }, [activeGroupTab, selectedGroupId, modalAnchorBottom]);
 
   return (
     <ModalAnchorProvider value={pillRowAnchorBottom}>
       <main className="md:py-4">
         <h1 className="sr-only">{t('page.title')}</h1>
-        <div className="mb-3">
+        {/* CLIENT-MOBILE-SUPPORT-3: below `md` the pill row is hidden (the dropdown is in the header), so its wrapper takes no margin. */}
+        <div className="md:mb-3">
           <SportSwitcher
             sports={data.sportProfiles}
             active={resolvedSport}
@@ -838,7 +851,8 @@ export function GroupsPage() {
           `modalAnchorRef` on the outer wrapper still measures through the banner too, for
           `groupChatBoxHeight` below (a separate, correct concern). */}
         <div ref={modalAnchorRef}>
-          <div className="mb-4" ref={pillRowAnchorRef}>
+          {/* flow-root: the pill row's -my-0.5 (room for its focus ring) must not collapse through <main> and pull it up. */}
+          <div className="mb-1 flow-root md:mb-4" ref={pillRowAnchorRef}>
             <GroupSpaceSwitcher
               groups={data.groups}
               selectedGroupId={selectedGroupId}
@@ -1019,7 +1033,8 @@ export function GroupsPage() {
                     // CLIENT-GROUP-UI-1: the session shortcut sits right above the chat window, inside the box's computed height: only
                     // the message list gives up room for it (the window keeps its own scroll and the composer stays in view).
                     <div className="flex h-full flex-col gap-3.5">
-                      {renderSessionShortcut(selectedGroup)}
+                      {/* CLIENT-MOBILE-SUPPORT-3: below `md` the chat takes the whole frame, so the shortcut is not drawn here. */}
+                      <div className="max-md:hidden">{renderSessionShortcut(selectedGroup)}</div>
                       <div className="min-h-0 flex-1">
                         <GroupChatTab
                           key={selectedGroup.id}
@@ -1106,7 +1121,8 @@ export function GroupsPage() {
               </div>
             )}
           </div>
-          <div className="flex min-w-0 flex-col gap-3.5">
+          {/* CLIENT-MOBILE-SUPPORT-3: below `md` the Chat tab's frame fills the screen, so the rail (under it in one column) is not drawn. */}
+          <div className={cn('flex min-w-0 flex-col gap-3.5', activeGroupTab === 'chat' && selectedGroup !== null && 'max-md:hidden')}>
             <UpcomingMatches
               matches={data.upcomingMatches}
               activeSport={activeSport}
