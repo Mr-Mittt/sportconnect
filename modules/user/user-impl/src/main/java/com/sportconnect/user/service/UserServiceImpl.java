@@ -72,6 +72,9 @@ import java.util.stream.Collectors;
 @Service
 public class UserServiceImpl implements UserService {
 
+    /** U33: the shortest username (the DTO's {@code @Size(min = 3)}), re-checked after trimming. */
+    private static final int MIN_USERNAME_LENGTH = 3;
+
     /** {@code users.username} column size. */
     private static final int USERNAME_MAX = 50;
 
@@ -256,6 +259,15 @@ public class UserServiceImpl implements UserService {
         if (request.getFirstName() != null && isBlank(request.getFirstName())) {
             throw new BadRequestException("FIRST_NAME_REQUIRED", "First name must not be blank", null);
         }
+        // U33: the names and the username are stored trimmed (null still means "unchanged"). A username that is too short
+        // once trimmed ("ab  " passes the DTO's length rule at 4) gets the same 400 the length rule gives.
+        String newFirstName = trimOrNull(request.getFirstName());
+        String newLastName = trimOrNull(request.getLastName());
+        String newUsername = trimOrNull(request.getUsername());
+        if (newUsername != null && newUsername.length() < MIN_USERNAME_LENGTH) {
+            throw new BadRequestException("VALIDATION_FAILED", "Validation failed",
+                    Map.<String, Object>of("fields", Map.of("username", "Username must be between 3 and 50 characters")));
+        }
 
         // U30: both pictures are decided before any field is touched, so a refused one saves nothing.
         PictureEdit avatarEdit = resolvePicture(request.getAvatarMediaId(), request.getRemoveAvatar(), request.getAvatarUrl(),
@@ -290,14 +302,14 @@ public class UserServiceImpl implements UserService {
         String previousUsername = user.getUsername();
         String previousAvatarUrl = user.getAvatarUrl();
 
-        if (request.getFirstName() != null) {
-            user.setFirstName(request.getFirstName());
+        if (newFirstName != null) {
+            user.setFirstName(newFirstName);
         }
-        if (request.getLastName() != null) {
-            user.setLastName(request.getLastName());
+        if (newLastName != null) {
+            user.setLastName(newLastName);
         }
-        if (request.getUsername() != null) {
-            user.setUsername(request.getUsername());
+        if (newUsername != null) {
+            user.setUsername(newUsername);
         }
         if (phoneProvided) {
             applyPhone(user, resolvedPhone);
@@ -628,6 +640,11 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public boolean existsByUsername(String username) {
         return userRepository.existsByUsername(username);
+    }
+
+    /** U33: {@code value} without whitespace at either end, or {@code null} when it is null (a blank one becomes {@code ""}). */
+    private static String trimOrNull(String value) {
+        return value == null ? null : value.trim();
     }
 
     private static boolean isBlank(String value) {

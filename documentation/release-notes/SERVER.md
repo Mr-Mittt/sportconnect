@@ -9,6 +9,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 ### Changes
 - `PUT /api/users/{id}/profile` refuses a `firstName` that is sent but blank (empty or only spaces) with `400 FIRST_NAME_REQUIRED` and saves nothing (U32); an absent `firstName` still means unchanged, and an account that already has no first name can still save its other fields. **Behaviour change:** a client that sent an empty first name used to get 200; release with the client that carries ACCOUNT-8 (the Account settings form checks it and shows the message).
 
+- `PUT /api/users/{id}/profile` stores `firstName`, `lastName` and `username` trimmed (U33); a username under 3 characters once trimmed gets the same `400 VALIDATION_FAILED` as the length rule. Rows already saved with spaces are not changed.
 ### Applied automatically
 - none
 

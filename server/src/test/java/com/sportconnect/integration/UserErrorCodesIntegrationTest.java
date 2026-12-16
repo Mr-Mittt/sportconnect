@@ -185,6 +185,33 @@ class UserErrorCodesIntegrationTest extends RedisBaseIT {
     }
 
     @Test
+    void updateProfile_namesAndUsernameAreStoredTrimmed() throws Exception {
+        authenticateAs(me);
+
+        updateProfile(me, "{\"firstName\": \"  bao  \", \"lastName\": \" Tran \", \"username\": \"  u33name \"}")
+                .andExpect(status().isOk());
+
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getFirstName()).isEqualTo("bao");
+        assertThat(stored.getLastName()).isEqualTo("Tran");
+        assertThat(stored.getUsername()).isEqualTo("u33name");
+    }
+
+    @Test
+    void updateProfile_usernameTooShortOnceTrimmed_is400AndSavesNothing() throws Exception {
+        authenticateAs(me);
+
+        updateProfile(me, "{\"username\": \"ab  \", \"bio\": \"changed\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errorParams.fields.username").value("Username must be between 3 and 50 characters"));
+
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getUsername()).isEqualTo("u21-me");
+        assertThat(stored.getBio()).isNotEqualTo("changed");
+    }
+
+    @Test
     void updateProfile_withoutFirstName_stillSaves() throws Exception {
         authenticateAs(me);
 

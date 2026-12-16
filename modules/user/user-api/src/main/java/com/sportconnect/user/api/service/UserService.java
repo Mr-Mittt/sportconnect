@@ -129,6 +129,10 @@ public interface UserService {
      * is refused ({@code FIRST_NAME_REQUIRED}) and nothing is saved. An account that already has no first name can still
      * save its other fields. The stored value is not trimmed.
      *
+     * <p>{@code firstName}, {@code lastName} and {@code username} (U33) are stored trimmed; a username that is shorter than
+     * 3 characters once trimmed is refused with the same {@code VALIDATION_FAILED} the length rule gives. {@code phoneNumber}
+     * is trimmed by its own classification.
+     *
      * @throws com.sportconnect.common.exception.BadRequestException on an invalid gender, geo selection or physical stat,
      *         a blank first name ({@code FIRST_NAME_REQUIRED}), or clearing the only identifier ({@code IDENTIFIER_REQUIRED})
      * @throws com.sportconnect.common.exception.ConflictException {@code PHONE_ALREADY_USED} when another account holds the number
