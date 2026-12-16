@@ -80,7 +80,8 @@ final class PhoneNumbers {
         }
     }
 
-    private static BadRequestException invalid() {
+    /** The {@code 400 INVALID_PHONE_NUMBER} (also thrown by the profile update, U34). */
+    static BadRequestException invalid() {
         return new BadRequestException("INVALID_PHONE_NUMBER", "Phone number is not valid", null);
     }
 }

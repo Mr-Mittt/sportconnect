@@ -651,7 +651,7 @@ describe('App routing', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Account settings' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Account settings' });
-    expect(within(dialog).getByLabelText('First name')).toHaveValue('Jordan');
+    expect(within(dialog).getByLabelText(/^First name/)).toHaveValue('Jordan');
     expect(within(dialog).getByLabelText('Bio')).toHaveValue('Weekend baller.');
     // Avatar/cover live in the /profile Edit profile modal, not here.
     expect(within(dialog).queryByLabelText('Avatar URL')).not.toBeInTheDocument();

@@ -48,6 +48,10 @@ export default function Register(props: RegisterProps) {
     }, [kcContext]);
 
     const [isFormSubmittable, setIsFormSubmittable] = useState(false);
+    // A server rejection marks every field it names (the "email or phone" rule marks both) and Keycloakify keeps that
+    // mark until the field's own value changes, so fixing one of the two left the other still blocking the button for
+    // good. After a rejection the server is the judge: the button stays enabled and the server answers again.
+    const hasServerError = Object.keys(kcContext.profile.attributesByName).some(name => messagesPerField.existsError(name));
     const [areTermsAccepted, setAreTermsAccepted] = useState(false);
 
     useLayoutEffect(() => {
@@ -114,7 +118,7 @@ export default function Register(props: RegisterProps) {
                     ) : (
                         <div id="kc-form-buttons" className={kcClsx("kcFormButtonsClass")}>
                             <input
-                                disabled={!isFormSubmittable || (termsAcceptanceRequired && !areTermsAccepted)}
+                                disabled={(!isFormSubmittable && !hasServerError) || (termsAcceptanceRequired && !areTermsAccepted)}
                                 className={kcClsx("kcButtonClass", "kcButtonPrimaryClass", "kcButtonBlockClass", "kcButtonLargeClass")}
                                 type="submit"
                                 value={msgStr("doRegister")}

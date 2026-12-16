@@ -180,15 +180,14 @@ class UserIdentifierConstraintsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void updateProfile_withAPhoneThatDoesNotParse_isSavedAsTypedWithStatusInvalid() throws Exception {
+    void updateProfile_withAPhoneThatDoesNotParse_isRefusedAndTheStoredPhoneIsKept() throws Exception {
         User me = existingUser("u25-invalid@example.com", "+84901234567");
 
         updateProfile(me, "{\"phoneNumber\": \"555-0100\"}")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.phoneNumber").value("555-0100"))
-                .andExpect(jsonPath("$.data.phoneStatus").value("INVALID"));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_PHONE_NUMBER"));
 
-        assertThat(storedPhone("u25-invalid@example.com")).isEqualTo("555-0100");
+        assertThat(storedPhone("u25-invalid@example.com")).isEqualTo("+84901234567");
 
         updateProfile(me, "{\"phoneNumber\": \"0901234567\"}")
                 .andExpect(status().isOk())
@@ -196,9 +195,9 @@ class UserIdentifierConstraintsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void updateProfile_aPhoneThatDoesNotParse_neverCollidesWithAnotherAccount() throws Exception {
-        User first = existingUser("u25-bad-a@example.com", null);
-        updateProfile(first, "{\"phoneNumber\": \"not-a-number\"}").andExpect(status().isOk());
+    void updateProfile_aLegacyInvalidPhoneOnAnotherAccount_neverBlocksAValidNumber() throws Exception {
+        // A legacy row (saved before U34 refused such text) holds "not-a-number" with status INVALID.
+        insertRaw("u25-bad-a@example.com", "not-a-number", "INVALID");
 
         // PHONE_ALREADY_USED is about usable numbers only: a valid number is not blocked by someone's invalid text.
         User second = existingUser("u25-bad-b@example.com", null);
@@ -206,13 +205,15 @@ class UserIdentifierConstraintsIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void updateProfile_replacingTheOnlyIdentifierOfAnEmaillessAccountWithAnInvalidPhone_isRejected() throws Exception {
+    void updateProfile_replacingTheOnlyIdentifierOfAnEmaillessAccountWithAnInvalidPhone_isRefusedAsInvalidPhone() throws Exception {
         User me = existingUser("u25-phoneonly@example.com", "+84901234567");
         jdbc.update("UPDATE users SET email = NULL WHERE phone_number = ?", "+84901234567");
 
         updateProfile(me, "{\"phoneNumber\": \"555-0100\"}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("IDENTIFIER_REQUIRED"));
+                .andExpect(jsonPath("$.errorCode").value("INVALID_PHONE_NUMBER"));
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE phone_number = '+84901234567'", Integer.class)).isEqualTo(1);
     }
 
     @Test

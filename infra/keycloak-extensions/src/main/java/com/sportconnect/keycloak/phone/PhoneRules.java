@@ -8,9 +8,10 @@ import com.google.i18n.phonenumbers.Phonenumber.PhoneNumber;
  * A27: the phone rule of the realm, the same as the backend's {@code PhoneNumbers} (U23, U25): libphonenumber with
  * default region {@code VN}, so {@code 0901234567} and {@code +84901234567} are one number.
  *
- * <p>Nothing here refuses a phone for its format. A number that parses is replaced by its E.164 form; one that does
- * not is kept as the user typed it (trimmed), and that raw text is what gets compared for uniqueness. The backend
- * saves such a phone as {@code INVALID} at first sign-in, and an {@code INVALID} phone is not an identifier.
+ * <p>A number that parses is replaced by its E.164 form. Since A41 {@link ValidPhoneValidator} refuses one that does not
+ * parse; {@link #canonical} still keeps such a text as typed (trimmed) because accounts saved before A41 may hold one,
+ * and the backend saves a phone like that as {@code INVALID} at first sign-in (an {@code INVALID} phone is not an
+ * identifier).
  */
 public final class PhoneRules {
 

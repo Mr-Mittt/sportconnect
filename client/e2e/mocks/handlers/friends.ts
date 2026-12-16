@@ -436,6 +436,11 @@ export const friendHandlers: HttpHandler[] = [
     const body = (await request.json()) as UpdateProfilePayload;
     const current = session.myProfileState;
 
+    // ACCOUNT-8 / U32: a first name that is sent must not be blank (absent/null = unchanged).
+    if (body.firstName !== undefined && body.firstName !== null && body.firstName.trim() === '') {
+      return HttpResponse.json(apiError('First name must not be blank', 'FIRST_NAME_REQUIRED'), { status: 400 });
+    }
+
     // ACCOUNT-2 / U20: gender is a closed set. Absent/null = skip, "" = clear, otherwise exactly
     // MALE or FEMALE (case-sensitive) — anything else is a 400 and nothing is applied.
     if (body.gender !== undefined && body.gender !== null && body.gender !== '' && body.gender !== 'MALE' && body.gender !== 'FEMALE') {
@@ -457,15 +462,22 @@ export const friendHandlers: HttpHandler[] = [
         ? (mockRegionsByCountryId[countryId ?? -1]?.find((r) => r.id === regionId)?.name ?? null)
         : null;
 
-    // U25: the server saves a phone it cannot parse as typed with status INVALID instead of refusing it. The mock
-    // stands in for libphonenumber with "9 to 15 digits"; blank clears both.
+    // U25/U34: the mock stands in for libphonenumber with "9 to 15 digits"; blank clears both. A phone that does not
+    // parse is refused with 400 INVALID_PHONE_NUMBER (nothing saved), except the stored INVALID one re-sent unchanged.
     let phoneNumber = current.phoneNumber;
     let phoneStatus = current.phoneStatus ?? null;
     if (body.phoneNumber !== undefined && body.phoneNumber !== null) {
       const typed = body.phoneNumber.trim();
-      const digits = typed.replace(/D/g, '').length;
-      phoneNumber = typed === '' ? null : typed;
-      phoneStatus = typed === '' ? null : digits >= 9 && digits <= 15 ? 'VALID' : 'INVALID';
+      const digits = typed.replace(/\D/g, '').length;
+      const parses = digits >= 9 && digits <= 15;
+      const legacyResent = current.phoneStatus === 'INVALID' && typed === current.phoneNumber;
+      if (typed !== '' && !parses && !legacyResent) {
+        return HttpResponse.json(apiError('Phone number is not valid', 'INVALID_PHONE_NUMBER'), { status: 400 });
+      }
+      if (!legacyResent) {
+        phoneNumber = typed === '' ? null : typed;
+        phoneStatus = typed === '' ? null : 'VALID';
+      }
     }
 
     // U30: pictures arrive as confirmed media ids (or a remove flag), never a URL; the server stores the CDN URL.

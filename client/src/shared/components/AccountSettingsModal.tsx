@@ -7,7 +7,7 @@ import {
   type ProfileEditDraft,
   type UpdateProfilePayload,
 } from '@/features/profile/profileEditDraft';
-import { GENDERS, MAX_BIO_LENGTH, type UserResponse } from '@/features/profile/types';
+import { GENDERS, MAX_BIO_LENGTH, MAX_FIRST_NAME_LENGTH, type UserResponse } from '@/features/profile/types';
 import {
   GeoLocaleCountrySelect,
   GeoLocaleLanguageField,
@@ -161,6 +161,20 @@ export function AccountSettingsModal({
   const hasUserEdits = Object.keys(textPayload).length > 0 || hasGeoEdit;
   const leaveGuard = useUnsavedChangesGuard(hasUserEdits);
 
+  // ACCOUNT-8: a first name that is being saved must not be blank. Checked on Save (not while typing), only when the
+  // payload would send it, so an account whose stored first name is already empty can still save its other fields.
+  const [firstNameError, setFirstNameError] = useState(false);
+  const firstNameIsBlank = profilePayload.firstName !== undefined && profilePayload.firstName.trim() === '';
+  /** Saves unless the first name is blank; then shows the inline error and moves focus to the field. */
+  const saveChecked = (options?: { onSuccess?: () => void }) => {
+    if (firstNameIsBlank) {
+      setFirstNameError(true);
+      document.getElementById('account-settings-first-name')?.focus();
+      return;
+    }
+    onSave({ profile: profilePayload, languageCode: changedLanguageCode }, options);
+  };
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && leaveGuard.guard(onClose)}>
@@ -170,22 +184,31 @@ export function AccountSettingsModal({
             className="flex min-h-0 flex-1 flex-col"
             onSubmit={(event) => {
               event.preventDefault();
-              onSave(
-                { profile: profilePayload, languageCode: changedLanguageCode },
-                { onSuccess: () => setHasGeoEdit(false) },
-              );
+              saveChecked({ onSuccess: () => setHasGeoEdit(false) });
             }}
           >
             <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-4 py-3.5">
               <h4 className="text-2sm font-semibold text-text-secondary">{t('section.profile')}</h4>
               <div className="flex gap-3">
                 <div className="flex-1">
-                  <Label htmlFor="account-settings-first-name">{t('field.firstName')}</Label>
+                  <Label htmlFor="account-settings-first-name">{t('field.firstName')} *</Label>
                   <Input
                     id="account-settings-first-name"
                     value={draft.firstName}
-                    onChange={(event) => set('firstName', event.target.value)}
+                    maxLength={MAX_FIRST_NAME_LENGTH}
+                    aria-required="true"
+                    aria-invalid={firstNameError || undefined}
+                    aria-describedby={firstNameError ? 'account-settings-first-name-error' : undefined}
+                    onChange={(event) => {
+                      setFirstNameError(false);
+                      set('firstName', event.target.value);
+                    }}
                   />
+                  {firstNameError && (
+                    <p id="account-settings-first-name-error" className="mt-1 text-2sm text-text-danger">
+                      {t('field.firstNameRequired')}
+                    </p>
+                  )}
                 </div>
                 <div className="flex-1">
                   <Label htmlFor="account-settings-last-name">{t('field.lastName')}</Label>
@@ -420,17 +443,16 @@ export function AccountSettingsModal({
           leaveGuard.proceed();
           onClose();
         }}
-        onSave={() =>
-          onSave(
-            { profile: profilePayload, languageCode: changedLanguageCode },
-            {
-              onSuccess: () => {
-                leaveGuard.proceed();
-                onClose();
-              },
+        onSave={() => {
+          // ACCOUNT-8: a blank first name cannot be saved from here either; close this prompt so the field's error shows.
+          if (firstNameIsBlank) leaveGuard.cancelLeave();
+          saveChecked({
+            onSuccess: () => {
+              leaveGuard.proceed();
+              onClose();
             },
-          )
-        }
+          });
+        }}
         isSaving={isSaving}
         saveErrorMessage={errorMessage}
       />

@@ -19,6 +19,8 @@
 #   sportconnect realm     editUsernameAllowed true (U26)
 #   sportconnect realm     realm roles USER and ADMIN; USER in the realm default role; every real user holds USER (INFRA-25, for A37,
 #                          set-realm-roles.sh). ADMIN is created EMPTY: grant it by hand in the console. `check` lists its members.
+#   sportconnect realm     the user profile marks firstName required for the `user` role (A38, set-realm-first-name-required.sh): the register
+#                          page, "Update Account Information" and the account console refuse an empty first name; the admin API does not.
 # Reported, not enforced: registrationAllowed (open on purpose, INFRA-14 decision), the state of the Google provider.
 #
 # Inputs: ~/.kc-admin-pw (the Keycloak admin password, mode 600, see set-admin-pw.sh) and ~/web/server.env (mode 600). Both are
@@ -78,6 +80,8 @@ do_apply() {
     rm -f ~/.keycloak/kcadm.config' || die "editUsernameAllowed step failed"
   echo "== realm roles (INFRA-25): USER, ADMIN, USER in the default role, USER for every existing user"
   adminpw | in_kc "$SCRIPTS/set-realm-roles.sh" || die "realm roles step failed"
+  echo "== first name required (A38): the user profile's firstName"
+  adminpw | in_kc "$SCRIPTS/set-realm-first-name-required.sh" || die "first name required step failed"
 }
 
 # The check runs inside the container; it prints one "ok ..." or "FAIL ..." line per setting and never a secret.
@@ -142,6 +146,9 @@ EOF
   first=$((first + 100))
 done
 if [ "$missing" = 0 ]; then say ok "all $total real users hold USER"; else say FAIL "$missing of $total real users lack USER (run apply)"; fi
+# A38: the first name is required for the `user` role. flat() has no spaces, so the pattern is the compact form.
+FN=$($K get users/profile -r sportconnect | flat | sed -n 's/.*"name":"firstName"\(.*\)"name":"lastName".*/\1/p')
+case "$FN" in *'"required":{"roles":["user"]}'*) say ok "firstName is required in the user profile (roles: user)" ;; *) say FAIL "firstName is not required in the user profile (run apply)" ;; esac
 ADMINS=$($K get roles/ADMIN/users -r sportconnect --fields username --format csv --noquotes 2>/dev/null | tr '\n' ' ')
 echo "info ADMIN members: ${ADMINS:-none (grant it by hand in the Keycloak console)}"
 rm -f ~/.keycloak/kcadm.config

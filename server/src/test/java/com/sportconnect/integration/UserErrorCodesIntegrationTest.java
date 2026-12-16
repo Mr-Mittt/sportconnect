@@ -3,6 +3,7 @@ package com.sportconnect.integration;
 import com.sportconnect.user.api.dto.FriendRequestStatus;
 import com.sportconnect.user.entity.FriendRequest;
 import com.sportconnect.user.entity.Friendship;
+import com.sportconnect.user.api.dto.PhoneStatus;
 import com.sportconnect.user.entity.User;
 import com.sportconnect.user.repository.FriendRequestRepository;
 import com.sportconnect.user.repository.FriendshipRepository;
@@ -168,6 +169,84 @@ class UserErrorCodesIntegrationTest extends RedisBaseIT {
                 .andExpect(jsonPath("$.errorCode").value("GENDER_INVALID"))
                 .andExpect(jsonPath("$.errorParams.allowed[0]").value("MALE"))
                 .andExpect(jsonPath("$.errorParams.allowed[1]").value("FEMALE"));
+    }
+
+    @Test
+    void updateProfile_blankFirstName_is400WithCodeAndSavesNothing() throws Exception {
+        authenticateAs(me);
+
+        for (String blank : new String[] {"", "   "}) {
+            updateProfile(me, "{\"firstName\": \"" + blank + "\", \"bio\": \"changed\"}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("FIRST_NAME_REQUIRED"));
+        }
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getFirstName()).isEqualTo("U21");
+        assertThat(stored.getBio()).isNotEqualTo("changed");
+    }
+
+    @Test
+    void updateProfile_namesAndUsernameAreStoredTrimmed() throws Exception {
+        authenticateAs(me);
+
+        updateProfile(me, "{\"firstName\": \"  bao  \", \"lastName\": \" Tran \", \"username\": \"  u33name \"}")
+                .andExpect(status().isOk());
+
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getFirstName()).isEqualTo("bao");
+        assertThat(stored.getLastName()).isEqualTo("Tran");
+        assertThat(stored.getUsername()).isEqualTo("u33name");
+    }
+
+    @Test
+    void updateProfile_usernameTooShortOnceTrimmed_is400AndSavesNothing() throws Exception {
+        authenticateAs(me);
+
+        updateProfile(me, "{\"username\": \"ab  \", \"bio\": \"changed\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errorParams.fields.username").value("Username must be between 3 and 50 characters"));
+
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getUsername()).isEqualTo("u21-me");
+        assertThat(stored.getBio()).isNotEqualTo("changed");
+    }
+
+    @Test
+    void updateProfile_unparseablePhone_is400InvalidPhoneNumber_andSavesNothing() throws Exception {
+        authenticateAs(me);
+
+        updateProfile(me, "{\"phoneNumber\": \"555-0100\", \"bio\": \"changed\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_PHONE_NUMBER"));
+
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getPhoneNumber()).isNull();
+        assertThat(stored.getBio()).isNotEqualTo("changed");
+    }
+
+    @Test
+    void updateProfile_legacyInvalidPhoneResentUnchanged_savesTheOtherFields() throws Exception {
+        User legacy = userRepository.findById(me).orElseThrow();
+        legacy.setPhoneNumber("555-0100");
+        legacy.setPhoneStatus(PhoneStatus.INVALID);
+        userRepository.save(legacy);
+        authenticateAs(me);
+
+        updateProfile(me, "{\"phoneNumber\": \"555-0100\", \"bio\": \"changed\"}").andExpect(status().isOk());
+
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getPhoneNumber()).isEqualTo("555-0100");
+        assertThat(stored.getPhoneStatus()).isEqualTo(PhoneStatus.INVALID);
+        assertThat(stored.getBio()).isEqualTo("changed");
+    }
+
+    @Test
+    void updateProfile_withoutFirstName_stillSaves() throws Exception {
+        authenticateAs(me);
+
+        updateProfile(me, "{\"bio\": \"hello\"}").andExpect(status().isOk());
+        assertThat(userRepository.findById(me).orElseThrow().getFirstName()).isEqualTo("U21");
     }
 
     // ---------- language, password, search ----------

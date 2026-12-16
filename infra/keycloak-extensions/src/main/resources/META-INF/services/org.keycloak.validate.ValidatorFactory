@@ -1,3 +1,4 @@
 com.sportconnect.keycloak.phone.UniquePhoneValidator
+com.sportconnect.keycloak.phone.ValidPhoneValidator
 com.sportconnect.keycloak.phone.EmailOrPhoneValidator
 com.sportconnect.keycloak.email.UniqueNormalizedEmailValidator

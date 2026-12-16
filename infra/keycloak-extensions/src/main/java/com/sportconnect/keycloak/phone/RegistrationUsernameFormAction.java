@@ -13,8 +13,8 @@ import org.keycloak.models.UserModel;
 /**
  * A27: the username of a new account is the identifier it registers with. The realm does not use "email as username"
  * (that setting makes an email mandatory and so rules out a phone-only account), so this runs before Keycloak's
- * "Registration User Profile Creation" and, when the form carries no {@code username}, sets it to the email, else to
- * the canonical phone ({@link PhoneRules#canonical}). The register page does not have to send a username. A form that
+ * "Registration User Profile Creation" and sets it to the email, else to
+ * the canonical phone ({@link PhoneRules#canonical}), whatever the form carries (a retry sends back the previous one). A form that
  * has neither is left alone: Keycloak's own validation and {@code sc-email-or-phone} then refuse it.
  */
 public class RegistrationUsernameFormAction implements FormAction {
@@ -26,15 +26,15 @@ public class RegistrationUsernameFormAction implements FormAction {
     @Override
     public void validate(ValidationContext context) {
         MultivaluedMap<String, String> form = context.getHttpRequest().getDecodedFormParameters();
-        String username = form.getFirst("username");
-        if (username == null || username.isBlank()) {
-            String email = form.getFirst("email");
-            String phone = PhoneRules.canonical(form.getFirst(PhoneRules.ATTRIBUTE));
-            if (email != null && !email.isBlank()) {
-                form.putSingle("username", email.trim());
-            } else if (phone != null && PhoneRules.isUsableIdentifier(phone)) {
-                form.putSingle("username", phone);
-            }
+        // Always derived, never kept from the form: the page that Keycloak sends back after a refused attempt carries
+        // the username it filled the first time (the old email) in the hidden field, so keeping a posted value made
+        // every later attempt, e.g. a phone-only one, fail with "username in use".
+        String email = form.getFirst("email");
+        String phone = PhoneRules.canonical(form.getFirst(PhoneRules.ATTRIBUTE));
+        if (email != null && !email.isBlank()) {
+            form.putSingle("username", email.trim());
+        } else if (phone != null && PhoneRules.isUsableIdentifier(phone)) {
+            form.putSingle("username", phone);
         }
         context.success();
     }

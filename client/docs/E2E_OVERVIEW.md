@@ -1290,7 +1290,7 @@ Related docs: `client/docs/MVP/CLIENT-ERR-2_AUTH_ERROR_ADAPTATION.md`, `client/d
 | decline | `POST /api/auth/reactivate/cancel` carries the ticket, no `/auth/reactivate` call is made, the user ends on the Keycloak page without a session |
 | expired ticket | A 401 `REACTIVATION_TICKET_INVALID` keeps the dialog open with the localized line |
 
-### `e2e/flows/account-settings-unsaved.spec.ts` (ACCOUNT-5, 4 `test()`s)
+### `e2e/flows/account-settings-unsaved.spec.ts` (ACCOUNT-5, ACCOUNT-8, 6 `test()`s)
 
 The unsaved-changes guard on Account Settings. Related docs: `client/docs/MVP/ACCOUNT-5_ACCOUNT_SETTINGS_UNSAVED_CHANGES_GUARD.md`.
 
@@ -1300,6 +1300,8 @@ The unsaved-changes guard on Account Settings. Related docs: `client/docs/MVP/AC
 | Esc, keep editing, Discard | With a Bio edit, Esc opens the prompt; its Close keeps the modal and the edit; Discard closes the modal and no profile `PUT` was sent. |
 | Save from the prompt | Saves the edit (`PUT` body carries the new bio), shows the "saved" toast and closes everything. |
 | Save button (ACCOUNT-3) | Saves, shows the toast, keeps the modal open with the value and Save disabled again; Esc then closes without the prompt. |
+| U34 unparseable phone refused | `555-0100` is refused (400 `INVALID_PHONE_NUMBER`): the localized message shows, nothing is saved and the dialog stays; correcting it to `0901234567` saves. (Replaced the U25 "saved and flagged on reopening" test; the hint for a stored legacy `INVALID` phone is a Vitest test.) |
+| ACCOUNT-8 blank first name | An emptied First name: Save shows "Your first name can't be empty." under the field, focuses it and sends no `PUT`; the prompt's Save closes the prompt and returns to the same error (still no `PUT`); typing a name then saves (one `PUT`). The MSW profile handler also answers 400 `FIRST_NAME_REQUIRED` for a blank one, like U32. |
 
 ### `e2e/flows/account-change-password.spec.ts` (ACCOUNT-3, ACCOUNT-6, ACCOUNT-7, 11 `test()`s)
 
@@ -2019,7 +2021,7 @@ The "complete your profile" dialog. The mock profile (`mockMyProfile`) has no co
 | country only | A country saved without a region (Vietnam has regions) is posted without `regionId` and not asked about again in the same session |
 | country without regions | Singapore leaves Region disabled and completes the profile |
 
-### `e2e/keycloak/redirect.spec.ts` (AUTH-15, AUTH-16: 11 `test()`s, own config `playwright.keycloak.config.ts`)
+### `e2e/keycloak/redirect.spec.ts` (AUTH-15, AUTH-16, A41, A42: 14 `test()`s, own config `playwright.keycloak.config.ts`)
 
 Real Keycloak 26.4 with the committed realm and the SportConnect theme JAR; the client is the real one on :5175, `/api/*` is the mock server. `beforeAll` allows the :5175 origin on the e2e Keycloak's `sportconnect-web` client, creates a user, and adds placeholder Google / Facebook / Zalo providers (all through the admin API, in the throwaway container only).
 
@@ -2031,6 +2033,9 @@ Real Keycloak 26.4 with the committed realm and the SportConnect theme JAR; the 
 | wrong password | the themed alert "Invalid username or password" in the card |
 | register | `/register` sends `prompt=create`, shows the themed form with **no username field** (email as username); AUTH-16: the zone block replaces the plain Latitude / Longitude boxes, its country and region lists come from the mock reference API across origins (CORS), the chosen Vietnam / Ho Chi Minh City are read back through the admin API as the user attributes `countryId` = 1 and `regionId` = 102, and registering returns to the app |
 | password policy | AUTH-16: the realm file's `length(8)` policy: a 7-character password shows "Invalid password: minimum length 8." and keeps Create an account disabled, 8 characters enables it |
+| A41 unparseable phone | An email with the phone `555-0100` is refused by Keycloak on the register page with "That phone number doesn’t look right. Check it and try again." and stays on the form (no account). |
+| A42 retry after a refusal | An existing email is refused, then the email is cleared and a parseable phone alone is typed with the passwords again: the Create button is enabled and the account registers (the old email is no longer posted back as the username) and the app opens signed in. |
+| A42 button after a refusal | With neither email nor phone the form is refused with "Enter an email address or a valid phone number."; typing only an email (the phone keeps its server error mark) leaves the Create button enabled. |
 | register without a zone | AUTH-16: clearing the pre-filled country and registering still works; the user has no `countryId` / `regionId` attributes |
 | forgot password | the themed reset page, with the back link |
 | vi: sign-in page | `ui_locales=vi` opens the page in Vietnamese (A24 finding 3, verified) |

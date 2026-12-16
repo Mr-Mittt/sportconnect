@@ -4,7 +4,7 @@
 //   node infra/scripts/realm-phone-rules.mjs file   # copy the result from that running Keycloak into sportconnect-realm.json
 //
 // What `api` sets (idempotent):
-//   1. user profile: `sc-unique-phone` and `sc-email-or-phone` on `phoneNumber`, `sc-email-or-phone` on `email`;
+//   1. user profile: `sc-valid-phone` (A41: a phone must parse), `sc-unique-phone` and `sc-email-or-phone` on `phoneNumber`, `sc-email-or-phone` on `email`;
 //   2. the event listener `sc-phone-normalizer` (stores the canonical phone, gives a phone-only user its internal username);
 //   3. the browser flow `sportconnect browser`: Keycloak's own browser flow with its Username Password Form replaced by
 //      `sc-phone-login-form` (accepts a phone number), bound as the realm's browser flow;
@@ -31,7 +31,7 @@ export const FLOW = 'sportconnect browser';
 export const LOGIN_PROVIDER = 'sc-phone-login-form';
 export const REGISTRATION_FLOW = 'sportconnect registration';
 export const REGISTRATION_PROVIDER = 'sc-registration-username';
-const VALIDATORS = { phoneNumber: ['sc-unique-phone', 'sc-email-or-phone'], email: ['sc-email-or-phone'] };
+const VALIDATORS = { phoneNumber: ['sc-valid-phone', 'sc-unique-phone', 'sc-email-or-phone'], email: ['sc-email-or-phone'] };
 
 /** Adds the validators to the profile config; returns what it added. */
 export function withValidators(profile) {

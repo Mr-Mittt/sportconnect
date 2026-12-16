@@ -66,6 +66,7 @@
     "LANGUAGE_UNKNOWN": "Ngôn ngữ này hiện không khả dụng.",
     "PHONE_ALREADY_USED": "Số điện thoại này đã được dùng cho một tài khoản khác.",
     "INVALID_PHONE_NUMBER": "Số điện thoại này không hợp lệ. Vui lòng kiểm tra lại.",
+    "FIRST_NAME_REQUIRED": "Tên không được để trống.",
     "IDENTIFIER_REQUIRED": "Tài khoản cần có email hoặc số điện thoại nên không thể xóa mục này.",
     "LOCATION_INCOMPLETE": "Hãy nhập cả vĩ độ và kinh độ, hoặc để trống cả hai.",
     "LOCATION_OUT_OF_RANGE": "Vị trí này không hợp lệ. Hãy kiểm tra lại tọa độ.",

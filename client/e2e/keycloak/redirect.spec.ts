@@ -158,6 +158,102 @@ test('/register opens the themed create-account form and registering returns to 
   expect(attributes.latitude).toBeUndefined();
 });
 
+test('A38: the first name is required: the form marks it and cannot be submitted without it', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  const stamp = `${Date.now()}`;
+  const email = `e2e-nofirst-${stamp}@example.test`;
+  const password = `Pw-${stamp}-aA1!`;
+  await expect(page.getByText('First name *')).toBeVisible();
+  await expect(page.getByText('Last name *')).toHaveCount(0); // only the first name is required
+  await page.locator('#email').fill(email);
+  await page.locator('#lastName').fill('NoFirst');
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+
+  // Everything else is filled, so the first name is the only thing holding the button back. (The server also refuses an
+  // empty one: infra/scripts/verify-first-name-required.mjs.)
+  const create = page.getByRole('button', { name: 'Create an account' });
+  await expect(create).toBeDisabled();
+
+  const registered: TestUser = { username: email, email, password };
+  created.push(registered);
+  await page.locator('#firstName').fill('Lan');
+  await expect(create).toBeEnabled();
+  await create.click();
+  await page.waitForURL('**/');
+  await expect(page.getByRole('button', { name: 'Your account' })).toBeVisible();
+});
+
+test('A41: an email with a phone number that does not parse is refused on the register page, with its message', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  await page.locator('#email').fill(`e2e-badphone-${Date.now()}@example.test`);
+  await page.locator('#firstName').fill('E2E');
+  await page.locator('#lastName').fill('Phone');
+  await page.locator('#phoneNumber').fill('555-0100');
+  await page.locator('#password').fill('Pw-badphone-aA1!');
+  await page.locator('#password-confirm').fill('Pw-badphone-aA1!');
+  await page.getByRole('button', { name: 'Create an account' }).click();
+
+  // Keycloak's own server-side field error, on the register page again (no account was made).
+  await expect(page.getByText('That phone number doesn’t look right. Check it and try again.')).toBeVisible();
+  await expect(page).toHaveURL(/\/login-actions\/registration/);
+});
+
+test('A42: after a refused attempt the button stays enabled, and a phone-only retry registers', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  const createButton = page.getByRole('button', { name: 'Create an account' });
+  const password = 'Pw-retry-aA1!';
+  // First attempt: an email that is already taken (Keycloak fills its hidden username with it and sends it back).
+  await page.locator('#email').fill(user.email);
+  await page.locator('#firstName').fill('E2E');
+  await page.locator('#lastName').fill('Retry');
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+  await createButton.click();
+  await expect(page).toHaveURL(/\/login-actions\/registration/);
+  await expect(page.locator('#email')).toBeVisible();
+
+  // Second attempt: no email, a phone only. The passwords come back empty and are typed again.
+  const national = `090${String(Math.floor(Math.random() * 10_000_000)).padStart(7, '0')}`;
+  const registered: TestUser = { username: `+84${national.slice(1)}`, email: '', password };
+  created.push(registered);
+  await page.locator('#email').fill('');
+  await page.locator('#phoneNumber').fill(national);
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+  await expect(createButton).toBeEnabled();
+  await createButton.click();
+
+  await page.waitForURL('**/');
+  await expect(page.getByRole('button', { name: 'Your account' })).toBeVisible();
+});
+
+test('A42: neither an email nor a phone is refused with its message, and fixing one field leaves the button enabled', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  const createButton = page.getByRole('button', { name: 'Create an account' });
+  const password = 'Pw-neither-aA1!';
+  await page.locator('#firstName').fill('E2E');
+  await page.locator('#lastName').fill('Neither');
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+  await createButton.click();
+  await expect(page.getByText('Enter an email address or a valid phone number.').first()).toBeVisible();
+
+  // Only one of the two marked fields is edited: the other keeps its server error mark, which used to block the button.
+  await page.locator('#email').fill(`e2e-neither-${Date.now()}@example.test`);
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+  await expect(createButton).toBeEnabled();
+});
+
 test('the zone block is optional: registering without choosing one still works', async ({ page }) => {
   await page.goto('/register');
   await page.waitForURL(KEYCLOAK_PAGE);

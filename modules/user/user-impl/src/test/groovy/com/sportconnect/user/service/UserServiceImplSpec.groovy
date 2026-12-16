@@ -365,6 +365,104 @@ class UserServiceImplSpec extends Specification {
         0 * stringRedisTemplate.opsForStream()
     }
 
+    def "updateProfile rejects a blank first name '#sent' with FIRST_NAME_REQUIRED and saves nothing (U32)"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = User.builder().id(userId).email("test@example.com").firstName("Old").bio("old bio").isActive(true).build()
+        def request = UpdateProfileRequest.builder().firstName(sent).bio("new bio").build()
+
+        when:
+        userService.updateProfile(userId, userId, request)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        def e = thrown(BadRequestException)
+        e.errorCode == "FIRST_NAME_REQUIRED"
+        0 * userRepository.save(_)
+        user.firstName == "Old"
+        user.bio == "old bio"
+
+        where:
+        sent << ["", "   ", "	"]
+    }
+
+    def "updateProfile stores the first name, last name and username trimmed (U33)"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = User.builder().id(userId).email("test@example.com").firstName("Old").lastName("Old").username("oldname").isActive(true).build()
+        def request = UpdateProfileRequest.builder().firstName("  bao  ").lastName("\tTran   ").username(" baotran ").build()
+
+        when:
+        userService.updateProfile(userId, userId, request)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.save(_) >> { User saved ->
+            assert saved.firstName == "bao"
+            assert saved.lastName == "Tran"
+            assert saved.username == "baotran"
+            return saved
+        }
+    }
+
+    def "updateProfile stores a blank last name as empty and leaves unsent names untouched (U33)"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = User.builder().id(userId).email("test@example.com").firstName("Keep").lastName("Old").username("keepme").isActive(true).build()
+        def request = UpdateProfileRequest.builder().lastName("   ").build()
+
+        when:
+        userService.updateProfile(userId, userId, request)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.save(_) >> { User saved ->
+            assert saved.lastName == ""
+            assert saved.firstName == "Keep"
+            assert saved.username == "keepme"
+            return saved
+        }
+    }
+
+    def "updateProfile refuses a username that is too short once trimmed and saves nothing (U33)"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = User.builder().id(userId).email("test@example.com").firstName("Old").username("oldname").isActive(true).build()
+        def request = UpdateProfileRequest.builder().username("ab  ").bio("new bio").build()
+
+        when:
+        userService.updateProfile(userId, userId, request)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        def e = thrown(BadRequestException)
+        e.errorCode == "VALIDATION_FAILED"
+        e.errorParams.fields.username == "Username must be between 3 and 50 characters"
+        0 * userRepository.save(_)
+        user.username == "oldname"
+    }
+
+    def "updateProfile leaves the first name alone when it is not sent, even if the stored one is empty (U32)"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = User.builder().id(userId).email("test@example.com").firstName(stored).isActive(true).build()
+        def request = UpdateProfileRequest.builder().bio("new bio").build()
+
+        when:
+        userService.updateProfile(userId, userId, request)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.save(_) >> { User saved ->
+            assert saved.firstName == stored
+            assert saved.bio == "new bio"
+            return saved
+        }
+
+        where:
+        stored << [null, "", "Lan"]
+    }
+
     def "updateProfile stores #sent as #stored (U20)"() {
         given:
         def userId = UUID.randomUUID()

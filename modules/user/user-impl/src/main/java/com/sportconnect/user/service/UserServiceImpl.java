@@ -72,6 +72,9 @@ import java.util.stream.Collectors;
 @Service
 public class UserServiceImpl implements UserService {
 
+    /** U33: the shortest username (the DTO's {@code @Size(min = 3)}), re-checked after trimming. */
+    private static final int MIN_USERNAME_LENGTH = 3;
+
     /** {@code users.username} column size. */
     private static final int USERNAME_MAX = 50;
 
@@ -251,6 +254,21 @@ public class UserServiceImpl implements UserService {
                 : userRepository.findByIdAndIsActiveTrue(userId))
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
+        // U32: a first name that is sent must not be blank (null still means "unchanged"). Checked before anything is
+        // touched, after the ownership and active checks, so a refused request saves nothing. The value is not trimmed.
+        if (request.getFirstName() != null && isBlank(request.getFirstName())) {
+            throw new BadRequestException("FIRST_NAME_REQUIRED", "First name must not be blank", null);
+        }
+        // U33: the names and the username are stored trimmed (null still means "unchanged"). A username that is too short
+        // once trimmed ("ab  " passes the DTO's length rule at 4) gets the same 400 the length rule gives.
+        String newFirstName = trimOrNull(request.getFirstName());
+        String newLastName = trimOrNull(request.getLastName());
+        String newUsername = trimOrNull(request.getUsername());
+        if (newUsername != null && newUsername.length() < MIN_USERNAME_LENGTH) {
+            throw new BadRequestException("VALIDATION_FAILED", "Validation failed",
+                    Map.<String, Object>of("fields", Map.of("username", "Username must be between 3 and 50 characters")));
+        }
+
         // U30: both pictures are decided before any field is touched, so a refused one saves nothing.
         PictureEdit avatarEdit = resolvePicture(request.getAvatarMediaId(), request.getRemoveAvatar(), request.getAvatarUrl(),
                 user.getAvatarUrl(), user.getAvatarMediaId());
@@ -262,13 +280,20 @@ public class UserServiceImpl implements UserService {
         // U20: same reasoning - validated before any field is touched, so a bad gender saves nothing.
         String resolvedGender = resolveGender(request.getGender());
         // U23/U25: same reasoning - the phone is classified and checked before any field is touched. null skips the field,
-        // a blank value clears it. A number that does not parse is saved as typed with status INVALID (the client shows a
-        // hint), but it is not an identifier: a user with no email cannot clear or replace their only phone with one.
+        // a blank value clears it. U34: a number that does not parse is refused with INVALID_PHONE_NUMBER (400) and saves
+        // nothing, except the one the account already holds as INVALID (a legacy row from U25), re-sent unchanged, so such an
+        // account can still save its other fields. A user with no email still cannot clear their only phone.
         boolean phoneProvided = request.getPhoneNumber() != null;
         PhoneNumbers.Classified resolvedPhone = null;
         if (phoneProvided) {
             resolvedPhone = PhoneNumbers.classify(request.getPhoneNumber());
-            if (isBlank(user.getEmail()) && (resolvedPhone == null || resolvedPhone.status() == PhoneStatus.INVALID)) {
+            if (resolvedPhone != null && resolvedPhone.status() == PhoneStatus.INVALID) {
+                boolean legacyResent = user.getPhoneStatus() == PhoneStatus.INVALID
+                        && resolvedPhone.number().equals(user.getPhoneNumber());
+                if (!legacyResent) {
+                    throw PhoneNumbers.invalid();
+                }
+            } else if (resolvedPhone == null && isBlank(user.getEmail())) {
                 throw new BadRequestException("IDENTIFIER_REQUIRED", "An account needs an email or a phone number", null);
             }
             if (resolvedPhone != null && resolvedPhone.status() == PhoneStatus.VALID
@@ -284,14 +309,14 @@ public class UserServiceImpl implements UserService {
         String previousUsername = user.getUsername();
         String previousAvatarUrl = user.getAvatarUrl();
 
-        if (request.getFirstName() != null) {
-            user.setFirstName(request.getFirstName());
+        if (newFirstName != null) {
+            user.setFirstName(newFirstName);
         }
-        if (request.getLastName() != null) {
-            user.setLastName(request.getLastName());
+        if (newLastName != null) {
+            user.setLastName(newLastName);
         }
-        if (request.getUsername() != null) {
-            user.setUsername(request.getUsername());
+        if (newUsername != null) {
+            user.setUsername(newUsername);
         }
         if (phoneProvided) {
             applyPhone(user, resolvedPhone);
@@ -622,6 +647,11 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public boolean existsByUsername(String username) {
         return userRepository.existsByUsername(username);
+    }
+
+    /** U33: {@code value} without whitespace at either end, or {@code null} when it is null (a blank one becomes {@code ""}). */
+    private static String trimOrNull(String value) {
+        return value == null ? null : value.trim();
     }
 
     private static boolean isBlank(String value) {

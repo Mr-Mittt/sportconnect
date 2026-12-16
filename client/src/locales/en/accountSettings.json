@@ -28,6 +28,7 @@
   },
   "field": {
     "firstName": "First name",
+    "firstNameRequired": "Your first name can’t be empty.",
     "lastName": "Last name",
     "username": "Username",
     "bio": "Bio",
