@@ -436,6 +436,11 @@ export const friendHandlers: HttpHandler[] = [
     const body = (await request.json()) as UpdateProfilePayload;
     const current = session.myProfileState;
 
+    // ACCOUNT-8 / U32: a first name that is sent must not be blank (absent/null = unchanged).
+    if (body.firstName !== undefined && body.firstName !== null && body.firstName.trim() === '') {
+      return HttpResponse.json(apiError('First name must not be blank', 'FIRST_NAME_REQUIRED'), { status: 400 });
+    }
+
     // ACCOUNT-2 / U20: gender is a closed set. Absent/null = skip, "" = clear, otherwise exactly
     // MALE or FEMALE (case-sensitive) — anything else is a 400 and nothing is applied.
     if (body.gender !== undefined && body.gender !== null && body.gender !== '' && body.gender !== 'MALE' && body.gender !== 'FEMALE') {

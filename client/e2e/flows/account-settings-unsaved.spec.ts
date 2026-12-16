@@ -99,3 +99,29 @@ test('U25: a saved phone the server could not parse is kept and flagged with a h
   await reopened.getByLabel('Phone number').fill('0901234567');
   await expect(reopened.getByText(/doesn’t look valid/)).toBeHidden();
 });
+
+test('ACCOUNT-8: a blank first name is not sent; the field shows the error and the prompt Save returns to it', async ({ page }) => {
+  let saves = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/profile')) saves += 1;
+  });
+  const settings = await openAccountSettings(page);
+  const firstName = settings.getByLabel('First name');
+  await firstName.fill('');
+
+  await settings.getByRole('button', { name: 'Save changes' }).click();
+  await expect(settings.getByText('Your first name can’t be empty.')).toBeVisible();
+  await expect(firstName).toBeFocused();
+
+  // The same refusal from the unsaved-changes prompt: it closes so the field's error is the thing on screen.
+  await page.keyboard.press('Escape');
+  const prompt = page.getByRole('dialog', { name: 'Unsaved changes' });
+  await prompt.getByRole('button', { name: 'Save changes' }).click();
+  await expect(prompt).toBeHidden();
+  await expect(settings.getByText('Your first name can’t be empty.')).toBeVisible();
+  expect(saves).toBe(0);
+
+  await firstName.fill('Lan');
+  await settings.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => saves).toBe(1);
+});

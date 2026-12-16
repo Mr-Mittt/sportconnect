@@ -2,6 +2,8 @@
 // "constant sourced from the actual backend annotation" convention as
 // MAX_POST_LENGTH/MAX_COMMENT_LENGTH in features/feed/types.ts.
 export const MAX_BIO_LENGTH = 500;
+/** ACCOUNT-8: the server's limit for `firstName` (`UpdateProfileRequest`, `users.first_name`). */
+export const MAX_FIRST_NAME_LENGTH = 100;
 
 /**
  * 1:1 with `UserResponse` (`modules/user/user-api`) — the full shape

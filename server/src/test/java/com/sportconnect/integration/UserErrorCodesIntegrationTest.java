@@ -170,6 +170,28 @@ class UserErrorCodesIntegrationTest extends RedisBaseIT {
                 .andExpect(jsonPath("$.errorParams.allowed[1]").value("FEMALE"));
     }
 
+    @Test
+    void updateProfile_blankFirstName_is400WithCodeAndSavesNothing() throws Exception {
+        authenticateAs(me);
+
+        for (String blank : new String[] {"", "   "}) {
+            updateProfile(me, "{\"firstName\": \"" + blank + "\", \"bio\": \"changed\"}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("FIRST_NAME_REQUIRED"));
+        }
+        User stored = userRepository.findById(me).orElseThrow();
+        assertThat(stored.getFirstName()).isEqualTo("U21");
+        assertThat(stored.getBio()).isNotEqualTo("changed");
+    }
+
+    @Test
+    void updateProfile_withoutFirstName_stillSaves() throws Exception {
+        authenticateAs(me);
+
+        updateProfile(me, "{\"bio\": \"hello\"}").andExpect(status().isOk());
+        assertThat(userRepository.findById(me).orElseThrow().getFirstName()).isEqualTo("U21");
+    }
+
     // ---------- language, password, search ----------
 
     @Test

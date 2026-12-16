@@ -251,6 +251,12 @@ public class UserServiceImpl implements UserService {
                 : userRepository.findByIdAndIsActiveTrue(userId))
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
+        // U32: a first name that is sent must not be blank (null still means "unchanged"). Checked before anything is
+        // touched, after the ownership and active checks, so a refused request saves nothing. The value is not trimmed.
+        if (request.getFirstName() != null && isBlank(request.getFirstName())) {
+            throw new BadRequestException("FIRST_NAME_REQUIRED", "First name must not be blank", null);
+        }
+
         // U30: both pictures are decided before any field is touched, so a refused one saves nothing.
         PictureEdit avatarEdit = resolvePicture(request.getAvatarMediaId(), request.getRemoveAvatar(), request.getAvatarUrl(),
                 user.getAvatarUrl(), user.getAvatarMediaId());

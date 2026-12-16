@@ -365,6 +365,48 @@ class UserServiceImplSpec extends Specification {
         0 * stringRedisTemplate.opsForStream()
     }
 
+    def "updateProfile rejects a blank first name '#sent' with FIRST_NAME_REQUIRED and saves nothing (U32)"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = User.builder().id(userId).email("test@example.com").firstName("Old").bio("old bio").isActive(true).build()
+        def request = UpdateProfileRequest.builder().firstName(sent).bio("new bio").build()
+
+        when:
+        userService.updateProfile(userId, userId, request)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        def e = thrown(BadRequestException)
+        e.errorCode == "FIRST_NAME_REQUIRED"
+        0 * userRepository.save(_)
+        user.firstName == "Old"
+        user.bio == "old bio"
+
+        where:
+        sent << ["", "   ", "	"]
+    }
+
+    def "updateProfile leaves the first name alone when it is not sent, even if the stored one is empty (U32)"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = User.builder().id(userId).email("test@example.com").firstName(stored).isActive(true).build()
+        def request = UpdateProfileRequest.builder().bio("new bio").build()
+
+        when:
+        userService.updateProfile(userId, userId, request)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.save(_) >> { User saved ->
+            assert saved.firstName == stored
+            assert saved.bio == "new bio"
+            return saved
+        }
+
+        where:
+        stored << [null, "", "Lan"]
+    }
+
     def "updateProfile stores #sent as #stored (U20)"() {
         given:
         def userId = UUID.randomUUID()

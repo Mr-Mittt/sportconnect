@@ -28,6 +28,7 @@
   },
   "field": {
     "firstName": "Tên",
+    "firstNameRequired": "Tên không được để trống.",
     "lastName": "Họ",
     "username": "Tên người dùng",
     "bio": "Tiểu sử",

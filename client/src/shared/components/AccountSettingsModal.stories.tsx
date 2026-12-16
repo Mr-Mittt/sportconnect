@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { apiClient } from '@/app/apiClient';
 import type { CountryResponse, LanguageResponse, RegionResponse } from '@/shared/types/reference';
 import type { UserResponse } from '@/features/profile/types';
+import { userEvent, within } from 'storybook/test';
 import { AccountSettingsModal } from './AccountSettingsModal';
 
 const languages: LanguageResponse[] = [
@@ -157,6 +158,16 @@ export const InvalidPhone: Story = {
 
 export const Saving: Story = {
   args: { isSaving: true },
+};
+
+/** ACCOUNT-8: the first name emptied and Save pressed: the inline error under the field, focus on it, nothing sent. */
+export const FirstNameRequired: Story = {
+  play: async () => {
+    const dialog = within(document.body);
+    const field = await dialog.findByLabelText(/^First name/);
+    await userEvent.clear(field);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+  },
 };
 
 export const ErrorState: Story = {

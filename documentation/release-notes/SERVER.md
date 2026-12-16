@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- `PUT /api/users/{id}/profile` refuses a `firstName` that is sent but blank (empty or only spaces) with `400 FIRST_NAME_REQUIRED` and saves nothing (U32); an absent `firstName` still means unchanged, and an account that already has no first name can still save its other fields. **Behaviour change:** a client that sent an empty first name used to get 200; release with the client that carries ACCOUNT-8 (the Account settings form checks it and shows the message).
 
 ### Applied automatically
+- none
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- Safe: the previous server accepts a blank first name again; no migration, no data change.
 
 ### Depends on
+- none
 
 ## 0.8.0 — 2026-12-16
 

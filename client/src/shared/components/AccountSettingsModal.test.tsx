@@ -103,7 +103,7 @@ describe('AccountSettingsModal', () => {
       />,
     );
 
-    expect(screen.getByLabelText('First name')).toHaveValue('Jordan');
+    expect(screen.getByLabelText(/^First name/)).toHaveValue('Jordan');
     expect(screen.getByLabelText('Last name')).toHaveValue('Lee');
     expect(screen.getByLabelText('Username')).toHaveValue('jordanlee');
     expect(screen.getByLabelText('Bio')).toHaveValue('Weekend baller.');
@@ -198,6 +198,74 @@ describe('AccountSettingsModal', () => {
     await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(onSave).toHaveBeenCalledWith({ profile: { bio: 'New bio' }, languageCode: undefined }, expect.anything());
+  });
+
+  describe('first name is required (ACCOUNT-8)', () => {
+    function renderModal(onSave = vi.fn(), firstName: string | null = 'Jordan') {
+      renderWithProviders(
+        <AccountSettingsModal
+          isOpen
+          onClose={vi.fn()}
+          user={user({ firstName })}
+          languageCode="vi"
+          onSave={onSave}
+          isSaving={false}
+          errorMessage={null}
+        />,
+      );
+      return onSave;
+    }
+
+    it.each([['empty', ''], ['spaces only', '   ']])(
+      'a %s first name is not sent: the inline error shows and focus goes to the field',
+      async (_label, typed) => {
+        const testUser = userEvent.setup();
+        const onSave = renderModal();
+        const field = screen.getByLabelText(/^First name/);
+
+        await testUser.clear(field);
+        if (typed !== '') await testUser.type(field, typed);
+        await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+
+        expect(onSave).not.toHaveBeenCalled();
+        expect(screen.getByText('Your first name can’t be empty.')).toBeInTheDocument();
+        expect(field).toHaveAttribute('aria-invalid', 'true');
+        expect(field).toHaveFocus();
+      },
+    );
+
+    it('typing clears the error and a valid first name saves', async () => {
+      const testUser = userEvent.setup();
+      const onSave = renderModal();
+      const field = screen.getByLabelText(/^First name/);
+      await testUser.clear(field);
+      await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(screen.getByText('Your first name can’t be empty.')).toBeInTheDocument();
+
+      await testUser.type(field, 'Lan');
+      expect(screen.queryByText('Your first name can’t be empty.')).not.toBeInTheDocument();
+      await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      expect(onSave).toHaveBeenCalledWith({ profile: { firstName: 'Lan' }, languageCode: undefined }, expect.anything());
+    });
+
+    it('an account whose stored first name is empty can still save another field', async () => {
+      const testUser = userEvent.setup();
+      const onSave = renderModal(vi.fn(), null);
+
+      await testUser.type(screen.getByLabelText('Bio'), ' more');
+      await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onSave.mock.calls[0][0].profile).not.toHaveProperty('firstName');
+    });
+
+    it('marks the field required and limits it to 100 characters', () => {
+      renderModal();
+      const field = screen.getByLabelText(/^First name/);
+      expect(field).toBeRequired();
+      expect(field).toHaveAttribute('maxlength', '100');
+    });
   });
 
   it('omits a cleared height/weight/shoe-size/date-of-birth rather than sending it as 0/empty', async () => {
@@ -489,7 +557,7 @@ describe('AccountSettingsModal', () => {
       );
 
       expect(screen.getByRole('dialog', { name: 'Cài đặt tài khoản' })).toBeInTheDocument();
-      expect(screen.getByLabelText('Tên')).toHaveValue('Jordan');
+      expect(screen.getByLabelText(/^Tên \*$/)).toHaveValue('Jordan');
       expect(screen.getByLabelText('Tiểu sử')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeInTheDocument();
     });
@@ -517,7 +585,7 @@ describe('AccountSettingsModal', () => {
 
       expect(screen.getByRole('dialog', { name: 'My details' })).toBeInTheDocument();
       // Untouched keys fall back to the default namespace.
-      expect(screen.getByLabelText('First name')).toBeInTheDocument();
+      expect(screen.getByLabelText(/^First name/)).toBeInTheDocument();
     });
   });
 });
