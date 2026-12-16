@@ -158,6 +158,34 @@ test('/register opens the themed create-account form and registering returns to 
   expect(attributes.latitude).toBeUndefined();
 });
 
+test('A38: the first name is required: the form marks it and cannot be submitted without it', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  const stamp = `${Date.now()}`;
+  const email = `e2e-nofirst-${stamp}@example.test`;
+  const password = `Pw-${stamp}-aA1!`;
+  await expect(page.getByText('First name *')).toBeVisible();
+  await expect(page.getByText('Last name *')).toHaveCount(0); // only the first name is required
+  await page.locator('#email').fill(email);
+  await page.locator('#lastName').fill('NoFirst');
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+
+  // Everything else is filled, so the first name is the only thing holding the button back. (The server also refuses an
+  // empty one: infra/scripts/verify-first-name-required.mjs.)
+  const create = page.getByRole('button', { name: 'Create an account' });
+  await expect(create).toBeDisabled();
+
+  const registered: TestUser = { username: email, email, password };
+  created.push(registered);
+  await page.locator('#firstName').fill('Lan');
+  await expect(create).toBeEnabled();
+  await create.click();
+  await page.waitForURL('**/');
+  await expect(page.getByRole('button', { name: 'Your account' })).toBeVisible();
+});
+
 test('the zone block is optional: registering without choosing one still works', async ({ page }) => {
   await page.goto('/register');
   await page.waitForURL(KEYCLOAK_PAGE);

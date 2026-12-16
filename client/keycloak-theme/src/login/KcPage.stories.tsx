@@ -104,6 +104,21 @@ export const RegisterWithErrors = story('register.ftl', {
   },
   ...fieldErrors({ email: 'Invalid email address.', password: 'Passwords do not match.' }),
 });
+/** A38: the first name is required (the realm marks it so); an empty one is refused with the field's own error. */
+export const RegisterFirstNameRequired = story('register.ftl', {
+  profile: {
+    attributesByName: {
+      ...zoneAttributes,
+      firstName: {
+        name: 'firstName',
+        value: '',
+        required: true,
+        validationErrors: [{ message: 'Please specify this field.' }],
+      },
+    },
+  },
+  ...fieldErrors({ firstName: 'Please specify this field.' }),
+});
 export const ResetPassword = story('login-reset-password.ftl');
 export const UpdatePassword = story('login-update-password.ftl');
 export const VerifyEmail = story('login-verify-email.ftl');

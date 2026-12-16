@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- The first name is required (A38): the realm user profile marks `firstName` required for the `user` role, so the register page, the "Update Account Information" page and the account console refuse an empty one (the admin API, which the backend uses, is not bound by it). `apply-realm-production.sh` gets a step (`set-realm-first-name-required.sh`) and a `check` line for it. An existing account with no first name is stopped once at its next sign-in on "Update Account Information", and a Google sign-in that arrives without a first name lands on the same page. The committed realm file carries the same value, so a re-seeded realm has it.
 
 ### Applied automatically
+- none
 
 ### Manual actions on the box
+- box: `sportconnect-setup`, then `bash ~/sportconnect/infra/oracle/scripts/apply-realm-production.sh apply`, then `... check` (all lines `ok`; the new line `firstName is required in the user profile (roles: user)` must say `ok`). `apply` also re-applies the other production realm settings, as before (INFRA-14). The live realm does not read the realm file again, so without this step nothing changes.
 
 ### Rollback
+- The previous box image still works. The setting stays on the live realm until it is turned off by hand (Keycloak admin console, Realm settings, User profile, `firstName`, remove the required rule).
 
 ### Depends on
+- none
 
 ## 0.4.0 — 2026-12-16
 
