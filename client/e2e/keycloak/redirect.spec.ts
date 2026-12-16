@@ -203,6 +203,57 @@ test('A41: an email with a phone number that does not parse is refused on the re
   await expect(page).toHaveURL(/\/login-actions\/registration/);
 });
 
+test('A42: after a refused attempt the button stays enabled, and a phone-only retry registers', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  const createButton = page.getByRole('button', { name: 'Create an account' });
+  const password = 'Pw-retry-aA1!';
+  // First attempt: an email that is already taken (Keycloak fills its hidden username with it and sends it back).
+  await page.locator('#email').fill(user.email);
+  await page.locator('#firstName').fill('E2E');
+  await page.locator('#lastName').fill('Retry');
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+  await createButton.click();
+  await expect(page).toHaveURL(/\/login-actions\/registration/);
+  await expect(page.locator('#email')).toBeVisible();
+
+  // Second attempt: no email, a phone only. The passwords come back empty and are typed again.
+  const national = `090${String(Math.floor(Math.random() * 10_000_000)).padStart(7, '0')}`;
+  const registered: TestUser = { username: `+84${national.slice(1)}`, email: '', password };
+  created.push(registered);
+  await page.locator('#email').fill('');
+  await page.locator('#phoneNumber').fill(national);
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+  await expect(createButton).toBeEnabled();
+  await createButton.click();
+
+  await page.waitForURL('**/');
+  await expect(page.getByRole('button', { name: 'Your account' })).toBeVisible();
+});
+
+test('A42: neither an email nor a phone is refused with its message, and fixing one field leaves the button enabled', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  const createButton = page.getByRole('button', { name: 'Create an account' });
+  const password = 'Pw-neither-aA1!';
+  await page.locator('#firstName').fill('E2E');
+  await page.locator('#lastName').fill('Neither');
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+  await createButton.click();
+  await expect(page.getByText('Enter an email address or a valid phone number.').first()).toBeVisible();
+
+  // Only one of the two marked fields is edited: the other keeps its server error mark, which used to block the button.
+  await page.locator('#email').fill(`e2e-neither-${Date.now()}@example.test`);
+  await page.locator('#password').fill(password);
+  await page.locator('#password-confirm').fill(password);
+  await expect(createButton).toBeEnabled();
+});
+
 test('the zone block is optional: registering without choosing one still works', async ({ page }) => {
   await page.goto('/register');
   await page.waitForURL(KEYCLOAK_PAGE);

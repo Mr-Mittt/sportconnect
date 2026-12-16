@@ -156,6 +156,14 @@ async function main() {
   check('phone-only user has the E.164 number as username', userB?.username === toE164(phoneB), JSON.stringify(userB));
   check('phone-only user signs in by phone', (await loginWith(phoneB))?.phone_number === toE164(phoneB));
 
+  // 4b. A42: a retry posts back the hidden username the first attempt filled (the old email); it must not decide the
+  // username of the new account, so a phone-only registration that carries an email already in use still succeeds
+  const phoneE = randomPhone();
+  const stale = await register({ phoneNumber: phoneE, username: email('a') });
+  check('a stale username from an earlier attempt does not block a phone-only registration', stale.ok, stale.html?.slice(0, 200));
+  const [userE] = await usersWhere(`q=phoneNumber:${encodeURIComponent(toE164(phoneE))}`);
+  check('the username of that account is the E.164 number, not the stale one', userE?.username === toE164(phoneE), JSON.stringify(userE));
+
   // 5. A41: a phone that does not parse is refused (it used to be kept as typed), with its own message, once
   const raw = `ext-${RUN}`;
   const c = await register({ email: email('c'), phoneNumber: raw });
