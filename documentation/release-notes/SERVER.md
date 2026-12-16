@@ -7,6 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.8.0 — 2026-12-16
+
+### Changes
 - New media module (MEDIA-1, `modules/media`): pictures are uploaded straight to the object store (Cloudflare R2; MinIO in dev) with a presigned URL and confirmed by the server. `POST /api/media/upload-url` (the caller's purpose `USER_AVATAR`, `USER_COVER`, `GROUP_AVATAR` or `GROUP_COVER`, content type, size; JPEG, PNG or WebP up to 5 MB) returns a media id and a URL to PUT the file to; `POST /api/media/{id}/confirm` decodes it (at most 4000 px a side and 12 megapixels), strips everything but the pixels (no EXIF or GPS) and writes two WebP variants, thumb and full, to the public bucket for user pictures and to the private bucket for every group picture. Raw uploads always sit in the private bucket under `incoming/` and are deleted at confirm. Nothing uses it yet: users, groups and posts take it over in U30, B35 and the client tickets.
 - At 10 unused uploads (`app.media.max-unused-per-owner`) the oldest unused one of the caller is evicted instead of refusing the new one; an evicted upload answers `MEDIA_EXPIRED` (409) so the client uploads it again by itself.
 - A sweep (`MediaSweepJob`, hourly, own thread; `docs: BACKGROUND_JOBS.md`) deletes the objects of uploads never confirmed (1 h), confirmed but never attached (24 h) and released pictures, and purges finished rows after 90 days. New table `media` (migration `V131`).
@@ -25,6 +37,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - BEFORE this release: add six lines to the `server.env` Vault secret, or the server does not start (they have no defaults in the prod profile on purpose): `MEDIA_R2_ENDPOINT`, `MEDIA_R2_ACCESS_KEY_ID`, `MEDIA_R2_SECRET_ACCESS_KEY`, `MEDIA_PUBLIC_BUCKET`, `MEDIA_PRIVATE_BUCKET`, `MEDIA_PUBLIC_BASE_URL`. The Cloudflare side (two buckets, `cdn.yoursport.vn`, the API token) is section 19 of the production deployment guide; run `node infra/scripts/verify-media-storage.mjs` against R2 first.
 - Install the box release that adds `-Dcom.luciad.imageio.webp.tmpdir=/opt/native` to the server container's `JAVA_TOOL_OPTIONS` (BOX.md) and recreate the server container before this release; without it every confirm returns a 500.
 - Not checked against R2 yet (only against MinIO): that R2 accepts the presigned PUT with its signed `content-length`. Run the live check once before the client uses it; if R2 refuses the signed length, the fix is to drop that one header from the signature.
+- Release it together with the client release that carries CLIENT-MEDIA-1 and CLIENT-MEDIA-2: U30 refuses raw picture URLs the current profile form may still send, and B35 has no client of its own, so until that client ships no group picture can be set from the app (a group's signed URL expires, so the client refetches once on an image error).
 
 ### Rollback
 - The previous server image runs against the new database (the `media` table is simply unused) and ignores the six `MEDIA_*` lines. Objects already in the buckets stay; the sweep stops with the old image, so unconfirmed raw uploads under `incoming/` would stay until the bucket lifecycle rule (INFRA-34) removes them.
@@ -34,10 +47,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - U30: the previous image ignores `users.avatar_media_id` / `cover_media_id` and keeps serving the stored `avatarUrl` / `coverUrl`, so pictures set meanwhile still show. They stay `ATTACHED` and are never released while the old image runs (no replace or remove, no sweep).
 
 ### Depends on
-- box >= the release that carries the `JAVA_TOOL_OPTIONS` change (BOX.md, MEDIA-1)
-- INFRA-34 (buckets, token, `server.env` lines) done on the box
-- client release with CLIENT-MEDIA-1 (U30 refuses raw picture URLs the current profile form may still send)
-- client release with CLIENT-MEDIA-2 for the group forms (B35 has no client of its own; until then no group picture can be set from the app, and a group's signed URL expires, so the client refetches once on an image error)
+- box >= 0.4.0
 
 ## 0.7.0 — 2026-12-14
 
