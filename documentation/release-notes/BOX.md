@@ -7,9 +7,22 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.4.0 — 2026-12-16
+
+### Changes
 - The proxy sends link-preview crawlers (Facebook and Messenger, WhatsApp, Telegram, Slack, Discord, Twitter, LinkedIn, Skype; Zalo is a best guess) to the server's share pages when they fetch a shared post, session or region/country board link (`/posts/ID`, `/sessions/ID`, `/leaderboards/regions` or `/countries/ID?sportId=ID`), so a pasted link shows a card (INFRA-31). People and search engines still get the client page. The pages come from server B12 and SESSION-98.
 - `infra/docker-compose.dev.yml` gains the dev object store `minio` and `minio-init` (INFRA-34, a stand-in for Cloudflare R2 for developers). The production override `kc-prod.override.yml` gives both a profile nobody enables, so the box does not start them and its container list does not change.
 - `sportconnect-deploy` starts the server container with a second JVM option in `JAVA_TOOL_OPTIONS`, `-Dcom.luciad.imageio.webp.tmpdir=/opt/native` (MEDIA-1): the WebP encoder the server now uses unpacks a native library the way the timezone engine's does, and only the exec tmpfs `/opt/native` may hold it (`/tmp` stays noexec). `infra/scripts/test-server-native-lib.sh` proves it (cases 3b and 3c, on x86 only: the box is arm64 and the arm64 library is bundled but was not loaded in this test).
+- The extra `JAVA_TOOL_OPTIONS` option is ignored by a server older than the one that carries MEDIA-1; it only matters to a server that has MEDIA-1.
 
 ### Applied automatically
 - `sportconnect-setup` validates the new `Caddyfile`, writes it in place and runs `caddy reload` (no downtime).
@@ -21,9 +34,6 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Rollback
 - The previous box image still works (`sportconnect-setup` with it restores the old Caddyfile): shared links then show no preview card in chat apps; nothing else changes.
-
-### Depends on
-- server >= 0.5.0 (an older server just ignores the extra option; the option only matters to a server that has MEDIA-1)
 
 ## 0.3.0 — 2026-12-08
 
