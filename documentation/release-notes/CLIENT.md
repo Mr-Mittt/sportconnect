@@ -7,14 +7,20 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Small screens (CLIENT-MOBILE-SUPPORT-3, under 768 px): the top bar and the main navigation stay pinned while the page scrolls (not on a short screen such as a phone on its side); the profile and group headers get an 80 px avatar with the name under it and an icon-only Edit profile button; the group pills, group tabs and profile tabs are one line that scrolls sideways with the selected one in sight; the group Chat tab fills the screen height without the right rail and the Next session shortcut, and keeps the page still while it fits.
+- Account menu (every screen size): a new Profile item opens your profile page.
 
 ### Applied automatically
+- The new client is served with the next client image; nothing to run.
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous client works unchanged; nothing is stored or migrated by this change.
 
 ### Depends on
+- none
 
 ## 0.7.0 — 2026-12-16
 

@@ -46,7 +46,7 @@ export function GroupCoverBanner({
   const imageRefresh = useGroupImageRefresh();
 
   return (
-    <div className="border-hairline mb-3.5 overflow-hidden rounded-xl border-border bg-surface-2">
+    <div className="border-hairline mb-1 overflow-hidden rounded-xl border-border bg-surface-2 md:mb-3.5">
       {/* The same layout as the profile header (ProfileHeader, CLIENT-MEDIA-1): a 3:1 cover, the sport colour underneath until a cover loads. */}
       <div className={`relative aspect-[3/1] ${rampClasses}`}>
         {group.coverUrl !== null && (
@@ -59,10 +59,12 @@ export function GroupCoverBanner({
           />
         )}
       </div>
-      <div className="flex items-end justify-between gap-3.5 px-3.5 pb-3">
-        <div className="flex min-w-0 items-start gap-3.5">
-          {/* 120 px, two thirds (80 px) over the cover and one third (40 px) over this row, as on the profile. */}
-          <Avatar className="-mt-[80px] size-[120px] shrink-0 border-3 border-surface-2">
+      {/* CLIENT-MOBILE-SUPPORT-3: as on the profile, below `md` the 80 px avatar (half over the cover) and the back button share the
+        first row and the group name block sits under them; from `md` the one row below. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3.5 px-3.5 pb-3 md:flex-nowrap md:items-end">
+        <div className="flex min-w-0 items-start gap-3.5 max-md:contents">
+          {/* 120 px, two thirds (80 px) over the cover and one third (40 px) over this row, as on the profile; 80 px below `md`. */}
+          <Avatar className="-mt-10 size-20 shrink-0 border-2 border-surface-2 md:-mt-[80px] md:size-[120px] md:border-3">
             {group.avatarUrl !== null && (
               <AvatarImage
                 src={group.avatarUrl}
@@ -72,14 +74,14 @@ export function GroupCoverBanner({
             )}
             <AvatarFallback className={rampClasses}>
               {sport !== undefined ? (
-                <SportIcon iconUrl={sport.iconUrl} className="size-12" />
+                <SportIcon iconUrl={sport.iconUrl} className="size-10 md:size-12" />
               ) : (
-                <span className="text-3xl font-semibold">{group.groupName.slice(0, 1).toUpperCase()}</span>
+                <span className="text-2xl font-semibold md:text-3xl">{group.groupName.slice(0, 1).toUpperCase()}</span>
               )}
             </AvatarFallback>
           </Avatar>
-          <div className="min-w-0 pt-3">
-            <div className="flex min-w-0 items-baseline gap-2">
+          <div className="min-w-0 pt-3 max-md:order-3 max-md:w-full max-md:pt-1">
+            <div className="flex min-w-0 items-baseline gap-2 max-md:flex-wrap">
               <span className="min-w-0 truncate text-base font-medium text-text-primary">{group.groupName}</span>
               <span className="shrink-0 text-2sm text-text-muted">
                 {t('cover.members', { count: group.memberCount })}
@@ -91,7 +93,7 @@ export function GroupCoverBanner({
         <button
           type="button"
           onClick={onBack}
-          className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border-hairline border-border px-3 py-1.5 text-2sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+          className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border-hairline border-border px-3 py-1.5 text-2sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent max-md:order-2"
         >
           <IconArrowLeft className="size-4" aria-hidden="true" />
           {t('cover.back')}

@@ -1,4 +1,4 @@
-import { IconChevronDown, IconLogout, IconSearch, IconSettings } from '@tabler/icons-react';
+import { IconChevronDown, IconLogout, IconSearch, IconSettings, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrandWordmark } from '@/shared/components/BrandWordmark';
@@ -27,6 +27,8 @@ interface TopBarProps {
   user: TopBarUser;
   onSearchClick?: () => void;
   onLogout: () => void;
+  /** CLIENT-MOBILE-SUPPORT-3: opens the caller's own profile page from the avatar dropdown (every viewport). */
+  onOpenProfile: () => void;
   /** ACCOUNT-1: opens the Account Settings modal (owned by `AppShell`) from the avatar dropdown. */
   onOpenAccountSettings: () => void;
   /**
@@ -45,6 +47,7 @@ export function TopBar({
   user,
   onSearchClick,
   onLogout,
+  onOpenProfile,
   onOpenAccountSettings,
   notificationBell,
   sportSlotRef,
@@ -94,6 +97,10 @@ export function TopBar({
               </div>
             </div>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onOpenProfile}>
+              <IconUser className="size-4 text-text-secondary" aria-hidden="true" />
+              {t('shell:navTabs.profile')}
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={onOpenAccountSettings}>
               <IconSettings className="size-4 text-text-secondary" aria-hidden="true" />
               {t('shell:topBar.accountSettings')}

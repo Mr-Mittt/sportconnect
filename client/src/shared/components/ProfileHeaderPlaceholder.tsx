@@ -19,7 +19,7 @@ export function ProfileHeaderPlaceholder({ fullName }: ProfileHeaderPlaceholderP
   return (
     <div
       data-testid="profile-header-placeholder"
-      className="border-hairline mb-3.5 overflow-hidden rounded-xl border-border bg-surface-2"
+      className="border-hairline mb-1 overflow-hidden rounded-xl border-border bg-surface-2 md:mb-3.5"
     >
       <div className="h-27.5 bg-surface-1" />
       <div className="flex items-end gap-3.5 px-3.5 pb-3">

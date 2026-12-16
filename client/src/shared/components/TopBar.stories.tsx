@@ -8,6 +8,7 @@ const meta = {
   args: {
     user: { initials: 'JL', name: 'Jordan Lee', email: 'jordan@example.com', avatarUrl: null },
     onLogout: () => {},
+    onOpenProfile: () => {},
     onOpenAccountSettings: () => {},
     // CLIENT-NOTIF-1: TopBar itself no longer owns unreadCount/click-handler
     // props — see Notifications/NotificationBell for the real bell's own

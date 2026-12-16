@@ -1,6 +1,6 @@
 # CLIENT-MOBILE-SUPPORT-1 · Mobile viewport support (standing collector)
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-16)
 **Type:** Enhancement (standing collector, the same shape as `BASELINE-UPDATE-1`) · **Depends on:** none
 **Filed:** 2026-11-20, raised by the owner while CLIENT-GROUP-SESSION-2 (the group Sessions tab) was built: the app is designed and checked at desktop widths (the visual specs run at 375, 768 and 1280, but a client ticket is built and eyeballed on a wide screen), so mobile-viewport problems are noticed one at a time and in passing. The owner's decision: **collect them here as they come up and solve them together later**; the first three points were given on the spot and are recorded **without investigation**.
 
@@ -11,6 +11,8 @@ A list, not a piece of work to start now. Whenever someone implementing or revie
 **Before adding a row, check for a duplicate** (owner, 2026-11-20): read this table and the open client backlog for the same surface or the same point, and extend the existing row instead of adding a second one.
 
 At pickup (`/workon client`), the first step is to decide the target widths (the visual specs use 375, 768 and 1280), then to investigate each collected point against them, fix them together, and add e2e and visual checks at the mobile widths. The baselines that change go into the open `BASELINE-UPDATE-<n>` ticket, as for any visual change.
+
+**Closed 2026-12-16 (owner).** Every collected point is settled: #1 was done early (2026-12-07), #2 moved to [CLIENT-MOBILE-SUPPORT-3](CLIENT-MOBILE-SUPPORT-3_SMALL_SCREEN_HEADERS_TAB_ROWS_AND_PROFILE_IN_THE_ACCOUNT_MENU.md), #3 was dropped, #4 and #5 were filed as CLIENT-MOBILE-SUPPORT-2 (done) and -3. The collector is not kept open: a new small-screen problem is filed as its own ticket (`/ticket client ...`).
 
 ## Collected points (add a row per point)
 

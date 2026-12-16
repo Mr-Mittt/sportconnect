@@ -88,11 +88,13 @@ describe('ProfileTabs', () => {
   });
 
   // CLIENT-SESSION-65
-  it('is a 150px vertical rail from 640px and a wrapping row below it', () => {
+  it('is a 150px vertical rail from 640px and one scrolling line below it (CLIENT-MOBILE-SUPPORT-3: it no longer wraps)', () => {
     render(<ProfileTabs activeTab="posts" onChange={() => {}} />);
     const list = screen.getByRole('tablist');
-    expect(list).toHaveClass('flex-row', 'flex-wrap', 'sm:w-[clamp(7.5rem,24%,9.375rem)]', 'sm:flex-col');
+    expect(list).toHaveClass('flex-row', 'overflow-x-auto', 'sm:w-[clamp(7.5rem,24%,9.375rem)]', 'sm:flex-col', 'sm:overflow-visible');
+    expect(list).not.toHaveClass('flex-wrap');
     expect(list).not.toHaveClass('flex-col');
+    for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveClass('shrink-0', 'whitespace-nowrap');
   });
 
   it('says vertical on a wide viewport and horizontal on a phone, and moves with Left and Right in the row', async () => {

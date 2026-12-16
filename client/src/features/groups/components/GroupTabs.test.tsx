@@ -174,11 +174,13 @@ describe('GroupTabs', () => {
     expect(onChange).toHaveBeenCalledWith('statistics');
   });
 
-  it('is a 150px vertical rail from 640px and a wrapping row below it (the classes switch at the sm breakpoint)', () => {
+  it('is a 150px vertical rail from 640px and one scrolling line below it (the classes switch at the sm breakpoint; CLIENT-MOBILE-SUPPORT-3: it no longer wraps)', () => {
     render(<GroupTabs activeTab="posts" onChange={() => {}} />);
     const list = screen.getByRole('tablist');
-    expect(list).toHaveClass('flex-row', 'flex-wrap', 'sm:w-(--side-rail-width)', 'sm:flex-col');
+    expect(list).toHaveClass('flex-row', 'overflow-x-auto', 'sm:w-(--side-rail-width)', 'sm:flex-col', 'sm:overflow-visible');
+    expect(list).not.toHaveClass('flex-wrap');
     expect(list).not.toHaveClass('flex-col');
+    for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveClass('shrink-0', 'whitespace-nowrap');
   });
 
   it('says vertical on a wide viewport and horizontal on a phone', () => {

@@ -94,3 +94,9 @@ export const ErrorState: Story = {
     isError: true,
   },
 };
+
+/** CLIENT-MOBILE-SUPPORT-3: below `md` the pills stay on one line and scroll sideways, the selected one in sight. */
+export const PhoneOneScrollingLine: Story = {
+  args: { groups: twoGroups, selectedGroupId: twoGroups[twoGroups.length - 1].id, onSelect: () => {}, sportsByKey },
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
+};

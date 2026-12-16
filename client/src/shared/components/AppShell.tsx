@@ -214,23 +214,29 @@ export function AppShell() {
 
   return (
     <div className="mx-auto w-full max-w-frame px-1 pb-8 md:px-4">
-      <TopBar
-        user={{
-          initials: initialsOf(user.firstName, user.lastName),
-          name: `${user.firstName} ${user.lastName}`,
-          email: user.email,
-          avatarUrl: user.avatarUrl ?? null,
-        }}
-        onLogout={logout}
-        onOpenAccountSettings={() => {
-          // A verification done in the mail tab since the last open must show: read the profile again.
-          void profileQuery.refetch();
-          setIsAccountSettingsOpen(true);
-        }}
-        notificationBell={<NotificationBell {...notificationBell} />}
-        sportSlotRef={setSportSlot}
-      />
-      <NavTabs active={activeTabFromPath(pathname)} onChange={(tab) => navigate(pathByTab[tab])} />
+      {/* CLIENT-MOBILE-SUPPORT-3: below `md` the TopBar and the main nav are pinned to the top while the page scrolls (z-40: menus,
+        popovers and dialogs are z-50, so they stay above). Not on a short screen (a phone in landscape), where two pinned bars would take
+        most of the height: there they scroll away with the page. From `md` up nothing is pinned. */}
+      <div className="bg-surface-0 max-md:top-0 max-md:z-40 max-md:pb-1 max-md:[@media(min-height:32rem)]:sticky">
+        <TopBar
+          user={{
+            initials: initialsOf(user.firstName, user.lastName),
+            name: `${user.firstName} ${user.lastName}`,
+            email: user.email,
+            avatarUrl: user.avatarUrl ?? null,
+          }}
+          onLogout={logout}
+          onOpenProfile={() => navigate('/profile')}
+          onOpenAccountSettings={() => {
+            // A verification done in the mail tab since the last open must show: read the profile again.
+            void profileQuery.refetch();
+            setIsAccountSettingsOpen(true);
+          }}
+          notificationBell={<NotificationBell {...notificationBell} />}
+          sportSlotRef={setSportSlot}
+        />
+        <NavTabs active={activeTabFromPath(pathname)} onChange={(tab) => navigate(pathByTab[tab])} />
+      </div>
       <TopBarSportSlotProvider value={sportSlot}>
         <Outlet />
       </TopBarSportSlotProvider>

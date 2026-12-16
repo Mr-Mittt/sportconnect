@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { useScrollSelectedIntoView } from '@/shared/hooks/useScrollSelectedIntoView';
 import { getRampBadgeClasses } from '@/shared/lib/rampStyles';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
@@ -50,7 +52,7 @@ function Pill({ label, isActive, onClick, badgeClassName, badgeContent }: PillPr
       aria-pressed={isActive}
       onClick={onClick}
       className={cn(
-        'flex cursor-pointer items-center gap-1.5 rounded-full bg-surface-1 px-3 py-1.75 text-2sm text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0',
+        'flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface-1 px-3 py-1.75 text-2sm text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0',
         isActive ? 'border-2 border-border-accent font-medium' : 'border-hairline border-border',
       )}
     >
@@ -104,6 +106,9 @@ export function GroupSpaceSwitcher({
   i18nOverridePrefix,
 }: GroupSpaceSwitcherProps) {
   const t = useOverridableText('groups', i18nOverridePrefix);
+  // CLIENT-MOBILE-SUPPORT-3: below `md` the pills stay on one line and scroll sideways; the selected one is kept in sight.
+  const rowRef = useRef<HTMLDivElement>(null);
+  useScrollSelectedIntoView(rowRef, selectedGroupId);
   if (isLoading) {
     return (
       <div role="group" aria-label={t('switcher.ariaLabel')} className="flex flex-wrap items-center gap-2">
@@ -130,7 +135,12 @@ export function GroupSpaceSwitcher({
   }
 
   return (
-    <div role="group" aria-label={t('switcher.ariaLabel')} className="flex flex-wrap items-center gap-2">
+    <div
+      ref={rowRef}
+      role="group"
+      aria-label={t('switcher.ariaLabel')}
+      className="-my-0.5 flex flex-nowrap items-center gap-2 overflow-x-auto py-0.5 md:my-0 md:flex-wrap md:overflow-visible md:py-0"
+    >
       <Pill label={t('switcher.all')} isActive={selectedGroupId === null} onClick={() => onSelect(null)} />
 
       {groups.map((group) => {

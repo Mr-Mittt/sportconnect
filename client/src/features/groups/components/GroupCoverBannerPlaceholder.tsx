@@ -33,7 +33,7 @@ export function GroupCoverBannerPlaceholder({
   return (
     <div
       data-testid="group-cover-banner-placeholder"
-      className="border-hairline mb-3.5 overflow-hidden rounded-xl border-border bg-surface-2"
+      className="border-hairline mb-1 overflow-hidden rounded-xl border-border bg-surface-2 md:mb-3.5"
     >
       <div className={`relative flex h-24 items-end overflow-hidden p-3.5 ${rampClasses}`}>
         <span className="shadow-card relative z-10 flex size-13 items-center justify-center rounded-xl bg-surface-2">

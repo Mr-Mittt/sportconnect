@@ -43,21 +43,23 @@ export function ProfileHeader({ user, onEditProfile }: ProfileHeaderProps) {
   );
 
   return (
-    <div className="border-hairline mb-3.5 overflow-hidden rounded-xl border-border bg-surface-2">
+    <div className="border-hairline mb-1 overflow-hidden rounded-xl border-border bg-surface-2 md:mb-3.5">
       <div className="relative aspect-[3/1] bg-surface-1">
         {user.coverUrl !== null && (
           <img src={user.coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
         )}
       </div>
-      <div className="flex items-end justify-between gap-3.5 px-3.5 pb-3">
-        <div className="flex min-w-0 items-start gap-3.5">
-          {/* 120 px, two thirds (80 px) over the cover and one third (40 px) over this row (CLIENT-MEDIA-1). */}
-          <Avatar className="-mt-[80px] size-[120px] shrink-0 border-3 border-surface-2">
+      {/* CLIENT-MOBILE-SUPPORT-3: below `md` the 80 px avatar (half over the cover) and the Edit button share the first row and the
+        name block sits under them (the inner wrapper is `contents`, so its children join this wrap row); from `md` the one row below. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3.5 px-3.5 pb-3 md:flex-nowrap md:items-end">
+        <div className="flex min-w-0 items-start gap-3.5 max-md:contents">
+          {/* 120 px, two thirds (80 px) over the cover and one third (40 px) over this row (CLIENT-MEDIA-1); 80 px below `md`. */}
+          <Avatar className="-mt-10 size-20 shrink-0 border-2 border-surface-2 md:-mt-[80px] md:size-[120px] md:border-3">
             {user.avatarUrl !== null && <AvatarImage src={user.avatarUrl} alt="" />}
-            <AvatarFallback className="text-3xl">{initialsFor(user.fullName)}</AvatarFallback>
+            <AvatarFallback className="text-2xl md:text-3xl">{initialsFor(user.fullName)}</AvatarFallback>
           </Avatar>
-          <div className="min-w-0 pt-3">
-            <div className="flex min-w-0 items-baseline gap-2">
+          <div className="min-w-0 pt-3 max-md:order-3 max-md:w-full max-md:pt-1">
+            <div className="flex min-w-0 items-baseline gap-2 max-md:flex-wrap">
               <span className="min-w-0 truncate text-base font-medium text-text-primary">{user.fullName}</span>
               {handleParts.length > 0 && (
                 <span className="truncate text-2sm text-text-muted">{handleParts.join(' · ')}</span>
@@ -68,9 +70,10 @@ export function ProfileHeader({ user, onEditProfile }: ProfileHeaderProps) {
             )}
           </div>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={onEditProfile} className="shrink-0">
+        {/* Icon only below `md`; the text stays for screen readers, so the accessible name is unchanged. */}
+        <Button type="button" variant="outline" size="sm" onClick={onEditProfile} className="shrink-0 max-md:order-2 max-md:px-2">
           <IconPencil className="size-4" aria-hidden="true" />
-          {t('editProfile')}
+          <span className="max-md:sr-only">{t('editProfile')}</span>
         </Button>
       </div>
     </div>
