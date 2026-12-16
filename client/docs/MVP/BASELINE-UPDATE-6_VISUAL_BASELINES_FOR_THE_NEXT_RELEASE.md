@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-6 · Update the visual baselines for the next release
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-16)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-14, at the close of [BASELINE-UPDATE-5](BASELINE-UPDATE-5_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -22,7 +22,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 - **Dispatch** `client-visual` with `update-baselines=true` on `feature/baseline-update-6-visual-baselines`; artifact applied with `/updatebaseline`: **52 of 264 changed, 212 byte-identical, 0 new, 0 missing** (SHA-256). Commit `8bb97de`.
 - **The 42 predicted all changed** (the table above, 18 profile + 24 group) and nothing predicted stayed put. Checked by eye: profile and group headers share the cover + avatar layout, the Pictures block shows in `groups-settings-tab-open`, the edit modal shows the two upload fields.
 - **10 not predicted, applied on the owner's decision (2026-12-16):** `account-settings-default` and `-email` (768, 1280), `sport-status-confirm-deactivate` (375, 1280), `sport-status-confirm-reactivate` (768, 1280), `profile-place-board` (768, 1280). No source change touches them (no change to account, leaderboard or Playwright since BASELINE-UPDATE-5). Pixel diff: 18 to 30 px in the dialog's corner for the account ones, 0.2 to 0.8% for the sport-status ones, and `profile-place-board` is 1 px shorter (title block above the tabs). Likely the `ubuntu-latest` runner's fonts or libraries (the workflow installs Chromium on it every run); not proven. No tolerance is configured, so a clean run would fail on them if they stayed.
-- **Still to do:** the run without the box must pass; if one of the 10 flaps, file it as its own ticket.
+- **Closed 2026-12-16:** the `client-visual` run without the box is green (owner's word) and the branch is merged (PR #545, `b14ad14`). Nothing flapped. [BASELINE-UPDATE-7](BASELINE-UPDATE-7_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) filed.
 
 ## Learned in earlier baseline tickets
 
