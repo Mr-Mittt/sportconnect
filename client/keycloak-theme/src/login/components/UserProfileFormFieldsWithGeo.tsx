@@ -1,9 +1,10 @@
 import StockUserProfileFormFields from 'keycloakify/login/UserProfileFormFields';
 import type { UserProfileFormFieldsProps } from 'keycloakify/login/UserProfileFormFieldsProps';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { I18n } from '../i18n';
 import type { KcContext } from '../KcContext';
 import { RegisterGeoFields, type RegisterGeoValues } from './RegisterGeoFields';
+import { useCleanTextInputs } from './useCleanTextInputs';
 
 /** The realm's user-profile attributes for the zone (A32): rendered by `RegisterGeoFields`, never as plain text boxes. */
 const GEO_ATTRIBUTES = ['countryId', 'regionId', 'latitude', 'longitude'] as const;
@@ -44,9 +45,13 @@ export default function UserProfileFormFieldsWithGeo(props: UserProfileFormField
     longitude: numberOf(attributesByName.longitude?.value),
   };
   const properties = kcContext.properties as Record<string, string | undefined>;
+  // AUTH-21: no leading space and a trim on leaving the field, for the text attributes of the form this renders into.
+  const cleanAnchor = useRef<HTMLSpanElement>(null);
+  useCleanTextInputs(cleanAnchor);
 
   return (
     <>
+      <span ref={cleanAnchor} hidden />
       {/* The stock component is typed for Keycloakify's own i18n generic, ours adds the theme keys. */}
       <StockUserProfileFormFields {...(props as UserProfileFormFieldsProps)} kcContext={withoutGeo as never} />
       {hasGeoAttributes && (

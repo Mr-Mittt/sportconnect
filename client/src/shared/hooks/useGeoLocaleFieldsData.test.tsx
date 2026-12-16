@@ -344,3 +344,62 @@ describe('useGeoLocaleFieldsData', () => {
     });
   });
 });
+
+// AUTH-21: a list with exactly one option fills its empty, untouched field.
+describe('useGeoLocaleFieldsData: single option pre-fill (AUTH-21)', () => {
+  function mockSingleOption(regionList: RegionResponse[]) {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: unknown) => {
+      const path = url as string;
+      if (path === '/reference/languages') return apiResponse(languages);
+      if (path === '/reference/countries') return apiResponse([vietnam]);
+      if (path.startsWith('/reference/countries/')) return apiResponse(regionList);
+      throw new Error(`unexpected GET ${path}`);
+    });
+    vi.spyOn(apiClient, 'post').mockResolvedValue(apiResponse(allNull));
+  }
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('fills the country when it is the only one, and then the region when the country has only one', async () => {
+    mockSingleOption([hcmc]);
+    const { result } = renderHook(() => useGeoLocaleFieldsData(), { wrapper });
+    await waitFor(() => expect(result.current.countryId).toBe(1));
+    await waitFor(() => expect(result.current.regionId).toBe(101));
+  });
+
+  it('leaves the region empty when the country has several', async () => {
+    mockSingleOption([hcmc, { ...hcmc, id: 102, isoCode: 'VN-HN', name: 'Hanoi', nativeName: 'Hà Nội' }]);
+    const { result } = renderHook(() => useGeoLocaleFieldsData(), { wrapper });
+    await waitFor(() => expect(result.current.countryId).toBe(1));
+    await waitFor(() => expect(result.current.regions).toHaveLength(2));
+    expect(result.current.regionId).toBeNull();
+  });
+
+  it('does not fill again a country the user cleared', async () => {
+    mockSingleOption([hcmc]);
+    const { result } = renderHook(() => useGeoLocaleFieldsData(), { wrapper });
+    await waitFor(() => expect(result.current.countryId).toBe(1));
+    act(() => result.current.onCountryChange(null));
+    await waitFor(() => expect(result.current.countryId).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(result.current.countryId).toBeNull();
+  });
+
+  it('never replaces a stored country or region', async () => {
+    mockSingleOption([hcmc]);
+    const { result } = renderHook(() => useGeoLocaleFieldsData({ languageCode: null, countryId: 1, regionId: null }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.regions).toHaveLength(1));
+    expect(result.current.countryId).toBe(1);
+    // the stored country is kept; its empty region may be filled, but a stored region is never replaced
+    const withRegion = renderHook(
+      () => useGeoLocaleFieldsData({ languageCode: null, countryId: 1, regionId: 999 }),
+      { wrapper },
+    );
+    await waitFor(() => expect(withRegion.result.current.regions).toHaveLength(1));
+    expect(withRegion.result.current.regionId).toBe(999);
+  });
+});

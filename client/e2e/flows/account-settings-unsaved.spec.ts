@@ -121,3 +121,20 @@ test('ACCOUNT-8: a blank first name is not sent; the field shows the error and t
   await settings.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(() => saves).toBe(1);
 });
+
+test('AUTH-21: a leading space is ignored, trailing spaces are trimmed on leaving the field and the saved value is the trimmed one', async ({ page }) => {
+  let sentBody = '';
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/profile')) sentBody = request.postData() ?? '';
+  });
+  const settings = await openAccountSettings(page);
+  const lastName = settings.getByLabel('Last name');
+  await lastName.fill('');
+  await lastName.pressSequentially('  Tran     ');
+  await expect(lastName).toHaveValue('Tran     ');
+  await settings.getByLabel('Username').focus(); // leaving the last name
+  await expect(lastName).toHaveValue('Tran');
+
+  await settings.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => sentBody).toContain('"lastName":"Tran"');
+});

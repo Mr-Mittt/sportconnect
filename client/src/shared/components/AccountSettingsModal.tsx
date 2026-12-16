@@ -20,6 +20,7 @@ import { useGeoLocaleFieldsData } from '@/shared/hooks/useGeoLocaleFieldsData';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { digitsOnlyInputProps, phoneNumberInputProps } from '@/shared/lib/inputGuards';
+import { cleanTextInputProps } from '@/shared/lib/cleanText';
 import { cn } from '@/shared/lib/utils';
 import { Button, POST_BUTTON_DISABLED_OVERRIDE } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogHeader } from '@/shared/ui/dialog';
@@ -194,15 +195,12 @@ export function AccountSettingsModal({
                   <Label htmlFor="account-settings-first-name">{t('field.firstName')} *</Label>
                   <Input
                     id="account-settings-first-name"
-                    value={draft.firstName}
+                    {...cleanTextInputProps(draft.firstName, (next) => set('firstName', next))}
                     maxLength={MAX_FIRST_NAME_LENGTH}
                     aria-required="true"
                     aria-invalid={firstNameError || undefined}
                     aria-describedby={firstNameError ? 'account-settings-first-name-error' : undefined}
-                    onChange={(event) => {
-                      setFirstNameError(false);
-                      set('firstName', event.target.value);
-                    }}
+                    onChangeCapture={() => setFirstNameError(false)}
                   />
                   {firstNameError && (
                     <p id="account-settings-first-name-error" className="mt-1 text-2sm text-text-danger">
@@ -214,8 +212,7 @@ export function AccountSettingsModal({
                   <Label htmlFor="account-settings-last-name">{t('field.lastName')}</Label>
                   <Input
                     id="account-settings-last-name"
-                    value={draft.lastName}
-                    onChange={(event) => set('lastName', event.target.value)}
+                    {...cleanTextInputProps(draft.lastName, (next) => set('lastName', next))}
                   />
                 </div>
               </div>
@@ -223,8 +220,7 @@ export function AccountSettingsModal({
                 <Label htmlFor="account-settings-username">{t('field.username')}</Label>
                 <Input
                   id="account-settings-username"
-                  value={draft.username}
-                  onChange={(event) => set('username', event.target.value)}
+                  {...cleanTextInputProps(draft.username, (next) => set('username', next))}
                 />
               </div>
               <div>
@@ -288,12 +284,11 @@ export function AccountSettingsModal({
                   <Label htmlFor="account-settings-phone-number">{t('field.phoneNumber')}</Label>
                   <Input
                     id="account-settings-phone-number"
-                    value={draft.phoneNumber}
+                    {...cleanTextInputProps(draft.phoneNumber, (next) => set('phoneNumber', next))}
                     maxLength={20}
                     type="tel"
                     {...phoneNumberInputProps}
                     aria-describedby={showInvalidPhoneHint ? 'account-settings-phone-hint' : undefined}
-                    onChange={(event) => set('phoneNumber', event.target.value)}
                   />
                   {/* U25: the server keeps a number it could not parse (status INVALID) instead of refusing it, so
                       this hint is the only signal. It describes the saved value, so it goes away as soon as the

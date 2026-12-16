@@ -1,3 +1,4 @@
+import { trimText, trimTrailing } from '@/shared/lib/cleanText';
 import type { UserResponse } from './types';
 
 /**
@@ -148,11 +149,13 @@ export function buildProfileUpdatePayload(
   const payload: UpdateProfilePayload = {};
   const original = toProfileEditDraft(user);
 
-  if (draft.firstName !== original.firstName) payload.firstName = draft.firstName;
-  if (draft.lastName !== original.lastName) payload.lastName = draft.lastName;
-  if (draft.username !== original.username) payload.username = draft.username;
-  if (draft.bio !== original.bio) payload.bio = draft.bio;
-  if (draft.phoneNumber !== original.phoneNumber) payload.phoneNumber = draft.phoneNumber;
+  // AUTH-21: a field is sent only when it was edited (an untouched stored "bao  " stays untouched), and what is
+  // sent is trimmed; the bio loses only its trailing whitespace.
+  if (draft.firstName !== original.firstName) payload.firstName = trimText(draft.firstName);
+  if (draft.lastName !== original.lastName) payload.lastName = trimText(draft.lastName);
+  if (draft.username !== original.username) payload.username = trimText(draft.username);
+  if (draft.bio !== original.bio) payload.bio = trimTrailing(draft.bio);
+  if (draft.phoneNumber !== original.phoneNumber) payload.phoneNumber = trimText(draft.phoneNumber);
   if (draft.gender !== original.gender) payload.gender = draft.gender;
 
   if (draft.dateOfBirth !== original.dateOfBirth && draft.dateOfBirth !== '') {

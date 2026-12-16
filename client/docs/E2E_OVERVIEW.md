@@ -1290,7 +1290,7 @@ Related docs: `client/docs/MVP/CLIENT-ERR-2_AUTH_ERROR_ADAPTATION.md`, `client/d
 | decline | `POST /api/auth/reactivate/cancel` carries the ticket, no `/auth/reactivate` call is made, the user ends on the Keycloak page without a session |
 | expired ticket | A 401 `REACTIVATION_TICKET_INVALID` keeps the dialog open with the localized line |
 
-### `e2e/flows/account-settings-unsaved.spec.ts` (ACCOUNT-5, ACCOUNT-8, 6 `test()`s)
+### `e2e/flows/account-settings-unsaved.spec.ts` (ACCOUNT-5, ACCOUNT-8, AUTH-21, 7 `test()`s)
 
 The unsaved-changes guard on Account Settings. Related docs: `client/docs/MVP/ACCOUNT-5_ACCOUNT_SETTINGS_UNSAVED_CHANGES_GUARD.md`.
 
@@ -1302,6 +1302,7 @@ The unsaved-changes guard on Account Settings. Related docs: `client/docs/MVP/AC
 | Save button (ACCOUNT-3) | Saves, shows the toast, keeps the modal open with the value and Save disabled again; Esc then closes without the prompt. |
 | U34 unparseable phone refused | `555-0100` is refused (400 `INVALID_PHONE_NUMBER`): the localized message shows, nothing is saved and the dialog stays; correcting it to `0901234567` saves. (Replaced the U25 "saved and flagged on reopening" test; the hint for a stored legacy `INVALID` phone is a Vitest test.) |
 | ACCOUNT-8 blank first name | An emptied First name: Save shows "Your first name can't be empty." under the field, focuses it and sends no `PUT`; the prompt's Save closes the prompt and returns to the same error (still no `PUT`); typing a name then saves (one `PUT`). The MSW profile handler also answers 400 `FIRST_NAME_REQUIRED` for a blank one, like U32. |
+| AUTH-21 clean text | Typing `  Tran     ` into the emptied Last name keeps no leading space; leaving the field trims it to `Tran`; the saved `PUT` body carries `"lastName":"Tran"`. |
 
 ### `e2e/flows/account-change-password.spec.ts` (ACCOUNT-3, ACCOUNT-6, ACCOUNT-7, 11 `test()`s)
 
@@ -2021,7 +2022,7 @@ The "complete your profile" dialog. The mock profile (`mockMyProfile`) has no co
 | country only | A country saved without a region (Vietnam has regions) is posted without `regionId` and not asked about again in the same session |
 | country without regions | Singapore leaves Region disabled and completes the profile |
 
-### `e2e/keycloak/redirect.spec.ts` (AUTH-15, AUTH-16, A41, A42: 14 `test()`s, own config `playwright.keycloak.config.ts`)
+### `e2e/keycloak/redirect.spec.ts` (AUTH-15, AUTH-16, A38, AUTH-21, A41, A42: 17 `test()`s, own config `playwright.keycloak.config.ts`)
 
 Real Keycloak 26.4 with the committed realm and the SportConnect theme JAR; the client is the real one on :5175, `/api/*` is the mock server. `beforeAll` allows the :5175 origin on the e2e Keycloak's `sportconnect-web` client, creates a user, and adds placeholder Google / Facebook / Zalo providers (all through the admin API, in the throwaway container only).
 
@@ -2033,6 +2034,9 @@ Real Keycloak 26.4 with the committed realm and the SportConnect theme JAR; the 
 | wrong password | the themed alert "Invalid username or password" in the card |
 | register | `/register` sends `prompt=create`, shows the themed form with **no username field** (email as username); AUTH-16: the zone block replaces the plain Latitude / Longitude boxes, its country and region lists come from the mock reference API across origins (CORS), the chosen Vietnam / Ho Chi Minh City are read back through the admin API as the user attributes `countryId` = 1 and `regionId` = 102, and registering returns to the app |
 | password policy | AUTH-16: the realm file's `length(8)` policy: a 7-character password shows "Invalid password: minimum length 8." and keeps Create an account disabled, 8 characters enables it |
+| A38 first name required | The register form marks "First name *" (and not the last name) and keeps "Create an account" disabled until the first name is filled; the server's refusal of an empty one is `infra/scripts/verify-first-name-required.mjs`. |
+| AUTH-21 clean text | Email, first name and last name ignore a leading space (typing in an empty field), are trimmed when left (`Lan   ` becomes `Lan`, a trailing-space email too), and a first name of only spaces ends empty and shows its required message (`#input-error-firstName`) once left. |
+| AUTH-21 single option | With the reference API answering one country and one region (`page.route`), the country and then the region are pre-filled; clearing the country stays cleared. |
 | A41 unparseable phone | An email with the phone `555-0100` is refused by Keycloak on the register page with "That phone number doesn’t look right. Check it and try again." and stays on the form (no account). |
 | A42 retry after a refusal | An existing email is refused, then the email is cleared and a parseable phone alone is typed with the passwords again: the Create button is enabled and the account registers (the old email is no longer posted back as the username) and the app opens signed in. |
 | A42 button after a refusal | With neither email nor phone the form is refused with "Enter an email address or a valid phone number."; typing only an email (the phone keeps its server error mark) leaves the Create button enabled. |
@@ -2046,9 +2050,9 @@ Real Keycloak 26.4 with the committed realm and the SportConnect theme JAR; the 
 
 Walks every story in the built theme Storybook's `index.json` (17 today, so a new theme story is covered automatically). Per story: at 375 / 768 / 1280 px no horizontal overflow and axe reports zero critical/serious violations, plus the same checks in Vietnamese at 375 px (17 × 4 = 68). Plus: login Tab order (language links, username, forgot-password link, password, show-password, submit, the three providers) and register (every field reachable by Tab). It replaces the `/login`, `/register`, `/forgot-password` and `/reset-password` rows AUTH-14 removed from `a11y.spec.ts`. First run found a real issue: Keycloakify's stock OTP, recovery-code and logout-confirm pages hard-code `tabindex > 0`; `Template` now strips it.
 
-### `e2e/visual/auth-theme.spec.ts` (AUTH-15, `visual-regression` project, 81 test instances)
+### `e2e/visual/auth-theme.spec.ts` (AUTH-15, `visual-regression` project, 84 test instances)
 
-One baseline per theme story per breakpoint in English (25 × 3 = 75 today) plus login and register in Vietnamese (2 × 3 = 6), named `auth-theme-<story>-<width>.png` / `auth-theme-<story>-vi-<width>.png`, captured from the static theme Storybook. All 81 are Linux-rendered and committed (created by AUTH-19, 2026-10-22); a new theme story adds 3 files to the next dispatch. Generated only by the `update-baselines` dispatch (Linux); the spec fails loudly, never skips, when the theme Storybook is not built.
+One baseline per theme story per breakpoint in English (26 × 3 = 78 today, A38 added `RegisterFirstNameRequired`) plus login and register in Vietnamese (2 × 3 = 6), named `auth-theme-<story>-<width>.png` / `auth-theme-<story>-vi-<width>.png`, captured from the static theme Storybook. All 81 are Linux-rendered and committed (created by AUTH-19, 2026-10-22); a new theme story adds 3 files to the next dispatch. Generated only by the `update-baselines` dispatch (Linux); the spec fails loudly, never skips, when the theme Storybook is not built.
 ## 7. Adding a new spec — checklist
 
 - Import `{ test, expect }` from `../mocks/test.ts`, not `@playwright/test` directly, if the spec needs

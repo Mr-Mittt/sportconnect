@@ -1,5 +1,5 @@
 import { IconCurrentLocation } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getBrowserLocales, isGeolocationSupported, requestBrowserPosition } from '@/shared/lib/detectEnvironment';
 import type { CountryResponse, RegionResponse } from '@/shared/types/reference';
 import { Button } from '@/shared/ui/button';
@@ -52,6 +52,9 @@ export function RegisterGeoFields({ i18n, apiBaseUrl, initial }: RegisterGeoFiel
   const [isReferenceError, setIsReferenceError] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [hint, setHint] = useState<GeoHint | null>(null);
+  // AUTH-21: the pre-fill of a single option below never fills a field the user has already changed (clearing a select
+  // must stick), so each pick is recorded here.
+  const touched = useRef({ country: false, region: false });
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +101,17 @@ export function RegisterGeoFields({ i18n, apiBaseUrl, initial }: RegisterGeoFiel
 
   const currentRegions = regionState !== null && regionState.countryId === countryId ? regionState : null;
   const regions = currentRegions?.list ?? [];
+
+  // AUTH-21: a list with exactly one option fills its empty, untouched field (the only country, then its only region).
+  useEffect(() => {
+    if (countryId === null && !touched.current.country && countries.length === 1) setCountryId(countries[0].id);
+  }, [countries, countryId]);
+  const loadedRegions = currentRegions?.list;
+  useEffect(() => {
+    if (countryId !== null && regionId === null && !touched.current.region && loadedRegions?.length === 1) {
+      setRegionId(loadedRegions[0].id);
+    }
+  }, [loadedRegions, countryId, regionId]);
   const isRegionsError = currentRegions?.failed ?? false;
 
   async function useMyLocation() {
@@ -159,6 +173,7 @@ export function RegisterGeoFields({ i18n, apiBaseUrl, initial }: RegisterGeoFiel
               className="min-w-0 flex-1"
               value={countryId === null ? '' : String(countryId)}
               onChange={(event) => {
+                touched.current = { country: true, region: false };
                 setCountryId(event.target.value === '' ? null : Number(event.target.value));
                 setRegionId(null);
               }}
@@ -178,7 +193,10 @@ export function RegisterGeoFields({ i18n, apiBaseUrl, initial }: RegisterGeoFiel
             id="kc-geo-region"
             value={regionId === null ? '' : String(regionId)}
             disabled={countryId === null || regions.length === 0}
-            onChange={(event) => setRegionId(event.target.value === '' ? null : Number(event.target.value))}
+            onChange={(event) => {
+              touched.current.region = true;
+              setRegionId(event.target.value === '' ? null : Number(event.target.value));
+            }}
           >
             <option value="">
               {countryId !== null && regions.length === 0 && !isRegionsError

@@ -161,6 +161,8 @@ export function CreateGroupModal({
           <div>
             <GroupGeoFields
               idPrefix="create-group"
+              prefillSingleOption
+              onPrefill={setGeo}
               value={geo}
               onChange={(next) => {
                 setPickedGeo(true);
