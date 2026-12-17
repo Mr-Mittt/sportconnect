@@ -544,7 +544,7 @@ class GroupControllerTest extends BaseIT {
     @Test
     void declineJoinRequest_Success() throws Exception {
         // Arrange
-        doNothing().when(groupService).declineJoinRequest(1L, userId);
+        doNothing().when(groupService).declineJoinRequest(1L, userId, null);
 
         // Act & Assert
         mockMvc.perform(put("/api/groups/join-requests/1/decline")
@@ -554,7 +554,32 @@ class GroupControllerTest extends BaseIT {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Join request declined"));
 
-        verify(groupService).declineJoinRequest(1L, userId);
+        verify(groupService).declineJoinRequest(1L, userId, null);
+    }
+
+    // B36: the optional body's reason reaches GroupService as a plain String; over 500 characters is a 400 and nothing is called
+    @Test
+    void declineJoinRequest_WithReason_PassesItToTheService() throws Exception {
+        doNothing().when(groupService).declineJoinRequest(1L, userId, "The group is full");
+
+        mockMvc.perform(put("/api/groups/join-requests/1/decline")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"The group is full\"}"))
+                .andExpect(status().isOk());
+
+        verify(groupService).declineJoinRequest(1L, userId, "The group is full");
+    }
+
+    @Test
+    void declineJoinRequest_ReasonOver500Characters_Is400AndNothingIsCalled() throws Exception {
+        mockMvc.perform(put("/api/groups/join-requests/1/decline")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"" + "x".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(groupService, org.mockito.Mockito.never()).declineJoinRequest(any(), any(), any());
     }
 
     @Test

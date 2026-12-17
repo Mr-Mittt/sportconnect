@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `modules/social/group-impl`  
-**Last updated:** 2026-12-15 (B35 done)
+**Last updated:** 2026-12-17 (B36 done)
 
 ---
 
@@ -24,7 +24,6 @@
 | 4 | [B32](MVP/B32_GROUP_FUND_NOTIFICATIONS_PER_TASK.md) | Group fund notifications per task: each fund task event names its task (one notification per task, a single-task read), so the click can open that task; client half is CLIENT-GROUP-FUND-5 | `TODO` |
 | 5 | [B33](MVP/B33_GROUP_API_KEY_TABLE_AND_ADMIN_CRUD.md) | Group API key: V131 `group_api_keys` (one hashed key per group) and the ADMIN CRUD `/api/admin/groups/{groupId}/api-key` (create, rotate, label, revoke; raw key shown once); **review gate after it**; design `documentation/md/GROUP_EXTERNAL_API_KEY_DESIGN.md` | `TODO` |
 | 6 | [B34](MVP/B34_EXTERNAL_GROUP_FUND_READ_BY_API_KEY.md) | External group fund read: `GET /api/external/group/fund` by API key, no user caller (depends on B33, A40) | `TODO` |
-| 7 | [B36](MVP/B36_OPTIONAL_REASON_WHEN_DECLINING_A_JOIN_REQUEST.md) | Optional reason when an owner or admin declines a join request: `PUT /join-requests/{id}/decline` takes `{ reason }` (max 500, body optional), sent as the notification `message` of `group.join_request.rejected`; client halves CLIENT-GROUP-NOTIF-1 (text) and CLIENT-GROUP-NOTIF-2 (dialog) | `TODO` |
 
 ---
 
@@ -32,6 +31,7 @@
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 1 | [B36](MVP/B36_OPTIONAL_REASON_WHEN_DECLINING_A_JOIN_REQUEST.md) | Optional reason when an owner or admin declines a join request: `PUT /join-requests/{id}/decline` takes `{ reason }` (body optional, max 500, trimmed, blank is none), sent as the `message` of `group.join_request.rejected`; client halves CLIENT-GROUP-NOTIF-1 (text) and CLIENT-GROUP-NOTIF-2 (dialog) | `DONE` 2026-12-17 |
 | 1 | [B35](MVP/B35_GROUP_AVATAR_AND_COVER_FROM_AN_UPLOADED_MEDIA_ID.md) | A group's avatar and cover come from an uploaded `mediaId`: private bucket, signed reads resolved in one batch per page, owner/admin permission checked before the claim, a private group's images never public; depends on MEDIA-1, client CLIENT-MEDIA-2 | `DONE` 2026-12-15 (branch `feature/B35-group-avatar-cover-media`) |
 | 1 | [B21](MVP/B21_NOTIFICATION_OUTBOX_WIRING.md) | Notification outbox wiring — join requests, invites (eight `group.join_request.*` / `group.invitation.*` keys on B31's group outbox, group name as `entityTitle`; client pair CLIENT-GROUP-NOTIF-1) | `DONE` 2026-12-11 |
 | 1 | [B31](MVP/B31_GROUP_FUND_NOTIFICATIONS_AND_THE_GROUP_OUTBOX.md) | Group fund: notifications and the group outbox (outbox table, relay job, `group.fund.task.*`, notification consumer; depends on B30, shares B21's table); **review gate after it** | `DONE` 2026-12-11 |

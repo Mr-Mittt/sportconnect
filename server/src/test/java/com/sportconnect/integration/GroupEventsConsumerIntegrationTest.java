@@ -175,6 +175,19 @@ class GroupEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
         });
     }
 
+    // B36: the reviewer's reason on a declined join request rides on the requester's notification too
+    @Test
+    void theReviewersReasonRidesOnTheDeclinedJoinRequestNotification() throws Exception {
+        publishMembership(GroupMembershipEventTypes.JOIN_REQUEST_REJECTED, GroupMembershipEvent.builder()
+                .groupId(7L).actorId(actorId).recipientUserId(recipientId).joinRequestId(3L).message("The group is full").build());
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            List<Notification> rows = forRecipient(recipientId, GroupMembershipEventTypes.JOIN_REQUEST_REJECTED);
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).getMessage()).isEqualTo("The group is full");
+        });
+    }
+
     @Test
     void aGroupNotificationIsTitledWithTheGroupName_evenForTheFundTypes() throws Exception {
         Long groupId = groupRepository.save(Group.builder().countryId(1L).regionId(1L)

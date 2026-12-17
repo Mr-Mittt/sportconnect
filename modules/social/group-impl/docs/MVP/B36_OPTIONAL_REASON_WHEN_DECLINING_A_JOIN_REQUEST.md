@@ -1,6 +1,6 @@
 # B36 · Optional reason when an owner or admin declines a join request
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-17)
 **Type:** Enhancement
 **Depends on:** B21 (the `group.join_request.rejected` event; done)
 **Filed:** 2026-12-17, from the `/workon client CLIENT-GROUP-NOTIF-1` scoping: the owner wants a declined requester to see an optional reason, as an invitee's reason already reaches the inviter (`group.invitation.declined`) and the host's reason reaches a session requester (NTF-8).
