@@ -641,7 +641,9 @@ The recurrence configuration form behind the Sessions section's Add and Edit, ag
 
 **Not covered here** (see `RecurrenceConfigModal.test.tsx`, `useRecurrenceFormData.test.tsx`): the saved dialog's generation-OFF text (the Sessions list is hidden while generation is OFF, so the form cannot be open then), the second delayed refresh of the group's sessions, a configuration with session attributes.
 
-### `e2e/flows/group-members.spec.ts` (GRP-3, GRP-4, 2 `test()`s)
+### `e2e/flows/group-members.spec.ts` (GRP-3, GRP-4, CLIENT-GROUP-NOTIF-2, 5 `test()`s)
+
+CLIENT-GROUP-NOTIF-2 adds three tests at the end: declining Priya Shah's join request opens "Decline Priya Shah's request?", the typed reason is sent trimmed as `{ reason }` and the row disappears; declining with the reason empty sends no body, and Cancel declines nothing; an invitation waiting for approval ("Morgan Diaz") declines at once with no dialog.
 
 Uses `mockOwnedGroup` ("Weekend Tennis Ladder", test user is `group_owner`) for the owner-only
 section and the accept flow, and `mockGroup` ("Friday Night Football", test user is a plain
@@ -1401,7 +1403,9 @@ The sport module's coded errors (A25) localized from the error code. Each server
 | oversized attributes | Settings-tab save with a forced 400 `PROFILE_ATTRIBUTES_TOO_LARGE`: the alert is the generic "Couldn't save your sport details. Please try again." and never contains "4KB"; the draft stays. |
 | deactivate, profile gone | Active toggle, then Deactivate, with a forced 404 `SPORT_PROFILE_NOT_FOUND`: the confirm dialog's alert reads "This sport profile no longer exists." |
 
-### `e2e/flows/group-errors.spec.ts` (CLIENT-ERR-5 + CLIENT-GROUP-FUND-3, 15 `test()`s)
+### `e2e/flows/group-errors.spec.ts` (CLIENT-ERR-5 + CLIENT-GROUP-FUND-3 + CLIENT-GROUP-NOTIF-2, 15 `test()`s)
+
+CLIENT-GROUP-NOTIF-2: `declining a join request that is gone` now confirms in the reason dialog before the forced 404 shows the error dialog.
 
 The group module's coded errors (A11) localized from the error code (CLIENT-GROUP-FUND-3 adds `Leave group failure for the Treasurer shows the fund-specific text`: a forced `409 GROUP_FUND_TREASURER_CANNOT_LEAVE` on leave shows the Treasurer copy in the Settings tab's alert). Each server error is forced with `page.route` (the MSW group handlers do not fail on their own). Uses `mockOwnedGroup` ("Weekend Tennis Ladder") as `group-members.spec.ts` does. See `client/docs/MVP/CLIENT-ERR-5_GROUP_ERROR_ADAPTATION.md`.
 

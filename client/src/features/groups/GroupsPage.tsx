@@ -9,7 +9,7 @@ import { useApplyGroupPictures } from './useApplyGroupPictures';
 import { useDeleteGroup } from '@/features/feed/hooks/useDeleteGroup';
 import { useJoinRequests } from '@/features/feed/hooks/useJoinRequests';
 import { useJoinGroup } from '@/features/feed/hooks/useJoinGroup';
-import type { SuggestedGroup } from '@/features/feed/types';
+import type { JoinRequest, SuggestedGroup } from '@/features/feed/types';
 import { useLeaveGroup } from '@/features/feed/hooks/useLeaveGroup';
 import { usePost } from '@/features/feed/hooks/usePost';
 import { usePostErrorGuard } from '@/features/feed/postErrors';
@@ -70,6 +70,7 @@ import { GroupStatisticsTab } from './statistics/components/GroupStatisticsTab';
 import { GroupTabs, type GroupTabKey } from './components/GroupTabs';
 import { InviteFriendModal } from './components/InviteFriendModal';
 import { JoinGroupModal } from './components/JoinGroupModal';
+import { DeclineJoinRequestDialog } from './components/DeclineJoinRequestDialog';
 import { RejectInvitationConfirmDialog } from './components/RejectInvitationConfirmDialog';
 import { SettingsUnsavedChangesDialog } from './components/SettingsUnsavedChangesDialog';
 import { useGroupInvitationsData } from './useGroupInvitationsData';
@@ -196,6 +197,8 @@ export function GroupsPage() {
   // RejectInvitationConfirmDialog's open state, same convention as
   // pendingBroadcastContent.
   const [rejectingInvitationId, setRejectingInvitationId] = useState<number | null>(null);
+  // CLIENT-GROUP-NOTIF-2: the join request whose Decline is waiting for the owner's optional reason (open state of DeclineJoinRequestDialog).
+  const [decliningJoinRequest, setDecliningJoinRequest] = useState<JoinRequest | null>(null);
   // GRP-8 part 5: an invitation whose accept is paused pending the invitee
   // adding the group's sport to their own profile first. `step` tracks which
   // of the two dialogs (the plain-copy intro, then AddSportModal itself) is
@@ -1054,7 +1057,11 @@ export function GroupsPage() {
                       isApprovalQueueError={membersTabData.isApprovalQueueError}
                       onRetryApprovalQueue={membersTabData.retryApprovalQueue}
                       onAcceptItem={membersTabData.acceptApprovalQueueItem}
-                      onDeclineItem={membersTabData.declineApprovalQueueItem}
+                      onDeclineItem={(item) => {
+                        // A join request asks for an optional reason first (CLIENT-GROUP-NOTIF-2); an invitation waiting for approval has no reason on the server, so it declines at once.
+                        if (item.type === 'join_request') setDecliningJoinRequest(item.data);
+                        else membersTabData.declineApprovalQueueItem(item);
+                      }}
                       isAcceptingItem={membersTabData.isAcceptingApprovalQueueItem}
                       isDecliningItem={membersTabData.isDecliningApprovalQueueItem}
                       sentInvitations={membersTabData.sentInvitations}
@@ -1256,6 +1263,18 @@ export function GroupsPage() {
             addSportMutation.mutate(payload, { onSuccess: () => setIsAddSportOpen(false) })
           }
           promptMessage={addSportPromptMessage}
+        />
+        <DeclineJoinRequestDialog
+          key={decliningJoinRequest?.id ?? 'none'}
+          isOpen={decliningJoinRequest !== null}
+          onClose={() => setDecliningJoinRequest(null)}
+          onConfirm={(reason) => {
+            if (decliningJoinRequest === null) return;
+            membersTabData.declineApprovalQueueItem({ type: 'join_request', data: decliningJoinRequest }, reason);
+            setDecliningJoinRequest(null);
+          }}
+          isSubmitting={membersTabData.isDecliningApprovalQueueItem}
+          requesterName={decliningJoinRequest?.userFullName ?? ''}
         />
         <RejectInvitationConfirmDialog
           key={rejectingInvitationId ?? 'none'}

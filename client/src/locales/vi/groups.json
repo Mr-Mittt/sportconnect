@@ -237,6 +237,15 @@
     "submitting": "Đang từ chối…",
     "submit": "Từ chối"
   },
+  "declineRequest": {
+    "title": "Từ chối yêu cầu của {{name}}?",
+    "reason": "Lý do (không bắt buộc)",
+    "reasonPlaceholder": "Hãy cho họ biết lý do, nếu bạn muốn",
+    "hint": "Họ sẽ thấy lý do này trong thông báo của mình.",
+    "cancel": "Hủy",
+    "submitting": "Đang từ chối…",
+    "submit": "Từ chối"
+  },
   "unsaved": {
     "title": "Thay đổi chưa được lưu",
     "body": "Bạn có thay đổi chưa lưu trong cài đặt của nhóm này. Hủy bỏ chúng, hay lưu trước khi rời đi?",

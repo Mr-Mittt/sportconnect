@@ -235,6 +235,8 @@ test('declining a join request that is gone opens the error dialog', async ({ pa
     .getByText('Priya Shah')
     .locator('xpath=ancestor::div[contains(@class, "border-hairline")][1]');
   await row.getByRole('button', { name: 'Decline' }).click();
+  // CLIENT-GROUP-NOTIF-2: a join request asks for an optional reason first.
+  await page.getByRole('dialog', { name: "Decline Priya Shah's request?" }).getByRole('button', { name: 'Decline' }).click();
 
   await expectErrorDialog(page, 'This join request no longer exists.');
 });

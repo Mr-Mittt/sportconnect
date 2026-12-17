@@ -1,6 +1,6 @@
 # CLIENT-GROUP-NOTIF-2 · Ask for an optional reason when declining a join request
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-17)
 **Type:** New Feature
 **Depends on:** group-impl B36 (the decline endpoint accepts `reason`), CLIENT-GROUP-NOTIF-1 (the notification shows it)
 **Filed:** 2026-12-17, from the `/workon client CLIENT-GROUP-NOTIF-1` scoping (owner: the requester gets an optional reason when declined).
