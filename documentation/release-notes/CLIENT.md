@@ -7,6 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.8.0 — 2026-12-17
+
+### Changes
 - Small screens (CLIENT-MOBILE-SUPPORT-3, under 768 px): the top bar and the main navigation stay pinned while the page scrolls (not on a short screen such as a phone on its side); the profile and group headers get an 80 px avatar with the name under it and an icon-only Edit profile button; the group pills, group tabs and profile tabs are one line that scrolls sideways with the selected one in sight; the group Chat tab fills the screen height without the right rail and the Next session shortcut, and keeps the page still while it fits.
 - Account menu (every screen size): a new Profile item opens your profile page.
 - Account settings (ACCOUNT-8): the First name field is required (marked "First name *", at most 100 characters); saving it empty shows "Your first name can't be empty." under the field and sends nothing. Needs the server that carries U32.
