@@ -186,6 +186,56 @@ test('A38: the first name is required: the form marks it and cannot be submitted
   await expect(page.getByRole('button', { name: 'Your account' })).toBeVisible();
 });
 
+test('AUTH-21: the text fields ignore a leading space and are trimmed when left; an empty first name shows its required message', async ({ page }) => {
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  for (const id of ['#email', '#firstName', '#lastName']) {
+    await page.locator(id).pressSequentially('   x');
+    await expect(page.locator(id)).toHaveValue('x');
+  }
+  await page.locator('#firstName').fill('');
+  await page.locator('#firstName').pressSequentially('Lan   ');
+  await page.locator('#lastName').focus(); // leaving the first name
+  await expect(page.locator('#firstName')).toHaveValue('Lan');
+
+  await page.locator('#email').fill('');
+  await page.locator('#email').pressSequentially('someone@example.test  ');
+  await page.locator('#lastName').focus();
+  await expect(page.locator('#email')).toHaveValue('someone@example.test');
+
+  // A first name of only spaces ends up empty and the required message shows once the field is left.
+  await page.locator('#firstName').fill('');
+  await page.locator('#firstName').pressSequentially('     ');
+  await expect(page.locator('#firstName')).toHaveValue('');
+  await page.locator('#lastName').focus();
+  await expect(page.locator('#input-error-firstName')).toBeVisible();
+});
+
+test('AUTH-21: a country list with one option pre-fills the country, then its only region; a cleared country stays cleared', async ({ page }) => {
+  const reply = (data: unknown) => ({
+    status: 200,
+    contentType: 'application/json',
+    headers: { 'access-control-allow-origin': '*' },
+    body: JSON.stringify({ success: true, message: '', data, timestamp: '' }),
+  });
+  await page.route('**/reference/countries', (route) =>
+    route.fulfill(reply([{ id: 1, iso2: 'VN', iso3: 'VNM', name: 'Vietnam', defaultLanguageCode: 'vi' }])),
+  );
+  await page.route('**/reference/countries/*/regions', (route) =>
+    route.fulfill(reply([{ id: 101, countryId: 1, isoCode: 'VN-HN', name: 'Hanoi', nativeName: 'Hà Nội' }])),
+  );
+  await page.goto('/register');
+  await page.waitForURL(KEYCLOAK_PAGE);
+
+  await expect(page.locator('#kc-geo-country')).toHaveValue('1');
+  await expect(page.locator('#kc-geo-region')).toHaveValue('101');
+
+  await page.locator('#kc-geo-country').selectOption('');
+  await page.waitForTimeout(300);
+  await expect(page.locator('#kc-geo-country')).toHaveValue('');
+});
+
 test('A41: an email with a phone number that does not parse is refused on the register page, with its message', async ({ page }) => {
   await page.goto('/register');
   await page.waitForURL(KEYCLOAK_PAGE);

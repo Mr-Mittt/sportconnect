@@ -78,9 +78,16 @@ public class UpdateProfileRequest {
      *
      * <p>When present, {@link #regionId} <strong>replaces</strong> the stored region — so an absent {@code regionId}
      * clears it; send both together. Validated by {@code ReferenceService.requireValidSelection} ({@code 400}).
-     * Clearing a country once set is not supported.
+     * To clear the country use {@link #clearCountry}: a missing {@code countryId} means "keep it".
      */
     private Long countryId;
+
+    /**
+     * U35: {@code true} clears the country, the region and the stored location (the account is left with no country, as one
+     * provisioned without a claim is). Together with a {@link #countryId}, a {@link #regionId} or a {@link #location} it is
+     * {@code 400 COUNTRY_CHANGE_CONFLICT}. {@code null} and {@code false} skip.
+     */
+    private Boolean clearCountry;
 
     /**
      * {@code regions.id}. With {@link #countryId} it is the new region (nullable = none). Alone, it is validated

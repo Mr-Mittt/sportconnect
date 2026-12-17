@@ -743,10 +743,23 @@ public class UserServiceImpl implements UserService {
     /**
      * U16: applies the country/region part of a profile update. Nothing to do unless the request names a country
      * or a region. A present {@code countryId} makes {@code regionId} <em>replace</em> the stored region (absent =
-     * cleared); a lone {@code regionId} is validated against the stored country. The rules themselves live in
+     * cleared); a lone {@code regionId} is validated against the stored country; U35: {@code clearCountry} clears country, region
+     * and location. The rules themselves live in
      * {@link ReferenceService#requireValidSelection}, which throws {@code BadRequestException}.
      */
     private void applyGeoSelection(User user, UpdateProfileRequest request) {
+        if (Boolean.TRUE.equals(request.getClearCountry())) {
+            // U35: an explicit clear; naming a country, a region or a location in the same request is a conflict.
+            if (request.getCountryId() != null || request.getRegionId() != null || request.getLocation() != null) {
+                throw new BadRequestException("COUNTRY_CHANGE_CONFLICT",
+                        "Send either a country, a region or a location, or the clear flag, not both", null);
+            }
+            user.setCountryId(null);
+            user.setRegionId(null);
+            user.setLocation(null);
+            user.setCountry(null); // the old free-text country (U16) would otherwise show as the country again
+            return;
+        }
         if (request.getCountryId() == null && request.getRegionId() == null) {
             return;
         }

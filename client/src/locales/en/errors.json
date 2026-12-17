@@ -259,6 +259,7 @@
     "MEDIA_STORAGE_UNAVAILABLE": "Pictures cannot be saved right now. Try again in a moment.",
     "MEDIA_RAW_URL_NOT_ALLOWED": "Pictures must be uploaded, not linked.",
     "MEDIA_CHANGE_CONFLICT": "A picture cannot be changed and removed at once.",
+    "COUNTRY_CHANGE_CONFLICT": "A country cannot be changed and removed at once.",
     "MEDIA_UPLOAD_FAILED": "The upload did not go through. Check your connection and try again."
   }
 }

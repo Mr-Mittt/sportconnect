@@ -121,3 +121,48 @@ test('ACCOUNT-8: a blank first name is not sent; the field shows the error and t
   await settings.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(() => saves).toBe(1);
 });
+
+test('AUTH-21: a leading space is ignored, trailing spaces are trimmed on leaving the field and the saved value is the trimmed one', async ({ page }) => {
+  let sentBody = '';
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/profile')) sentBody = request.postData() ?? '';
+  });
+  const settings = await openAccountSettings(page);
+  const lastName = settings.getByLabel('Last name');
+  await lastName.fill('');
+  await lastName.pressSequentially('  Tran     ');
+  await expect(lastName).toHaveValue('Tran     ');
+  await settings.getByLabel('Username').focus(); // leaving the last name
+  await expect(lastName).toHaveValue('Tran');
+
+  await settings.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => sentBody).toContain('"lastName":"Tran"');
+});
+
+test('U35: emptying the country can be saved: Save is enabled, the request clears it, nothing is left unsaved, and the profile dialog is not opened', async ({ page }) => {
+  const settings = await openAccountSettings(page);
+  const country = settings.getByLabel('Country');
+  const saveButton = settings.getByRole('button', { name: 'Save changes' });
+  // The mock profile starts without a country: save one first, so that there is something to clear.
+  await country.selectOption('1');
+  const first = page.waitForRequest((request) => request.method() === 'PUT' && request.url().includes('/profile'));
+  await saveButton.click();
+  expect((await first).postDataJSON()).toMatchObject({ countryId: 1 });
+  await expect(saveButton).toBeDisabled();
+
+  await country.selectOption('');
+  await expect(saveButton).toBeEnabled();
+  const second = page.waitForRequest((request) => request.method() === 'PUT' && request.url().includes('/profile'));
+  await saveButton.click();
+
+  const body = (await second).postDataJSON();
+  expect(body).toMatchObject({ clearCountry: true });
+  expect(body.countryId).toBeUndefined();
+  await expect(country).toHaveValue('');
+  await expect(saveButton).toBeDisabled();
+
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeHidden();
+  await expect(page.getByRole('dialog', { name: /complete your profile/i })).toBeHidden();
+});

@@ -141,10 +141,11 @@ describe('CompleteProfileDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your profile.');
   });
 
-  it('is pre-filled when the profile already has a country but no region', async () => {
+  it('keeps the stored country and, when it has a single region, fills that region (AUTH-21)', async () => {
     renderDialog(dialog({ user: profile({ countryId: 1 }) }));
 
     await waitFor(() => expect(screen.getByLabelText('Country')).toHaveValue('1'));
-    expect(await screen.findByLabelText('Region')).toHaveValue('');
+    // The mocked country has one region (Hanoi), so the empty region is filled; a country with several would stay empty.
+    await waitFor(() => expect(screen.getByLabelText('Region')).toHaveValue('101'));
   });
 });

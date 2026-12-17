@@ -200,6 +200,70 @@ describe('AccountSettingsModal', () => {
     expect(onSave).toHaveBeenCalledWith({ profile: { bio: 'New bio' }, languageCode: undefined }, expect.anything());
   });
 
+  describe('clean text input (AUTH-21)', () => {
+    function renderModal(onSave = vi.fn(), overrides: Partial<UserResponse> = {}) {
+      renderWithProviders(
+        <AccountSettingsModal
+          isOpen
+          onClose={vi.fn()}
+          user={user(overrides)}
+          languageCode="vi"
+          onSave={onSave}
+          isSaving={false}
+          errorMessage={null}
+        />,
+      );
+      return onSave;
+    }
+
+    it('a space typed at the start of a name, username or phone is ignored', async () => {
+      const testUser = userEvent.setup();
+      renderModal();
+      const lastName = screen.getByLabelText('Last name');
+      await testUser.clear(lastName);
+      await testUser.type(lastName, '   Tran');
+      expect(lastName).toHaveValue('Tran');
+      const username = screen.getByLabelText('Username');
+      await testUser.clear(username);
+      await testUser.type(username, ' bao');
+      expect(username).toHaveValue('bao');
+    });
+
+    it('leaving a field trims it, and the saved value is the trimmed one', async () => {
+      const testUser = userEvent.setup();
+      const onSave = renderModal();
+      const firstName = screen.getByLabelText(/^First name/);
+      await testUser.clear(firstName);
+      await testUser.type(firstName, 'bao     ');
+      await testUser.tab();
+      expect(firstName).toHaveValue('bao');
+
+      await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(onSave).toHaveBeenCalledWith({ profile: { firstName: 'bao' }, languageCode: undefined }, expect.anything());
+    });
+
+    it('a stored value that already has trailing spaces stays untouched until it is edited, and editing it saves the trimmed value', async () => {
+      const testUser = userEvent.setup();
+      const onSave = renderModal(vi.fn(), { firstName: 'bao     ' });
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+
+      const firstName = screen.getByLabelText(/^First name/);
+      await testUser.click(firstName);
+      await testUser.tab();
+      expect(firstName).toHaveValue('bao');
+      await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(onSave).toHaveBeenCalledWith({ profile: { firstName: 'bao' }, languageCode: undefined }, expect.anything());
+    });
+
+    it('the bio loses only its trailing whitespace; inner spaces and line breaks stay', async () => {
+      const testUser = userEvent.setup();
+      const onSave = renderModal(vi.fn(), { bio: '' });
+      await testUser.type(screen.getByLabelText('Bio'), 'one  two{Enter}three  {Enter}{Enter}');
+      await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(onSave.mock.calls[0][0].profile.bio).toBe('one  two\nthree');
+    });
+  });
+
   describe('first name is required (ACCOUNT-8)', () => {
     function renderModal(onSave = vi.fn(), firstName: string | null = 'Jordan') {
       renderWithProviders(
@@ -328,7 +392,7 @@ describe('AccountSettingsModal', () => {
       await waitFor(() => expect(screen.getByLabelText('Language')).toHaveValue('vi'));
     });
 
-    it('shows the legacy country text read-only when countryId is null but country still holds old free text', () => {
+    it('shows no hint, only the empty select, when countryId is null but country still holds old free text', () => {
       renderWithProviders(
         <AccountSettingsModal
           isOpen
@@ -341,7 +405,7 @@ describe('AccountSettingsModal', () => {
         />,
       );
 
-      expect(screen.getByText('Currently set to "USA" — pick a country below to replace it.')).toBeInTheDocument();
+      expect(screen.queryByText(/Currently set to/)).not.toBeInTheDocument();
       // The blank option is always present regardless of load state, so this stays synchronous.
       expect(screen.getByLabelText('Country')).toHaveValue('');
     });
@@ -408,6 +472,34 @@ describe('AccountSettingsModal', () => {
       // Singapore has no regions — onCountryChange clears regionId, and applyGeoSelection omits a
       // null regionId from the payload (the same "absent means clear" server semantics).
       expect(payload.profile.regionId).toBeUndefined();
+    });
+
+    it('U35: emptying the country enables Save and sends clearCountry without a country, a region or a location', async () => {
+      const testUser = userEvent.setup();
+      const onSave = vi.fn();
+      renderWithProviders(
+        <AccountSettingsModal
+          isOpen
+          onClose={vi.fn()}
+          user={user()}
+          languageCode="vi"
+          onSave={onSave}
+          isSaving={false}
+          errorMessage={null}
+        />,
+      );
+
+      await waitFor(() => expect(screen.getByLabelText('Country')).toHaveValue('1'));
+      await testUser.selectOptions(screen.getByLabelText('Country'), '');
+      const save = screen.getByRole('button', { name: 'Save changes' });
+      await waitFor(() => expect(save).toBeEnabled());
+      await testUser.click(save);
+
+      const payload = onSave.mock.calls[0][0];
+      expect(payload.profile.clearCountry).toBe(true);
+      expect(payload.profile.countryId).toBeUndefined();
+      expect(payload.profile.regionId).toBeUndefined();
+      expect(payload.profile.location).toBeUndefined();
     });
 
     it('submit reports languageCode only when it actually changed', async () => {

@@ -259,6 +259,7 @@
     "MEDIA_STORAGE_UNAVAILABLE": "Hiện chưa thể lưu ảnh. Hãy thử lại sau giây lát.",
     "MEDIA_RAW_URL_NOT_ALLOWED": "Ảnh phải được tải lên, không dùng liên kết.",
     "MEDIA_CHANGE_CONFLICT": "Không thể vừa đổi vừa xóa cùng một ảnh.",
+    "COUNTRY_CHANGE_CONFLICT": "Không thể vừa đổi vừa xóa quốc gia cùng lúc.",
     "MEDIA_UPLOAD_FAILED": "Tải lên chưa thành công. Hãy kiểm tra kết nối và thử lại."
   }
 }

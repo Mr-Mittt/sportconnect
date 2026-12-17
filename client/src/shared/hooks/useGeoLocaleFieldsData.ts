@@ -197,6 +197,19 @@ export function useGeoLocaleFieldsData(initial?: GeoLocaleFieldsInitial): GeoLoc
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally mount-only
   }, []);
 
+  // AUTH-21: a list with exactly one option fills its empty field, unless the user already made a choice for it (a stored
+  // value or a pick marks it touched, so clearing a field is never undone). Same rule for the country, then its regions.
+  useEffect(() => {
+    if (countryId === null && !touchedRef.current.has('country') && countries.length === 1) {
+      setCountryId(countries[0].id);
+    }
+  }, [countries, countryId]);
+  useEffect(() => {
+    if (countryId !== null && regionId === null && !touchedRef.current.has('region') && regions.length === 1) {
+      setRegionId(regions[0].id);
+    }
+  }, [regions, countryId, regionId]);
+
   const onLanguageChange = useCallback((code: string | null) => {
     touchedRef.current.add('language');
     setLanguageCode(code);
