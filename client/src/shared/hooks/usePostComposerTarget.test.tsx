@@ -66,4 +66,23 @@ describe('usePostComposerTarget (FEED-13, FEED-16)', () => {
     act(() => result.current.reset());
     expect(result.current.sportPicker.value).toBeNull();
   });
+
+  it('a sport the author no longer holds an active profile for counts as no sport (the pill, an earlier pick)', () => {
+    const { result, rerender } = renderHook(({ pill, options }) => usePostComposerTarget(pill, options), {
+      wrapper,
+      initialProps: { pill: 'football' as const, options: sports },
+    });
+    act(() => result.current.sportPicker.onChange('football'));
+    expect(result.current.sportPicker.value).toBe('football');
+
+    rerender({ pill: 'football', options: [] });
+    expect(result.current.sportPicker.value).toBeNull();
+    expect(result.current.buildTarget()).toEqual({});
+  });
+
+  it('the Home pill on a deactivated sport is no sport either', () => {
+    const { result } = renderHook(() => usePostComposerTarget('football', []), { wrapper });
+    expect(result.current.sportPicker.value).toBeNull();
+    expect(result.current.buildTarget()).toEqual({});
+  });
 });

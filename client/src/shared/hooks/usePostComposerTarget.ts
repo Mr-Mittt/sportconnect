@@ -20,7 +20,10 @@ export function usePostComposerTarget(activeSport: SportKey | 'all', sportProfil
   const [sportOverride, setSportOverride] = useState<SportKey | null | undefined>(undefined);
   const [communityOverride, setCommunityOverride] = useState<CommunityValue | undefined>(undefined);
 
-  const sport: SportKey | null = sportOverride !== undefined ? sportOverride : activeSport === 'all' ? null : activeSport;
+  const wanted: SportKey | null = sportOverride !== undefined ? sportOverride : activeSport === 'all' ? null : activeSport;
+  // A sport whose profile was deactivated (or removed) is no sport: the sport chip already reads empty for it, so the location chip must too, and
+  // nothing may be sent for it (the server accepts only a sport the author holds an active profile for, B9).
+  const sport: SportKey | null = wanted !== null && sportProfiles.some((profile) => profile.key === wanted) ? wanted : null;
   const fromProfile: CommunityValue =
     profile.data?.countryId != null ? { countryId: profile.data.countryId, regionId: profile.data.regionId ?? null } : NO_COMMUNITY;
   const community = communityOverride ?? fromProfile;
