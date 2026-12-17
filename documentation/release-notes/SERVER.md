@@ -7,23 +7,29 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
-- `PUT /api/users/{id}/profile` refuses a `firstName` that is sent but blank (empty or only spaces) with `400 FIRST_NAME_REQUIRED` and saves nothing (U32); an absent `firstName` still means unchanged, and an account that already has no first name can still save its other fields. **Behaviour change:** a client that sent an empty first name used to get 200; release with the client that carries ACCOUNT-8 (the Account settings form checks it and shows the message).
 
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.9.0 — 2026-12-17
+
+### Changes
+- `PUT /api/users/{id}/profile` refuses a `firstName` that is sent but blank (empty or only spaces) with `400 FIRST_NAME_REQUIRED` and saves nothing (U32); an absent `firstName` still means unchanged, and an account that already has no first name can still save its other fields. **Behaviour change:** a client that sent an empty first name used to get 200; release with the client that carries ACCOUNT-8 (the Account settings form checks it and shows the message).
 - `PUT /api/users/{id}/profile` stores `firstName`, `lastName` and `username` trimmed (U33); a username under 3 characters once trimmed gets the same `400 VALIDATION_FAILED` as the length rule. Rows already saved with spaces are not changed.
 - `PUT /api/users/{id}/profile` refuses a phone number that does not parse with `400 INVALID_PHONE_NUMBER` and saves nothing (U34); it used to save it as typed with status `INVALID`. A stored `INVALID` phone re-sent unchanged is still accepted. Existing `INVALID` rows are not changed.
 - `PUT /api/users/{id}/profile` takes `clearCountry: true` to remove the account's country, region and location (U35); before, a country once set could not be cleared. Together with a `countryId`, `regionId` or `location` it is `400 COUNTRY_CHANGE_CONFLICT`. An old client that never sends it is unaffected.
 - `PUT /api/groups/join-requests/{requestId}/decline` takes an optional body `{ "reason": "..." }` (B36, up to 500 characters, trimmed, blank counts as none); the reason is the text of the requester's `group.join_request.rejected` notification. Without a body it behaves as before; nothing is stored on the join request.
-### Applied automatically
-- none
 
 ### Manual actions on the box
 - none
 
 ### Rollback
 - Safe: the previous server accepts a blank first name again; no migration, no data change.
-
-### Depends on
-- none
 
 ## 0.8.0 — 2026-12-16
 
