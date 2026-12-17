@@ -1477,6 +1477,61 @@ class UserServiceImplSpec extends Specification {
         1 * userRepository.save({ User u -> u.countryId == 7L && u.regionId == 80L && u.bio == "only the bio" }) >> { User u -> u }
     }
 
+    def "U35: clearCountry removes the country, the region and the location, and asks the reference domain nothing"() {
+        given:
+        referenceService.getCountriesByIds(_) >> [:]
+        referenceService.getRegionsByIds(_) >> [:]
+        def userId = UUID.randomUUID()
+        def user = linkedUser(userId, 7L, 80L, "Viet Nam")
+        user.setLocation(new org.locationtech.jts.geom.GeometryFactory(new org.locationtech.jts.geom.PrecisionModel(), 4326)
+                .createPoint(new org.locationtech.jts.geom.Coordinate(106.7, 10.8)))
+
+        when:
+        userService.updateProfile(userId, userId, UpdateProfileRequest.builder().clearCountry(true).bio("kept").build())
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        0 * referenceService.requireValidSelection(*_)
+        1 * userRepository.save({ User u -> u.countryId == null && u.regionId == null && u.location == null && u.country == null && u.bio == "kept" }) >> { User u -> u }
+    }
+
+    def "U35: clearCountry together with a country, a region or a location is COUNTRY_CHANGE_CONFLICT and saves nothing"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = linkedUser(userId, 7L, 80L)
+
+        when:
+        userService.updateProfile(userId, userId, request)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        def e = thrown(BadRequestException)
+        e.errorCode == "COUNTRY_CHANGE_CONFLICT"
+        0 * userRepository.save(_)
+
+        where:
+        request << [
+                UpdateProfileRequest.builder().clearCountry(true).countryId(7L).build(),
+                UpdateProfileRequest.builder().clearCountry(true).regionId(80L).build(),
+                UpdateProfileRequest.builder().clearCountry(true).location(new LocationRequest(latitude: 10.8d, longitude: 106.7d)).build(),
+        ]
+    }
+
+    def "U35: clearCountry false or absent leaves the geo fields alone"() {
+        given:
+        referenceService.getCountriesByIds(_) >> [:]
+        referenceService.getRegionsByIds(_) >> [:]
+        def userId = UUID.randomUUID()
+        def user = linkedUser(userId, 7L, 80L)
+
+        when:
+        userService.updateProfile(userId, userId, UpdateProfileRequest.builder().clearCountry(false).bio("x").build())
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.save({ User u -> u.countryId == 7L && u.regionId == 80L }) >> { User u -> u }
+    }
+
     // ---------- responses: resolved names, legacy fallback, batching ----------
 
     def "a single-user read resolves country and region names with one lookup each"() {

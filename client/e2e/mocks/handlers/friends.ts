@@ -449,14 +449,21 @@ export const friendHandlers: HttpHandler[] = [
 
     let countryId = current.countryId;
     let regionId = current.regionId;
-    if (body.countryId !== undefined) {
+    if (body.clearCountry === true) {
+      countryId = null;
+      regionId = null;
+    } else if (body.countryId !== undefined) {
       countryId = body.countryId;
       regionId = body.regionId ?? null;
     } else if (body.regionId !== undefined) {
       regionId = body.regionId;
     }
     const country =
-      countryId !== null ? (mockCountries.find((c) => c.id === countryId)?.name ?? current.country) : current.country;
+      body.clearCountry === true
+        ? null
+        : countryId !== null
+          ? (mockCountries.find((c) => c.id === countryId)?.name ?? current.country)
+          : current.country;
     const regionName =
       regionId !== null
         ? (mockRegionsByCountryId[countryId ?? -1]?.find((r) => r.id === regionId)?.name ?? null)

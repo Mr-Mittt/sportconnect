@@ -32,6 +32,8 @@ export interface UpdateProfilePayload {
   shoeSizeMm?: number;
   countryId?: number;
   regionId?: number;
+  /** U35: `true` clears the country, the region and the stored location (never sent with the three fields it clears). */
+  clearCountry?: boolean;
   location?: { latitude: number; longitude: number };
 }
 
@@ -114,6 +116,12 @@ export function applyGeoSelection(
   geo: GeoSelection,
 ): UpdateProfilePayload {
   const result = { ...payload };
+  // U35: an emptied country that was set is an explicit clear (a missing countryId would mean "keep it"); a stale
+  // detected location is not sent with it, the server clears that too.
+  if (geo.countryId === null && user.countryId !== null) {
+    result.clearCountry = true;
+    return result;
+  }
   if (geo.countryId !== user.countryId || geo.regionId !== user.regionId) {
     if (geo.countryId !== null) result.countryId = geo.countryId;
     if (geo.regionId !== null) result.regionId = geo.regionId;

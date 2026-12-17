@@ -392,7 +392,7 @@ describe('AccountSettingsModal', () => {
       await waitFor(() => expect(screen.getByLabelText('Language')).toHaveValue('vi'));
     });
 
-    it('shows the legacy country text read-only when countryId is null but country still holds old free text', () => {
+    it('shows no hint, only the empty select, when countryId is null but country still holds old free text', () => {
       renderWithProviders(
         <AccountSettingsModal
           isOpen
@@ -405,7 +405,7 @@ describe('AccountSettingsModal', () => {
         />,
       );
 
-      expect(screen.getByText('Currently set to "USA" — pick a country below to replace it.')).toBeInTheDocument();
+      expect(screen.queryByText(/Currently set to/)).not.toBeInTheDocument();
       // The blank option is always present regardless of load state, so this stays synchronous.
       expect(screen.getByLabelText('Country')).toHaveValue('');
     });
@@ -472,6 +472,34 @@ describe('AccountSettingsModal', () => {
       // Singapore has no regions — onCountryChange clears regionId, and applyGeoSelection omits a
       // null regionId from the payload (the same "absent means clear" server semantics).
       expect(payload.profile.regionId).toBeUndefined();
+    });
+
+    it('U35: emptying the country enables Save and sends clearCountry without a country, a region or a location', async () => {
+      const testUser = userEvent.setup();
+      const onSave = vi.fn();
+      renderWithProviders(
+        <AccountSettingsModal
+          isOpen
+          onClose={vi.fn()}
+          user={user()}
+          languageCode="vi"
+          onSave={onSave}
+          isSaving={false}
+          errorMessage={null}
+        />,
+      );
+
+      await waitFor(() => expect(screen.getByLabelText('Country')).toHaveValue('1'));
+      await testUser.selectOptions(screen.getByLabelText('Country'), '');
+      const save = screen.getByRole('button', { name: 'Save changes' });
+      await waitFor(() => expect(save).toBeEnabled());
+      await testUser.click(save);
+
+      const payload = onSave.mock.calls[0][0];
+      expect(payload.profile.clearCountry).toBe(true);
+      expect(payload.profile.countryId).toBeUndefined();
+      expect(payload.profile.regionId).toBeUndefined();
+      expect(payload.profile.location).toBeUndefined();
     });
 
     it('submit reports languageCode only when it actually changed', async () => {

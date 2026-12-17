@@ -194,9 +194,10 @@ test('Profile journey', async ({ page, context }) => {
     await page.getByRole('menuitem', { name: 'Account settings' }).click();
     const dialog = page.getByRole('dialog', { name: 'Account settings' });
     await expect(dialog.getByLabel('First name')).toHaveValue('Jordan');
-    // The legacy-country hint (CLIENT-REF-3) — mockMyProfile.countryId is null but .country
-    // still holds old free text.
-    await expect(dialog.getByText('Currently set to "USA" — pick a country below to replace it.')).toBeVisible();
+    // No legacy-country hint (removed 2026-12-16): mockMyProfile.countryId is null but .country still holds old
+    // free text, and the select is just empty.
+    await expect(dialog.getByText(/Currently set to/)).toBeHidden();
+    await expect(dialog.getByLabel('Country')).toHaveValue('');
 
     const bioField = dialog.getByLabel('Bio');
     await bioField.fill('Now coaching weekend badminton clinics too.');

@@ -431,7 +431,7 @@ through `KNOWN_USERS`'s narrow `FriendUser` shape, since `/profile`'s `useMyProf
 Edit Profile save actually changes what the next `GET` returns — PROFILE-7 never needed this (its
 baselines only ever exercised a clean load, no save). **CLIENT-REF-3:** `countryId`/`regionId`/
 `regionName` are all `null` by default (the legacy `country: 'USA'` free text was never matched to
-a real country) — deliberately exercises the legacy-country hint and the no-region-segment handle
+a real country) — deliberately exercises the empty Country select (legacy text, no hint) and the no-region-segment handle
 line by default; `profile-journey.spec.ts` step 6 picks a real country/region/language itself.
 
 ---
@@ -1192,7 +1192,7 @@ Profile save, and the Memories placeholder.
 | 5. Settings tab | Skill level starts `intermediate`, Save disabled; changes skill level to `advanced` **and** the `SportAttributesFields` "Racket brand" attribute (a top-level `gear` field; SPORT-7 made the schema v3/nested but this step still edits the loose one), Save enables, saves, Save disables again and both values persist |
 | 5b. Settings tab — CLIENT-SESSION-19 | Save starts disabled again; clicks "Add" on the `DEFINITION_LIST` attribute "Rackets you own", fills the `AddDefinitionRecordModal` (Model/Weight), submits — dialog closes, "Item 1" + the entered model render inline, Save enables — saves, Save disables again and the record still renders |
 | 6. Edit Profile modal (**ACCOUNT-1**, **CLIENT-MEDIA-1**) | Avatar and Cover upload fields only (no First name/Bio); picks `e2e/mocks/assets/crop-test-picture.png` for the cover; the crop dialog shows the picture with the frame inside it (ratio 3:1) and the dashed avatar guide; the slider zooms the picture while the frame keeps its size; dragging moves the frame, not the picture; "Use this crop" uploads through the mock `upload-url` / PUT / `confirm` handlers; Save — the `PUT ./profile` body is exactly `{ coverMediaId }`; modal closes |
-| 7. Account settings modal (**ACCOUNT-1**, was step 6 Edit Profile; **CLIENT-REF-3**, expanded) | Opened from the avatar dropdown ("Your account" → "Account settings"). Prefilled ("Jordan" in First name); the legacy-country hint renders (`mockMyProfile.country` = "USA", `countryId` `null`); changes Bio; grants geolocation and clicks "Use my current location" (same `reference.ts` coordinate fixture `signup-locale.spec.ts` uses) — fills Region "Ho Chi Minh City" and Language "Tiếng Việt" (both untouched until now); Save — the `PUT .../profile` request body carries `countryId`/`regionId`/`location`; modal closes, new bio + `ProfileHeader`'s "@jordanlee · Ho Chi Minh City" render; reopening it via the dropdown shows it translated ("Cài đặt tài khoản" — the language save switched the UI locale live via `useSyncUserLocale`) **ACCOUNT-2:** also picks Gender "FEMALE" — the `PUT` body carries `gender: "FEMALE"` (the mock now 400s any value outside `MALE`/`FEMALE`, like U20), and the reopened (`vi`) modal shows `Giới tính` = `FEMALE`. |
+| 7. Account settings modal (**ACCOUNT-1**, was step 6 Edit Profile; **CLIENT-REF-3**, expanded) | Opened from the avatar dropdown ("Your account" → "Account settings"). Prefilled ("Jordan" in First name); no legacy-country hint is shown (`mockMyProfile.country` = "USA", `countryId` `null`: the Country select is just empty; the hint was removed 2026-12-16); changes Bio; grants geolocation and clicks "Use my current location" (same `reference.ts` coordinate fixture `signup-locale.spec.ts` uses) — fills Region "Ho Chi Minh City" and Language "Tiếng Việt" (both untouched until now); Save — the `PUT .../profile` request body carries `countryId`/`regionId`/`location`; modal closes, new bio + `ProfileHeader`'s "@jordanlee · Ho Chi Minh City" render; reopening it via the dropdown shows it translated ("Cài đặt tài khoản" — the language save switched the UI locale live via `useSyncUserLocale`) **ACCOUNT-2:** also picks Gender "FEMALE" — the `PUT` body carries `gender: "FEMALE"` (the mock now 400s any value outside `MALE`/`FEMALE`, like U20), and the reopened (`vi`) modal shows `Giới tính` = `FEMALE`. |
 | 8. Memories tab | `ComingSoonPage` placeholder (step 7 already left the UI locale on `vi`, so the tab/heading are asserted as "Kỷ niệm" (CLIENT-I18N-6) and the body as "Sắp ra mắt." (CLIENT-I18N-3)) |
 
 **Two real MSW mutation gaps found and fixed at PROFILE-8's pickup** (neither existed before that
@@ -1290,7 +1290,7 @@ Related docs: `client/docs/MVP/CLIENT-ERR-2_AUTH_ERROR_ADAPTATION.md`, `client/d
 | decline | `POST /api/auth/reactivate/cancel` carries the ticket, no `/auth/reactivate` call is made, the user ends on the Keycloak page without a session |
 | expired ticket | A 401 `REACTIVATION_TICKET_INVALID` keeps the dialog open with the localized line |
 
-### `e2e/flows/account-settings-unsaved.spec.ts` (ACCOUNT-5, ACCOUNT-8, AUTH-21, 7 `test()`s)
+### `e2e/flows/account-settings-unsaved.spec.ts` (ACCOUNT-5, ACCOUNT-8, AUTH-21, U35, 8 `test()`s)
 
 The unsaved-changes guard on Account Settings. Related docs: `client/docs/MVP/ACCOUNT-5_ACCOUNT_SETTINGS_UNSAVED_CHANGES_GUARD.md`.
 
@@ -1303,6 +1303,7 @@ The unsaved-changes guard on Account Settings. Related docs: `client/docs/MVP/AC
 | U34 unparseable phone refused | `555-0100` is refused (400 `INVALID_PHONE_NUMBER`): the localized message shows, nothing is saved and the dialog stays; correcting it to `0901234567` saves. (Replaced the U25 "saved and flagged on reopening" test; the hint for a stored legacy `INVALID` phone is a Vitest test.) |
 | ACCOUNT-8 blank first name | An emptied First name: Save shows "Your first name can't be empty." under the field, focuses it and sends no `PUT`; the prompt's Save closes the prompt and returns to the same error (still no `PUT`); typing a name then saves (one `PUT`). The MSW profile handler also answers 400 `FIRST_NAME_REQUIRED` for a blank one, like U32. |
 | AUTH-21 clean text | Typing `  Tran     ` into the emptied Last name keeps no leading space; leaving the field trims it to `Tran`; the saved `PUT` body carries `"lastName":"Tran"`. |
+| U35 clear the country | After a country is saved, emptying the select enables Save; the `PUT` carries `clearCountry: true` and no `countryId`; the field stays empty, Save disables, closing asks nothing. |
 
 ### `e2e/flows/account-change-password.spec.ts` (ACCOUNT-3, ACCOUNT-6, ACCOUNT-7, 11 `test()`s)
 

@@ -285,6 +285,8 @@ export function AppShell() {
             accountSettingsSave.save(payload, {
               onSuccess: () => {
                 toast.success(t('accountSettings:saved'));
+                // U35: a country the user cleared on purpose is not asked for again this session.
+                if (payload.profile.clearCountry === true) completeProfilePrompt.skip();
                 options?.onSuccess?.();
               },
             })

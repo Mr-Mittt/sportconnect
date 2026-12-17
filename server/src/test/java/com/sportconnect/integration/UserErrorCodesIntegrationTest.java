@@ -199,6 +199,43 @@ class UserErrorCodesIntegrationTest extends RedisBaseIT {
     }
 
     @Test
+    void updateProfile_clearCountry_removesCountryAndRegionAndKeepsTheRest() throws Exception {
+        User stored = userRepository.findById(me).orElseThrow();
+        stored.setCountryId(704L);
+        stored.setRegionId(80L);
+        stored.setCountry("Viet Nam");
+        userRepository.save(stored);
+        authenticateAs(me);
+
+        updateProfile(me, "{\"clearCountry\": true, \"bio\": \"u35 kept\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.countryId").doesNotExist())
+                .andExpect(jsonPath("$.data.regionId").doesNotExist());
+
+        User after = userRepository.findById(me).orElseThrow();
+        assertThat(after.getCountryId()).isNull();
+        assertThat(after.getRegionId()).isNull();
+        assertThat(after.getCountry()).isNull();
+        assertThat(after.getBio()).isEqualTo("u35 kept");
+    }
+
+    @Test
+    void updateProfile_clearCountryWithACountry_is400AndSavesNothing() throws Exception {
+        User stored = userRepository.findById(me).orElseThrow();
+        stored.setCountryId(704L);
+        userRepository.save(stored);
+        authenticateAs(me);
+
+        updateProfile(me, "{\"clearCountry\": true, \"countryId\": 704, \"bio\": \"changed\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("COUNTRY_CHANGE_CONFLICT"));
+
+        User after = userRepository.findById(me).orElseThrow();
+        assertThat(after.getCountryId()).isEqualTo(704L);
+        assertThat(after.getBio()).isNotEqualTo("changed");
+    }
+
+    @Test
     void updateProfile_usernameTooShortOnceTrimmed_is400AndSavesNothing() throws Exception {
         authenticateAs(me);
 

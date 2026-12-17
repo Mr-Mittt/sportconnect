@@ -12,6 +12,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Account settings (ACCOUNT-8): the First name field is required (marked "First name *", at most 100 characters); saving it empty shows "Your first name can't be empty." under the field and sends nothing. Needs the server that carries U32.
 - Text fields (AUTH-21): the first name, last name, username and phone number in Account settings ignore a space typed at the start and are trimmed when you leave them and when you save (a stored "bao   " is fixed by editing the field); the bio loses only trailing spaces and blank lines.
 - A country, and then its region, is pre-filled when the list has only one option, in Account settings, the complete-your-profile dialog and Create group (never over a value you chose or one already stored; the group settings and the join-group filter stay as they are).
+- Account settings: emptying the country can be saved (U35); the Save button enables, closing no longer asks to leave a change that cannot be saved, and the country really is cleared. The "complete your profile" prompt does not pop up right after a country was cleared on purpose (it comes back at the next visit).
 
 ### Applied automatically
 - The new client is served with the next client image; nothing to run.

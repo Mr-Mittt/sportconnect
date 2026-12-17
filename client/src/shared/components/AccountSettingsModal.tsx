@@ -239,14 +239,11 @@ export function AccountSettingsModal({
               {/* CLIENT-REF-3: Country + Region replace the old free-text City/Country row — same
                   icon-button-beside-select composition RegisterForm uses (GeoLocaleCountrySelect has
                   no Label of its own, see that component's doc comment). Legacy-unmatched-text edge
-                  case: user.countryId === null but user.country holds old free text — shown read-only
-                  above the (empty) select until a real country is picked. */}
+                  case: user.countryId === null but user.country holds old free text — no hint any more
+                  (owner, 2026-12-16): the select is simply empty until a real country is picked. */}
               <div className="flex gap-3">
                 <div className="flex-1">
                   <Label htmlFor="geo-locale-country">{tCommon('geoLocaleFields.country')}</Label>
-                  {user.countryId === null && user.country !== null && (
-                    <p className="mb-1 text-2xs text-text-muted">{t('legacyCountry', { country: user.country })}</p>
-                  )}
                   <div className="flex items-center gap-2">
                     <GeoLocaleLocationButton
                       isGeolocationSupported={geoLocale.isGeolocationSupported}
