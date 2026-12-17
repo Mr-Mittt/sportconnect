@@ -144,10 +144,12 @@ test('U35: emptying the country can be saved: Save is enabled, the request clear
   const country = settings.getByLabel('Country');
   const saveButton = settings.getByRole('button', { name: 'Save changes' });
   // The mock profile starts without a country: save one first, so that there is something to clear.
-  await country.selectOption('1');
+  // Singapore (id 2) has no default language: Vietnam would also switch the language to Vietnamese when the languages
+  // list has loaded in time, and the UI with it, which made this test pass or fail on timing (CI, BASELINE-UPDATE-7).
+  await country.selectOption('2');
   const first = page.waitForRequest((request) => request.method() === 'PUT' && request.url().includes('/profile'));
   await saveButton.click();
-  expect((await first).postDataJSON()).toMatchObject({ countryId: 1 });
+  expect((await first).postDataJSON()).toMatchObject({ countryId: 2 });
   await expect(saveButton).toBeDisabled();
 
   await country.selectOption('');
@@ -165,4 +167,19 @@ test('U35: emptying the country can be saved: Save is enabled, the request clear
   await expect(settings).toBeHidden();
   await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeHidden();
   await expect(page.getByRole('dialog', { name: /complete your profile/i })).toBeHidden();
+});
+
+test('U35 follow-up: a country with a default language sets the language when none is stored, saves it, and the UI follows', async ({ page }) => {
+  const settings = await openAccountSettings(page);
+  // The reference lists load in the background: wait until the Vietnamese option exists, the rule needs it.
+  await expect(settings.getByLabel('Language').getByRole('option', { name: 'Tiếng Việt' })).toBeAttached();
+  await expect(settings.getByLabel('Country').getByRole('option', { name: 'Vietnam' })).toBeAttached();
+
+  await settings.getByLabel('Country').selectOption('1');
+  await expect(settings.getByLabel('Language')).toHaveValue('vi');
+
+  const save = page.waitForRequest((request) => request.method() === 'PUT' && request.url().includes('/preferences'));
+  await settings.getByRole('button', { name: 'Save changes' }).click();
+  expect((await save).postDataJSON()).toMatchObject({ language: 'vi' });
+  await expect(page.getByRole('dialog', { name: 'Cài đặt tài khoản' })).toBeVisible();
 });

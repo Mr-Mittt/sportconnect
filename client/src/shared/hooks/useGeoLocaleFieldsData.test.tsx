@@ -166,6 +166,36 @@ describe('useGeoLocaleFieldsData', () => {
     expect(result.current.languageCode).toBe('vi');
   });
 
+  it('a language the user picked by hand is never replaced by a later country pick (U35 follow-up)', async () => {
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce(apiResponse(allNull));
+    const { result } = renderHook(() => useGeoLocaleFieldsData(), { wrapper });
+    await waitFor(() => expect(result.current.countries).toHaveLength(3));
+    await waitFor(() => expect(result.current.languages).toHaveLength(2));
+
+    act(() => {
+      result.current.onLanguageChange('en');
+    });
+    act(() => {
+      result.current.onCountryChange(1); // Vietnam, default 'vi': would apply if the language were untouched
+    });
+
+    expect(result.current.countryId).toBe(1);
+    expect(result.current.languageCode).toBe('en');
+  });
+
+  it('a stored language (the initial seed) counts as chosen: a country pick keeps it (U35 follow-up)', async () => {
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce(apiResponse(allNull));
+    const { result } = renderHook(() => useGeoLocaleFieldsData({ languageCode: 'en' }), { wrapper });
+    await waitFor(() => expect(result.current.countries).toHaveLength(3));
+    await waitFor(() => expect(result.current.languages).toHaveLength(2));
+
+    act(() => {
+      result.current.onCountryChange(1); // Vietnam, default 'vi'
+    });
+
+    expect(result.current.languageCode).toBe('en');
+  });
+
   it('does not apply a default language that names an inactive/unseeded language', async () => {
     vi.spyOn(apiClient, 'post').mockResolvedValueOnce(apiResponse(allNull));
     const { result } = renderHook(() => useGeoLocaleFieldsData(), { wrapper });

@@ -392,6 +392,55 @@ describe('AccountSettingsModal', () => {
       await waitFor(() => expect(screen.getByLabelText('Language')).toHaveValue('vi'));
     });
 
+    it('picking a country with a default language, with no stored language, saves that language with it (U35 follow-up)', async () => {
+      const testUser = userEvent.setup();
+      const onSave = vi.fn();
+      renderWithProviders(
+        <AccountSettingsModal
+          isOpen
+          onClose={vi.fn()}
+          user={user({ country: null, countryId: null, regionId: null, regionName: null })}
+          languageCode={null}
+          onSave={onSave}
+          isSaving={false}
+          errorMessage={null}
+        />,
+      );
+      await waitFor(() => expect(within(screen.getByLabelText('Country')).getByRole('option', { name: 'Vietnam' })).toBeInTheDocument());
+      await waitFor(() => expect(within(screen.getByLabelText('Language')).getByRole('option', { name: 'Tiếng Việt' })).toBeInTheDocument());
+
+      await testUser.selectOptions(screen.getByLabelText('Country'), 'Vietnam');
+      expect(screen.getByLabelText('Language')).toHaveValue('vi');
+      await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      expect(onSave).toHaveBeenCalledWith(
+        { profile: expect.objectContaining({ countryId: 1 }), languageCode: 'vi' },
+        expect.anything(),
+      );
+    });
+
+    it('picking a country with no default language leaves the language out of the save (U35 follow-up)', async () => {
+      const testUser = userEvent.setup();
+      const onSave = vi.fn();
+      renderWithProviders(
+        <AccountSettingsModal
+          isOpen
+          onClose={vi.fn()}
+          user={user({ country: null, countryId: null, regionId: null, regionName: null })}
+          languageCode="en"
+          onSave={onSave}
+          isSaving={false}
+          errorMessage={null}
+        />,
+      );
+      await waitFor(() => expect(within(screen.getByLabelText('Country')).getByRole('option', { name: 'Singapore' })).toBeInTheDocument());
+
+      await testUser.selectOptions(screen.getByLabelText('Country'), 'Singapore');
+      await testUser.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      expect(onSave).toHaveBeenCalledWith({ profile: expect.objectContaining({ countryId: 2 }), languageCode: undefined }, expect.anything());
+    });
+
     it('shows no hint, only the empty select, when countryId is null but country still holds old free text', () => {
       renderWithProviders(
         <AccountSettingsModal
