@@ -105,6 +105,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 37 | [CLIENT-GROUP-FUND-5](MVP/CLIENT-GROUP-FUND-5_FUND_NOTIFICATION_OPENS_ITS_TASK.md) | Group fund: a fund notification opens and highlights its task (client half of B32) | `TODO` |
 | 38 | [CLIENT-ADMIN-GROUP-KEY-1](MVP/CLIENT-ADMIN-GROUP-KEY-1_ADMIN_PAGE_FOR_A_GROUP_API_KEY.md) | Admin page for a group's third-party API key (create, rotate, label, revoke; raw key shown once; hardcoded English like the other admin pages; depends on B33) | `TODO` |
 | 39 | [CLIENT-MOBILE-SUPPORT-3](MVP/CLIENT-MOBILE-SUPPORT-3_SMALL_SCREEN_HEADERS_TAB_ROWS_AND_PROFILE_IN_THE_ACCOUNT_MENU.md) | Small screens (below `md`): 40×40 header avatars with the info under them, icon-only Edit profile, group pills and group/profile tabs on one scrolling line, tighter gaps, no right rail on the group Chat tab and the chat frame fills the viewport height; the app header and navigator pinned; plus a "Profile" item in the Account menu on every viewport; folds in CLIENT-MOBILE-SUPPORT-1 point 2 | `IN PROGRESS` |
+| 40 | [CLIENT-MOBILE-SUPPORT-4](MVP/CLIENT-MOBILE-SUPPORT-4_PHONE_CHAT_FRAMES_FILL_THE_REMAINING_HEIGHT_BY_LAYOUT.md) | Phone chat frames (Friends chat, group Chat tab) take the remaining height from a `100dvh` flex-column page shell instead of the fixed `14rem` / `10rem` offsets; below `md` only; depends on CLIENT-MOBILE-SUPPORT-3 | `TODO` |
 
 #### Removed / Deferred
 
