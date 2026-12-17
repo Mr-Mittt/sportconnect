@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Group Chat tab on a phone (under 768 px): the chat frame no longer overlaps the group tabs, opening it after scrolling another tab no longer leaves the page stuck at that scroll position, and focusing the message box no longer lets the page scroll without end in Safari. The frame is sized by CSS alone on a phone (the viewport-measured height and the page scroll lock now apply from 768 px up).
 
 ### Applied automatically
+- The new client is served with the next client image; nothing to run.
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous client works unchanged; nothing is stored or migrated by this change.
 
 ### Depends on
+- none
 
 ## 0.8.0 — 2026-12-17
 

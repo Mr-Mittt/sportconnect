@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/app/authStore';
@@ -775,6 +775,9 @@ export function GroupsPage() {
   // scroll, otherwise the composer could not be reached at all.
   useEffect(() => {
     if (activeGroupTab !== 'chat' || selectedGroupId === null || modalAnchorBottom === null) return undefined;
+    // Below `md` (a phone) the frame is sized by CSS alone, like the friend chat, and the page keeps its scroll: a frozen body kept the
+    // scroll offset of the previous tab and let Safari drift the page when the keyboard opened.
+    if (window.matchMedia?.('(min-width: 48rem)').matches === false) return undefined;
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     if (window.innerHeight - modalAnchorBottom - 1.5 * rem < CHAT_BOX_MIN_HEIGHT_REM * rem) return undefined;
     const previousOverflow = document.body.style.overflow;
@@ -926,8 +929,16 @@ export function GroupsPage() {
               />
             ) : (
               <div
-                className="border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5"
-                style={activeGroupTab === 'chat' ? { height: groupChatBoxHeight } : undefined}
+                className={cn(
+                  'border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5',
+                  // Phone: a CSS-only height (as in the friend chat), so nothing depends on where the page is scrolled when the tab opens.
+                  activeGroupTab === 'chat' && 'max-md:h-[calc(100dvh-10rem)] max-md:min-h-112 md:h-(--group-chat-box-height)',
+                )}
+                style={
+                  activeGroupTab === 'chat' && groupChatBoxHeight !== undefined
+                    ? ({ '--group-chat-box-height': groupChatBoxHeight } as CSSProperties)
+                    : undefined
+                }
               >
                 <GroupTabs
                   activeTab={activeGroupTab}
@@ -937,7 +948,7 @@ export function GroupsPage() {
                     guardedSetActiveGroupTab(tab);
                   }}
                 />
-                <div className="min-w-0 flex-1">
+                <div className="min-h-0 min-w-0 flex-1">
                   {activeGroupTab === 'posts' && (
                     <div className="flex flex-col gap-3.5">
                       <CreatePostForm
