@@ -97,8 +97,9 @@ export function useGroupMembersTabData(
     if (item.type === 'join_request') acceptJoinRequestMutation.mutate(item.data.id, { onError });
     else approveInvitationMutation.mutate(item.data.id, { onError });
   };
-  const declineApprovalQueueItem = (item: ApprovalQueueItem) => {
-    if (item.type === 'join_request') declineJoinRequestMutation.mutate(item.data.id, { onError });
+  /** `reason` (CLIENT-GROUP-NOTIF-2) is the owner's optional text for a declined join request; an invitation's decline takes none. */
+  const declineApprovalQueueItem = (item: ApprovalQueueItem, reason?: string) => {
+    if (item.type === 'join_request') declineJoinRequestMutation.mutate({ requestId: item.data.id, reason }, { onError });
     else declineInvitationMutation.mutate(item.data.id, { onError });
   };
 

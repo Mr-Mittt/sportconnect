@@ -256,7 +256,7 @@ e2e/
     session-visibility.spec.ts # CLIENT-SESSION-52
     post-tags.spec.ts           # CLIENT-GL-50 part 2
     timestamps-time-zone.spec.ts # C13 slice 1 (browser in UTC+7)
-    notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7
+    notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7, CLIENT-GROUP-NOTIF-1
     admin-route-guard.spec.ts # ADMIN-1, ADMIN-4
     admin-sports.spec.ts      # ADMIN-2, ADMIN-4
     admin-sports-statistics.spec.ts # SPORT-19
@@ -641,7 +641,9 @@ The recurrence configuration form behind the Sessions section's Add and Edit, ag
 
 **Not covered here** (see `RecurrenceConfigModal.test.tsx`, `useRecurrenceFormData.test.tsx`): the saved dialog's generation-OFF text (the Sessions list is hidden while generation is OFF, so the form cannot be open then), the second delayed refresh of the group's sessions, a configuration with session attributes.
 
-### `e2e/flows/group-members.spec.ts` (GRP-3, GRP-4, 2 `test()`s)
+### `e2e/flows/group-members.spec.ts` (GRP-3, GRP-4, CLIENT-GROUP-NOTIF-2, 5 `test()`s)
+
+CLIENT-GROUP-NOTIF-2 adds three tests at the end: declining Priya Shah's join request opens "Decline Priya Shah's request?", the typed reason is sent trimmed as `{ reason }` and the row disappears; declining with the reason empty sends no body, and Cancel declines nothing; an invitation waiting for approval ("Morgan Diaz") declines at once with no dialog.
 
 Uses `mockOwnedGroup` ("Weekend Tennis Ladder", test user is `group_owner`) for the owner-only
 section and the accept flow, and `mockGroup` ("Friday Night Football", test user is a plain
@@ -989,7 +991,7 @@ blocks clicks behind it — a spec that joins/accepts must dismiss it ("Got it",
 |---|---|---|
 | Matches — Session detail `#ref` attributes render, and land in the create payload | Open Create session → pick **Badminton** (Pickleball has no session schema) → expand "Session detail" → the `LIST` `#ref` ("Racket models you might bring") renders one checkbox per profile entry (`gear/racketModels` = 2; check `Yonex Astrox 99`) → the `SINGLE` `#ref` ("Racket brand") has nothing on the profile so shows only a dropdown ending in "Other…" + a hint → click the LIST `#ref`'s "Other…" → nested `Add — …` `Dialog` → type "Victor Thruster" → **Add** → it's a checked, selectable draft → fill title / a Badminton location (`mockBadmintonLocation`) / duration / open slot → **Create** → intercepted `POST /api/sessions` body's `attributes` **==** `{ 'match/racketModel': ['Yonex Astrox 99', 'Victor Thruster'], 'match/format': 'Doubles' }` | CLIENT-SESSION-17 Part B. Its own `test()` (own page + 30s budget). Proves the whole path: `RefField` (choices from `profile.attributes` at `prefillKey`) → nested Radix "Other…" `Dialog` → `useCreateSessionModalData.refDraftOptions` (session-local) → `submitCreate`'s `pickPaths(sessionAttributes, collectSchemaPaths(schema))` → the POST payload. Also the regression guard for the CLIENT-SESSION-16 `useMatchesPageData` `sessionAttributeSchema` spread-shadowing bug this ticket fixed (no RTL test renders `MatchesPage`). Needs `mockBadmintonLocation` — `/api/locations/search` filters by `sportId` |
 
-### `e2e/flows/notification-bell.spec.ts` (CLIENT-NOTIF-1 + CLIENT-NOTIF-5 + FRIEND-2 + CLIENT-NOTIF-7 + CLIENT-GROUP-FUND-3, nine `test()`s — a 4-step journey + four regression/navigation cases + two for "Clear read" and the reject reason)
+### `e2e/flows/notification-bell.spec.ts` (CLIENT-NOTIF-1 + CLIENT-NOTIF-5 + FRIEND-2 + CLIENT-NOTIF-7 + CLIENT-GROUP-FUND-3 + CLIENT-GROUP-NOTIF-1, ten `test()`s — a 4-step journey + four regression/navigation cases + two for "Clear read" and the reject reason)
 
 The `TopBar` bell + dropdown — unread badge, list-on-open, mark-read-on-click + shell-level
 in-place modal, and "Mark all read". Fixtures: `mocks/handlers/notifications.ts`'s
@@ -1032,6 +1034,8 @@ was on. Test 2 below is the regression case for the exact bug that motivated thi
 | 4. Mark all read | Closing the modal, reopening the bell, clicking "Mark all read" clears the one remaining unread row and hides both the button and the badge | Fires one `PUT /{id}/read` per currently-loaded unread id (no bulk endpoint exists) — only id 2 needed marking, id 3 was already read |
 
 `Notification bell journey — a group fund notification opens the group on its Fund tab` (CLIENT-GROUP-FUND-3) — `seedGroupFundNotifications` (mockServer action `seed-group-fund-notifications`) puts two unread `group.fund.task.assigned` / `verified` rows on `mockGroup` ("Friday Night Football"); the bell reads "Friday Night Football - a task waiting for you" and "... - your task was verified" (no person, no amount), and a click on the "task waiting" row lands on `/groups` with that group selected, the Fund tab active and the balance visible (the group's sport is Badminton, so the click also has to bring the sport pill).
+
+`Notification bell journey — join request and invitation notifications read and open the right place` (CLIENT-GROUP-NOTIF-1) — `seedGroupMembershipNotifications` (mockServer action `seed-group-membership-notifications`) puts eight unread rows on `mockGroup` ("Friday Night Football"), one per group-impl B21 type, with a reason on `group.join_request.rejected` and `group.invitation.declined` (B36). The test opens the bell and reads all eight sentences (the group named in each, the person in six) and the two "Reason: ..." lines; then clicks three rows: `group.join_request.created` lands on `/groups` with the **Members** tab selected, `group.join_request.approved` with the **Posts** tab selected, and `group.invitation.created` on the "All" view (the discovery input visible, no group tabs). The three clicks prove the destination of each class of row (what the owner works on, an accepted request, an invitation addressed to the user); the full type-by-type table is a Vitest case in `useNotificationBellData.test.tsx`.
 
 `Notification bell journey — clicking a notification while already on /matches` — seeds straight
 onto `/matches` (which already renders `mockSession` as a "Sunday pickup run" card in its own "My
@@ -1399,7 +1403,9 @@ The sport module's coded errors (A25) localized from the error code. Each server
 | oversized attributes | Settings-tab save with a forced 400 `PROFILE_ATTRIBUTES_TOO_LARGE`: the alert is the generic "Couldn't save your sport details. Please try again." and never contains "4KB"; the draft stays. |
 | deactivate, profile gone | Active toggle, then Deactivate, with a forced 404 `SPORT_PROFILE_NOT_FOUND`: the confirm dialog's alert reads "This sport profile no longer exists." |
 
-### `e2e/flows/group-errors.spec.ts` (CLIENT-ERR-5 + CLIENT-GROUP-FUND-3, 15 `test()`s)
+### `e2e/flows/group-errors.spec.ts` (CLIENT-ERR-5 + CLIENT-GROUP-FUND-3 + CLIENT-GROUP-NOTIF-2, 15 `test()`s)
+
+CLIENT-GROUP-NOTIF-2: `declining a join request that is gone` now confirms in the reason dialog before the forced 404 shows the error dialog.
 
 The group module's coded errors (A11) localized from the error code (CLIENT-GROUP-FUND-3 adds `Leave group failure for the Treasurer shows the fund-specific text`: a forced `409 GROUP_FUND_TREASURER_CANNOT_LEAVE` on leave shows the Treasurer copy in the Settings tab's alert). Each server error is forced with `page.route` (the MSW group handlers do not fail on their own). Uses `mockOwnedGroup` ("Weekend Tennis Ladder") as `group-members.spec.ts` does. See `client/docs/MVP/CLIENT-ERR-5_GROUP_ERROR_ADAPTATION.md`.
 

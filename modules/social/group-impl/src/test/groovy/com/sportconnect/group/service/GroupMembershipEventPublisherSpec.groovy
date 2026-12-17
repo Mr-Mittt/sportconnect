@@ -61,7 +61,7 @@ class GroupMembershipEventPublisherSpec extends Specification {
 
     def "a join request decision is told to the requester, approved or rejected"() {
         when:
-        publisher.joinRequestDecided(approved, 7L, 3L, requester, admin)
+        publisher.joinRequestDecided(approved, 7L, 3L, requester, admin, null)
 
         then:
         written*.get(0) == [key]
@@ -72,6 +72,20 @@ class GroupMembershipEventPublisherSpec extends Specification {
         approved | key
         true     | "group.join_request.approved"
         false    | "group.join_request.rejected"
+    }
+
+    // B36: the reviewer's reason is the notification message of a decline; an approval never carries one
+    def "a declined join request carries the reviewer's reason as the message, an approval carries none"() {
+        when:
+        publisher.joinRequestDecided(approved, 7L, 3L, requester, admin, "Group is full")
+
+        then:
+        ((GroupMembershipEvent) written[0][1]).message == expected
+
+        where:
+        approved | expected
+        false    | "Group is full"
+        true     | null
     }
 
     def "a sent invitation is told to the invitee"() {

@@ -137,6 +137,18 @@
     "groupFundTaskCancelled": " - your task was cancelled",
     "groupFundTaskReminded": " - a reminder about a task",
     "groupFundTaskTransferred": " - tasks were handed over to you",
-    "groupFundTreasurerAssigned": " - you are now the Treasurer"
+    "groupFundTreasurerAssigned": " - you are now the Treasurer",
+    "groupJoinRequestCreated": " asked to join ",
+    "groupJoinRequestApprovedPrefix": "Your request to join ",
+    "groupJoinRequestApprovedSuffix": " was approved",
+    "groupJoinRequestRejectedPrefix": "Your request to join ",
+    "groupJoinRequestRejectedSuffix": " was declined",
+    "groupInvitationCreated": " invited you to join ",
+    "groupInvitationPendingApprovalPrefix": " invited someone to ",
+    "groupInvitationPendingApprovalSuffix": " - waiting for your approval",
+    "groupInvitationAccepted": " accepted your invitation to ",
+    "groupInvitationDeclined": " declined your invitation to ",
+    "groupInvitationDeclinedByOwnerPrefix": "Your invitation to ",
+    "groupInvitationDeclinedByOwnerSuffix": " was declined by an owner or admin"
   }
 }

@@ -18,6 +18,7 @@ import com.sportconnect.group.api.dto.GroupSettingsResponse;
 import com.sportconnect.group.api.dto.JoinRequestResponse;
 import com.sportconnect.group.api.dto.PinPostRequest;
 import com.sportconnect.group.api.dto.PinnedPostResponse;
+import com.sportconnect.group.api.dto.DeclineJoinRequestRequest;
 import com.sportconnect.group.api.dto.RejectInvitationRequest;
 import com.sportconnect.group.api.dto.UpdateGroupGeneralDataRequest;
 import com.sportconnect.group.api.dto.SetGroupPictureRequest;
@@ -358,8 +359,9 @@ public class GroupController {
         return ResponseEntity.ok(ApiResponse.<Void>success("Join request accepted", null));
     }
 
-    @Operation(summary = "Decline a join request", description = "Owner or admin only.")
+    @Operation(summary = "Decline a join request", description = "Owner or admin only. The body is optional: a reason (max 500 characters) is shown to the requester in their notification (B36).")
     @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Reason longer than 500 characters"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Request declined"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not owner/admin"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Request is no longer pending"),
@@ -370,8 +372,10 @@ public class GroupController {
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<Void>> declineJoinRequest(
             @PathVariable Long requestId,
-            Authentication authentication) {
-        groupService.declineJoinRequest(requestId, SecurityUtils.extractUserId(authentication));
+            Authentication authentication,
+            @RequestBody(required = false) @Valid DeclineJoinRequestRequest request) {
+        String reason = request != null ? request.getReason() : null;
+        groupService.declineJoinRequest(requestId, SecurityUtils.extractUserId(authentication), reason);
         return ResponseEntity.ok(ApiResponse.<Void>success("Join request declined", null));
     }
 

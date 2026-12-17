@@ -66,7 +66,18 @@ export type NotificationType =
   | 'group.fund.task.cancelled'
   | 'group.fund.task.reminded'
   | 'group.fund.task.transferred'
-  | 'group.fund.treasurer.assigned';
+  | 'group.fund.treasurer.assigned'
+  // group-impl B21 / CLIENT-GROUP-NOTIF-1: join requests and invitations (entityType GROUP, entityId the group id, entityTitle the group's name;
+  // one row per recipient, group and type). `group.join_request.rejected` and `group.invitation.declined` may carry a `message` (the reviewer's
+  // or the invitee's reason, B36).
+  | 'group.join_request.created'
+  | 'group.join_request.approved'
+  | 'group.join_request.rejected'
+  | 'group.invitation.created'
+  | 'group.invitation.pending_approval'
+  | 'group.invitation.accepted'
+  | 'group.invitation.declined'
+  | 'group.invitation.declined_by_owner';
 
 export interface Notification {
   id: number;
@@ -81,7 +92,8 @@ export interface Notification {
   actors: NotificationActorSummary[];
   entityTitle: string | null;
   // NTF-8 / CLIENT-NOTIF-7: a short text some notifications carry (<= 500 characters, user content,
-  // shown as written). Today only `session.join_request.rejected` has one: the host's reason for
-  // declining. Null (or absent from an older server) means no text.
+  // shown as written). Only three types show one: `session.join_request.rejected` (the host's reason for
+  // declining), `group.join_request.rejected` (the group reviewer's, B36) and `group.invitation.declined` (the invitee's).
+  // Null (or absent from an older server) means no text.
   message?: string | null;
 }

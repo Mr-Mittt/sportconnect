@@ -10,6 +10,7 @@ import { resetFriendHandlersState, seedMyPlaceState } from './handlers/friends.t
 import { resetGroupHandlersState, seedJoinRequestsState } from './handlers/groups.ts';
 import { resetLocationHandlersState } from './handlers/locations.ts';
 import { resetNotificationHandlersState, seedNotificationsState } from './handlers/notifications.ts';
+import type { NotificationType } from '../../src/features/notifications/types.ts';
 import { resetPreferenceHandlersState } from './handlers/preferences.ts';
 import { resetSessionHandlersState } from './handlers/sessions.ts';
 import {
@@ -375,6 +376,41 @@ async function handleAdminRoute(
         updatedAt: now,
         actors: [{ id: 'actor-1', fullName: 'Alex Chen' }],
         entityTitle: 'Friday Night Football',
+      })),
+    );
+    sendJson(res, 200, { seeded: true });
+    return;
+  }
+
+  // CLIENT-GROUP-NOTIF-1: the eight join request and invitation types on `mockGroup` (id 1), one unread row each; the two reasons (B36) are on
+  // `group.join_request.rejected` and `group.invitation.declined`.
+  if (action === 'seed-group-membership-notifications' && req.method === 'POST') {
+    const now = new Date().toISOString();
+    const rows: Array<[NotificationType, string | null]> = [
+      ['group.join_request.created', null],
+      ['group.join_request.approved', null],
+      ['group.join_request.rejected', 'The group is full right now'],
+      ['group.invitation.created', null],
+      ['group.invitation.pending_approval', null],
+      ['group.invitation.accepted', null],
+      ['group.invitation.declined', 'Schedule does not work for me'],
+      ['group.invitation.declined_by_owner', null],
+    ];
+    seedNotificationsState(
+      sessionId,
+      rows.map(([type, message], index) => ({
+        id: 9401 + index,
+        type,
+        entityType: 'GROUP',
+        entityId: '1',
+        actorIds: ['actor-1'],
+        actorCount: 1,
+        isRead: false,
+        createdAt: now,
+        updatedAt: now,
+        actors: [{ id: 'actor-1', fullName: 'Alex Chen' }],
+        entityTitle: 'Friday Night Football',
+        message,
       })),
     );
     sendJson(res, 200, { seeded: true });

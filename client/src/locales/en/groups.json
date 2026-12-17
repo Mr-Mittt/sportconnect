@@ -237,6 +237,15 @@
     "submitting": "Rejecting…",
     "submit": "Reject"
   },
+  "declineRequest": {
+    "title": "Decline {{name}}'s request?",
+    "reason": "Reason (optional)",
+    "reasonPlaceholder": "Let them know why, if you'd like",
+    "hint": "They will see this in their notification.",
+    "cancel": "Cancel",
+    "submitting": "Declining…",
+    "submit": "Decline"
+  },
   "unsaved": {
     "title": "Unsaved changes",
     "body": "You have unsaved changes to this group's settings. Discard them, or save before leaving?",

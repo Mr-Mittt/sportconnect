@@ -159,7 +159,15 @@ public interface GroupService {
     
     void acceptJoinRequest(Long requestId, UUID adminUserId);
     
-    void declineJoinRequest(Long requestId, UUID adminUserId);
+    /**
+     * Declines a pending join request (owner or admin only) and tells the requester.
+     *
+     * <p>B36: {@code reason} is optional free text the requester sees in their notification. It is trimmed, and a blank
+     * value counts as none. It is not stored on the request: the notification is its only home. Throws
+     * {@code GROUP_JOIN_REQUEST_NOT_FOUND}, {@code GROUP_ADMIN_REQUIRED} or {@code GROUP_JOIN_REQUEST_NOT_PENDING} before
+     * anything is written or published.
+     */
+    void declineJoinRequest(Long requestId, UUID adminUserId, String reason);
     
     Page<JoinRequestResponse> getGroupJoinRequests(Long groupId, UUID adminUserId, Pageable pageable);
     

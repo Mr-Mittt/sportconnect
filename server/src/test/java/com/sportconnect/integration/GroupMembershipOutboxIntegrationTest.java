@@ -197,6 +197,44 @@ class GroupMembershipOutboxIntegrationTest extends BaseIT {
         assertThat(rowsFrom(2)).containsExactly(row("group.join_request.rejected", outsiderId));
     }
 
+    // B36: the reviewer's optional reason is the message of the declined row (trimmed); a blank one and an approval carry none
+    @Test
+    void aDeclinedJoinRequestCarriesTheReviewersTrimmedReason() throws Exception {
+        long requestId = requestToJoin(outsiderId);
+
+        send(put("/api/groups/join-requests/{r}/decline", requestId), ownerId, Map.of("reason", "  The group is full  "))
+                .andExpect(status().isOk());
+
+        assertThat(rowsFrom(2)).containsExactly(row("group.join_request.rejected", outsiderId));
+        assertThat(payloadOf(2).path("message").asText("")).isEqualTo("The group is full");
+    }
+
+    @Test
+    void aBlankReasonOnADeclineAndAnApprovalCarryNoMessage() throws Exception {
+        long declined = requestToJoin(outsiderId);
+        send(put("/api/groups/join-requests/{r}/decline", declined), ownerId, Map.of("reason", "   ")).andExpect(status().isOk());
+        assertThat(payloadOf(2).path("message").asText("")).isEmpty();
+
+        UUID other = createUser();
+        long approved = requestToJoin(other);
+        send(put("/api/groups/join-requests/{r}/accept", approved), ownerId, null).andExpect(status().isOk());
+        assertThat(rowsFrom(5)).containsExactly(row("group.join_request.approved", other));
+        assertThat(payloadOf(5).path("message").asText("")).isEmpty();
+    }
+
+    @Test
+    void aReasonOver500CharactersIsRefusedAndTheRequestStaysPending() throws Exception {
+        long requestId = requestToJoin(outsiderId);
+
+        send(put("/api/groups/join-requests/{r}/decline", requestId), ownerId, Map.of("reason", "x".repeat(501)))
+                .andExpect(status().isBadRequest());
+
+        assertThat(events()).hasSize(2);
+        send(put("/api/groups/join-requests/{r}/decline", requestId), ownerId, Map.of("reason", "x".repeat(500)))
+                .andExpect(status().isOk());
+        assertThat(payloadOf(2).path("message").asText("")).hasSize(500);
+    }
+
     @Test
     void cancellingAJoinRequestWritesNothing() throws Exception {
         long requestId = requestToJoin(outsiderId);

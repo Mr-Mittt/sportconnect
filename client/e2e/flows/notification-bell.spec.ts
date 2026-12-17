@@ -1,6 +1,7 @@
 import {
   seedAuthenticatedSession,
   seedGroupFundNotifications,
+  seedGroupMembershipNotifications,
   seedPaginatedFeedOnNextLoad,
   seedPostLikeNotification,
   seedRejectedJoinRequestNotifications,
@@ -237,4 +238,42 @@ test('Notification bell journey — a group fund notification opens the group on
   await expect(page).toHaveURL(/\/groups$/);
   await expect(page.getByRole('tab', { name: 'Fund' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('250 000 ₫')).toBeVisible();
+});
+
+/*
+ * CLIENT-GROUP-NOTIF-1 (group-impl B21, B36): the eight join request and invitation types read as sentences naming the group (and the person when
+ * the row has one), the two refusals show their reason, and a click goes where its owner works: the Members tab for what is waiting or was
+ * declined, the group's first tab for an accepted request, the "All" view for an invitation addressed to the user.
+ */
+test('Notification bell journey — join request and invitation notifications read and open the right place', async ({ page, mockSessionId }) => {
+  await seedGroupMembershipNotifications(mockSessionId);
+  await seedAuthenticatedSession(page);
+
+  await page.getByRole('button', { name: 'Notifications' }).click();
+  await expect(page.getByText('Alex Chen asked to join Friday Night Football')).toBeVisible();
+  await expect(page.getByText('Your request to join Friday Night Football was approved')).toBeVisible();
+  await expect(page.getByText('Your request to join Friday Night Football was declined')).toBeVisible();
+  await expect(page.getByText('Reason: The group is full right now')).toBeVisible();
+  await expect(page.getByText('Alex Chen invited you to join Friday Night Football')).toBeVisible();
+  await expect(page.getByText('Alex Chen invited someone to Friday Night Football - waiting for your approval')).toBeVisible();
+  await expect(page.getByText('Alex Chen accepted your invitation to Friday Night Football')).toBeVisible();
+  await expect(page.getByText('Alex Chen declined your invitation to Friday Night Football')).toBeVisible();
+  await expect(page.getByText('Reason: Schedule does not work for me')).toBeVisible();
+  await expect(page.getByText('Your invitation to Friday Night Football was declined by an owner or admin')).toBeVisible();
+
+  // what an owner works on opens the group's Members tab
+  await page.getByText('Alex Chen asked to join Friday Night Football').click();
+  await expect(page).toHaveURL(/\/groups$/);
+  await expect(page.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
+
+  // an accepted request opens the group's first tab
+  await page.getByRole('button', { name: 'Notifications' }).click();
+  await page.getByText('Your request to join Friday Night Football was approved').click();
+  await expect(page.getByRole('tab', { name: 'Posts' })).toHaveAttribute('aria-selected', 'true');
+
+  // an invitation addressed to the user opens the "All" view, no group selected
+  await page.getByRole('button', { name: 'Notifications' }).click();
+  await page.getByText('Alex Chen invited you to join Friday Night Football').click();
+  await expect(page.getByPlaceholder('Group name or invite code')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Members' })).toHaveCount(0);
 });

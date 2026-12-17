@@ -3811,7 +3811,7 @@ class GroupServiceImplSpec extends Specification {
                 .groupId(testGroup.id).userId(userId).roleId(adminRole.id).build()
 
         when:
-        groupService.declineJoinRequest(1L, userId)
+        groupService.declineJoinRequest(1L, userId, null)
 
         then:
         1 * joinRequestRepository.findById(1L) >> Optional.of(joinRequest)
@@ -3824,9 +3824,46 @@ class GroupServiceImplSpec extends Specification {
         })
     }
 
+    // B36: the reviewer's optional reason rides on the event as the notification message; blank is no reason, an accept sends none
+    def "declineJoinRequest tells the requester with the reason trimmed, and a blank or missing reason as none (#reason)"() {
+        given:
+        def joinRequest = GroupJoinRequest.builder()
+                .id(1L).groupId(testGroup.id).userId(otherUserId).status("pending").build()
+        def adminMember = GroupMember.builder()
+                .groupId(testGroup.id).userId(userId).roleId(adminRole.id).build()
+        joinRequestRepository.findById(1L) >> Optional.of(joinRequest)
+        groupRoleRepository.findByRoleName("group_owner") >> Optional.of(ownerRole)
+        groupRoleRepository.findByRoleName("group_admin") >> Optional.of(adminRole)
+        groupRoleRepository.findById(adminRole.id) >> Optional.of(adminRole)
+        groupMemberRepository.findByGroupIdAndUserId(testGroup.id, userId) >> Optional.of(adminMember)
+
+        when:
+        groupService.declineJoinRequest(1L, userId, reason)
+
+        then:
+        1 * membershipEvents.joinRequestDecided(false, testGroup.id, 1L, otherUserId, userId, expected)
+
+        where:
+        reason          | expected
+        "  Group full " | "Group full"
+        "   "           | null
+        ""              | null
+        null            | null
+    }
+
+    def "declineJoinRequest announces nothing when the request does not exist"() {
+        when:
+        groupService.declineJoinRequest(999L, userId, "a reason")
+
+        then:
+        1 * joinRequestRepository.findById(999L) >> Optional.empty()
+        0 * membershipEvents._
+        thrown(NotFoundException)
+    }
+
     def "declineJoinRequest should throw NotFoundException when request does not exist"() {
         when:
-        groupService.declineJoinRequest(999L, userId)
+        groupService.declineJoinRequest(999L, userId, null)
 
         then:
         1 * joinRequestRepository.findById(999L) >> Optional.empty()
@@ -3843,7 +3880,7 @@ class GroupServiceImplSpec extends Specification {
                 .groupId(testGroup.id).userId(userId).roleId(memberRole.id).build()
 
         when:
-        groupService.declineJoinRequest(1L, userId)
+        groupService.declineJoinRequest(1L, userId, null)
 
         then:
         1 * joinRequestRepository.findById(1L) >> Optional.of(joinRequest)
@@ -3852,6 +3889,7 @@ class GroupServiceImplSpec extends Specification {
         _ * groupRoleRepository.findById(memberRole.id) >> Optional.of(memberRole)
         _ * groupMemberRepository.findByGroupIdAndUserId(testGroup.id, userId) >> Optional.of(callerMember)
         0 * joinRequestRepository.save(_)
+        0 * membershipEvents._
         def ex = thrown(ForbiddenException)
         ex.errorCode == 'GROUP_ADMIN_REQUIRED'
     }
@@ -3864,7 +3902,7 @@ class GroupServiceImplSpec extends Specification {
                 .groupId(testGroup.id).userId(userId).roleId(adminRole.id).build()
 
         when:
-        groupService.declineJoinRequest(1L, userId)
+        groupService.declineJoinRequest(1L, userId, null)
 
         then:
         1 * joinRequestRepository.findById(1L) >> Optional.of(joinRequest)
@@ -3873,6 +3911,7 @@ class GroupServiceImplSpec extends Specification {
         _ * groupRoleRepository.findById(adminRole.id) >> Optional.of(adminRole)
         _ * groupMemberRepository.findByGroupIdAndUserId(testGroup.id, userId) >> Optional.of(adminMember)
         0 * joinRequestRepository.save(_)
+        0 * membershipEvents._
         def ex = thrown(ConflictException)
         ex.errorCode == 'GROUP_JOIN_REQUEST_NOT_PENDING'
     }

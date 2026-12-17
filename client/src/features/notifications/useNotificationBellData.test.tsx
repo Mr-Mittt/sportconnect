@@ -343,11 +343,44 @@ describe('useNotificationBellData', () => {
     expect(result.current.isOpen).toBe(false);
   });
 
-  it('a GROUP row that is not a fund key only marks read (no destination yet)', async () => {
+  // CLIENT-GROUP-NOTIF-1 (owner, 2026-12-17): where each join request and invitation row goes. The Members tab holds the join requests and the
+  // sent and waiting invitations; an accepted request or invitation opens the group; an invitation addressed to the user and a declined request
+  // (the requester is not a member) go to the "All" view, with no group.
+  it.each([
+    ['group.join_request.created', 77, 'members'],
+    ['group.invitation.pending_approval', 77, 'members'],
+    ['group.invitation.declined', 77, 'members'],
+    ['group.invitation.declined_by_owner', 77, 'members'],
+    ['group.join_request.approved', 77, 'posts'],
+    ['group.invitation.accepted', 77, 'posts'],
+    ['group.join_request.rejected', null, 'posts'],
+    ['group.invitation.created', null, 'posts'],
+  ])('clicking a %s row marks it read and asks to open group %j on %s', async (type, groupId, tab) => {
     vi.spyOn(apiClient, 'get').mockImplementation((url) => {
       if (url === '/notifications/unread-count') return Promise.resolve(apiResponse(1));
       if (url === '/notifications') {
-        return Promise.resolve(apiResponse(pageOf([notification({ id: 9, type: 'group.join_request.created', entityType: 'GROUP', entityId: '77' })])));
+        return Promise.resolve(apiResponse(pageOf([notification({ id: 9, type, entityType: 'GROUP', entityId: '77', entityTitle: 'Court Kings' })])));
+      }
+      throw new Error(`Unmocked GET ${url}`);
+    });
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue(apiResponse(null));
+    const onViewGroup = vi.fn();
+
+    const { result } = renderHook(() => useNotificationBellData(vi.fn(), vi.fn(), vi.fn(), onViewGroup), { wrapper });
+    act(() => result.current.onOpenChange(true));
+    await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+    act(() => result.current.onSelect(result.current.notifications[0]!));
+
+    expect(onViewGroup).toHaveBeenCalledExactlyOnceWith(groupId, tab);
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/notifications/9/read'));
+    expect(result.current.isOpen).toBe(false);
+  });
+
+  it('a GROUP row of a type this build does not know only marks read', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation((url) => {
+      if (url === '/notifications/unread-count') return Promise.resolve(apiResponse(1));
+      if (url === '/notifications') {
+        return Promise.resolve(apiResponse(pageOf([notification({ id: 9, type: 'group.something.new' as never, entityType: 'GROUP', entityId: '77' })])));
       }
       throw new Error(`Unmocked GET ${url}`);
     });

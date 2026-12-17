@@ -137,6 +137,18 @@
     "groupFundTaskCancelled": " - thu/chi của bạn đã bị hủy",
     "groupFundTaskReminded": " - nhắc nhở về một thu/chi từ nhóm",
     "groupFundTaskTransferred": " - các thu/chi đã được bàn giao cho bạn",
-    "groupFundTreasurerAssigned": " - bạn là thủ quỹ"
+    "groupFundTreasurerAssigned": " - bạn là thủ quỹ",
+    "groupJoinRequestCreated": " đã xin tham gia nhóm ",
+    "groupJoinRequestApprovedPrefix": "Yêu cầu tham gia nhóm ",
+    "groupJoinRequestApprovedSuffix": " của bạn đã được chấp nhận",
+    "groupJoinRequestRejectedPrefix": "Yêu cầu tham gia nhóm ",
+    "groupJoinRequestRejectedSuffix": " của bạn đã bị từ chối",
+    "groupInvitationCreated": " đã mời bạn tham gia nhóm ",
+    "groupInvitationPendingApprovalPrefix": " đã mời một người vào nhóm ",
+    "groupInvitationPendingApprovalSuffix": " - đang chờ bạn duyệt",
+    "groupInvitationAccepted": " đã chấp nhận lời mời vào nhóm ",
+    "groupInvitationDeclined": " đã từ chối lời mời vào nhóm ",
+    "groupInvitationDeclinedByOwnerPrefix": "Lời mời vào nhóm ",
+    "groupInvitationDeclinedByOwnerSuffix": " đã bị chủ nhóm hoặc quản trị viên từ chối"
   }
 }

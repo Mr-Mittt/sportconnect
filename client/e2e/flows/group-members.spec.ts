@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { seedAuthenticatedSession, pickSportPill } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
 
@@ -100,4 +101,62 @@ test('Group Members tab — a plain member never sees "Waiting for group approve
 
   await expect(page.getByRole('region', { name: 'Group administrator' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Waiting for group approve' })).not.toBeVisible();
+});
+
+/*
+ * CLIENT-GROUP-NOTIF-2 (group-impl B36): Decline on a join request asks for an optional reason first and sends it; an invitation waiting for the
+ * owner's approval declines at once, with no dialog (its endpoint takes no reason). Each test starts its own session, so Priya Shah's request is
+ * pending in both.
+ */
+const DECLINE_URL = /\/api\/groups\/join-requests\/\d+\/decline$/;
+
+async function openApprovalQueue(page: Page) {
+  await seedAuthenticatedSession(page, '/groups');
+  await pickSportPill(page, 'Pickleball');
+  await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Weekend Tennis Ladder/ }).click();
+  await page.getByRole('tab', { name: 'Members' }).click();
+  return page.getByRole('region', { name: 'Waiting for group approve' });
+}
+
+test('Group Members tab — declining a join request sends the reason the owner typed', async ({ page }) => {
+  const approveSection = await openApprovalQueue(page);
+  const row = approveSection.getByText('Priya Shah').locator('xpath=ancestor::div[contains(@class, "border-hairline")][1]');
+  await row.getByRole('button', { name: 'Decline' }).click();
+
+  const dialog = page.getByRole('dialog', { name: "Decline Priya Shah's request?" });
+  await dialog.getByLabel('Reason (optional)').fill('  The group is full right now ');
+  const declineRequest = page.waitForRequest((request) => DECLINE_URL.test(request.url()) && request.method() === 'PUT');
+  await dialog.getByRole('button', { name: 'Decline' }).click();
+
+  expect((await declineRequest).postDataJSON()).toEqual({ reason: 'The group is full right now' });
+  await expect(dialog).toBeHidden();
+  await expect(approveSection.getByText('Priya Shah')).not.toBeVisible();
+});
+
+test('Group Members tab — declining a join request without a reason sends no body, and Cancel declines nothing', async ({ page }) => {
+  const approveSection = await openApprovalQueue(page);
+  const row = approveSection.getByText('Priya Shah').locator('xpath=ancestor::div[contains(@class, "border-hairline")][1]');
+
+  await row.getByRole('button', { name: 'Decline' }).click();
+  const dialog = page.getByRole('dialog', { name: "Decline Priya Shah's request?" });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(approveSection.getByText('Priya Shah')).toBeVisible();
+
+  await row.getByRole('button', { name: 'Decline' }).click();
+  const declineRequest = page.waitForRequest((request) => DECLINE_URL.test(request.url()) && request.method() === 'PUT');
+  await page.getByRole('dialog', { name: "Decline Priya Shah's request?" }).getByRole('button', { name: 'Decline' }).click();
+
+  expect((await declineRequest).postData()).toBeNull();
+  await expect(approveSection.getByText('Priya Shah')).not.toBeVisible();
+});
+
+test('Group Members tab — an invitation waiting for approval declines at once, with no reason dialog', async ({ page }) => {
+  const approveSection = await openApprovalQueue(page);
+  const row = approveSection.getByText('Morgan Diaz').locator('xpath=ancestor::div[contains(@class, "border-hairline")][1]');
+  await row.getByRole('button', { name: 'Decline' }).click();
+
+  await expect(page.getByRole('dialog', { name: /Decline .*request/ })).toHaveCount(0);
+  await expect(approveSection.getByText('Morgan Diaz')).not.toBeVisible();
+  await expect(approveSection.getByText('Priya Shah')).toBeVisible();
 });

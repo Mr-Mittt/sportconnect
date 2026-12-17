@@ -918,12 +918,12 @@ public class GroupServiceImpl implements GroupService {
         joinRequestRepository.save(request);
 
         log.info("Accepted join request {} by admin {}", requestId, adminUserId);
-        membershipEvents.joinRequestDecided(true, request.getGroupId(), requestId, request.getUserId(), adminUserId);
+        membershipEvents.joinRequestDecided(true, request.getGroupId(), requestId, request.getUserId(), adminUserId, null);
     }
 
     @Override
     @Transactional
-    public void declineJoinRequest(Long requestId, UUID adminUserId) {
+    public void declineJoinRequest(Long requestId, UUID adminUserId, String reason) {
         GroupJoinRequest request = joinRequestRepository.findById(requestId)
                 .orElseThrow(() -> new NotFoundException("GROUP_JOIN_REQUEST_NOT_FOUND", "Join request not found", null));
 
@@ -944,7 +944,8 @@ public class GroupServiceImpl implements GroupService {
         joinRequestRepository.save(request);
 
         log.info("Declined join request {} by admin {}", requestId, adminUserId);
-        membershipEvents.joinRequestDecided(false, request.getGroupId(), requestId, request.getUserId(), adminUserId);
+        String trimmedReason = reason == null || reason.isBlank() ? null : reason.trim();
+        membershipEvents.joinRequestDecided(false, request.getGroupId(), requestId, request.getUserId(), adminUserId, trimmedReason);
     }
 
     @Override
@@ -1614,7 +1615,7 @@ public class GroupServiceImpl implements GroupService {
         joinRequest.setReviewedAt(Instant.now());
         joinRequestRepository.save(joinRequest);
         // B21: one hook for all four paths that auto-accept a pending join request, so the requester hears it was approved
-        membershipEvents.joinRequestDecided(true, joinRequest.getGroupId(), joinRequest.getId(), joinRequest.getUserId(), reviewerId);
+        membershipEvents.joinRequestDecided(true, joinRequest.getGroupId(), joinRequest.getId(), joinRequest.getUserId(), reviewerId, null);
     }
 
     @Override

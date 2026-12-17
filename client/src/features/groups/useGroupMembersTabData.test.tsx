@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { AxiosError, type AxiosResponse } from 'axios';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/app/apiClient';
-import type { GroupMember, JoinRequest, PageResponse } from '@/features/feed/types';
+import type { GroupInvitation, GroupMember, JoinRequest, PageResponse } from '@/features/feed/types';
 import { useGroupMembersTabData } from './useGroupMembersTabData';
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -195,5 +195,44 @@ describe('useGroupMembersTabData', () => {
       { type: 'invitation', data: expect.objectContaining({ id: 2, inviteeFullName: 'Morgan Diaz' }) },
       { type: 'join_request', data: expect.objectContaining({ id: 1, userFullName: 'Priya Shah' }) },
     ]);
+  });
+});
+
+// CLIENT-GROUP-NOTIF-2: the owner's optional reason goes to a join request's decline only; an invitation waiting for approval declines as before.
+describe('useGroupMembersTabData: declineApprovalQueueItem and the reason', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  function setup() {
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: { success: true, message: '', data: { content: [], totalPages: 1, totalElements: 0, number: 0, size: 100, first: true, last: true, numberOfElements: 0, empty: true }, timestamp: '' },
+    });
+    const put = vi.spyOn(apiClient, 'put').mockResolvedValue({ data: { success: true, message: '', data: null, timestamp: '' } });
+    const { result } = renderHook(() => useGroupMembersTabData(1, true, 'group_owner'), { wrapper });
+    return { put, result };
+  }
+
+  const joinRequest = { id: 11 } as JoinRequest;
+  const invitation = { id: 22 } as GroupInvitation;
+
+  it('a join request is declined with the reason', async () => {
+    const { put, result } = setup();
+    act(() => result.current.declineApprovalQueueItem({ type: 'join_request', data: joinRequest }, 'The group is full'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(put).toHaveBeenCalledExactlyOnceWith('/groups/join-requests/11/decline', { reason: 'The group is full' });
+  });
+
+  it('a join request declined without a reason sends no body', async () => {
+    const { put, result } = setup();
+    act(() => result.current.declineApprovalQueueItem({ type: 'join_request', data: joinRequest }));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(put).toHaveBeenCalledExactlyOnceWith('/groups/join-requests/11/decline', undefined);
+  });
+
+  it('an invitation waiting for approval is declined through its own endpoint, with no reason', async () => {
+    const { put, result } = setup();
+    act(() => result.current.declineApprovalQueueItem({ type: 'invitation', data: invitation }, 'ignored'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(put.mock.calls[0]![0]).not.toContain('join-requests');
+    expect(JSON.stringify(put.mock.calls[0]!.slice(1))).not.toContain('ignored');
   });
 });

@@ -47,22 +47,51 @@ import type { Notification } from './types';
  *    string it came in as** (a Snowflake id, FEED-14: never `Number(...)`, it would lose its last digits). `AppShell` wires this to
  *    `navigate('/posts/<id>')`, the FEED-12 deep-link route that opens the post's comment dialog on Home; a post that is gone or no
  *    longer visible to the reader is handled by that route, not here.
- *  - `GROUP` — a group fund notification (group-impl B31, CLIENT-GROUP-FUND-3; the join-request keys of B21 reuse it). Calls `onViewGroup(groupId, tab)`
- *    with the group id and `'fund'` for every `group.fund.*` key except `verified` and `cancelled` (the Fund tab's default filter hides settled
- *    and cancelled tasks, so landing there shows nothing and invites a second confirmation: those two only mark read); `AppShell` selects the group on the Groups page and opens that tab
- *    (`useOpenGroupFromNotification`). The row is on the group and merges tasks, so it cannot name one task (B32 / CLIENT-GROUP-FUND-5).
+ *  - `GROUP` — a group notification: the fund keys (group-impl B31, CLIENT-GROUP-FUND-3) and the join request and invitation keys (B21,
+ *    CLIENT-GROUP-NOTIF-1). Calls `onViewGroup(groupId, tab)`; `AppShell` selects the group on the Groups page and opens that tab
+ *    (`useOpenGroupFromNotification`). See `groupClick` for the destination of each key: the Fund tab for every `group.fund.*` key except
+ *    `verified` and `cancelled` (the Fund tab's default filter hides settled and cancelled tasks, so landing there shows nothing and invites a
+ *    second confirmation: those two only mark read), the Members tab for what an owner, admin or inviter acts on (join requests and
+ *    invitations waiting or declined), the group's first tab for an accepted request or invitation, and no group (`groupId` null: the
+ *    Groups page's "All" view) for an invitation addressed to the user and for a declined request (the requester is not a member). A fund row is on the group and merges tasks, so
+ *    it cannot name one task (B32 / CLIENT-GROUP-FUND-5).
  *  - anything else — just marks read, no destination.
  */
-/** A fund notification opens the Fund tab unless the task it reports is already settled or cancelled (owner, 2026-12-13). */
-function opensFundTab(type: string): boolean {
-  return type.startsWith('group.fund.') && type !== 'group.fund.task.verified' && type !== 'group.fund.task.cancelled';
+/** Where a click on a `GROUP` row goes: a tab of that group, the Groups page's "All" view (`'all'`), or nowhere (the row is only marked read). */
+export type GroupClickTarget = GroupTabKey | 'all' | null;
+
+/**
+ * The destination of a `GROUP` notification by type. A fund notification opens the Fund tab unless the task it reports is already settled or
+ * cancelled (owner, 2026-12-13). The join and invitation keys (CLIENT-GROUP-NOTIF-1, owner 2026-12-17): the Members tab holds the join requests
+ * and the sent and waiting invitations, the user's own invitations are on the "All" view, and a requester whose request was declined is not
+ * a member, so the group is not theirs to open.
+ */
+export function groupClick(type: string): GroupClickTarget {
+  switch (type) {
+    case 'group.fund.task.verified':
+    case 'group.fund.task.cancelled':
+      return null;
+    case 'group.join_request.created':
+    case 'group.invitation.pending_approval':
+    case 'group.invitation.declined':
+    case 'group.invitation.declined_by_owner':
+      return 'members';
+    case 'group.join_request.approved':
+    case 'group.invitation.accepted':
+      return 'posts';
+    case 'group.join_request.rejected':
+    case 'group.invitation.created':
+      return 'all';
+    default:
+      return type.startsWith('group.fund.') ? 'fund' : null;
+  }
 }
 
 export function useNotificationBellData(
   onViewSession: (sessionId: number) => void,
   onViewFriendRequests: (personId: string, kind: 'created' | 'accepted') => void,
   onViewPost: (postId: string) => void,
-  onViewGroup: (groupId: number, tab: GroupTabKey) => void,
+  onViewGroup: (groupId: number | null, tab: GroupTabKey) => void,
 ) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -81,8 +110,13 @@ export function useNotificationBellData(
       onViewSession(Number(notification.entityId));
     } else if (notification.entityType === 'POST') {
       onViewPost(notification.entityId);
-    } else if (notification.entityType === 'GROUP' && opensFundTab(notification.type)) {
-      onViewGroup(Number(notification.entityId), 'fund');
+    } else if (notification.entityType === 'GROUP') {
+      const target = groupClick(notification.type);
+      if (target === 'all') {
+        onViewGroup(null, 'posts');
+      } else if (target !== null) {
+        onViewGroup(Number(notification.entityId), target);
+      }
     } else if (notification.entityType === 'USER') {
       onViewFriendRequests(
         notification.entityId,

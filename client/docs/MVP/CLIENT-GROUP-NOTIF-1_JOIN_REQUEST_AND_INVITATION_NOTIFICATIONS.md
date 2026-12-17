@@ -1,8 +1,8 @@
 # CLIENT-GROUP-NOTIF-1 · Group join request and invitation notifications
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-17)
 **Type:** New Feature
-**Depends on:** group-impl B21 (the server writes the events and resolves `entityTitle` for `GROUP` rows). Related: CLIENT-GROUP-FUND-3 (the fund types; this ticket's `entityTitle` also names the group there).
+**Depends on:** group-impl B21 and, for the decline reason, B36 (the server writes the events and resolves `entityTitle` for `GROUP` rows). Related: CLIENT-GROUP-FUND-3 (the fund types; this ticket's `entityTitle` also names the group there).
 **Filed:** 2026-12-11, from the `/workon` pickup of group B21 (CLIENT-NOTIF-4: a new notification type must never fall back to "You have a new notification").
 
 Render the eight types the server writes for the join and invitation flow, in the notification list, with a text that names the person and the group and a click that opens the right place:
@@ -23,3 +23,7 @@ Every row has `entityType` `GROUP` and `entityId` the group id, and the server r
 **Out of scope:** the server, email or push, the group screens themselves.
 
 **Tests:** Vitest for each type's text in both languages and the click targets; a mutation check; scoped e2e with MSW; update `client/docs/E2E_OVERVIEW.md`; visual baselines derived at pickup.
+
+## Scope change (2026-12-17, owner, at pickup)
+
+A declined requester can get an optional reason, like an invitee's reason on `group.invitation.declined`. This ticket therefore also shows the `message` line under `group.join_request.rejected` (blank is no text; no other type shows one except `group.invitation.declined`). The server half is filed as **group-impl B36** (optional `reason` on `PUT /join-requests/{id}/decline`, sent as the notification `message`; **built first**, owner decision) and the Decline dialog that asks for the reason as **CLIENT-GROUP-NOTIF-2**. Today `group.join_request.rejected` carries no message, which is why this ticket waited for B36.

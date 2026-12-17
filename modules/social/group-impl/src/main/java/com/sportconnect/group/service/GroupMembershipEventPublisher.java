@@ -33,10 +33,13 @@ public class GroupMembershipEventPublisher {
                 groupId, requesterId, joinRequestId, null, null);
     }
 
-    /** A join request was accepted or declined (by a reviewer, or automatically): the requester is told. */
-    public void joinRequestDecided(boolean approved, Long groupId, Long joinRequestId, UUID requesterId, UUID reviewerId) {
+    /**
+     * A join request was accepted or declined (by a reviewer, or automatically): the requester is told. {@code reason} (B36) is the
+     * reviewer's optional text for a decline and rides as the notification message; an approval never carries one, whatever is passed.
+     */
+    public void joinRequestDecided(boolean approved, Long groupId, Long joinRequestId, UUID requesterId, UUID reviewerId, String reason) {
         writeAll(approved ? GroupMembershipEventTypes.JOIN_REQUEST_APPROVED : GroupMembershipEventTypes.JOIN_REQUEST_REJECTED,
-                List.of(requesterId), groupId, reviewerId, joinRequestId, null, null);
+                List.of(requesterId), groupId, reviewerId, joinRequestId, null, approved ? null : reason);
     }
 
     /** An invitation just became {@code pending_user}: the invitee is told. {@code actorId} is who sent or approved it. */
