@@ -84,8 +84,11 @@ app:
   # AUTH-16: the Keycloak-hosted register page (:8081 in Compose, :8082 for the e2e container) reads the public
   # /api/reference/** lists (countries, regions, resolve) from the browser, so those two origins are allowed too.
   # Production: INFRA-14 must add the real Keycloak origin to CORS_ORIGINS.
+  # Phone testing over Tailscale (infra/documentation/DEV_PHONE_TESTING_TAILSCALE.md): the app is served at
+  # https://<pc>.<tailnet>.ts.net (:443) and Keycloak's register page at https://<pc>.<tailnet>.ts.net:8443. Only
+  # devices signed in to the tailnet can reach those names, so the wildcard is safe for dev (never in prod).
   cors:
-    allowed-origins: http://localhost:3000,http://localhost:5173,http://192.168.*.*:5173,http://10.*.*.*:5173,http://172.*.*.*:5173,http://localhost:8081,http://localhost:8082
+    allowed-origins: http://localhost:3000,http://localhost:5173,http://192.168.*.*:5173,http://10.*.*.*:5173,http://172.*.*.*:5173,http://localhost:8081,http://localhost:8082,https://*.ts.net,https://*.ts.net:8443
   # Dev-only literal, same treatment as jwt.secret above — application-prod.yml still requires
   # the real INTERNAL_SERVICE_SECRET env var with no default. Must match services/chat/.env's
   # INTERNAL_SERVICE_SECRET (see services/chat/docs/SYNC_DESIGN.md) so the chat service's
