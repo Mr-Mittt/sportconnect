@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-7 · Update the visual baselines for the next release
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-17)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-16, at the close of [BASELINE-UPDATE-6](BASELINE-UPDATE-6_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -28,7 +28,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 - **9 unpredicted:** `auth-theme-register`, `-vi`, `-with-errors` at three widths, from AUTH-21 (Country pre-filled); listed apart from the predicted set, like the CI drift in BASELINE-UPDATE-6. A38's row above said no existing baseline changes; AUTH-21 is why that was not true.
 - Eyeballed: `home-feed-default-375` (pinned header and nav, no gap under the hidden sport row), `account-settings-default-768` ("First name *"), `auth-theme-register-768`, `-with-errors-768` and `first-name-required-375`. The other surfaces were not opened.
 - CI e2e failure on this branch, `account-settings-unsaved` U35 (found in the Playwright report): the test picked Vietnam, whose default language is `vi`; with no stored language the form switched the language when the languages list had loaded in time, Save sent it, the UI turned Vietnamese and the English dialog locator found nothing (pass or fail by timing; no code in this branch changed). Fixed in the spec (Singapore, no default language) and the rule got the tests it lacked: two hook tests (a hand-picked language and a stored one are kept), two modal tests (the default language is saved with the country; none for a country without one), one e2e. Mutation: removing the touched guard fails the two hook tests, removing the default-language apply fails the hook and modal tests. No baseline is affected.
-- Still open: the run without the box (`client-visual` diff run) must pass on this branch before the ticket is closed and `BASELINE-UPDATE-8` is filed. CLIENT-GROUP-NOTIF-1 (merged) listed no baseline row.
+- Closed 2026-12-17: the `client-visual` diff run passed on the fix commit (PR #554, merged), together with `client-ci` (the U35 spec fix included). The next release's baselines go in [BASELINE-UPDATE-8](BASELINE-UPDATE-8_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
 ## Learned in earlier baseline tickets
 
