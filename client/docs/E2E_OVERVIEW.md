@@ -1294,7 +1294,7 @@ Related docs: `client/docs/MVP/CLIENT-ERR-2_AUTH_ERROR_ADAPTATION.md`, `client/d
 | decline | `POST /api/auth/reactivate/cancel` carries the ticket, no `/auth/reactivate` call is made, the user ends on the Keycloak page without a session |
 | expired ticket | A 401 `REACTIVATION_TICKET_INVALID` keeps the dialog open with the localized line |
 
-### `e2e/flows/account-settings-unsaved.spec.ts` (ACCOUNT-5, ACCOUNT-8, AUTH-21, U35, 8 `test()`s)
+### `e2e/flows/account-settings-unsaved.spec.ts` (ACCOUNT-5, ACCOUNT-8, AUTH-21, U35, 9 `test()`s)
 
 The unsaved-changes guard on Account Settings. Related docs: `client/docs/MVP/ACCOUNT-5_ACCOUNT_SETTINGS_UNSAVED_CHANGES_GUARD.md`.
 
@@ -1307,7 +1307,8 @@ The unsaved-changes guard on Account Settings. Related docs: `client/docs/MVP/AC
 | U34 unparseable phone refused | `555-0100` is refused (400 `INVALID_PHONE_NUMBER`): the localized message shows, nothing is saved and the dialog stays; correcting it to `0901234567` saves. (Replaced the U25 "saved and flagged on reopening" test; the hint for a stored legacy `INVALID` phone is a Vitest test.) |
 | ACCOUNT-8 blank first name | An emptied First name: Save shows "Your first name can't be empty." under the field, focuses it and sends no `PUT`; the prompt's Save closes the prompt and returns to the same error (still no `PUT`); typing a name then saves (one `PUT`). The MSW profile handler also answers 400 `FIRST_NAME_REQUIRED` for a blank one, like U32. |
 | AUTH-21 clean text | Typing `  Tran     ` into the emptied Last name keeps no leading space; leaving the field trims it to `Tran`; the saved `PUT` body carries `"lastName":"Tran"`. |
-| U35 clear the country | After a country is saved, emptying the select enables Save; the `PUT` carries `clearCountry: true` and no `countryId`; the field stays empty, Save disables, closing asks nothing. |
+| U35 clear the country | After a country (Singapore, which has no default language, so the UI language cannot change under the test: BASELINE-UPDATE-7) is saved, emptying the select enables Save; the `PUT` carries `clearCountry: true` and no `countryId`; the field stays empty, Save disables, closing asks nothing. |
+| U35 follow-up country default language | With no stored language, picking Vietnam sets the Language select to `vi`; Save sends `language: vi` to `/preferences` and the dialog comes back in Vietnamese ("Cài đặt tài khoản"). Waits for the language and country options to load first, the rule needs both lists. |
 
 ### `e2e/flows/account-change-password.spec.ts` (ACCOUNT-3, ACCOUNT-6, ACCOUNT-7, 11 `test()`s)
 
