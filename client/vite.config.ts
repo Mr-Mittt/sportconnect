@@ -11,6 +11,8 @@ export default defineConfig({
     },
   },
   server: {
+    // Phone testing over Tailscale (`tailscale serve` -> https://<pc>.<tailnet>.ts.net): Vite refuses any Host it does not know.
+    allowedHosts: ['.ts.net'],
     proxy: {
       // Chat is a separate service (services/chat, Go + Postgres) the client talks to
       // directly — not proxied through Spring. Registered before the broader '/api' entry

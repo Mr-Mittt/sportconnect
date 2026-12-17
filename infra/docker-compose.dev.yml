@@ -66,8 +66,12 @@ services:
       KC_DB_PASSWORD: sa
       # Pinned so the token issuer is the same wherever it is read; the dynamic back-channel flag
       # lets a provider call back to the container-internal host (A23 finding).
-      KC_HOSTNAME: http://localhost:8081
+      # Switchable for phone testing over Tailscale (infra/documentation/DEV_PHONE_TESTING_TAILSCALE.md): set KC_DEV_HOSTNAME
+      # (shell or the git-ignored infra/.env) to https://<pc>.<tailnet>.ts.net:8443, unset it to go back to localhost.
+      KC_HOSTNAME: ${KC_DEV_HOSTNAME:-http://localhost:8081}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # `tailscale serve` terminates HTTPS in front of Keycloak; harmless when it is reached directly on localhost.
+      KC_PROXY_HEADERS: xforwarded
       KC_BOOTSTRAP_ADMIN_USERNAME: admin # dev-only, like rabbitmq's guest/guest
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
     ports:
