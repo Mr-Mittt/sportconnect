@@ -26,7 +26,8 @@ Not checked on a real phone yet: written 2026-12-17 from the code; the first run
 ## Switch on / off
 
 `infra/scripts/dev-phone-mode.sh on HOST` / `off` / `status` writes (or removes) one marked block in three git-ignored files and
-touches nothing else in them (it never reads or prints `services/chat/.env`, which holds secrets):
+touches nothing else in them (it never reads or prints `services/chat/.env`, which holds secrets), then recreates the Keycloak
+container and checks that the issuer it advertises is the one the mode needs (`--no-recreate` skips that and only edits the files):
 
 | File | Keys in the block |
 |---|---|
@@ -34,14 +35,18 @@ touches nothing else in them (it never reads or prints `services/chat/.env`, whi
 | `client/.env.local` | `VITE_KEYCLOAK_URL=https://HOST:8443` |
 | `services/chat/.env` | `KEYCLOAK_ISSUER_URI=https://HOST:8443/realms/sportconnect`, `KEYCLOAK_JWK_SET_URI=http://localhost:8081/realms/sportconnect/protocol/openid-connect/certs`, `CHAT_CORS_ALLOWED_ORIGIN=https://HOST` |
 
-A variable already exported in the shell beats the chat `.env` (godotenv never overrides), so unset such ones too.
+A variable already exported in the shell beats the chat `.env` (godotenv never overrides), so unset such ones too; the script
+refuses to continue when `KC_DEV_HOSTNAME` is exported and disagrees with the mode.
+
+Why the script recreates Keycloak: a running container keeps the `KC_HOSTNAME` it was created with, so after `off` the login page
+kept redirecting to the Tailscale name until the container was recreated (found 2026-12-17).
 
 Then, by hand (the script prints this list):
 
 1. Backend env (IntelliJ run configuration or shell): `KEYCLOAK_ISSUER_URI=https://HOST:8443/realms/sportconnect` and
    `KEYCLOAK_REDIRECT_URI=https://HOST/auth/callback`. The other Keycloak URIs stay on `localhost` (the server is on the PC).
    On `off`, delete both.
-2. `docker compose -f infra/docker-compose.dev.yml up -d keycloak`.
+2. Keycloak: done by the script (only by hand with `--no-recreate`: `docker compose -f infra/docker-compose.dev.yml up -d keycloak`).
 3. Once per name: `DEV_APP_ORIGIN=https://HOST infra/scripts/apply-realm-dev-origin.sh`.
 4. Restart the backend, the chat service and `pnpm dev`.
 
@@ -53,6 +58,7 @@ signing in on the PC at `localhost` fails (the token `iss` no longer matches); u
 | Symptom | Cause |
 |---|---|
 | Backend log `Reject: 'https://HOST' origin is not allowed` | The server was started before `application-dev.yml` got the `ts.net` origins; restart it. |
+| The login page (or its form post) redirects to the `ts.net` name after `off` | The Keycloak container still has the phone-mode `KC_HOSTNAME`; run `dev-phone-mode.sh off` (it recreates it) or `docker compose -f infra/docker-compose.dev.yml up -d keycloak`, then clear the `localhost` cookies once. |
 | Sign-in page opens but sign-in fails right after, or "Invalid parameter: redirect_uri" | `apply-realm-dev-origin.sh` not run for this name, or `KEYCLOAK_REDIRECT_URI` on the backend is not `https://HOST/auth/callback`. |
 | Every API call is 401 after sign-in | The backend's `KEYCLOAK_ISSUER_URI` differs from Keycloak's `iss`; compare with `issuer` in `http://localhost:8081/realms/sportconnect/.well-known/openid-configuration`. |
 | "Blocked request. This host is not allowed" | Vite not restarted after `allowedHosts` was added, or the name does not end in `.ts.net`. |
@@ -68,7 +74,8 @@ signing in on the PC at `localhost` fails (the token `iss` no longer matches); u
   (CORS and the `/ws` socket read the same list). Without it every API call from the phone is rejected with
   "origin is not allowed" (found 2026-12-17, first run). Restart the server after pulling it.
 - `infra/scripts/dev-phone-mode.sh`: the on/off switch above (tested 2026-12-17 on a temp copy of the three files: idempotent,
-  other lines kept, bad host refused; not yet run on the real files).
+  other lines kept, bad host refused, shell override refused; `off` run for real against the localhost Keycloak and the issuer check
+  passed; `on` not run for real yet).
 - `infra/scripts/realm-dev-origin.mjs` / `apply-realm-dev-origin.sh`: adds the redirect URI, web origin and post-logout URI to
   `sportconnect-web`; `remove` takes them out. API only, never written to `sportconnect-realm.json`: the name is per developer.
 - Chat needs no `serve` rule: the browser reaches it through Vite's `/api/chat` proxy (to `localhost:8090`), same origin as the app.
