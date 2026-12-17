@@ -1,6 +1,6 @@
 # CLIENT-GROUP-NOTIF-1 · Group join request and invitation notifications
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-17)
 **Type:** New Feature
 **Depends on:** group-impl B21 and, for the decline reason, B36 (the server writes the events and resolves `entityTitle` for `GROUP` rows). Related: CLIENT-GROUP-FUND-3 (the fund types; this ticket's `entityTitle` also names the group there).
 **Filed:** 2026-12-11, from the `/workon` pickup of group B21 (CLIENT-NOTIF-4: a new notification type must never fall back to "You have a new notification").

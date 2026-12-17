@@ -1333,6 +1333,11 @@ export async function seedGroupFundNotifications(sessionId: string): Promise<voi
   await postAdmin(sessionId, 'seed-group-fund-notifications');
 }
 
+/** CLIENT-GROUP-NOTIF-1: eight unread join request and invitation notifications (one per type) on `mockGroup` ("Friday Night Football"), two with a reason. */
+export async function seedGroupMembershipNotifications(sessionId: string): Promise<void> {
+  await postAdmin(sessionId, 'seed-group-membership-notifications');
+}
+
 /** CLIENT-NOTIF-9: a single unread `post.like.created` notification on post 1980 (needs `seedPaginatedFeedOnNextLoad` to hold that post). */
 export async function seedPostLikeNotification(sessionId: string): Promise<void> {
   await postAdmin(sessionId, 'seed-post-like-notification');

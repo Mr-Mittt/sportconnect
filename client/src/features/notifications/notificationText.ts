@@ -135,6 +135,40 @@ export function getNotificationText(notification: Notification): NotificationTex
       return [groupSegment(notification), plain(i18next.t('enums:notifications.groupFundTaskTransferred'))];
     case 'group.fund.treasurer.assigned':
       return [groupSegment(notification), plain(i18next.t('enums:notifications.groupFundTreasurerAssigned'))];
+    // CLIENT-GROUP-NOTIF-1 (group-impl B21): the join and invitation flow. The group's name comes from `entityTitle` (bold), the person from `actors`.
+    case 'group.join_request.created':
+      return [actor, plain(i18next.t('enums:notifications.groupJoinRequestCreated')), groupSegment(notification)];
+    case 'group.join_request.approved':
+      return [
+        plain(i18next.t('enums:notifications.groupJoinRequestApprovedPrefix')),
+        groupSegment(notification),
+        plain(i18next.t('enums:notifications.groupJoinRequestApprovedSuffix')),
+      ];
+    case 'group.join_request.rejected':
+      return [
+        plain(i18next.t('enums:notifications.groupJoinRequestRejectedPrefix')),
+        groupSegment(notification),
+        plain(i18next.t('enums:notifications.groupJoinRequestRejectedSuffix')),
+      ];
+    case 'group.invitation.created':
+      return [actor, plain(i18next.t('enums:notifications.groupInvitationCreated')), groupSegment(notification)];
+    case 'group.invitation.pending_approval':
+      return [
+        actor,
+        plain(i18next.t('enums:notifications.groupInvitationPendingApprovalPrefix')),
+        groupSegment(notification),
+        plain(i18next.t('enums:notifications.groupInvitationPendingApprovalSuffix')),
+      ];
+    case 'group.invitation.accepted':
+      return [actor, plain(i18next.t('enums:notifications.groupInvitationAccepted')), groupSegment(notification)];
+    case 'group.invitation.declined':
+      return [actor, plain(i18next.t('enums:notifications.groupInvitationDeclined')), groupSegment(notification)];
+    case 'group.invitation.declined_by_owner':
+      return [
+        plain(i18next.t('enums:notifications.groupInvitationDeclinedByOwnerPrefix')),
+        groupSegment(notification),
+        plain(i18next.t('enums:notifications.groupInvitationDeclinedByOwnerSuffix')),
+      ];
     default: {
       // CLIENT-NOTIF-4 — compile-time exhaustiveness. Every `NotificationType`
       // handled above narrows `notification.type` to `never` here; add a member

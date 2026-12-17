@@ -190,3 +190,60 @@ export const GroupFundNoGroupName: Story = {
     notification: { ...baseNotification, type: 'group.fund.task.verified', entityType: 'GROUP', entityId: '77', entityTitle: null },
   },
 };
+
+// CLIENT-GROUP-NOTIF-1 (group-impl B21): the join request and invitation rows. The group's name is bold; the person too when the row names one.
+const groupRow = (type: NotificationType, extra: Partial<Notification> = {}): Notification => ({
+  ...baseNotification,
+  type,
+  entityType: 'GROUP',
+  entityId: '77',
+  entityTitle: 'Court Kings',
+  ...extra,
+});
+
+export const GroupJoinRequestCreated: Story = { args: { notification: groupRow('group.join_request.created') } };
+
+/** Several people asked to join the same group: one row, "and N others". */
+export const GroupJoinRequestCreatedMany: Story = {
+  args: {
+    notification: groupRow('group.join_request.created', {
+      actorCount: 3,
+      actors: [
+        { id: 'a1', fullName: 'Alice Nguyen' },
+        { id: 'a2', fullName: 'Bao Tran' },
+        { id: 'a3', fullName: 'Chi Le' },
+      ],
+    }),
+  },
+};
+
+export const GroupJoinRequestApproved: Story = { args: { notification: groupRow('group.join_request.approved') } };
+
+export const GroupJoinRequestRejected: Story = { args: { notification: groupRow('group.join_request.rejected') } };
+
+/** A reviewer's optional reason (B36) shows under the text, like a session host's. */
+export const GroupJoinRequestRejectedWithReason: Story = {
+  args: { notification: groupRow('group.join_request.rejected', { message: 'The group is full right now' }) },
+};
+
+export const GroupInvitationCreated: Story = { args: { notification: groupRow('group.invitation.created') } };
+
+export const GroupInvitationPendingApproval: Story = { args: { notification: groupRow('group.invitation.pending_approval') } };
+
+export const GroupInvitationAccepted: Story = { args: { notification: groupRow('group.invitation.accepted') } };
+
+export const GroupInvitationDeclined: Story = { args: { notification: groupRow('group.invitation.declined') } };
+
+/** The invitee's reason rides on the notification. */
+export const GroupInvitationDeclinedWithReason: Story = {
+  args: { notification: groupRow('group.invitation.declined', { message: 'Schedule does not work for me' }) },
+};
+
+export const GroupInvitationDeclinedByOwner: Story = {
+  args: { notification: groupRow('group.invitation.declined_by_owner', { actors: [] }) },
+};
+
+/** The group is gone: no title, so "A group" in plain text. */
+export const GroupJoinRequestNoGroupName: Story = {
+  args: { notification: groupRow('group.join_request.approved', { entityTitle: null }) },
+};

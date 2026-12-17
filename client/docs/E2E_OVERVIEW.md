@@ -256,7 +256,7 @@ e2e/
     session-visibility.spec.ts # CLIENT-SESSION-52
     post-tags.spec.ts           # CLIENT-GL-50 part 2
     timestamps-time-zone.spec.ts # C13 slice 1 (browser in UTC+7)
-    notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7
+    notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7, CLIENT-GROUP-NOTIF-1
     admin-route-guard.spec.ts # ADMIN-1, ADMIN-4
     admin-sports.spec.ts      # ADMIN-2, ADMIN-4
     admin-sports-statistics.spec.ts # SPORT-19
@@ -989,7 +989,7 @@ blocks clicks behind it — a spec that joins/accepts must dismiss it ("Got it",
 |---|---|---|
 | Matches — Session detail `#ref` attributes render, and land in the create payload | Open Create session → pick **Badminton** (Pickleball has no session schema) → expand "Session detail" → the `LIST` `#ref` ("Racket models you might bring") renders one checkbox per profile entry (`gear/racketModels` = 2; check `Yonex Astrox 99`) → the `SINGLE` `#ref` ("Racket brand") has nothing on the profile so shows only a dropdown ending in "Other…" + a hint → click the LIST `#ref`'s "Other…" → nested `Add — …` `Dialog` → type "Victor Thruster" → **Add** → it's a checked, selectable draft → fill title / a Badminton location (`mockBadmintonLocation`) / duration / open slot → **Create** → intercepted `POST /api/sessions` body's `attributes` **==** `{ 'match/racketModel': ['Yonex Astrox 99', 'Victor Thruster'], 'match/format': 'Doubles' }` | CLIENT-SESSION-17 Part B. Its own `test()` (own page + 30s budget). Proves the whole path: `RefField` (choices from `profile.attributes` at `prefillKey`) → nested Radix "Other…" `Dialog` → `useCreateSessionModalData.refDraftOptions` (session-local) → `submitCreate`'s `pickPaths(sessionAttributes, collectSchemaPaths(schema))` → the POST payload. Also the regression guard for the CLIENT-SESSION-16 `useMatchesPageData` `sessionAttributeSchema` spread-shadowing bug this ticket fixed (no RTL test renders `MatchesPage`). Needs `mockBadmintonLocation` — `/api/locations/search` filters by `sportId` |
 
-### `e2e/flows/notification-bell.spec.ts` (CLIENT-NOTIF-1 + CLIENT-NOTIF-5 + FRIEND-2 + CLIENT-NOTIF-7 + CLIENT-GROUP-FUND-3, nine `test()`s — a 4-step journey + four regression/navigation cases + two for "Clear read" and the reject reason)
+### `e2e/flows/notification-bell.spec.ts` (CLIENT-NOTIF-1 + CLIENT-NOTIF-5 + FRIEND-2 + CLIENT-NOTIF-7 + CLIENT-GROUP-FUND-3 + CLIENT-GROUP-NOTIF-1, ten `test()`s — a 4-step journey + four regression/navigation cases + two for "Clear read" and the reject reason)
 
 The `TopBar` bell + dropdown — unread badge, list-on-open, mark-read-on-click + shell-level
 in-place modal, and "Mark all read". Fixtures: `mocks/handlers/notifications.ts`'s
@@ -1032,6 +1032,8 @@ was on. Test 2 below is the regression case for the exact bug that motivated thi
 | 4. Mark all read | Closing the modal, reopening the bell, clicking "Mark all read" clears the one remaining unread row and hides both the button and the badge | Fires one `PUT /{id}/read` per currently-loaded unread id (no bulk endpoint exists) — only id 2 needed marking, id 3 was already read |
 
 `Notification bell journey — a group fund notification opens the group on its Fund tab` (CLIENT-GROUP-FUND-3) — `seedGroupFundNotifications` (mockServer action `seed-group-fund-notifications`) puts two unread `group.fund.task.assigned` / `verified` rows on `mockGroup` ("Friday Night Football"); the bell reads "Friday Night Football - a task waiting for you" and "... - your task was verified" (no person, no amount), and a click on the "task waiting" row lands on `/groups` with that group selected, the Fund tab active and the balance visible (the group's sport is Badminton, so the click also has to bring the sport pill).
+
+`Notification bell journey — join request and invitation notifications read and open the right place` (CLIENT-GROUP-NOTIF-1) — `seedGroupMembershipNotifications` (mockServer action `seed-group-membership-notifications`) puts eight unread rows on `mockGroup` ("Friday Night Football"), one per group-impl B21 type, with a reason on `group.join_request.rejected` and `group.invitation.declined` (B36). The test opens the bell and reads all eight sentences (the group named in each, the person in six) and the two "Reason: ..." lines; then clicks three rows: `group.join_request.created` lands on `/groups` with the **Members** tab selected, `group.join_request.approved` with the **Posts** tab selected, and `group.invitation.created` on the "All" view (the discovery input visible, no group tabs). The three clicks prove the destination of each class of row (what the owner works on, an accepted request, an invitation addressed to the user); the full type-by-type table is a Vitest case in `useNotificationBellData.test.tsx`.
 
 `Notification bell journey — clicking a notification while already on /matches` — seeds straight
 onto `/matches` (which already renders `mockSession` as a "Sunday pickup run" card in its own "My

@@ -204,7 +204,7 @@ export function AppShell() {
     (personId, kind) => navigate('/friends', { state: { focusPersonId: personId, focusReason: kind } }),
     // CLIENT-NOTIF-9: the post id stays a string (Snowflake id, FEED-14).
     (postId) => navigate(`/posts/${postId}`),
-    // CLIENT-GROUP-FUND-3: a group fund notification opens that group's Fund tab on the Groups page.
+    // CLIENT-GROUP-FUND-3 / CLIENT-GROUP-NOTIF-1: a group notification opens that group on its tab on the Groups page, or the "All" view (groupId null).
     (groupId, tab) => void openGroupFromNotification(groupId, tab),
   );
 

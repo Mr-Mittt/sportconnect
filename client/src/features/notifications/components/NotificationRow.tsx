@@ -3,6 +3,13 @@ import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { getNotificationText } from '../notificationText';
 import type { Notification } from '../types';
 
+/** A session request declined by its host, a group request declined by a reviewer (B36), a group invitation declined by the invitee. */
+const TYPES_WITH_A_REASON: ReadonlySet<string> = new Set([
+  'session.join_request.rejected',
+  'group.join_request.rejected',
+  'group.invitation.declined',
+]);
+
 interface NotificationRowProps {
   notification: Notification;
   onSelect: (notification: Notification) => void;
@@ -19,7 +26,7 @@ interface NotificationRowProps {
  * primitives separate). Text segments come entirely from `getNotificationText`
  * — no name/title resolution happens here, it's already server-enriched
  * (NTF-4); only the actor name(s) and the entity title render bold, per
- * `NotificationTextSegment.bold`. A declined join request also shows the host's reason (the
+ * `NotificationTextSegment.bold`. A declined join request or invitation also shows the reason (the
  * notification's `message`) under the text, clamped to two lines, full text on hover.
  *
  * Unread: light-blue bullet (`border-accent`), black content (`text-primary`)
@@ -31,10 +38,9 @@ interface NotificationRowProps {
 export function NotificationRow({ notification, onSelect, i18nOverridePrefix }: NotificationRowProps) {
   const t = useOverridableText('notifications', i18nOverridePrefix);
   const segments = getNotificationText(notification);
-  // CLIENT-NOTIF-7: the host's reason for declining. Only that type shows a message line, whatever
-  // `message` another type may carry later; a blank text is no text.
-  const reason =
-    notification.type === 'session.join_request.rejected' ? notification.message?.trim() || undefined : undefined;
+  // CLIENT-NOTIF-7 / CLIENT-GROUP-NOTIF-1: the reason of a refusal. Only these types show a message line, whatever `message` another type
+  // may carry later; a blank text is no text.
+  const reason = TYPES_WITH_A_REASON.has(notification.type) ? notification.message?.trim() || undefined : undefined;
 
   return (
     <button

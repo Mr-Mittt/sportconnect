@@ -106,6 +106,24 @@ describe('NotificationRow', () => {
       expect(screen.queryByText(/Reason:/)).not.toBeInTheDocument();
     });
 
+    // CLIENT-GROUP-NOTIF-1 / B36: a group request declined by a reviewer and an invitation declined by the invitee show their reason the same way.
+    it.each(['group.join_request.rejected', 'group.invitation.declined'] as const)('shows the reason of a %s row', (type) => {
+      render(<NotificationRow notification={{ ...rejected, type, entityType: 'GROUP', entityId: '77', entityTitle: 'Court Kings', message: 'The group is full' }} onSelect={vi.fn()} />);
+      expect(screen.getByText('Reason: The group is full')).toBeInTheDocument();
+    });
+
+    it.each([
+      'group.join_request.created',
+      'group.join_request.approved',
+      'group.invitation.created',
+      'group.invitation.pending_approval',
+      'group.invitation.accepted',
+      'group.invitation.declined_by_owner',
+    ] as const)('shows no reason line for a %s row, whatever message it carries', (type) => {
+      render(<NotificationRow notification={{ ...rejected, type, entityType: 'GROUP', entityId: '77', message: 'Not a reason' }} onSelect={vi.fn()} />);
+      expect(screen.queryByText(/Reason:/)).not.toBeInTheDocument();
+    });
+
     it('shows no reason line for any other type, whatever message it carries', () => {
       render(<NotificationRow notification={{ ...notification, message: 'Not a rejection' }} onSelect={vi.fn()} />);
       expect(screen.queryByText(/Reason:/)).not.toBeInTheDocument();

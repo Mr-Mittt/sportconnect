@@ -225,6 +225,62 @@ describe('getNotificationText', () => {
     expect(segments.some((s) => s.bold)).toBe(false);
   });
 
+  // CLIENT-GROUP-NOTIF-1 (group-impl B21): the join request and invitation types. The group is always bold; the person is bold when there is one.
+  const MEMBERSHIP_TEXT: Array<[NotificationType, string, string, string[]]> = [
+    ['group.join_request.created', 'Alice Nguyen asked to join Court Kings', 'Alice Nguyen đã xin tham gia nhóm Court Kings', ['Alice Nguyen', 'Court Kings']],
+    ['group.join_request.approved', 'Your request to join Court Kings was approved', 'Yêu cầu tham gia nhóm Court Kings của bạn đã được chấp nhận', ['Court Kings']],
+    ['group.join_request.rejected', 'Your request to join Court Kings was declined', 'Yêu cầu tham gia nhóm Court Kings của bạn đã bị từ chối', ['Court Kings']],
+    ['group.invitation.created', 'Alice Nguyen invited you to join Court Kings', 'Alice Nguyen đã mời bạn tham gia nhóm Court Kings', ['Alice Nguyen', 'Court Kings']],
+    ['group.invitation.pending_approval', 'Alice Nguyen invited someone to Court Kings - waiting for your approval', 'Alice Nguyen đã mời một người vào nhóm Court Kings - đang chờ bạn duyệt', ['Alice Nguyen', 'Court Kings']],
+    ['group.invitation.accepted', 'Alice Nguyen accepted your invitation to Court Kings', 'Alice Nguyen đã chấp nhận lời mời vào nhóm Court Kings', ['Alice Nguyen', 'Court Kings']],
+    ['group.invitation.declined', 'Alice Nguyen declined your invitation to Court Kings', 'Alice Nguyen đã từ chối lời mời vào nhóm Court Kings', ['Alice Nguyen', 'Court Kings']],
+    ['group.invitation.declined_by_owner', 'Your invitation to Court Kings was declined by an owner or admin', 'Lời mời vào nhóm Court Kings đã bị chủ nhóm hoặc quản trị viên từ chối', ['Court Kings']],
+  ];
+
+  it.each(MEMBERSHIP_TEXT)('%s reads the sentence with the bold parts named', (type, en, _vi, bold) => {
+    const segments = getNotificationText(baseNotification({ type, entityType: 'GROUP', entityId: '77', entityTitle: 'Court Kings' }));
+    expect(notificationTextToString(segments)).toBe(en);
+    expect(segments.filter((s) => s.bold).map((s) => s.text)).toEqual(bold);
+  });
+
+  it.each(MEMBERSHIP_TEXT)('%s reads in Vietnamese', async (type, _en, viText) => {
+    await i18n.changeLanguage('vi');
+    expect(notificationTextToString(getNotificationText(baseNotification({ type, entityType: 'GROUP', entityTitle: 'Court Kings' })))).toBe(viText);
+    await i18n.changeLanguage('en');
+  });
+
+  it('a group request names "A group" when the server sent no title (the group is gone), never the generic fallback', () => {
+    const segments = getNotificationText(baseNotification({ type: 'group.join_request.approved', entityType: 'GROUP', entityTitle: null }));
+    expect(notificationTextToString(segments)).toBe('Your request to join A group was approved');
+    expect(segments.some((s) => s.bold)).toBe(false);
+  });
+
+  it('several people asking to join one group read "and N others" by distinct actors', () => {
+    const segments = getNotificationText(
+      baseNotification({
+        type: 'group.join_request.created',
+        entityType: 'GROUP',
+        entityTitle: 'Court Kings',
+        actorCount: 9,
+        actors: [
+          { id: 'a1', fullName: 'Alice Nguyen' },
+          { id: 'a2', fullName: 'Bao Tran' },
+          { id: 'a3', fullName: 'Chi Le' },
+        ],
+      }),
+    );
+    expect(notificationTextToString(segments)).toBe('Alice Nguyen and 2 others asked to join Court Kings');
+  });
+
+  it('does not warn for a join request or invitation type (each has a case)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const [type] of MEMBERSHIP_TEXT) {
+      getNotificationText(baseNotification({ type, entityType: 'GROUP' }));
+    }
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('does not warn for a fund type (it has a case)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     getNotificationText(baseNotification({ type: 'group.fund.task.transferred', entityType: 'GROUP' }));
