@@ -51,7 +51,7 @@ test.describe('375px', () => {
     expect(ys.size).toBe(1); // every tab on one line
   });
 
-  test('Groups — the pills and tabs are one line; the Chat tab has no rail and no shortcut and the page does not scroll', async ({
+  test('Groups — the pills and tabs are one line; the Chat tab has no rail and no shortcut and opens the chat in a dialog', async ({
     page,
   }) => {
     await seedAuthenticatedSession(page, '/groups');
@@ -66,11 +66,15 @@ test.describe('375px', () => {
     await expect(page.getByRole('region', { name: 'Upcoming sessions' })).toBeHidden();
     await expect(page.getByText('Next session')).toBeHidden();
 
-    const composer = page.getByLabel('Message the group', { exact: true });
+    // CLIENT-MOBILE-SUPPORT-4: the chat is a dialog that fits the screen; closing it returns to the Posts tab.
+    const chat = page.getByRole('dialog', { name: 'Friday Night Football' });
+    const composer = chat.getByLabel('Message the group', { exact: true });
     await expect(composer).toBeVisible();
     const box = await composer.boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(800);
-    expect(await page.evaluate<string>('document.body.style.overflow')).toBe('hidden');
+    await chat.getByRole('button', { name: 'Close' }).click();
+    await expect(chat).toBeHidden();
+    await expect(page.getByRole('tab', { name: 'Posts' })).toHaveAttribute('aria-selected', 'true');
   });
 
   for (const path of ['/', '/groups', '/profile', '/matches', '/friends']) {

@@ -22,7 +22,7 @@ test('Home — the sport dropdown beside the title replaces the pill row and fil
   await expect(page.getByRole('article')).toContainText('Priya Shah');
 });
 
-test('Friends — one picker holds the rail, picking a friend shows profile and chat, the extras stay hidden', async ({
+test('Friends — one picker holds the rail, picking a friend shows the profile and opens the chat in a dialog, the extras stay hidden', async ({
   page,
 }) => {
   await seedAuthenticatedSession(page, '/friends');
@@ -37,10 +37,16 @@ test('Friends — one picker holds the rail, picking a friend shows profile and 
   await expect(page.getByRole('button', { name: 'Choose a friend' })).toContainText('Priya Shah');
   await expect(page.getByText('Weekend hooper, always down for pickup.')).toBeVisible();
 
-  const composer = page.getByLabel('Message');
+  // CLIENT-MOBILE-SUPPORT-4: the chat opens from a button, in a dialog that fits the screen.
+  await expect(page.getByLabel('Message')).toBeHidden();
+  await page.getByRole('button', { name: 'Open chat' }).click();
+  const chat = page.getByRole('dialog', { name: 'Priya Shah' });
+  const composer = chat.getByLabel('Message');
   await expect(composer).toBeVisible();
   const box = await composer.boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(800);
+  await chat.getByRole('button', { name: 'Close' }).click();
+  await expect(chat).toBeHidden();
 });
 
 test('Home — a dialog opened from an anchored page is centered in the viewport', async ({ page, mockSessionId }) => {
