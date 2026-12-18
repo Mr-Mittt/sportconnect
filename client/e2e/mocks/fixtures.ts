@@ -1128,6 +1128,11 @@ async function postAdmin(sessionId: string, path: string): Promise<void> {
   }
 }
 
+/** CLIENT-SESSION-82: ends the running group leaderboard recounts of this test's mock session (they stay PENDING until then). */
+export async function finishGroupStatsReset(sessionId: string): Promise<void> {
+  await postAdmin(sessionId, 'finish-stats-reset');
+}
+
 /**
  * Simulates a refresh token that was valid at login but revoked/expired
  * server-side sometime after (AUTH-8's step 6 scenario). Call this, then

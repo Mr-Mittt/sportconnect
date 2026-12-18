@@ -5,7 +5,10 @@ import { sessionKeys } from '@/features/session/queryKeys';
 import type { ApiResponse } from '@/shared/types/api';
 import { sessionConfigKeys } from './queryKeys';
 import type { RecurrencePayload } from './recurrenceForm';
-import type { GroupSessionRecurrence, GroupSessionSettings, UpdateGroupSessionSettingsPayload } from './types';
+import { groupStatisticsKeys } from '@/features/groups/statistics/groupStatisticsKeys';
+import { leaderboardKeys } from '@/features/leaderboard/leaderboardKeys';
+import type { GroupStatsReset } from '@/shared/types/statsReset';
+import type { GroupSessionRecurrence, GroupSessionSettings, UpdateGroupSessionSettingsPayload, UpdateGroupStatsResetPayload } from './types';
 
 /**
  * CLIENT-GROUP-SESSION-4: `GET /api/sessions/group/{groupId}/settings` (any member). `enabled` gates the fetch to while the Settings tab is open,
@@ -58,6 +61,45 @@ export function useUpdateGroupSessionSettings() {
       if (settings.cancelledSessions > 0) {
         void queryClient.invalidateQueries({ queryKey: sessionKeys.groupSessions(groupId) });
       }
+    },
+  });
+}
+
+/**
+ * CLIENT-SESSION-82: asks a group's settings again. The statistics and leaderboard reads carry only the reset's state; the date they count from is in
+ * the settings (`statsReset`), so a Refresh on the "rebuilding" notice reads both, or the "Counting from" label would stay one step behind.
+ */
+export function useRefreshGroupSettings(groupId: number): () => void {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: sessionConfigKeys.settings(groupId) });
+}
+
+interface UpdateStatsResetVariables {
+  groupId: number;
+  payload: UpdateGroupStatsResetPayload;
+}
+
+/**
+ * CLIENT-SESSION-82 (SESSION-105): `PUT /api/sessions/group/{groupId}/stats-reset` (owner or admin): sets, changes (`resetDate`) or clears (`null`) the date
+ * the group's leaderboard and member statistics count from. The server only records it and recounts in the background, so the answer (`PENDING`) goes into
+ * the settings cache and every statistics and leaderboard query of the group is refetched (they answer `resetState` and no data meanwhile). The server
+ * writes a group post, so the feed is refreshed too. Errors show inline (`SESSION_GROUP_RESET_DATE_INVALID`, `SESSION_GROUP_RESET_IN_PROGRESS`, ...).
+ */
+export function useUpdateGroupStatsReset() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { errorDisplay: 'inline' },
+    mutationFn: async ({ groupId, payload }: UpdateStatsResetVariables) => {
+      const response = await apiClient.put<ApiResponse<GroupStatsReset>>(`/sessions/group/${groupId}/stats-reset`, payload);
+      return response.data.data;
+    },
+    onSuccess: (statsReset, { groupId }) => {
+      queryClient.setQueryData<GroupSessionSettings | undefined>(sessionConfigKeys.settings(groupId), (current) =>
+        current === undefined ? current : { ...current, statsReset },
+      );
+      void queryClient.invalidateQueries({ queryKey: groupStatisticsKeys.all });
+      void queryClient.invalidateQueries({ queryKey: leaderboardKeys.group(groupId) });
+      void queryClient.invalidateQueries({ queryKey: feedKeys.groupFeed(groupId) });
     },
   });
 }

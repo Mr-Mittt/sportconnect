@@ -85,6 +85,7 @@ import { useSettingsUnsavedGuard } from './useSettingsUnsavedGuard';
 import { selectAnyPartDirty, useSettingsDirtyStore, type CheckTarget } from '@/app/settingsDirtyStore';
 import { useGroupSessionsConfigData } from './sessionConfig/useGroupSessionsConfigData';
 import { useGroupStatisticsSetting } from './sessionConfig/useGroupStatisticsSetting';
+import { useGroupStatsResetSetting } from './sessionConfig/useGroupStatsResetSetting';
 import { GroupFundTab } from './fund/components/GroupFundTab';
 import { isFundTabVisible } from './fund/fundTabVisible';
 import { useGroupFundSetting } from './fund/useGroupFundSetting';
@@ -297,6 +298,11 @@ export function GroupsPage() {
   // CLIENT-SESSION-60: the "Statistics and leaderboard" section of the settings tab (one switch, saved at once; hidden while the group's sport has statistics off).
   const statisticsSetting = useGroupStatisticsSetting(
     selectedGroupId ?? undefined,
+    activeGroupTab === 'settings',
+  );
+  // CLIENT-SESSION-82: the leaderboard-reset row of the same section (a date from the group's creation day to today, in the group's timezone).
+  const statsReset = useGroupStatsResetSetting(
+    data.groups.find((group) => group.id === selectedGroupId),
     activeGroupTab === 'settings',
   );
   // CLIENT-SESSION-62: the Leaderboard's "Change" opens the Settings tab on the ranking part of the board's kind.
@@ -1138,6 +1144,7 @@ export function GroupsPage() {
                       )}
                       sessionsConfig={sessionsConfig}
                       statisticsSetting={statisticsSetting}
+                      statsReset={statsReset}
                       statsFocusPart={statsFocusPart}
                       onStatsFocusHandled={clearStatsFocus}
                       fundSetting={fundSetting}

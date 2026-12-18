@@ -1,4 +1,5 @@
 import type { StatsPlayer } from './statistics';
+import type { ResetState } from './statsReset';
 
 /** The two boards of a sport: single players, or pairs/partners. Mirrors the `kind` the leaderboard endpoints take. */
 export type LeaderboardKind = 'SINGLE' | 'PARTNER';
@@ -38,6 +39,8 @@ export interface LeaderboardResponse {
   nextCursor: number | null;
   /** When the board was built; `null` means it was never built (an empty board, not an error). */
   rankedAt: string | null;
+  /** CLIENT-SESSION-82 (SESSION-105): a group board only; `PENDING` or `FAILED` while the group's reset is recounted (the entries are empty then). Absent from an older server. */
+  resetState?: ResetState;
 }
 
 /** Mirrors `LeaderboardRefreshResponse` (`POST /api/sessions/group/{groupId}/leaderboard/refresh`). */

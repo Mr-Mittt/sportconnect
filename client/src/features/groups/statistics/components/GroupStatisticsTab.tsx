@@ -2,12 +2,15 @@ import { IconChartBarOff, IconClockHour4, IconUsers, IconUsersGroup } from '@tab
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocaleStore } from '@/app/localeStore';
+import { CountingFromLabel } from '@/shared/components/stats/CountingFromLabel';
+import { ResetPendingNotice } from '@/shared/components/stats/ResetPendingNotice';
 import { StatsEmptyState } from '@/shared/components/stats/StatsEmptyState';
 import { getApiError } from '@/shared/lib/apiError';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { isGroupManager } from '@/shared/lib/groupRole';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
-import { useGroupSessionSettings } from '../../sessionConfig/hooks';
+import { isRecounting } from '@/shared/types/statsReset';
+import { useGroupSessionSettings, useRefreshGroupSettings } from '../../sessionConfig/hooks';
 import type { LeaderboardKind } from '@/shared/types/leaderboard';
 import { GroupLeaderboard } from '@/features/leaderboard/components/GroupLeaderboard';
 import { useSettingsDirtyStore } from '@/app/settingsDirtyStore';
@@ -62,6 +65,9 @@ export function GroupStatisticsTab({
   const [pendingSegment, setPendingSegment] = useState<SegmentKey | null>(null);
   const settings = useGroupSessionSettings(groupId, true);
   const switchState = settings.data?.statisticsEnabled;
+  // CLIENT-SESSION-82: the date the group's numbers count from (the reads carry only the state; the date is in the settings, shared with the Settings tab)
+  const resetDate = settings.data?.statsReset?.resetDate ?? null;
+  const refreshSettings = useRefreshGroupSettings(groupId);
   // Nothing is asked while the sport has statistics off (null) or the settings are not known yet; a switched-off group is still asked (what was counted stays shown).
   const stats = useGroupStatistics(groupId, switchState !== undefined && switchState !== null);
 
@@ -143,6 +149,7 @@ export function GroupStatisticsTab({
         canBuild={manager}
         groupOff={switchState === false}
         onChangeRanking={onChangeRanking}
+        resetDate={resetDate}
       />,
     );
   }
@@ -173,7 +180,7 @@ export function GroupStatisticsTab({
 
   if (openMemberId !== null) {
     return wrap(
-      <MemberDetail groupId={groupId} userId={openMemberId} onBack={() => setOpenMemberId(null)} />,
+      <MemberDetail groupId={groupId} userId={openMemberId} onBack={() => setOpenMemberId(null)} resetDate={resetDate} />,
     );
   }
 
@@ -181,6 +188,17 @@ export function GroupStatisticsTab({
   const apiError = stats.isError ? getApiError(stats.error) : null;
   if (stats.isLoading) {
     body = <p className="py-6 text-center text-2sm text-text-muted">{t('loading')}</p>;
+  } else if (isRecounting(stats.stats?.resetState)) {
+    // CLIENT-SESSION-82: no members are returned while the reset is recounted
+    body = (
+      <ResetPendingNotice
+        onRefresh={() => {
+          void stats.refetch();
+          refreshSettings();
+        }}
+        isRefreshing={stats.isFetching}
+      />
+    );
   } else if (apiError !== null && apiError.code === 'SESSION_SPORT_REQUIRED') {
     body = (
       <StatsEmptyState
@@ -240,6 +258,7 @@ export function GroupStatisticsTab({
   return wrap(
     <>
       {offNotice}
+      {!isRecounting(stats.stats?.resetState) && <CountingFromLabel date={resetDate} />}
       {body}
     </>,
   );

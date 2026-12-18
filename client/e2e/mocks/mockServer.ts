@@ -8,6 +8,7 @@ import { resetChatHandlersState } from './handlers/chat.ts';
 import { resetFeedSession, seedPostsState } from './handlers/feed.ts';
 import { resetFriendHandlersState, seedMyPlaceState } from './handlers/friends.ts';
 import { resetGroupHandlersState, seedJoinRequestsState } from './handlers/groups.ts';
+import { finishStatsReset } from './handlers/groupStatsResetState.ts';
 import { resetLocationHandlersState } from './handlers/locations.ts';
 import { resetNotificationHandlersState, seedNotificationsState } from './handlers/notifications.ts';
 import type { NotificationType } from '../../src/features/notifications/types.ts';
@@ -237,6 +238,13 @@ async function handleAdminRoute(
   if (action === 'seed-join-requests' && req.method === 'POST') {
     seedJoinRequestsState(sessionId, [mockJoinRequest]);
     sendJson(res, 200, { seeded: true });
+    return;
+  }
+
+  // CLIENT-SESSION-82: the group leaderboard recount ends (the mock keeps it PENDING until the test says so)
+  if (action === 'finish-stats-reset' && req.method === 'POST') {
+    finishStatsReset(sessionId);
+    sendJson(res, 200, { finished: true });
     return;
   }
 

@@ -10,6 +10,8 @@ interface BuildNowButtonProps {
   groupId: number;
   /** CLIENT-SESSION-68: builds this season's board (with its own cooldown) instead of the group's. */
   seasonId?: number;
+  /** CLIENT-SESSION-82: the group's leaderboard reset is being recounted: the server refuses a build then (409 `SESSION_GROUP_RESET_IN_PROGRESS`), so the button is off. */
+  disabled?: boolean;
 }
 
 /**
@@ -17,7 +19,7 @@ interface BuildNowButtonProps {
  * (disabled, "Available again in 38 min"): the time comes from the refresh answer (`nextRefreshAt`) or from a 429's `retryAfterSeconds`, kept in the
  * query cache so it survives a tab switch, and counts down every second. A 409 or 403 shows its coded text; the cooldown 429 shows the countdown instead.
  */
-export function BuildNowButton({ groupId, seasonId }: BuildNowButtonProps) {
+export function BuildNowButton({ groupId, seasonId, disabled = false }: BuildNowButtonProps) {
   const { t } = useTranslation('statistics');
   const refresh = useRefreshGroupBoard(groupId, seasonId);
   const availableAt = useRefreshAvailableAt(groupId, seasonId);
@@ -44,7 +46,7 @@ export function BuildNowButton({ groupId, seasonId }: BuildNowButtonProps) {
         type="button"
         size="sm"
         variant={cooling ? 'outline' : 'default'}
-        disabled={cooling}
+        disabled={cooling || disabled}
         aria-describedby={cooling ? 'build-now-note' : undefined}
         onClick={() => refresh.mutate()}
       >

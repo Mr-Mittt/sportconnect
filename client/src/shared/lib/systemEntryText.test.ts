@@ -36,6 +36,19 @@ describe('systemEntryText (CLIENT-GL-51)', () => {
       'Linh turned off statistics and the leaderboard',
       'Linh đã tắt thống kê và bảng xếp hạng',
     ],
+    // CLIENT-SESSION-82 (SESSION-105): the leaderboard reset; the date is written for the reader, a cleared reset has its own sentence
+    [
+      'GROUP_STATS_RESET',
+      { name: 'Linh', date: '2026-12-10' },
+      'Linh restarted the group leaderboard from Dec 10, 2026',
+      'Linh đã đặt lại bảng xếp hạng của nhóm từ 10 thg 12, 2026',
+    ],
+    [
+      'GROUP_STATS_RESET',
+      { name: 'Linh', date: '' },
+      'Linh cleared the leaderboard reset: the group counts every game again',
+      'Linh đã bỏ đặt lại bảng xếp hạng: nhóm tính lại mọi trận',
+    ],
     // B29: the group fund's settings (the owner or an admin turns it on or off, or changes the Treasurer).
     [
       'GROUP_FUND_ON',

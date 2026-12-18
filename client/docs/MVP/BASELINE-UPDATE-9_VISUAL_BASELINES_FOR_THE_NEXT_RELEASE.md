@@ -12,6 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
+| _none expected_ | CLIENT-SESSION-82 | The reset row sits inside the collapsed "Statistics and leaderboard" section (hidden in `groups-settings-tab*`), and the mocks' default group has no reset, so the "Counting from" label and the notice do not draw in `group-statistics` or `group-leaderboard`. No baseline expected to change. |
 | _none yet_ | | The client tickets after the next client release each add their row when they land. |
 
 ## Learned in earlier baseline tickets

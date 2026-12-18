@@ -2,6 +2,7 @@ import i18next from 'i18next';
 import { fieldChangeEntryText, isFieldChangeCode } from '@/shared/lib/fieldChangeEntry';
 import { monthDayOrdinal, weekdayName } from '@/shared/lib/recurrenceDay';
 import { formatSeasonDay } from '@/shared/lib/seasonDates';
+import { formatCalendarDate } from '@/shared/lib/zonedDate';
 
 /**
  * CLIENT-GL-51: the en/vi sentence for a server-written entry (a `SESSION_SYSTEM` comment or the group
@@ -20,17 +21,26 @@ export function systemEntryText(
 ): string {
   if (code === null || code === undefined) return fallback;
   if (isFieldChangeCode(code)) return fieldChangeEntryText(code, params) ?? fallback;
-  const path = `systemEntries.${code}`;
+  // CLIENT-SESSION-82: a leaderboard reset that was cleared has an empty `date`; it has its own sentence, and a date is written for the reader's locale
+  const isResetCleared = code === 'GROUP_STATS_RESET' && params?.date === '';
+  const path = `systemEntries.${isResetCleared ? 'GROUP_STATS_RESET_CLEARED' : code}`;
   const template: unknown =
     i18next.getResource(i18next.language, 'enums', path) ??
     i18next.getResource('en', 'enums', path);
   if (typeof template !== 'string') return fallback;
-  const values = isGroupSessionCode(code) ? groupSessionParams(params) : isGroupSeasonCode(code) ? groupSeasonParams(params) : (params ?? {});
+  const values = code === 'GROUP_STATS_RESET' ? groupResetParams(params) : isGroupSessionCode(code) ? groupSessionParams(params) : isGroupSeasonCode(code) ? groupSeasonParams(params) : (params ?? {});
   // Every `{{placeholder}}` of the sentence needs a param, otherwise i18next would print a hole.
   const missing = [...template.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].some(
     (match) => values[match[1]] === undefined || values[match[1]] === '',
   );
   return missing ? fallback : i18next.t(`enums:${path}`, values);
+}
+
+/** CLIENT-SESSION-82: `GROUP_STATS_RESET`'s `date` (`yyyy-MM-dd`, in the group's timezone) is written for the reader's locale; anything else is left as it came. */
+function groupResetParams(params: Record<string, string> | null | undefined): Record<string, string> {
+  const values = { ...(params ?? {}) };
+  if (values.date !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(values.date)) values.date = formatCalendarDate(values.date, i18next.language);
+  return values;
 }
 
 /** CLIENT-SESSION-43: the season codes of the group feed (`GROUP_SEASON_CREATED`, `_STARTED`, `_FINALISED`, `_CANCELLED`). */

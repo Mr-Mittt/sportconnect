@@ -7,14 +7,21 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Group leaderboard reset (CLIENT-SESSION-82): in the group Settings tab, under "Statistics and leaderboard", an owner or admin can pick a past date (from the group's creation day to today, in the group's timezone) and confirm, so the group's all-time leaderboard and member statistics count only the games from that date; "Clear reset" returns the group to every game. Plain members see the date read-only.
+- While the numbers are rebuilt (the server answers PENDING, or FAILED which it retries by itself) the member list, member detail and Leaderboard show a "Rebuilding the numbers" notice with a Refresh button (no automatic polling), and the picker is off. Once applied, the Leaderboard and the member statistics show "Counting from {date}".
+- The group feed shows the new "leaderboard reset" system post in English and Vietnamese; the two new error codes have en/vi copy.
 
 ### Applied automatically
+- The new client is served with the next client image; nothing to run.
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- Redeploy the previous client image; nothing is stored by the client.
 
 ### Depends on
+- Server with SESSION-105 (`PUT /api/sessions/group/{groupId}/stats-reset`, `statsReset` in the group settings, `resetState` on the statistics and leaderboard reads). Without it the section does not appear (`statsReset` absent) and the reads are unchanged.
 
 ## 0.9.0 — 2026-12-18
 

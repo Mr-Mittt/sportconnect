@@ -19,6 +19,8 @@ import { GroupStatisticsSection } from '../sessionConfig/components/GroupStatist
 import { GroupStatsConfigSections, type StatsConfigPart } from '../sessionConfig/components/GroupStatsConfigSections';
 import type { GroupSessionsConfigData } from '../sessionConfig/useGroupSessionsConfigData';
 import type { GroupStatisticsSettingData } from '../sessionConfig/useGroupStatisticsSetting';
+import type { GroupStatsResetSettingData } from '../sessionConfig/useGroupStatsResetSetting';
+import { GroupStatsResetSection } from '../sessionConfig/components/GroupStatsResetSection';
 
 interface TextFieldRowProps {
   id: string;
@@ -149,6 +151,8 @@ interface GroupSettingsTabProps {
   sessionsConfig: GroupSessionsConfigData;
   /** CLIENT-SESSION-60: the "Statistics and leaderboard" section's data; the section is not rendered while its switch is not a boolean. */
   statisticsSetting: GroupStatisticsSettingData;
+  /** CLIENT-SESSION-82: the leaderboard-reset row of the statistics section; the row is not rendered without it (or while the group's sport has statistics off). */
+  statsReset?: GroupStatsResetSettingData;
   /** CLIENT-SESSION-62: a part of the statistics section to open (the Leaderboard's "Change"); `onStatsFocusHandled` is called once it is open. */
   statsFocusPart?: StatsConfigPart | null;
   onStatsFocusHandled?: () => void;
@@ -231,6 +235,7 @@ export function GroupSettingsTab({
   savePermissionErrorText,
   sessionsConfig,
   statisticsSetting,
+  statsReset,
   statsFocusPart = null,
   onStatsFocusHandled,
   fundSetting,
@@ -460,6 +465,7 @@ export function GroupSettingsTab({
           {/* kept mounted while collapsed (hidden): a part with unsaved changes must not lose them, or its flag, by being folded away */}
           <div hidden={!isStatisticsOpen} className={SECTION_CONTENT}>
             <GroupStatisticsSection canEdit={canEdit} data={statisticsSetting} i18nOverridePrefix={i18nOverridePrefix} />
+            {statsReset !== undefined && <GroupStatsResetSection canEdit={canEdit} data={statsReset} i18nOverridePrefix={i18nOverridePrefix} />}
             <GroupStatsConfigSections
               key={group.id}
               groupId={group.id}

@@ -60,6 +60,7 @@ export function useGroupStatistics(
     fetchNextPage: query.fetchNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     /** A failed page after the first: the rows already loaded stay. */
     isPageError: query.isFetchNextPageError,

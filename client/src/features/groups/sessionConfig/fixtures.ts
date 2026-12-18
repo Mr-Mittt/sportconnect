@@ -2,6 +2,7 @@ import type { Location } from '@/shared/types/location';
 import type { LocationPickerProps } from '@/features/location/components/LocationPicker';
 import type { GroupSessionsConfigData } from './useGroupSessionsConfigData';
 import type { GroupStatisticsSettingData } from './useGroupStatisticsSetting';
+import type { GroupStatsResetSettingData } from './useGroupStatsResetSetting';
 import type { RecurrenceFormData } from './useRecurrenceFormData';
 import type { GroupSessionRecurrence, GroupSessionSettings } from './types';
 
@@ -130,6 +131,20 @@ export function makeRecurrenceFormData(overrides: Partial<RecurrenceFormData> = 
 /** CLIENT-SESSION-60: the statistics section's data, switched off and idle, every action a no-op. */
 export function makeStatisticsSettingData(overrides: Partial<GroupStatisticsSettingData> = {}): GroupStatisticsSettingData {
   return { statisticsEnabled: false, onSet: () => {}, isSaving: false, isError: false, ...overrides };
+}
+
+/** CLIENT-SESSION-82: the leaderboard-reset row's data: no reset, ready, the group created on 2026-06-05 and today 2026-12-18, every action a no-op. */
+export function makeStatsResetData(overrides: Partial<GroupStatsResetSettingData> = {}): GroupStatsResetSettingData {
+  return {
+    reset: { groupId: 1, resetDate: null, targetDate: null, resetState: 'READY' },
+    minDate: '2026-06-05',
+    maxDate: '2026-12-18',
+    onSet: () => {},
+    onRefresh: () => {},
+    isSaving: false,
+    isError: false,
+    ...overrides,
+  };
 }
 
 /** The section's data with every action a no-op; override what a story or a test cares about. */

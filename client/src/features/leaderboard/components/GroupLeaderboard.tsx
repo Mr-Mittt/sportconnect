@@ -2,8 +2,12 @@ import { IconChevronRight, IconInfoCircle } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocaleStore } from '@/app/localeStore';
+import { CountingFromLabel } from '@/shared/components/stats/CountingFromLabel';
+import { ResetPendingNotice } from '@/shared/components/stats/ResetPendingNotice';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
+import { isRecounting } from '@/shared/types/statsReset';
 import type { LeaderboardKind } from '@/shared/types/leaderboard';
+import { useRefreshGroupSettings } from '@/features/groups/sessionConfig/hooks';
 import { useGroupRankingRules } from '@/features/groups/sessionConfig/rankingHooks';
 import { useBoardKind } from '../useBoardKind';
 import { useLeaderboard } from '../useLeaderboard';
@@ -24,6 +28,8 @@ interface GroupLeaderboardProps {
   groupOff: boolean;
   /** An owner or admin's "Change" in the Ranking rule popup: opens the Settings tab on this kind's ranking part. */
   onChangeRanking?: (kind: LeaderboardKind) => void;
+  /** CLIENT-SESSION-82: the date the group's reset counts from (`YYYY-MM-DD`), from the group's settings; shown as "Counting from" while the board is ready. */
+  resetDate?: string | null;
 }
 
 /**
@@ -32,7 +38,7 @@ interface GroupLeaderboardProps {
  * entries share a rank, and the way to the wider boards (the region's and the country's, in a modal). A board never built is "No board yet".
  * While the group's switch is off the last board built stays readable (a note says it is not updated, and Build now is not offered).
  */
-export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff, onChangeRanking }: GroupLeaderboardProps) {
+export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff, onChangeRanking, resetDate }: GroupLeaderboardProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
   // CLIENT-SESSION-71: the pill opens on the sport's own choice (`record.leaderboard`, fallback Single); the board waits for the schema
@@ -42,11 +48,24 @@ export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff, onChang
   const rankedAt = board.board?.rankedAt ?? null;
   const rules = useGroupRankingRules(groupId, true);
   const ownRule = rules.data?.find((rule) => rule.kind === kind) ?? null;
+  // CLIENT-SESSION-82: the group's reset is being recounted: the server returns no entries, so a notice (and a Refresh) replaces the board
+  const recounting = isRecounting(board.board?.resetState);
+  const refreshSettings = useRefreshGroupSettings(groupId);
 
   let body;
   if (board.isLoading || !isReady) body = <BoardLoading />;
   else if (board.isError || board.board === undefined)
     body = <BoardError error={board.error} onRetry={() => void board.refetch()} />;
+  else if (recounting)
+    body = (
+      <ResetPendingNotice
+        onRefresh={() => {
+          void board.refetch();
+          refreshSettings();
+        }}
+        isRefreshing={board.isFetching}
+      />
+    );
   else if (rankedAt === null) body = <BoardNeverBuilt />;
   else
     body = (
@@ -80,7 +99,7 @@ export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff, onChang
             own={ownRule}
             onChange={canBuild && onChangeRanking !== undefined ? () => onChangeRanking(kind) : undefined}
           />
-          {canBuild && !groupOff && <BuildNowButton groupId={groupId} />}
+          {canBuild && !groupOff && <BuildNowButton groupId={groupId} disabled={recounting} />}
         </div>
       </div>
       {groupOff && (
@@ -90,6 +109,7 @@ export function GroupLeaderboard({ groupId, sportId, canBuild, groupOff, onChang
         </div>
       )}
       <KindPills kind={kind} onChange={setKind} />
+      {!recounting && <CountingFromLabel date={resetDate} />}
       {body}
       {sportId != null && (
         <div className="mt-3">

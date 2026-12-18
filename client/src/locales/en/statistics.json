@@ -432,5 +432,13 @@
     "noSport": "Add a sport to see its leaderboard.",
     "error": "Could not load the leaderboard.",
     "empty": "No ranking yet. Set up a ranked game and write your name on the board."
+  },
+  "reset": {
+    "countingFrom": "Counting from {{date}}",
+    "pending": {
+      "title": "Rebuilding the numbers",
+      "hint": "The group’s numbers are being recounted after a leaderboard reset. Try again later.",
+      "refresh": "Refresh"
+    }
   }
 }

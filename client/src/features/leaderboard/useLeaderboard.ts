@@ -77,6 +77,8 @@ export function useLeaderboard(
     fetchNextPage: query.fetchNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     isLoading: query.isLoading,
+    /** Any fetch in flight, a refetch included (the reset notice's Refresh button waits on it). */
+    isFetching: query.isFetching,
     isError: query.isError,
     /** A failed page after the first: the rows already loaded stay. */
     isPageError: query.isFetchNextPageError,
