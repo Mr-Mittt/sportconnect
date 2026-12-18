@@ -96,6 +96,17 @@ public final class StatsCounters {
     }
 
     /**
+     * SESSION-105: these counters plus another's (every key of either, the values added), for putting a range of sessions back into a
+     * group's {@code current} node. The counterpart of {@link #minus}.
+     */
+    public StatsCounters plus(StatsCounters other) {
+        StatsCounters result = new StatsCounters();
+        values.forEach((key, value) -> result.values.put(key, value));
+        other.values.forEach((key, value) -> result.values.merge(key, value, Double::sum));
+        return result;
+    }
+
+    /**
      * The stored form (SESSION-81): one string with the value of the stat whose id is {@code n} in its {@code n}-th slot, slots
      * separated by {@code ,}, a stat with no value an empty slot, the slots after the last value cut: {@code "7,4,,52,40"} is
      * 7 games, 4 wins, no losses stat, 52 scoreFor and 40 scoreAgainst. A whole number is written without a decimal part, a

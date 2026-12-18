@@ -59,6 +59,35 @@ describe('GroupLeaderboard', () => {
     expect(screen.getByText(/Equal entries share a rank/)).toBeInTheDocument();
   });
 
+  it('CLIENT-SESSION-82: while the group reset is recounted the board is replaced by a notice with Refresh, and Build now is off', async () => {
+    const get = route({ single: board([], { resetState: 'PENDING' }) });
+    renderBoard({ canBuild: true });
+    expect(await screen.findByTestId('reset-pending-notice')).toHaveTextContent('Rebuilding the numbers');
+    expect(screen.queryByTestId('leaderboard-board')).toBeNull();
+    expect(screen.queryByText('No board yet.')).toBeNull();
+    expect(screen.queryByTestId('counting-from')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Build now' })).toBeDisabled();
+
+    const before = get.mock.calls.filter(([url]) => url === '/sessions/group/7/leaderboard').length;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() =>
+      expect(get.mock.calls.filter(([url]) => url === '/sessions/group/7/leaderboard').length).toBeGreaterThan(before),
+    );
+  });
+
+  it('CLIENT-SESSION-82: FAILED reads the same as PENDING (the server retries by itself)', async () => {
+    route({ single: board([], { resetState: 'FAILED' }) });
+    renderBoard();
+    expect(await screen.findByTestId('reset-pending-notice')).toBeInTheDocument();
+  });
+
+  it('CLIENT-SESSION-82: a ready board with a reset date says "Counting from"; without one it says nothing', async () => {
+    route({ single: board([], { resetState: 'READY' }) });
+    renderBoard({ resetDate: '2026-12-10', canBuild: true });
+    expect(await screen.findByTestId('counting-from')).toHaveTextContent('Counting from Dec 10, 2026');
+    expect(screen.getByRole('button', { name: 'Build now' })).toBeEnabled();
+  });
+
   it('a board never built (null rankedAt) is "No board yet", not an error', async () => {
     route({ single: board([], { sort: [], rankedAt: null }) });
     renderBoard();

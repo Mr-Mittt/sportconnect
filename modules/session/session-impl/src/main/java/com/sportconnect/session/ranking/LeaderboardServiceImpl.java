@@ -72,6 +72,8 @@ public class LeaderboardServiceImpl implements LeaderboardService {
     private final StatBoardRunRepository runs;
     private final LeaderboardWriter writer;
     private final LeaderboardRanker ranker;
+    // SESSION-105: a group board answers with no entries while the group's leaderboard reset is being recounted.
+    private final com.sportconnect.session.stats.GroupStatsResetRepository resetRepository;
 
     @Value("${app.stats.ranking.refresh-cooldown-minutes:60}")
     private long cooldownMinutes = 60;
@@ -103,7 +105,14 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         requireGroupMember(groupId, callerId);
         Long sportId = groupSportId(groupId, callerId);
         requireSportOn(sportId);
-        return page(sportId, "GROUP", groupId, kindOf(kind), cursor, size, callerId, groupSubjects(groupId));
+        com.sportconnect.session.stats.GroupStatsReset reset = resetRepository.findById(groupId).orElse(null);
+        String state = reset == null ? "READY" : reset.getState().name();
+        if (!"READY".equals(state)) {
+            return new LeaderboardResponse(sportId, "GROUP", groupId, kindOf(kind), List.of(), 0, List.of(), null, null, null, state);
+        }
+        LeaderboardResponse board = page(sportId, "GROUP", groupId, kindOf(kind), cursor, size, callerId, groupSubjects(groupId));
+        return new LeaderboardResponse(board.sportId(), board.scopeType(), board.scopeId(), board.kind(), board.sort(), board.total(),
+                board.entries(), board.me(), board.nextCursor(), board.rankedAt(), state);
     }
 
     /** How a group's board (and a season's, which names players by the same member numbers) turns its subjects into current, active members. */
@@ -304,6 +313,11 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         requireSportOn(sportId);
         if (!groupSettings.existsByGroupIdAndStatisticsEnabledTrue(groupId)) {
             throw new ConflictException("SESSION_GROUP_STATISTICS_OFF", "This group's statistics are switched off", Map.of());
+        }
+        com.sportconnect.session.stats.GroupStatsReset reset = resetRepository.findById(groupId).orElse(null);
+        if (reset != null && reset.getState() != com.sportconnect.session.stats.GroupStatsReset.State.READY) {
+            // SESSION-105: the numbers are being recounted; a build now would rank half-moved rows
+            throw new ConflictException("SESSION_GROUP_RESET_IN_PROGRESS", "The group's leaderboard is being recounted", Map.of());
         }
         return refreshBoard(sportId, "GROUP", groupId);
     }

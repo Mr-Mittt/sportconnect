@@ -1,5 +1,6 @@
 import type { Location } from '@/shared/types/location';
 import type { FeeType } from '@/shared/types/session';
+import type { GroupStatsReset } from '@/shared/types/statsReset';
 import type { GroupSessionAudience } from '@/features/session/types';
 
 /** CLIENT-GROUP-SESSION-4 (SESSION-GROUP-4): how a group's regular sessions repeat. A configuration is a weekday (`WEEKLY`, Monday = 1) or a day of the month (`MONTHLY`, 1 to 31). */
@@ -39,6 +40,8 @@ export interface GroupSessionSettings {
   statsConfig?: GroupStatsConfig | null;
   /** CLIENT-SESSION-62: the list in force; `null` while the sport's statistics are off. Optional like `statsConfig`. */
   effectiveStatsConfig?: EffectiveStatsConfig | null;
+  /** CLIENT-SESSION-82 (SESSION-105): the group's leaderboard reset; `null` when the group's sport has statistics off. Optional: an older server does not send it. */
+  statsReset?: GroupStatsReset | null;
 }
 
 /**
@@ -53,6 +56,11 @@ export interface UpdateGroupSessionSettingsPayload {
   statisticsEnabled?: boolean;
   /** CLIENT-SESSION-62: the group's own list (the full `columns` every time); `{}` clears it so the sport's list applies again. */
   statsConfig?: GroupStatsConfig;
+}
+
+/** CLIENT-SESSION-82: `PUT /api/sessions/group/{groupId}/stats-reset` body; `null` clears the reset (the group counts every game again). */
+export interface UpdateGroupStatsResetPayload {
+  resetDate: string | null;
 }
 
 /** What a configuration still lacks to generate a session; a configuration that lacks any is a draft. */

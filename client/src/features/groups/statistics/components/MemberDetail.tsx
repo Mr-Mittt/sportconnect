@@ -2,6 +2,8 @@ import { IconArrowLeft, IconChartLine } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/app/authStore';
 import { useLocaleStore } from '@/app/localeStore';
+import { CountingFromLabel } from '@/shared/components/stats/CountingFromLabel';
+import { ResetPendingNotice } from '@/shared/components/stats/ResetPendingNotice';
 import { StatsEmptyState } from '@/shared/components/stats/StatsEmptyState';
 import { StatsGroupList } from '@/shared/components/stats/StatsGroupList';
 import { StatsPlayers } from '@/shared/components/stats/StatsPlayers';
@@ -9,6 +11,8 @@ import { StatValue } from '@/shared/components/stats/StatValue';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { columnsFor, statColumnLabel } from '@/shared/lib/statsCatalog';
 import { formatUpdatedAt } from '@/shared/lib/statsFormat';
+import { isRecounting } from '@/shared/types/statsReset';
+import { useRefreshGroupSettings } from '../../sessionConfig/hooks';
 import { useGroupMemberStatistics } from '../useGroupMemberStatistics';
 import { MemberHeadToHead } from './MemberHeadToHead';
 
@@ -20,6 +24,8 @@ interface MemberDetailProps {
   seasonId?: number;
   /** CLIENT-SESSION-56: that season's name, for the scope of the head-to-head section. */
   seasonName?: string;
+  /** CLIENT-SESSION-82: the date the group's reset counts from, from the group's settings (a group member list only: a season's numbers are not reset). */
+  resetDate?: string | null;
 }
 
 const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
@@ -30,12 +36,13 @@ const CARD = 'border-hairline rounded-xl border-border bg-surface-2 p-3.5';
  * grouping) with Load more. A member who left the group or was deactivated is still shown (the group's history); a member with no counted game
  * has dashes and a note. Reads its own data and owns no shared state.
  */
-export function MemberDetail({ groupId, userId, onBack, seasonId, seasonName }: MemberDetailProps) {
+export function MemberDetail({ groupId, userId, onBack, seasonId, seasonName, resetDate }: MemberDetailProps) {
   const { t } = useTranslation('statistics');
   const locale = useLocaleStore((state) => state.locale);
   const detail = useGroupMemberStatistics(groupId, userId, seasonId);
   const meId = useAuthStore((state) => state.user?.id);
   const stats = detail.stats;
+  const refreshSettings = useRefreshGroupSettings(groupId);
 
   const back = (
     <button
@@ -77,10 +84,27 @@ export function MemberDetail({ groupId, userId, onBack, seasonId, seasonName }: 
     );
   }
 
+  // CLIENT-SESSION-82: the group's reset is being recounted: the server returns no numbers, so a notice (and a Refresh) replaces the card
+  if (isRecounting(stats.resetState)) {
+    return (
+      <div data-testid="member-detail">
+        {back}
+        <ResetPendingNotice
+          onRefresh={() => {
+            void detail.refetch();
+            refreshSettings();
+          }}
+          isRefreshing={detail.isFetching}
+        />
+      </div>
+    );
+  }
+
   const columns = columnsFor(stats.columns, 'player');
   return (
     <div data-testid="member-detail" className="flex flex-col gap-3">
       <div>{back}</div>
+      {seasonId === undefined && <CountingFromLabel date={resetDate} />}
       <section className={CARD} aria-label={stats.member.fullName ?? t('groups.formerPlayer')}>
         <div className="flex items-center justify-between gap-2">
           <StatsPlayers players={[stats.member]} />

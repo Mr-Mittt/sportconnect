@@ -7,6 +7,8 @@ import type {
   LeaderboardResponse,
 } from '../../../src/shared/types/leaderboard.ts';
 import { mockGroup, mockOwnedGroup, mockUser } from '../fixtures.ts';
+import { sessionIdFromRequest } from '../sessionStore.ts';
+import { stateForRead } from './groupStatsResetState.ts';
 
 /*
  * CLIENT-SESSION-42 (SESSION-54): the leaderboards, answering like the real read API (cursor paging, `sort`-ordered `values`, `me`).
@@ -132,9 +134,14 @@ export const leaderboardHandlers: HttpHandler[] = [
     const groupId = Number(params.groupId);
     const { kind, cursor, size } = parse(new URL(request.url));
     if (groupId === mockOwnedGroup.id) {
+      // CLIENT-SESSION-82: a group whose leaderboard reset is being recounted answers no entries and says so
+      const resetState = stateForRead(sessionIdFromRequest(request), groupId);
+      if (resetState !== 'READY') {
+        return HttpResponse.json(apiResponse({ ...board('GROUP', groupId, kind, []), resetState }));
+      }
       const entries = Array.from({ length: 3 }, (_, index) => singleEntry(index + 1));
       return HttpResponse.json(
-        apiResponse(board('GROUP', groupId, kind, kind === 'PARTNER' ? [pairEntry(1)] : entries)),
+        apiResponse({ ...board('GROUP', groupId, kind, kind === 'PARTNER' ? [pairEntry(1)] : entries), resetState }),
       );
     }
     if (groupId !== mockGroup.id) {
@@ -146,6 +153,8 @@ export const leaderboardHandlers: HttpHandler[] = [
       const pairs = Array.from({ length: 4 }, (_, index) => pairEntry(index + 1));
       return HttpResponse.json(apiResponse(board('GROUP', groupId, kind, pairs)));
     }
+    const resetState = stateForRead(sessionIdFromRequest(request), groupId);
+    if (resetState !== 'READY') return HttpResponse.json(apiResponse({ ...board('GROUP', groupId, kind, []), resetState }));
     const all = Array.from({ length: GROUP_SINGLE_TOTAL }, (_, index) => singleEntry(index + 1));
     const entries = all.slice(cursor, cursor + size);
     const next = cursor + size < all.length ? cursor + size : null;

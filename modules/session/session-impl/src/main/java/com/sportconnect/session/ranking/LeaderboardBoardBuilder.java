@@ -99,6 +99,8 @@ public class LeaderboardBoardBuilder {
     private final LeaderboardEntryRepository entries;
     private final UserSportStatsRepository userStats;
     private final GroupMemberStatsRepository groupStats;
+    // SESSION-105: a group with a leaderboard reset is ranked on its `current` node.
+    private final com.sportconnect.session.stats.GroupStatsResetRepository groupResets;
     // SESSION-55: a season board is built from the season's own member rows, rule and stat list.
     private final GroupSeasonRepository seasons;
     private final SeasonMemberStatsRepository seasonStats;
@@ -275,7 +277,11 @@ public class LeaderboardBoardBuilder {
     private BoardSet fromGroup(BoardPlan plan) {
         StatBoardRun run = plan.run();
         BoardSet set = plan.emptySet();
-        List<MemberStatsView> rows = groupStats.findViewsByGroupIdAndSportId(run.getScopeId(), run.getSportId());
+        com.sportconnect.session.stats.GroupStatsReset reset = groupResets.findById(run.getScopeId()).orElse(null);
+        boolean current = reset != null && reset.getAppliedAt() != null;
+        List<MemberStatsView> rows = current
+                ? groupStats.findCurrentViewsByGroupIdAndSportId(run.getScopeId(), run.getSportId())
+                : groupStats.findViewsByGroupIdAndSportId(run.getScopeId(), run.getSportId());
         if (rows.isEmpty()) {
             return set;
         }

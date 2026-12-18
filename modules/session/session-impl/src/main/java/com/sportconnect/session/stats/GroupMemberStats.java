@@ -60,6 +60,18 @@ public class GroupMemberStats implements MemberStatsRow {
     @Column(name = "h2h", columnDefinition = "jsonb", nullable = false)
     private Map<String, Object> h2h = new LinkedHashMap<>();
 
+    /**
+     * SESSION-105: the counters and groupings of the games of sessions that ended on or after the group's reset date (the same shape as
+     * {@code stats}; null: nothing counted since the reset, or no reset). Read by the board and the statistics screens while a reset is set.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "current_stats", columnDefinition = "jsonb")
+    private Map<String, Object> currentStats;
+
+    /** SESSION-105: the reset run whose recount has already handled this row (skipped on a retry). */
+    @Column(name = "reset_token")
+    private Long resetToken;
+
     @Version
     @Column(name = "version")
     private Integer version;

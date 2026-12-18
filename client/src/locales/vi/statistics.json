@@ -432,5 +432,13 @@
     "noSport": "Thêm một môn thể thao để xem bảng xếp hạng.",
     "error": "Không tải được bảng xếp hạng.",
     "empty": "Chưa có xếp hạng. Hãy lập một ván xếp hạng và ghi tên bạn lên bảng."
+  },
+  "reset": {
+    "countingFrom": "Đang tính từ {{date}}",
+    "pending": {
+      "title": "Đang tính lại số liệu",
+      "hint": "Số liệu của nhóm đang được tính lại sau khi đặt lại bảng xếp hạng. Vui lòng thử lại sau.",
+      "refresh": "Làm mới"
+    }
   }
 }

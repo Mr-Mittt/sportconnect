@@ -5,6 +5,9 @@ import com.sportconnect.common.dto.ApiResponse;
 import com.sportconnect.session.api.dto.GroupSessionRecurrenceRequest;
 import com.sportconnect.session.api.dto.GroupSessionRecurrenceResponse;
 import com.sportconnect.session.api.dto.GroupSessionSettingsResponse;
+import com.sportconnect.session.api.dto.GroupStatsResetResponse;
+import com.sportconnect.session.api.dto.UpdateGroupStatsResetRequest;
+import com.sportconnect.session.api.service.GroupStatsResetService;
 import com.sportconnect.session.api.dto.RegularSessionScope;
 import com.sportconnect.session.api.dto.RegularSessionsCountResponse;
 import com.sportconnect.session.api.dto.UpdateGroupSessionSettingsRequest;
@@ -41,6 +44,7 @@ import java.util.List;
 public class GroupSessionConfigController {
 
     private final GroupSessionConfigService configService;
+    private final GroupStatsResetService statsResetService;
 
     @Operation(summary = "A group's regular-session settings", description = "SESSION-GROUP-4: enabled and mode. A group that never saved any is off and WEEKLY. Any member of the group.")
     @ApiResponses({
@@ -69,6 +73,24 @@ public class GroupSessionConfigController {
             @Valid @RequestBody UpdateGroupSessionSettingsRequest request) {
         return ResponseEntity.ok(ApiResponse.success("Settings updated successfully",
                 configService.updateSettings(groupId, SecurityUtils.extractUserId(authentication), request)));
+    }
+
+    @Operation(summary = "Reset a group's leaderboard from a past date", description = "SESSION-105: owner or admin. The group's all-time leaderboard and member statistics then count only the games of sessions that ended on or after the date (today at the latest, not before the group was created, read in the group's timezone); the all-time statistics, the head-to-head, seasons and the other boards are untouched. A null resetDate clears the reset. The call records the date and queues the recount: until it finishes the group's member statistics and leaderboard answer resetState PENDING with no data. Asking for the date the group already has changes nothing.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The reset after the request (state PENDING while it is recounted)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The date is in the future or before the group was created (SESSION_GROUP_RESET_DATE_INVALID)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not an owner or admin (SESSION_GROUP_ADMIN_REQUIRED, SESSION_GROUP_MEMBER_REQUIRED)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Group not found or inactive (GROUP_NOT_FOUND)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "A reset is already running (SESSION_GROUP_RESET_IN_PROGRESS), or the group's statistics are not available or switched off")
+    })
+    @PutMapping("/stats-reset")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<GroupStatsResetResponse>> updateStatsReset(
+            @PathVariable Long groupId,
+            Authentication authentication,
+            @RequestBody UpdateGroupStatsResetRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Reset requested successfully",
+                statsResetService.requestReset(groupId, SecurityUtils.extractUserId(authentication), request.getResetDate())));
     }
 
     @Operation(summary = "A group's recurrence configurations", description = "SESSION-GROUP-4: every configuration, both modes, ordered by mode, day and start time. Any member of the group.")

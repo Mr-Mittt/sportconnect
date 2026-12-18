@@ -98,7 +98,9 @@
     "GROUP_SEASON_CREATED": "{{by}} đã tạo mùa giải {{name}} ({{startDate}} đến {{endDate}})",
     "GROUP_SEASON_STARTED": "Mùa giải {{name}} đã bắt đầu ({{startDate}} đến {{endDate}})",
     "GROUP_SEASON_FINALISED": "Mùa giải {{name}} đã được chốt ({{startDate}} đến {{endDate}})",
-    "GROUP_SEASON_CANCELLED": "{{by}} đã hủy mùa giải {{name}} ({{startDate}} đến {{endDate}})"
+    "GROUP_SEASON_CANCELLED": "{{by}} đã hủy mùa giải {{name}} ({{startDate}} đến {{endDate}})",
+    "GROUP_STATS_RESET": "{{name}} đã đặt lại bảng xếp hạng của nhóm từ {{date}}",
+    "GROUP_STATS_RESET_CLEARED": "{{name}} đã bỏ đặt lại bảng xếp hạng: nhóm tính lại mọi trận"
   },
   "notifications": {
     "someone": "Ai đó",

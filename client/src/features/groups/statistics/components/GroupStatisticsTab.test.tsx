@@ -7,12 +7,13 @@ import { groupStats, member, memberStats } from '../groupStatisticsTestData';
 import { GroupStatisticsTab } from './GroupStatisticsTab';
 
 const ok = (data: unknown) => ({ data: { success: true, message: '', timestamp: '', data } });
-const settings = (statisticsEnabled: boolean | null) => ({
+const settings = (statisticsEnabled: boolean | null, statsReset?: unknown) => ({
   groupId: 7,
   enabled: false,
   mode: 'WEEKLY',
   cancelledSessions: 0,
   statisticsEnabled,
+  ...(statsReset === undefined ? {} : { statsReset }),
 });
 
 function refusal(status: number, errorCode: string) {
@@ -22,10 +23,10 @@ function refusal(status: number, errorCode: string) {
   });
 }
 
-function route(options: { switch?: boolean | null; stats?: unknown; member?: unknown }) {
+function route(options: { switch?: boolean | null; stats?: unknown; member?: unknown; statsReset?: unknown }) {
   return vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
     if (url === '/sessions/group/7/settings')
-      return ok(settings(options.switch === undefined ? true : options.switch));
+      return ok(settings(options.switch === undefined ? true : options.switch, options.statsReset));
     if (url === '/sessions/group/7/stats') {
       if (options.stats instanceof Error) throw options.stats;
       return ok(options.stats ?? groupStats());
@@ -350,5 +351,33 @@ describe('GroupStatisticsTab', () => {
       await user.click(screen.getByRole('tab', { name: 'Members' }));
       expect(await screen.findByRole('region', { name: 'Members' })).toBeInTheDocument();
     });
+  });
+
+  it('CLIENT-SESSION-82: while the group reset is recounted the list is replaced by a notice with Refresh (no timer)', async () => {
+    const get = route({
+      stats: { ...groupStats(), members: { ...groupStats().members, content: [], totalElements: 0 }, resetState: 'PENDING' },
+      statsReset: { groupId: 7, resetDate: null, targetDate: '2026-12-10', resetState: 'PENDING' },
+    });
+    renderTab();
+    expect(await screen.findByTestId('reset-pending-notice')).toHaveTextContent('Rebuilding the numbers');
+    expect(screen.queryByText('No counted game yet.')).toBeNull();
+    expect(screen.queryByTestId('counting-from')).toBeNull();
+    const before = get.mock.calls.filter(([url]) => url === '/sessions/group/7/stats').length;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(get.mock.calls.filter(([url]) => url === '/sessions/group/7/stats').length).toBeGreaterThan(before));
+  });
+
+  it('CLIENT-SESSION-82: a ready list with a reset says "Counting from {date}"; without a reset it says nothing', async () => {
+    route({ statsReset: { groupId: 7, resetDate: '2026-12-10', targetDate: '2026-12-10', resetState: 'READY' } });
+    renderTab();
+    expect(await screen.findByTestId('counting-from')).toHaveTextContent('Counting from Dec 10, 2026');
+  });
+
+  it('CLIENT-SESSION-82: no reset, no label', async () => {
+    route({ statsReset: { groupId: 7, resetDate: null, targetDate: null, resetState: 'READY' } });
+    renderTab();
+    await screen.findByTestId('group-statistics-tab');
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
+    expect(screen.queryByTestId('counting-from')).toBeNull();
   });
 });

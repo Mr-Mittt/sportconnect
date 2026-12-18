@@ -1,6 +1,6 @@
 # SESSION-105 · Group leaderboard reset from a past date
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-18, built on branch `feature/session-105-group-leaderboard-reset`, uncommitted)
 **Type:** Enhancement
 **Depends on:** SESSION-54 (group boards), SESSION-53 (statistics engine, done); coordinate with SESSION-77 (rebuild) and SESSION-94
 **Filed:** 2026-12-18, owner request via `/ticket`: a group owner or admin wants to restart the group's all-time leaderboard from a chosen past date, without losing the all-time statistics and without touching seasons.
@@ -31,3 +31,27 @@ The date can be changed (re-pick) or cleared (back to true all-time). Confirming
 **Out of scope:** seasons; region and country boards; personal statistics; deleting games; the client picker, pending notice, label and copy (CLIENT-SESSION-82); notifying members (`documentation/md/NOTIFICATION_USE_CASES.md`, SESSION-105 entry).
 
 **Tests:** Spock for the split, the recount and the pending state; an IT in `server/src/test/java/com/sportconnect/integration/` for the owner/admin gate, the date limits, the 409 while pending and the board ranking on `current` through the real pipeline; mutation check of each rule.
+
+## Scope changes and pickup decisions (2026-12-18, owner, `/workon`)
+
+- **Delta, storage:** `group_member_stats.stats` stays the all-time counters, untouched. A new `current` jsonb node holds the games of sessions ended on or after the reset date (empty when no reset). `previous` is not stored (all-time minus `current`, derived on read if ever needed). The engine adds every counted session to all-time and, when its end is on or after the reset date, to `current`. Replaces the ticket's "split into `previous` and `current`".
+- **Delta, what the screens show:** with a reset set, the group's **statistics** (member list and detail, SESSION-73) and the **leaderboard** read `current`; the **head-to-head stays all-time**. With no reset, nothing changes.
+- **While `PENDING`:** member statistics and leaderboard reads return `resetState: PENDING` and **no data**; the client (CLIENT-SESSION-82) shows "rebuilding, try again later". Replaces "last consistent data or empty, decided at pickup".
+- **Recount = delta over the date range** between the old and the new effective date, counted on the cheaper side (sessions ended in the range, from the job results' counted record ids, no membership re-check, like SESSION-55), added to or subtracted from `current`. Idempotent per member through a stamp of the reset token written in the same transaction.
+- **Concurrency:** no row locks on the member rows. The request flips the state with a compare-and-set (loser gets the 409); the statistics tick takes a short shared lock on the group's settings row and skips `PENDING` groups; a final check confirms no job was counted for the group during the recount, else it reruns the delta.
+- **Status storage:** a small table `group_stats_reset` (one row per group: applied date, target date, state `PENDING`/`READY`/`FAILED`, attempts, `next_attempt_at`, cursor, last error), automatic retry with a capped backoff, a row in `BACKGROUND_JOBS.md`.
+- **Entry point:** a sibling call to the settings, `PUT /api/sessions/group/{groupId}/stats-reset` (`{resetDate | null}`); settings `GET` returns the date. The date is a calendar date in the group's timezone.
+- **No board rebuild in the request:** the recount marks the board dirty at the end and SESSION-54's job rebuilds it.
+- **Season `initRank`:** unchanged (a season keeps the rank it already snapshotted).
+
+## Implementation summary (2026-12-18)
+
+**Built as decided in the pickup section above.** V134 adds `group_member_stats.current_stats` and `reset_token` and the table `group_stats_reset` (state machine and lock). `PUT /api/sessions/group/{groupId}/stats-reset` records the date under `FOR UPDATE`; `GroupStatsResetRecount` (own thread, 60-second tick) counts the date range again and adds or takes it out of `current_stats` on the cheaper side, in batches of 100 members, idempotent by a per-member token; the engine takes the reset row `FOR SHARE` per counted session and defers a group that is not `READY`. Reads (member statistics, leaderboard) answer `resetState` and read `current_stats` once a reset is applied; the nightly ranker skips a pending group; the manual refresh is 409. Head-to-head, players' rows, seasons and region/country boards unchanged. Job results now carry `g` and `p`.
+
+**Tests.** Spock: `GroupStatsResetDocSpec` (4), `GroupStatsResetServiceImplSpec` (9), plus the updated `GroupSessionConfigServiceImplSpec`, `SessionStatisticsServiceSpec`. IT: `GroupStatsResetIntegrationTest` (12 cases: authorization boundary, date limits, switch off, the reset reading `current` with all-time and h2h whole, a late count by end time, re-pick both ways, clear, no-op, engine deferral while pending, a switch-off session not subtracted, resume without double counting, cheaper-side delta, rebuild after failure, two simultaneous requests, a request waiting for a count in flight). 10 mutations killed (engine ignores pending, member stamp, reset date, switch-off marker, board on all-time, pending read, in-progress refusal, side choice, request row lock, count share lock).
+
+**Not run:** the full `:server:test`; PostgreSQL's own `FOR SHARE`; two real instances racing for the lease.
+
+**Follow-ups:** SESSION-106 (sessions counted while the switch was off, before the marker existed), notes in SESSION-77 and SESSION-99, client CLIENT-SESSION-82 (updated with the contract).
+
+**Design doc with every reset-date case:** `modules/session/docs/GROUP_LEADERBOARD_RESET_DESIGN.md`.

@@ -54,6 +54,7 @@ public class LeaderboardRanker {
     private final BoardScanner scanner;
     private final SportService sportService;
     private final GroupSessionSettingsRepository groupSettings;
+    private final com.sportconnect.session.stats.GroupStatsResetRepository groupResets;
 
     @Value("${app.stats.ranking.max-boards:500}")
     private int maxBoards = 500;
@@ -66,6 +67,12 @@ public class LeaderboardRanker {
 
     @Value("${app.stats.ranking.budget-minutes:45}")
     private long budgetMinutes = 45;
+
+    /** SESSION-105: whether the group's leaderboard reset is still being recounted (its rows are half moved: no board is built from them). */
+    private boolean resetInProgress(Long groupId) {
+        return groupResets.findById(groupId)
+                .map(row -> row.getState() != com.sportconnect.session.stats.GroupStatsReset.State.READY).orElse(false);
+    }
 
     /** Replaceable in tests; not a constructor dependency. */
     private Clock clock = Clock.systemUTC();
@@ -116,7 +123,8 @@ public class LeaderboardRanker {
             if (taken >= maxBoards || !clock.instant().isBefore(deadline)) {
                 break;
             }
-            if (groupSettings.existsByGroupIdAndStatisticsEnabledTrue(board.getScopeId())) {
+            // SESSION-105: a group whose reset is being recounted keeps its board as it was; the recount marks it dirty when it finishes
+            if (groupSettings.existsByGroupIdAndStatisticsEnabledTrue(board.getScopeId()) && !resetInProgress(board.getScopeId())) {
                 published += runBoard(board, null, false, warned);
             }
             taken++;
@@ -134,6 +142,23 @@ public class LeaderboardRanker {
                     Duration.between(start, clock.instant()).toMillis());
         }
         return published;
+    }
+
+    /**
+     * SESSION-105: builds one group's board now, on the caller's thread, as the last step of a leaderboard-reset recount (the recount marked it dirty), so
+     * the group sees the new ranking without waiting for a user's refresh or the nightly job. The same build and the same claim as the nightly pass for a
+     * group board; nothing happens when the group's statistics are off, its reset is not {@code READY}, the sport has no ranking rule or another worker
+     * holds the board (the nightly pass takes it then). A failure is recorded on the board like any other (the retry tick takes it).
+     *
+     * @return how many boards were published (0 or 1)
+     */
+    public int buildGroupBoard(Long sportId, Long groupId) {
+        if (!sportService.getStatisticsEnabledSportIds().contains(sportId) || resetInProgress(groupId)
+                || !groupSettings.existsByGroupIdAndStatisticsEnabledTrue(groupId)) {
+            return 0;
+        }
+        StatBoardRun board = runs.findById(new StatBoardRun.Key(sportId, "GROUP", groupId)).orElse(null);
+        return board == null ? 0 : runBoard(board, null, false, new HashSet<>());
     }
 
     /**

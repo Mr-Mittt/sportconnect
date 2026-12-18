@@ -224,6 +224,7 @@ e2e/
     feed-groups-journey.spec.ts # FEED-10, CLIENT-MODAL-1
     group-settings.spec.ts
     group-statistics-setting.spec.ts # CLIENT-SESSION-60
+    group-stats-reset.spec.ts        # CLIENT-SESSION-82
     group-fund.spec.ts # CLIENT-GROUP-FUND-1
     group-fund-tasks.spec.ts # CLIENT-GROUP-FUND-2
     group-recurrence-form.spec.ts # CLIENT-GROUP-SESSION-5
@@ -592,6 +593,17 @@ The group Settings tab: three collapsible sections (General, Permission, Session
 | Sessions: failures | A forced 403 `SESSION_GROUP_ADMIN_REQUIRED` on the switch shows "Only the group owner or an admin can do that." (no server prose) and the switch stays On; a forced 404 `SESSION_RECURRENCE_NOT_FOUND` on a delete (after "Leave it there" on the scheduled-sessions question) shows "This configuration no longer exists." and the list is unchanged |
 
 **Not covered here** (see `useSettingsUnsavedGuard.test.tsx` / `GroupSettingsTab.test.tsx` / `GroupSessionsConfigSection.test.tsx`): the guard's third trigger (`beforeunload`, the browser's own prompt), a cancel that really removes sessions from the Sessions tab (the mock has no regular sessions; `useGroupSessionsConfigData.test.tsx` covers the refresh), and the Add and Edit forms (CLIENT-GROUP-SESSION-5).
+
+### `e2e/flows/group-stats-reset.spec.ts` (CLIENT-SESSION-82, 2 `test()`s)
+
+The group leaderboard reset (SESSION-105). `mockOwnedGroup` has statistics off, so each test turns them on first. The mock (`handlers/groupStatsResetState.ts`) records a requested date as PENDING and keeps it so until the test calls `finishGroupStatsReset(mockSessionId)` (admin route `finish-stats-reset`); while PENDING the group's leaderboard answers `resetState` with no entries.
+
+| Test | Asserts |
+|---|---|
+| set, rebuilding notice, Refresh, label, clear | No reset reads "Counting all games.", the date field's `min` is the group's creation day and Apply is off until a date is picked; picking 2026-06-15 asks "Reset the leaderboard?", confirming shows the recounting note and disables the field and button; the Leaderboard shows the "Rebuilding the numbers" notice and no board, Refresh while still pending keeps it, after the recount finishes Refresh shows the board and "Counting from Jun 15, 2026"; Settings reads "Counting from Jun 15, 2026."; Clear reset asks "Clear the reset?" and, confirmed, shows the recounting note again. |
+| a date before the group was created cannot be applied | The field has a `max`, and a date before the creation day leaves Apply disabled (the server's coded refusal is covered in Vitest). |
+
+Related docs: `client/docs/MVP/CLIENT-SESSION-82_GROUP_LEADERBOARD_RESET_DATE_PICKER.md`.
 
 ### `e2e/flows/group-statistics-setting.spec.ts` (CLIENT-SESSION-60, 2 `test()`s)
 

@@ -42,6 +42,24 @@ public interface SessionStatsJobRepository extends JpaRepository<SessionStatsJob
     List<Long> findDueSessionIds(@Param("now") Instant now, @Param("staleBefore") Instant staleBefore, Pageable page);
 
     /**
+     * SESSION-105: the group's counted sessions whose end ({@code COALESCE(scheduledEndAt, scheduledStart)}, the engine's own rule) lies in
+     * {@code [from, to)}, by id: the sessions a leaderboard-reset recount moves between {@code previous} and {@code current}. Only {@code DONE}
+     * jobs (a session that counted a game or a session count); whether the group's rows received them is in the job result.
+     */
+    @Query("SELECT s.id FROM Session s WHERE s.groupId = :groupId AND s.status = com.sportconnect.session.api.dto.SessionStatus.COMPLETED "
+            + "AND COALESCE(s.scheduledEndAt, s.scheduledStart) >= :from AND COALESCE(s.scheduledEndAt, s.scheduledStart) < :to "
+            + "AND EXISTS (SELECT 1 FROM SessionStatsJob j WHERE j.sessionId = s.id "
+            + "AND j.status = com.sportconnect.session.stats.SessionStatsJob$Status.DONE) ORDER BY s.id")
+    List<Long> findGroupCountedSessionIds(@Param("groupId") Long groupId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /** SESSION-105: how many sessions {@link #findGroupCountedSessionIds} would list (used to pick the cheaper side of the recount). */
+    @Query("SELECT COUNT(s) FROM Session s WHERE s.groupId = :groupId AND s.status = com.sportconnect.session.api.dto.SessionStatus.COMPLETED "
+            + "AND COALESCE(s.scheduledEndAt, s.scheduledStart) >= :from AND COALESCE(s.scheduledEndAt, s.scheduledStart) < :to "
+            + "AND EXISTS (SELECT 1 FROM SessionStatsJob j WHERE j.sessionId = s.id "
+            + "AND j.status = com.sportconnect.session.stats.SessionStatsJob$Status.DONE)")
+    long countGroupCountedSessions(@Param("groupId") Long groupId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /**
      * Takes a due row by compare-and-set: it matches only while the row is still due, so of two workers racing for it exactly
      * one gets {@code 1}.
      *

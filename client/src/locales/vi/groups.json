@@ -627,6 +627,28 @@
     "geo": {
       "title": "Vị trí",
       "saveError": "Không lưu được vị trí. Hãy thử lại."
+    },
+    "statsReset": {
+      "label": "Đặt lại bảng xếp hạng",
+      "desc": "Tính bảng xếp hạng và thống kê thành viên của nhóm từ một ngày trong quá khứ. Số liệu toàn thời gian và đối đầu giữ nguyên.",
+      "none": "Đang tính mọi trận.",
+      "current": "Đang tính từ {{date}}.",
+      "recounting": "Đang tính lại số liệu. Vui lòng thử lại sau.",
+      "dateLabel": "Ngày đặt lại",
+      "apply": "Đặt lại từ ngày này",
+      "clear": "Bỏ đặt lại",
+      "back": "Hủy",
+      "error": "Không thể đổi cài đặt đặt lại. Vui lòng thử lại.",
+      "applyDialog": {
+        "title": "Đặt lại bảng xếp hạng?",
+        "body": "Bảng xếp hạng và thống kê thành viên của nhóm sẽ chỉ tính các trận từ {{date}}. Số liệu toàn thời gian và đối đầu giữ nguyên. Mọi người trong nhóm sẽ thấy một bài đăng.",
+        "confirm": "Đặt lại"
+      },
+      "clearDialog": {
+        "title": "Bỏ đặt lại?",
+        "body": "Bảng xếp hạng và thống kê thành viên của nhóm sẽ tính lại mọi trận. Mọi người trong nhóm sẽ thấy một bài đăng.",
+        "confirm": "Bỏ đặt lại"
+      }
     }
   },
   "chat": {

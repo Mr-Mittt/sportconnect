@@ -77,6 +77,7 @@ export function useGroupMemberStatistics(
     fetchNextPage: query.fetchNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     isPageError: query.isFetchNextPageError,
     error: query.error,

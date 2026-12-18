@@ -627,6 +627,28 @@
     "geo": {
       "title": "Location",
       "saveError": "Couldn't save the location. Try again."
+    },
+    "statsReset": {
+      "label": "Leaderboard reset",
+      "desc": "Count the group’s leaderboard and member statistics from a past date. All-time numbers and head-to-head stay as they are.",
+      "none": "Counting all games.",
+      "current": "Counting from {{date}}.",
+      "recounting": "Rebuilding the numbers. Try again later.",
+      "dateLabel": "Reset date",
+      "apply": "Reset from this date",
+      "clear": "Clear reset",
+      "back": "Cancel",
+      "error": "Could not change the reset. Please try again.",
+      "applyDialog": {
+        "title": "Reset the leaderboard?",
+        "body": "The group’s leaderboard and member statistics will count only games from {{date}} on. All-time numbers and head-to-head stay. Everyone in the group sees a post.",
+        "confirm": "Reset"
+      },
+      "clearDialog": {
+        "title": "Clear the reset?",
+        "body": "The group’s leaderboard and member statistics will count every game again. Everyone in the group sees a post.",
+        "confirm": "Clear"
+      }
     }
   },
   "chat": {

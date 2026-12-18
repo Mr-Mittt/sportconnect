@@ -194,4 +194,33 @@ describe('MemberDetail', () => {
     renderDetail();
     expect(screen.getByText('Loading statistics…')).toBeInTheDocument();
   });
+
+  it('CLIENT-SESSION-82: while the group reset is recounted the card is replaced by a notice with Refresh', async () => {
+    const get = mockMemberDetailApi({ member: { ...memberStats(), resetState: 'PENDING' } });
+    renderDetail();
+    expect(await screen.findByTestId('reset-pending-notice')).toHaveTextContent('Rebuilding the numbers');
+    expect(screen.queryByTestId('member-totals')).toBeNull();
+    const before = get.mock.calls.length;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  it('CLIENT-SESSION-82: a group member with a reset date shows "Counting from"; a season member never does', async () => {
+    mockMemberDetailApi({ member: memberStats() });
+    const first = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemberDetail groupId={7} userId="u1" onBack={() => {}} resetDate="2026-12-10" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId('counting-from')).toHaveTextContent('Counting from Dec 10, 2026');
+    first.unmount();
+    mockMemberDetailApi({ member: memberStats() });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemberDetail groupId={7} userId="u1" onBack={() => {}} seasonId={3} seasonName="Nov" resetDate="2026-12-10" />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('member-totals');
+    expect(screen.queryByTestId('counting-from')).toBeNull();
+  });
 });

@@ -88,6 +88,8 @@ public class GroupSessionConfigServiceImpl implements GroupSessionConfigService 
     private final SportService sportService;
     // SESSION-83: a stat cannot be disabled for a group while the group's own ranking rule names it.
     private final SportRankingRuleRepository rankingRuleRepository;
+    // SESSION-105: the group's leaderboard reset, reported with the settings.
+    private final com.sportconnect.session.api.service.GroupStatsResetService statsResetService;
 
     // ---- settings -------------------------------------------------------------------------------------------------
 
@@ -415,6 +417,7 @@ public class GroupSessionConfigServiceImpl implements GroupSessionConfigService 
                 .mode(settings != null ? settings.getMode() : RecurrenceMode.WEEKLY)
                 .statisticsEnabled(statisticsAvailable ? Boolean.valueOf(settings != null && settings.isStatisticsEnabled()) : null)
                 .statsConfig(own)
+                .statsReset(statisticsAvailable ? statsResetService.getReset(groupId, callerId) : null)
                 .effectiveStatsConfig(statisticsAvailable ? StatsConfigs.effective(sportSchema(groupId, callerId), own) : null)
                 .build();
     }

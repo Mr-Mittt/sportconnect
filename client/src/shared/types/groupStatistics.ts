@@ -1,3 +1,4 @@
+import type { ResetState } from './statsReset';
 import type { StatsEntry, StatsPlayer, StatValues } from './statistics';
 
 // CLIENT-SESSION-65: a group's member statistics (SESSION-73), typed 1:1 against modules/session/session-api/.../dto/
@@ -28,6 +29,8 @@ export interface GroupStatisticsResponse {
   columns: string[];
   members: GroupStatisticsMembersPage;
   asOf: string | null;
+  /** CLIENT-SESSION-82 (SESSION-105): `PENDING` or `FAILED` while the group's leaderboard reset is recounted (no members are returned then); absent from an older server and from a season's list. */
+  resetState?: ResetState;
 }
 
 /**
@@ -44,4 +47,6 @@ export interface GroupMemberStatisticsResponse {
   partners: StatsEntry[];
   partnersTotal: number;
   asOf: string | null;
+  /** CLIENT-SESSION-82: as on `GroupStatisticsResponse`. */
+  resetState?: ResetState;
 }

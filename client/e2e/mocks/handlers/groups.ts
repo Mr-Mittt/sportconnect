@@ -51,6 +51,7 @@ import { matchesName } from '../../../src/shared/lib/nameMatch.ts';
 import { getOverrides } from '../overrides.ts';
 import { actionsFor, applyStep, type MockFundTask, type MockStep } from './groupFundTasksMock.ts';
 import { createSessionStore, sessionIdFromRequest } from '../sessionStore.ts';
+import { requestStatsReset, resetGroupStatsResetState, statsResetOf } from './groupStatsResetState.ts';
 
 function apiResponse<T>(data: T, message = 'Success'): ApiResponse<T> {
   return { success: true, message, data, timestamp: new Date().toISOString() };
@@ -1125,7 +1126,34 @@ export const groupHandlers: HttpHandler[] = [
     const state = groupsSessions.get(sessionIdFromRequest(request));
     if (callerRole(state, groupId) === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
     const settings = state.groupSessionSettingsState[groupId] ?? { groupId, enabled: false, mode: 'WEEKLY' as RecurrenceMode, cancelledSessions: 0, statisticsEnabled: null };
-    return HttpResponse.json(apiResponse(withEffective(settings)));
+    // CLIENT-SESSION-82: the leaderboard reset rides on the settings answer (null while the sport has statistics off)
+    const statsReset = settings.statisticsEnabled === null ? null : statsResetOf(sessionIdFromRequest(request), groupId);
+    return HttpResponse.json(apiResponse({ ...withEffective(settings), statsReset }));
+  }),
+
+  // CLIENT-SESSION-82 (SESSION-105): sets, changes or clears the group's leaderboard reset; the recount is simulated by groupStatsResetState.ts.
+  http.put('/api/sessions/group/:groupId/stats-reset', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const sessionId = sessionIdFromRequest(request);
+    const state = groupsSessions.get(sessionId);
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(403, 'SESSION_GROUP_MEMBER_REQUIRED', 'Only members of this group can do that');
+    if (role !== 'group_owner' && role !== 'group_admin') return codedError(403, 'SESSION_GROUP_ADMIN_REQUIRED', 'Only the group owner or an admin can do that');
+    const settings = state.groupSessionSettingsState[groupId];
+    if (settings === undefined || settings.statisticsEnabled === null) return codedError(409, 'SESSION_GROUP_STATISTICS_NOT_AVAILABLE', 'Statistics are not available for this group');
+    if (settings.statisticsEnabled === false) return codedError(409, 'SESSION_GROUP_STATISTICS_OFF', 'Statistics are off for this group');
+    const body = (await request.json()) as { resetDate: string | null };
+    const current = statsResetOf(sessionId, groupId);
+    if (current.resetState !== 'READY') return codedError(409, 'SESSION_GROUP_RESET_IN_PROGRESS', 'The group is being recounted');
+    if (body.resetDate !== null) {
+      const today = new Date().toISOString().slice(0, 10);
+      if (body.resetDate > today) return codedError(400, 'SESSION_GROUP_RESET_DATE_INVALID', 'The date is in the future', { reason: 'FUTURE', date: body.resetDate });
+      if (body.resetDate < '2026-06-05') return codedError(400, 'SESSION_GROUP_RESET_DATE_INVALID', 'The date is before the group was created', { reason: 'BEFORE_GROUP_CREATED', date: body.resetDate });
+    }
+    if (body.resetDate === current.resetDate) return HttpResponse.json(apiResponse(current));
+    return HttpResponse.json(apiResponse(requestStatsReset(sessionId, groupId, body.resetDate)));
   }),
 
   http.put('/api/sessions/group/:groupId/settings', async ({ request, params }) => {
@@ -1176,7 +1204,8 @@ export const groupHandlers: HttpHandler[] = [
       state.groupScheduledRegularSessions[groupId] = {};
     }
     state.groupSessionSettingsState[groupId] = updated;
-    return HttpResponse.json(apiResponse(withEffective(updated), 'Settings updated'));
+    const statsReset = updated.statisticsEnabled === null ? null : statsResetOf(sessionIdFromRequest(request), groupId);
+    return HttpResponse.json(apiResponse({ ...withEffective(updated), statsReset }, 'Settings updated'));
   }),
 
   // CLIENT-SESSION-62 (SESSION-54 slice B): the group's own ranking rules. Read is any member's; write is the owner's or an admin's. A key the group's list does not
@@ -1828,6 +1857,7 @@ export function groupSportIdInSession(sessionId: string, groupId: number): numbe
 /** Test-only reset — used by the mock server's `/__mock/sessions/:id/reset`. */
 export function resetGroupHandlersState(sessionId: string): void {
   groupsSessions.reset(sessionId);
+  resetGroupStatsResetState(sessionId);
 }
 
 /**

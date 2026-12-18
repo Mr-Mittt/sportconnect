@@ -260,6 +260,8 @@
     "MEDIA_RAW_URL_NOT_ALLOWED": "Pictures must be uploaded, not linked.",
     "MEDIA_CHANGE_CONFLICT": "A picture cannot be changed and removed at once.",
     "COUNTRY_CHANGE_CONFLICT": "A country cannot be changed and removed at once.",
-    "MEDIA_UPLOAD_FAILED": "The upload did not go through. Check your connection and try again."
+    "MEDIA_UPLOAD_FAILED": "The upload did not go through. Check your connection and try again.",
+    "SESSION_GROUP_RESET_DATE_INVALID": "Pick a date from the day the group was created up to today.",
+    "SESSION_GROUP_RESET_IN_PROGRESS": "The group’s numbers are being rebuilt. Try again later."
   }
 }
