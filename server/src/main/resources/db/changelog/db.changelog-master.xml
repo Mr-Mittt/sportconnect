@@ -361,4 +361,7 @@
     <!-- B35: groups.avatar_media_id and cover_media_id -->
     <include file="db/changelog/changes/V133__groups_avatar_and_cover_media_id.sql" relativeToChangelogFile="false"/>
 
+    <!-- SESSION-105: group leaderboard reset (current_stats node, group_stats_reset) -->
+    <include file="db/changelog/changes/V134__group_stats_reset.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

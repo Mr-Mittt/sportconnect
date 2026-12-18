@@ -67,6 +67,8 @@ public enum SystemCode {
     GROUP_STATISTICS_ON,
     GROUP_STATISTICS_OFF,
     GROUP_STATS_CONFIG_CHANGED,
+    /** SESSION-105: a group's leaderboard reset; params {@code name} and {@code date} (the new reset date, {@code ""} when the reset was cleared). */
+    GROUP_STATS_RESET,
     GROUP_SEASON_CREATED,
     GROUP_SEASON_STARTED,
     GROUP_SEASON_FINALISED,

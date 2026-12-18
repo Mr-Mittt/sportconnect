@@ -568,9 +568,27 @@ CREATE TABLE IF NOT EXISTS group_member_stats (
     stats JSON NOT NULL,
     history JSON NOT NULL,
     h2h JSON NOT NULL DEFAULT '{}',
+    current_stats JSON,
+    reset_token BIGINT,
     version INTEGER NOT NULL DEFAULT 0,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (group_id, user_id, sport_id)
+);
+
+-- SESSION-105 (V134)
+CREATE TABLE IF NOT EXISTS group_stats_reset (
+    group_id BIGINT PRIMARY KEY,
+    applied_at TIMESTAMP WITH TIME ZONE,
+    target_at TIMESTAMP WITH TIME ZONE,
+    clearing BOOLEAN NOT NULL DEFAULT FALSE,
+    rebuild BOOLEAN NOT NULL DEFAULT FALSE,
+    state VARCHAR(10) NOT NULL DEFAULT 'READY',
+    token BIGINT NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMP WITH TIME ZONE,
+    cursor_user UUID,
+    last_error VARCHAR(500),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- SESSION-54 (V108): one row per board (a tree keyed by the sport's sort values), the engine's change rows, the server-only

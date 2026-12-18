@@ -18,10 +18,18 @@ import java.util.Map;
  * @param pairsTotal    how many pairs the member has in all (the list is one page of them)
  * @param partners      results per teammate, most games first, one page
  * @param partnersTotal how many partners the member has in all
+ * @param resetState   SESSION-105: {@code READY}, {@code PENDING} (the numbers are not shown while the recount runs) or {@code FAILED}; {@code null} for a season
  */
 public record GroupMemberStatisticsResponse(Long sportId, List<String> columns, StatsPlayerDto member,
                                             Map<String, Double> totals, List<GroupEntryDto> pairs, int pairsTotal,
-                                            List<GroupEntryDto> partners, int partnersTotal, Instant asOf) {
+                                            List<GroupEntryDto> partners, int partnersTotal, Instant asOf, String resetState) {
+    /** A read with no reset to report (a season's detail): {@code resetState} is {@code null}. */
+    public GroupMemberStatisticsResponse(Long sportId, List<String> columns, StatsPlayerDto member, Map<String, Double> totals,
+                                         List<GroupEntryDto> pairs, int pairsTotal, List<GroupEntryDto> partners, int partnersTotal,
+                                         Instant asOf) {
+        this(sportId, columns, member, totals, pairs, pairsTotal, partners, partnersTotal, asOf, null);
+    }
+
 
     /** One pair, or one partner, of the member in the group: its players and its values by column key. */
     public record GroupEntryDto(List<StatsPlayerDto> players, Map<String, Double> values) {

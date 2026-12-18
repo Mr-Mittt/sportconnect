@@ -19,3 +19,7 @@ An ADMIN-only operation that recomputes the blobs and the projection rows of one
 ## Note from SESSION-94 (2026-12-05)
 
 Once SESSION-94 ships, a group game counts when each named player joined **or is a group member at counting time**. A rebuild that re-reads through `SessionGames` applies today's membership, so it would **drop games of non-joined players who have since left the group**, which were counted the first time. Decide at pickup: take the counted record ids from the job results without re-checking players (as the season removal does), or accept the difference and report it.
+
+## Note from SESSION-105 (2026-12-18)
+
+A group with a leaderboard reset set (`group_stats_reset.applied_at`) keeps a second node, `group_member_stats.current_stats` (the games of sessions ended on or after the reset date). A rebuild of `group_member_stats` must also rebuild `current_stats` by the same date rule (or re-run the SESSION-105 recount for that group afterwards), and leave a group in `PENDING` alone. Sessions counted before SESSION-105 carry no marker of whether the group rows received them (SESSION-106 is the clean-up).

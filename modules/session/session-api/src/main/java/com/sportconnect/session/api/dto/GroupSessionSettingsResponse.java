@@ -32,6 +32,11 @@ public class GroupSessionSettingsResponse {
      * sport does not have statistics switched on.
      */
     private java.util.Map<String, Object> effectiveStatsConfig;
+    /**
+     * SESSION-105 - the group's leaderboard reset: the date the board and member statistics count from ({@code null} when there is none), the
+     * date being applied, and the state ({@code READY}, {@code PENDING}, {@code FAILED}). {@code null} when the group's sport has no statistics.
+     */
+    private GroupStatsResetResponse statsReset;
     /** SESSION-GROUP-6 — how many scheduled regular sessions this call cancelled ({@code cancelScheduled}); 0 otherwise. */
     private int cancelledSessions;
 }

@@ -55,6 +55,59 @@ public final class GroupStatsDoc {
         row.setUpdatedAt(java.time.Instant.now());
     }
 
+    /** SESSION-105: the counters and groupings as the {@code stats} / {@code current_stats} document stores them. */
+    public Map<String, Object> encodeStats() {
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("counters", counters.encode());
+        Map<String, Object> grouped = StatsGroupings.write(groupings, StatsCounters::encode);
+        if (!grouped.isEmpty()) {
+            stats.put("groupings", grouped);
+        }
+        return stats;
+    }
+
+    /** SESSION-105: a blank document (no counters, no groupings, no history, no head-to-head). */
+    public static GroupStatsDoc blank() {
+        return readCounters(MemberStatsView.blank(null));
+    }
+
+    /** SESSION-105: adds another document's counters and groupings to this one (history and head-to-head untouched). */
+    public void addCountersOf(GroupStatsDoc other) {
+        counters = counters.plus(other.counters);
+        other.groupings.forEach((by, keys) -> {
+            Map<String, StatsCounters> mine = groupings.computeIfAbsent(by, k -> new LinkedHashMap<>());
+            keys.forEach((key, more) -> mine.merge(key, more, StatsCounters::plus));
+        });
+    }
+
+    /**
+     * SESSION-105: takes another document's counters and groupings off this one, nothing else (unlike {@link #subtract}, history pointers and
+     * the head-to-head are not touched: {@code current_stats} has neither). A group entry the subtraction empties is removed.
+     */
+    public void subtractCountersOf(GroupStatsDoc other) {
+        counters = counters.minus(other.counters);
+        other.groupings.forEach((by, keys) -> {
+            Map<String, StatsCounters> mine = groupings.get(by);
+            if (mine == null) {
+                return;
+            }
+            keys.forEach((key, gone) -> {
+                StatsCounters existing = mine.get(key);
+                if (existing != null) {
+                    StatsCounters left = existing.minus(gone);
+                    if (left.isZero()) {
+                        mine.remove(key);
+                    } else {
+                        mine.put(key, left);
+                    }
+                }
+            });
+            if (mine.isEmpty()) {
+                groupings.remove(by);
+            }
+        });
+    }
+
     public StatsCounters counters() {
         return counters;
     }

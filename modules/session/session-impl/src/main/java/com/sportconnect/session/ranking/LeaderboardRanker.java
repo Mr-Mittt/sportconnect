@@ -54,6 +54,7 @@ public class LeaderboardRanker {
     private final BoardScanner scanner;
     private final SportService sportService;
     private final GroupSessionSettingsRepository groupSettings;
+    private final com.sportconnect.session.stats.GroupStatsResetRepository groupResets;
 
     @Value("${app.stats.ranking.max-boards:500}")
     private int maxBoards = 500;
@@ -66,6 +67,12 @@ public class LeaderboardRanker {
 
     @Value("${app.stats.ranking.budget-minutes:45}")
     private long budgetMinutes = 45;
+
+    /** SESSION-105: whether the group's leaderboard reset is still being recounted (its rows are half moved: no board is built from them). */
+    private boolean resetInProgress(Long groupId) {
+        return groupResets.findById(groupId)
+                .map(row -> row.getState() != com.sportconnect.session.stats.GroupStatsReset.State.READY).orElse(false);
+    }
 
     /** Replaceable in tests; not a constructor dependency. */
     private Clock clock = Clock.systemUTC();
@@ -116,7 +123,8 @@ public class LeaderboardRanker {
             if (taken >= maxBoards || !clock.instant().isBefore(deadline)) {
                 break;
             }
-            if (groupSettings.existsByGroupIdAndStatisticsEnabledTrue(board.getScopeId())) {
+            // SESSION-105: a group whose reset is being recounted keeps its board as it was; the recount marks it dirty when it finishes
+            if (groupSettings.existsByGroupIdAndStatisticsEnabledTrue(board.getScopeId()) && !resetInProgress(board.getScopeId())) {
                 published += runBoard(board, null, false, warned);
             }
             taken++;

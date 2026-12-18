@@ -81,6 +81,8 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
     private final RecordReaders recordReaders;
     // SESSION-84: a group's own stat list decides the columns and values its endpoints answer.
     private final com.sportconnect.session.repository.GroupSessionSettingsRepository groupSettingsRepository;
+    // SESSION-105: the group's leaderboard reset: while it is recounted the group's reads show no data, once set they read `current`.
+    private final GroupStatsResetRepository resetRepository;
 
     /**
      * {@inheritDoc}
@@ -207,7 +209,30 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
         Long sportId = groupSportId(groupId, callerId);
         StatisticsSchema stats = groupView(groupId, schemaOf(sportId));
 
-        return listMembers(groupId, sportId, stats, groupStatsRepository.findViewsByGroupIdAndSportId(groupId, sportId), pageable);
+        // SESSION-105: a recount in progress shows no data (the client says "rebuilding"); a reset that is set shows the games from its date
+        ResetView reset = resetView(groupId);
+        if (!reset.ready()) {
+            return new GroupStatisticsResponse(sportId, stats.columns(), new PageImpl<>(List.of(), pageable, 0), null, reset.state());
+        }
+        GroupStatisticsResponse answer = listMembers(groupId, sportId, stats, reset.useCurrent()
+                ? groupStatsRepository.findCurrentViewsByGroupIdAndSportId(groupId, sportId)
+                : groupStatsRepository.findViewsByGroupIdAndSportId(groupId, sportId), pageable);
+        return new GroupStatisticsResponse(answer.sportId(), answer.columns(), answer.members(), answer.asOf(), reset.state());
+    }
+
+    /** SESSION-105: what a group read needs of the group's reset: its state, and whether the {@code current} node is the one to read. */
+    private record ResetView(String state, boolean useCurrent) {
+        boolean ready() {
+            return GroupStatsReset.State.READY.name().equals(state);
+        }
+    }
+
+    private ResetView resetView(Long groupId) {
+        GroupStatsReset row = resetRepository.findById(groupId).orElse(null);
+        if (row == null) {
+            return new ResetView(GroupStatsReset.State.READY.name(), false);
+        }
+        return new ResetView(row.getState().name(), row.getState() == GroupStatsReset.State.READY && row.getAppliedAt() != null);
     }
 
     /**
@@ -260,9 +285,14 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
         requirePage(page, size);
         Long sportId = groupSportId(groupId, callerId);
         StatisticsSchema stats = groupView(groupId, schemaOf(sportId));
-        Optional<MemberStatsView> row = groupStatsRepository.findViewByKey(groupId, memberId, sportId);
-        return memberDetail(groupId, sportId, stats, memberId, page, size,
+        ResetView reset = resetView(groupId);
+        Optional<MemberStatsView> row = !reset.ready() ? Optional.empty() : reset.useCurrent()
+                ? groupStatsRepository.findCurrentViewByKey(groupId, memberId, sportId)
+                : groupStatsRepository.findViewByKey(groupId, memberId, sportId);
+        GroupMemberStatisticsResponse answer = memberDetail(groupId, sportId, stats, memberId, page, size,
                 row.orElseGet(() -> MemberStatsView.blank(memberId)), row.map(MemberStatsView::updatedAt).orElse(null));
+        return new GroupMemberStatisticsResponse(answer.sportId(), answer.columns(), answer.member(), answer.totals(), answer.pairs(),
+                answer.pairsTotal(), answer.partners(), answer.partnersTotal(), answer.asOf(), reset.state());
     }
 
     /**

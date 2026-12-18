@@ -112,6 +112,8 @@ public class SessionStatsProcessor {
     // SESSION-54: who changed on each board, appended in the counting transaction (the ranking job rebuilds those players' entries).
     private final StatBoardChangeRepository changeRepository;
     private final SessionStatsWriter writer;
+    // SESSION-105: a group's leaderboard reset, share-locked while a group session is counted.
+    private final GroupStatsResetGate resetGate;
 
     /** Replaceable in tests; not a constructor dependency. */
     private Clock clock = Clock.systemUTC();
@@ -184,6 +186,16 @@ public class SessionStatsProcessor {
         // SESSION-83: the group row of a group session with its switch on may follow the group's own config instead of the sport's
         GroupSessionSettings groupSettings = session.getGroupId() == null ? null
                 : groupSettingsRepository.findById(session.getGroupId()).filter(GroupSessionSettings::isStatisticsEnabled).orElse(null);
+        // SESSION-105: a group whose leaderboard reset is being recounted counts nothing now (the job row goes back, due in a minute); a group
+        // with a reset set also counts the session into each member's `current` node when it ended on or after the reset date.
+        Instant resetAt = null;
+        if (groupSettings != null) {
+            GroupStatsResetGate.Reading reset = resetGate.lockForCounting(session.getGroupId());
+            if (!reset.mayCount()) {
+                return deferForReset(job, now, session.getGroupId());
+            }
+            resetAt = reset.appliedAt();
+        }
         StatisticsSchema groupView = groupSettings == null ? null : stats.forGroup(groupSettings.getStatsConfig());   // SESSION-84: the group's own stat list
         boolean groupCollectsSessions = groupView != null && groupView.collectsSessions();
         StatisticsSchema.SessionsRule groupRule = groupView == null ? stats.sessionsRule() : groupView.sessionsRule();
@@ -226,8 +238,9 @@ public class SessionStatsProcessor {
             }
         }
         Applied applied = apply(session, stats, games, venue, ignored, now, sessionPlayers, groupSessionPlayers, rankingPlayers,
-                groupSettings == null ? null : session.getGroupId(), groupView);
-        return finish(job, now, applied.counted(), ignored, notes, priorSessions + applied.sessions());
+                groupSettings == null ? null : session.getGroupId(), groupView, resetAt);
+        return finish(job, now, applied.counted(), ignored, notes, priorSessions + applied.sessions(),
+                groupSettings != null ? session.getGroupId() : (session.getGroupId() != null ? Long.valueOf(0L) : null), applied.groupPlayers());
     }
 
     private record Venue(Long countryId, Long regionId) {
@@ -259,7 +272,7 @@ public class SessionStatsProcessor {
      */
     private Applied apply(Session session, StatisticsSchema stats, List<Game> games, Venue venue,
                              List<Ignored> ignored, Instant now, Set<UUID> sessionPlayers, Set<UUID> groupSessionPlayers,
-                             Set<UUID> rankingPlayers, Long groupId, StatisticsSchema groupView) {
+                             Set<UUID> rankingPlayers, Long groupId, StatisticsSchema groupView, Instant resetAt) {
         Long sportId = session.getSportId();
         // SESSION-78: a group session is counted into the group's own rows (member statistics, head-to-head, the GROUP board) only
         // while the group has its switch on (read in process(), at counting time); the players' own statistics are counted either way.
@@ -287,6 +300,12 @@ public class SessionStatsProcessor {
         Map<UUID, GroupMemberStats> groupRows = groupId == null ? Map.of() : lockGroupRows(groupId, sportId, groupUsers);
         Map<UUID, GroupStatsDoc> members = new LinkedHashMap<>();
         groupRows.forEach((id, row) -> members.put(id, GroupStatsDoc.read(row)));
+        // SESSION-105: the `current` node of each member row, counted into only while a reset is set and this session ended on or after it
+        boolean toCurrent = groupId != null && resetAt != null && !session.effectiveEnd().isBefore(resetAt);
+        Map<UUID, GroupStatsDoc> currents = new LinkedHashMap<>();
+        if (toCurrent) {
+            groupRows.forEach((id, row) -> currents.put(id, GroupStatsDoc.readCounters(new MemberStatsView(id, row.getCurrentStats(), null))));
+        }
 
         Set<Board> boards = new TreeSet<>(Comparator.comparing((Board b) -> b.scopeType())
                 .thenComparing(b -> String.format("%020d", b.scopeId())));
@@ -315,6 +334,11 @@ public class SessionStatsProcessor {
                     member.counters().add(participant.outcome(), participant.metrics(), groupView.collected());
                     GameCounting.addToGroups(GameCounting.memberKeys(groups, numbers), member::group, participant, groupView);
                     member.addPointer(recordId, game.ranking());
+                    if (toCurrent) {
+                        GroupStatsDoc current = currents.get(participant.userId());
+                        current.counters().add(participant.outcome(), participant.metrics(), groupView.collected());
+                        GameCounting.addToGroups(GameCounting.memberKeys(groups, numbers), current::group, participant, groupView);
+                    }
                     if (headToHead && GameCounting.isHeadToHeadGame(game.facts())) {
                         // SESSION-87: the member's own view of the game, against each opponent (and, in doubles, with their partner against the pair)
                         List<UUID> opposing = game.facts().teams().get(1 - participant.team());
@@ -355,13 +379,18 @@ public class SessionStatsProcessor {
             }
         }
         // SESSION-83: the group member row follows the group's own rule when it has one, and nothing when the group switched the stat off
+        Set<UUID> groupCounted = new TreeSet<>(Comparator.comparing(UUID::toString));
         if (groupId != null) {
             for (UUID player : groupSessionPlayers) {
                 if (alreadyCounted.contains(player)) {
                     continue;
                 }
+                groupCounted.add(player);
                 countedForSession.add(player);
                 members.get(player).counters().addSession(groupView.collected());
+                if (toCurrent) {
+                    currents.get(player).counters().addSession(groupView.collected());
+                }
                 touch(boards, changed, new Board("GROUP", groupId, sportId, null), player);
             }
         }
@@ -373,11 +402,14 @@ public class SessionStatsProcessor {
         });
         groupRows.forEach((id, row) -> {
             members.get(id).writeTo(row);
+            if (toCurrent) {
+                row.setCurrentStats(currents.get(id).encodeStats());
+            }
             groupMemberStatsRepository.save(row);
         });
         markBoardsDirty(boards, now);
         recordChanges(changed);
-        return new Applied(counted, sessionsCounted);
+        return new Applied(counted, sessionsCounted, groupCounted);
     }
 
     /** Notes that this player's entry on this board changed (and that the board is touched). */
@@ -476,7 +508,22 @@ public class SessionStatsProcessor {
     }
 
     /** SESSION-82: what one session's counting changed: the games counted and the players counted for the session itself. */
-    private record Applied(List<CountedGame> counted, int sessions) {
+    private record Applied(List<CountedGame> counted, int sessions, Set<UUID> groupPlayers) {
+    }
+
+    /**
+     * SESSION-105: the group's leaderboard reset is being recounted, so this session is not counted now. The job row goes back to {@code RETRY},
+     * due in a minute, <b>without using up an attempt</b> (claiming it added one): a long recount must not push a session to {@code FAILED}.
+     */
+    private Result deferForReset(SessionStatsJob job, Instant now, Long groupId) {
+        job.setStatus(SessionStatsJob.Status.RETRY);
+        job.setAttempts(Math.max(0, job.getAttempts() - 1));
+        job.setNextAttemptAt(now.plus(java.time.Duration.ofMinutes(1)));
+        job.setLastError("GROUP_RESET_PENDING");
+        job.setUpdatedAt(now);
+        jobRepository.save(job);
+        log.info("Statistics for session {} deferred: the leaderboard reset of group {} is being recounted", job.getSessionId(), groupId);
+        return new Result(SessionStatsJob.Status.SKIPPED, 0, 0);
     }
 
     private Result finish(SessionStatsJob job, Instant now, List<CountedGame> counted, List<Ignored> ignored,
@@ -487,12 +534,29 @@ public class SessionStatsProcessor {
     /** @param sessions SESSION-82: the players counted for the session itself (the {@code sessions} stat); a session with only those is {@code DONE} too */
     private Result finish(SessionStatsJob job, Instant now, List<CountedGame> counted, List<Ignored> ignored,
                           List<String> notes, int sessions) {
+        return finish(job, now, counted, ignored, notes, sessions, null, Set.of());
+    }
+
+    /**
+     * @param groupId      SESSION-105: the group whose member rows this count wrote ({@code g} in the result); {@code 0} for a group session
+     *                     counted while the group's switch was off (its rows got nothing); {@code null} for a standalone session: the marker the
+     *                     leaderboard-reset recount reads (a result with no {@code g} was counted before SESSION-105 and is assumed counted)
+     * @param groupPlayers SESSION-105: the players the group's {@code sessions} rule gave +1 ({@code p} in the result)
+     */
+    private Result finish(SessionStatsJob job, Instant now, List<CountedGame> counted, List<Ignored> ignored,
+                          List<String> notes, int sessions, Long groupId, Set<UUID> groupPlayers) {
         Map<String, Object> result = new LinkedHashMap<>();
         // Compact entries (the same format as the history): counted as "<0|1>-<recordId>", ignored as "<recordId>:<REASON>".
         result.put("counted", counted.stream().map(c -> (Object) StatsHistory.entry(c.recordId(), c.ranking())).toList());
         result.put("ignored", ignored.stream().map(i -> (Object) (i.recordId() + ":" + i.reason())).toList());
         result.put("notes", notes);
         result.put("sessions", sessions);
+        if (groupId != null) {
+            result.put("g", groupId);
+            if (!groupPlayers.isEmpty()) {
+                result.put("p", groupPlayers.stream().map(UUID::toString).toList());
+            }
+        }
         SessionStatsJob.Status status = counted.isEmpty() && sessions == 0 ? SessionStatsJob.Status.SKIPPED : SessionStatsJob.Status.DONE;
         job.setStatus(status);
         job.setCounted(counted.size());
