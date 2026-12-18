@@ -295,3 +295,9 @@ The call runs the member's own join and leave steps, so the other JOINED partici
 - the **member put OUT** ("{admin} took you off {session}"), same reason;
 - a member whose pending **request was answered by an IN** (the "your request was approved" message that approving normally sends is not sent).
 Open: whether these need their own keys (three words, `session.*.*`) carrying the admin as the actor, so the text can say who did it; and whether the thread's system comment should say "added by {admin}" instead of "{member} joined".
+
+## SESSION-105 (group leaderboard reset, 2026-12-18): candidate triggers, none built
+**Status:** `OPEN`
+**Source:** `/ticket session` (owner request).
+
+The reset writes a group system post only. Open: whether the group's members should be notified when an owner or admin sets, changes or clears the leaderboard reset date ("{admin} restarted the {group} leaderboard from {date}"), and whether a member whose rank changed by it should hear of it. Not decided; the ticket builds no notification.
