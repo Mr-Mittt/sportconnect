@@ -2,7 +2,7 @@
 
 **Version:** MVP v1
 **Module:** `modules/session/session-impl`
-**Last updated:** 2026-12-15 (SESSION-104 done)
+**Last updated:** 2026-12-18 (SESSION-105 filed)
 
 ---
 
@@ -52,6 +52,7 @@
 | 31 | [SESSION-101](MVP/SESSION-101_ANNOUNCE_PUBLIC_GROUP_SESSIONS_WHEN_A_GROUP_CAN_MAKE_ONE_PUBLIC.md) | Announce a public group session in the Home feed, once a group can make a session public (generated sessions: skip, cap or announce; becoming public later); follow-up of SESSION-100 | `TODO` |
 | 32 | [SESSION-102](MVP/SESSION-102_BATCH_READ_OF_THE_SESSION_ANNOUNCEMENT_CARD_FIELDS.md) | Batch read of the session announcement card fields (status, location, time, slots, fee) for many session ids, no N+1; server half of CLIENT-SESSION-80 | `TODO` |
 | 33 | [SESSION-103](MVP/SESSION-103_EXTERNAL_GROUP_STATISTICS_AND_LEADERBOARD_BY_API_KEY.md) | External group statistics and leaderboard by API key (`/api/external/group/stats` and `/leaderboard`, caller-free variants; depends on B33, A40) | `TODO` |
+| 34 | [SESSION-105](MVP/SESSION-105_GROUP_LEADERBOARD_RESET_FROM_A_PAST_DATE.md) | Group leaderboard reset: an owner or admin picks a past date (today at the latest, not before the group's creation) and the all-time board counts only games from it; member stats split into `previous` and `current`, all-time statistics stay, seasons untouched; re-pick or clear, group post; reads report a `PENDING` state while the recount runs; client pair CLIENT-SESSION-82 | `TODO` |
 
 ---
 
