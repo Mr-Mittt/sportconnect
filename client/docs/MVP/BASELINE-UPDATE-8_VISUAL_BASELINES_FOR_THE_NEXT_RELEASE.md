@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-8 · Update the visual baselines for the next release
 
-**Status:** `TODO`
+**Status:** `IN PROGRESS`
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-17, at the close of [BASELINE-UPDATE-7](BASELINE-UPDATE-7_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -12,7 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
-| Friends and group Chat tab at 375 px (any visual spec that shows the phone chat) | CLIENT-MOBILE-SUPPORT-4 | Friends: an "Open chat" button replaces the inline chat frame under the profile; group Chat tab: the chat opens as a dialog. Group tab row: the active tab is centered. Check the visual specs for these screens at 375 px. |
+| `groups-chat-tab-375`, `group-statistics-375`, `group-leaderboard-375` | CLIENT-MOBILE-SUPPORT-4 | Group Chat tab opens as a dialog on a phone; the group tab row centers the active tab (Statistics and Leaderboard sit mid-row). Applied 2026-12-18. Members and Settings tabs (last tabs) and Friends (no visual spec shows its chat) stay byte-identical. |
 
 ## Learned in earlier baseline tickets
 
@@ -30,3 +30,9 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 **Out of scope:** regenerating on Windows; a new visual state.
 
 **Tests:** none to write; the `client-visual` run is the check.
+
+## Executed (2026-12-18)
+
+- `client-visual` run with `update-baselines=true` on `master` (owner's word); artifact `visual-baselines.zip` applied with `/updatebaseline`: 267 baselines, SHA-256 compared against the committed set: 3 changed (the three above), 264 byte-identical, none new, none missing.
+- Eyeball check: `groups-chat-tab-375` shows the dialog (title, X, messages, composer, Send); `group-statistics-375` shows the tab row scrolled with Statistics centered.
+- Open: a `client-visual` run without the box (no `update-baselines`) must pass before this ticket closes and `BASELINE-UPDATE-9` is filed.
