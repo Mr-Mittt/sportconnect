@@ -30,6 +30,7 @@
     "unfriend": "Unfriend"
   },
   "chat": {
+    "open": "Open chat",
     "loading": "Loading…",
     "loadError": "Couldn't load this conversation.",
     "loadOlderError": "Couldn't load earlier messages.",

@@ -12,7 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
-| _none yet_ | | The client tickets after the 0.8.0 client release each add their row when they land. |
+| Friends and group Chat tab at 375 px (any visual spec that shows the phone chat) | CLIENT-MOBILE-SUPPORT-4 | Friends: an "Open chat" button replaces the inline chat frame under the profile; group Chat tab: the chat opens as a dialog. Group tab row: the active tab is centered. Check the visual specs for these screens at 375 px. |
 
 ## Learned in earlier baseline tickets
 

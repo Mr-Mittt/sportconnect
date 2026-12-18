@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/app/authStore';
@@ -33,6 +33,8 @@ import { CommentSection } from '@/shared/components/CommentSection';
 import { CreatePostForm } from '@/shared/components/CreatePostForm';
 import { Feed } from '@/shared/components/Feed';
 import { HashtagPostsModal } from '@/shared/components/HashtagPostsModal';
+import { useMinWidth } from '@/shared/hooks/useMinWidth';
+import { PhoneChatSheet } from '@/shared/components/PhoneChatSheet';
 import { SportSwitcher } from '@/shared/components/SportSwitcher';
 import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
@@ -130,6 +132,7 @@ const CHAT_BOX_MIN_HEIGHT_REM = 20;
  */
 export function GroupsPage() {
   const { t } = useTranslation('groups');
+  const isDesktop = useMinWidth(768);
   const navigate = useNavigate();
   const storedSport = useGroupsPageStore((state) => state.activeSport);
   const setActiveSport = useGroupsPageStore((state) => state.setActiveSport);
@@ -775,6 +778,9 @@ export function GroupsPage() {
   // scroll, otherwise the composer could not be reached at all.
   useEffect(() => {
     if (activeGroupTab !== 'chat' || selectedGroupId === null || modalAnchorBottom === null) return undefined;
+    // Below `md` (a phone) the frame is sized by CSS alone, like the friend chat, and the page keeps its scroll: a frozen body kept the
+    // scroll offset of the previous tab and let Safari drift the page when the keyboard opened.
+    if (window.matchMedia?.('(min-width: 48rem)').matches === false) return undefined;
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     if (window.innerHeight - modalAnchorBottom - 1.5 * rem < CHAT_BOX_MIN_HEIGHT_REM * rem) return undefined;
     const previousOverflow = document.body.style.overflow;
@@ -926,8 +932,16 @@ export function GroupsPage() {
               />
             ) : (
               <div
-                className="border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5"
-                style={activeGroupTab === 'chat' ? { height: groupChatBoxHeight } : undefined}
+                className={cn(
+                  'border-hairline flex flex-col gap-3 rounded-xl border-border bg-surface-2 p-3.5 sm:flex-row sm:gap-3.5',
+                  // Phone: the chat is a full-screen sheet (PhoneChatSheet), so the card needs no height of its own there.
+                  activeGroupTab === 'chat' && 'md:h-(--group-chat-box-height)',
+                )}
+                style={
+                  activeGroupTab === 'chat' && groupChatBoxHeight !== undefined
+                    ? ({ '--group-chat-box-height': groupChatBoxHeight } as CSSProperties)
+                    : undefined
+                }
               >
                 <GroupTabs
                   activeTab={activeGroupTab}
@@ -937,7 +951,7 @@ export function GroupsPage() {
                     guardedSetActiveGroupTab(tab);
                   }}
                 />
-                <div className="min-w-0 flex-1">
+                <div className="min-h-0 min-w-0 flex-1">
                   {activeGroupTab === 'posts' && (
                     <div className="flex flex-col gap-3.5">
                       <CreatePostForm
@@ -1032,7 +1046,15 @@ export function GroupsPage() {
                       }}
                     />
                   )}
-                  {activeGroupTab === 'chat' && (
+                  {activeGroupTab === 'chat' && !isDesktop && (
+                    <PhoneChatSheet
+                      title={selectedGroup.groupName}
+                      onClose={() => setActiveGroupTab('posts')}
+                    >
+                      <GroupChatTab key={selectedGroup.id} groupId={selectedGroup.id} currentUserId={user.id} className="min-h-0" />
+                    </PhoneChatSheet>
+                  )}
+                  {activeGroupTab === 'chat' && isDesktop && (
                     // CLIENT-GROUP-UI-1: the session shortcut sits right above the chat window, inside the box's computed height: only
                     // the message list gives up room for it (the window keeps its own scroll and the composer stays in view).
                     <div className="flex h-full flex-col gap-3.5">

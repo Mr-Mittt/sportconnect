@@ -30,6 +30,7 @@
     "unfriend": "Hủy kết bạn"
   },
   "chat": {
+    "open": "Mở trò chuyện",
     "loading": "Đang tải…",
     "loadError": "Không thể tải cuộc trò chuyện này.",
     "loadOlderError": "Không thể tải các tin nhắn cũ hơn.",
