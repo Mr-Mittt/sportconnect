@@ -7,7 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
-- Chat on a phone (under 768 px): the group Chat tab and the Friends chat open as a near-full-height dialog (the Chat tab on tap, Friends from a new "Open chat" button under the profile). It follows the visible screen, so the message box stays above the iOS keyboard; this fixes the chat frame overlapping the group tabs, the page staying stuck at another tab's scroll, and the endless page scroll while the message box is focused in Safari. The viewport-measured height and the page scroll lock now apply from 768 px up only.
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.9.0 — 2026-12-18
+
+### Changes
+- Chat on a phone (CLIENT-MOBILE-SUPPORT-4, under 768 px): the group Chat tab and the Friends chat open as a near-full-height dialog (the Chat tab on tap, Friends from a new "Open chat" button under the profile). It follows the visible screen, so the message box stays above the iOS keyboard; this fixes the chat frame overlapping the group tabs, the page staying stuck at another tab's scroll, and the endless page scroll while the message box is focused in Safari. The viewport-measured height and the page scroll lock now apply from 768 px up only.
 - Group tab row on a phone: the active tab is scrolled to the center of the row when the row can scroll that far.
 
 ### Applied automatically
@@ -18,9 +30,6 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Rollback
 - The previous client works unchanged; nothing is stored or migrated by this change.
-
-### Depends on
-- none
 
 ## 0.8.0 — 2026-12-17
 
