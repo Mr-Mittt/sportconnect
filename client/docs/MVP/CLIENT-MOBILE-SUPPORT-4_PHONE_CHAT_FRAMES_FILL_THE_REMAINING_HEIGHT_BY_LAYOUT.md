@@ -1,6 +1,6 @@
 # CLIENT-MOBILE-SUPPORT-4 · Phone chat as a dialog that follows the visible screen
 
-**Status:** `TODO` (built on `fix/group-chat-mobile-layout`; close it after the owner checks it on a real iPhone)
+**Status:** `DONE` (2026-12-18) — merged in PR #558; checked on a real iPhone (owner's word, 2026-12-18)
 **Type:** Bug Fix / Enhancement · **Depends on:** [CLIENT-MOBILE-SUPPORT-3](CLIENT-MOBILE-SUPPORT-3_SMALL_SCREEN_HEADERS_TAB_ROWS_AND_PROFILE_IN_THE_ACCOUNT_MENU.md) closing (it owns the group Chat tab frame this replaces)
 **Filed:** 2026-12-17, from the owner's iPhone/Safari bug report on the group Chat tab (frame overlapping the tabs, the page stuck at the previous tab's scroll, endless page scroll while the composer is focused).
 
