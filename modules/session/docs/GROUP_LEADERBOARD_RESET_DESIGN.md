@@ -25,7 +25,7 @@ Date rules: today at the latest, not before the day the group was created, both 
 | 8 | Per member row a `reset_token` stamp makes a retry idempotent | A retry skips rows already moved, so a member is never counted twice |
 | 9 | A session counted **before** SESSION-105 is assumed to have been counted into the group rows; new job results carry `g` (group, `0` = switch was off) and `p` (players given the `sessions` stat) | Old results have no marker; the clean-up of the wrong cases is SESSION-106 |
 | 10 | Season `initRank` is unchanged | It is read once when a season starts and is not synced again |
-| 11 | No board rebuild in the request: the recount marks the board dirty and SESSION-54's job rebuilds it | The request stays cheap; ranking has one builder |
+| 11 | No board rebuild in the request; the recount's last step rebuilds it (owner, 2026-12-18) | The request stays cheap; the board is current as soon as the recount ends, with no wait for a refresh or the nightly job; same builder and claim as the nightly pass |
 
 ## 3. Request flow (`GroupStatsResetServiceImpl.requestReset`)
 
@@ -69,7 +69,7 @@ Why a failed run forces a rebuild: a partly moved set of member rows has an unkn
 3. **Contributions.** The range's sessions are read again from their job results (`counted` record ids, through `SessionGames.readCounted`, which does not re-check players) and counted through the group's stat list into scratch documents per member. A result with `g = 0` (counted while the group's switch was off) is skipped; a result with no `g` (before SESSION-105) is assumed counted; `p` gives the players of the `sessions` stat when present.
 4. **Batches.** Member rows in batches of 100 in user-id order, each batch in its own transaction that locks the reset row, checks the token still matches (`StaleRunException` if not) and stamps each member row with the run's token; a row already stamped is skipped. The cursor is saved after each batch.
 5. **Verify.** The count of counted sessions in the range is read again; if it changed while the recount ran, the run fails with a marker that bumps the token and sets `rebuild = true` (rows stamped by the old token belong to a different set of sessions).
-6. **Finish.** `state = READY`, `applied_at` = target (null for a clear), the group's board is marked dirty, and the ranking worker is nudged after the transaction. SESSION-54's job rebuilds the board.
+6. **Finish.** `state = READY`, `applied_at` = target (null for a clear), the group's board is marked dirty, and after the transaction the recount rebuilds it on its own thread (`LeaderboardRanker.buildGroupBoard`). A failure is logged and the nightly or retry pass builds it.
 7. **Failure.** Attempts back off 1, 5, 15 and 60 minutes; the fifth failure leaves `FAILED`, still retried every 6 hours (the reads and the engine stay paused for the group); a new request restarts it (§4, after `FAILED`).
 
 ## 6. What the rest of the system does

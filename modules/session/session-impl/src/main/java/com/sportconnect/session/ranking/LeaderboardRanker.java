@@ -145,6 +145,23 @@ public class LeaderboardRanker {
     }
 
     /**
+     * SESSION-105: builds one group's board now, on the caller's thread, as the last step of a leaderboard-reset recount (the recount marked it dirty), so
+     * the group sees the new ranking without waiting for a user's refresh or the nightly job. The same build and the same claim as the nightly pass for a
+     * group board; nothing happens when the group's statistics are off, its reset is not {@code READY}, the sport has no ranking rule or another worker
+     * holds the board (the nightly pass takes it then). A failure is recorded on the board like any other (the retry tick takes it).
+     *
+     * @return how many boards were published (0 or 1)
+     */
+    public int buildGroupBoard(Long sportId, Long groupId) {
+        if (!sportService.getStatisticsEnabledSportIds().contains(sportId) || resetInProgress(groupId)
+                || !groupSettings.existsByGroupIdAndStatisticsEnabledTrue(groupId)) {
+            return 0;
+        }
+        StatBoardRun board = runs.findById(new StatBoardRun.Key(sportId, "GROUP", groupId)).orElse(null);
+        return board == null ? 0 : runBoard(board, null, false, new HashSet<>());
+    }
+
+    /**
      * SESSION-54 slice B: builds one group board for a manual refresh, on the caller's thread (a group's board is built from its
      * members' rows, so it is small). The caller already holds the claim ({@code claimedAt}, taken by
      * {@code StatBoardRunRepository.claimForRefresh}); the board keeps the previous ranks the last nightly build stored. A failure

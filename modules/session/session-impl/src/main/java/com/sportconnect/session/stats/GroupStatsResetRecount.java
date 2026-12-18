@@ -4,6 +4,7 @@ import com.sportconnect.group.api.service.GroupMemberNumberService;
 import com.sportconnect.group.api.service.GroupService;
 import com.sportconnect.session.entity.GroupSessionSettings;
 import com.sportconnect.session.entity.Session;
+import com.sportconnect.session.ranking.LeaderboardRanker;
 import com.sportconnect.session.record.RecordReaders;
 import com.sportconnect.session.record.RecordTypeReader;
 import com.sportconnect.session.repository.GroupSessionSettingsRepository;
@@ -96,7 +97,7 @@ public class GroupStatsResetRecount {
     private final GroupMemberNumberService memberNumbers;
     private final StatBoardRunRepository boardRunRepository;
     private final SessionStatsWriter boardWriter;
-    private final com.sportconnect.session.ranking.LeaderboardRankingWorker rankingWorker;
+    private final LeaderboardRanker ranker;
     private final TransactionTemplate transaction;
 
     private java.time.Clock clock = java.time.Clock.systemUTC();
@@ -106,7 +107,7 @@ public class GroupStatsResetRecount {
                                   GroupSessionSettingsRepository settingsRepository, SessionGames sessionGames, RecordReaders readers,
                                   SportService sportService, GroupService groupService, GroupMemberNumberService memberNumbers,
                                   StatBoardRunRepository boardRunRepository, SessionStatsWriter boardWriter,
-                                  com.sportconnect.session.ranking.LeaderboardRankingWorker rankingWorker,
+                                  LeaderboardRanker ranker,
                                   PlatformTransactionManager transactionManager) {
         this.resetRepository = resetRepository;
         this.memberRepository = memberRepository;
@@ -120,7 +121,7 @@ public class GroupStatsResetRecount {
         this.memberNumbers = memberNumbers;
         this.boardRunRepository = boardRunRepository;
         this.boardWriter = boardWriter;
-        this.rankingWorker = rankingWorker;
+        this.ranker = ranker;
         this.transaction = new TransactionTemplate(transactionManager);
         // every step is its own transaction, also when the recount is started from inside another one's after-commit callback
         this.transaction.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -312,7 +313,7 @@ public class GroupStatsResetRecount {
             row.setLastError(null);
             row.setUpdatedAt(now);
             resetRepository.save(row);
-            // the board is rebuilt from the new numbers by SESSION-54's job (the request never builds it)
+            // the board is marked dirty here and rebuilt right after this transaction (see below); the request never builds it
             try {
                 boardWriter.ensureBoardRun(sportId, "GROUP", claim.groupId(), null);
             } catch (org.springframework.dao.DataIntegrityViolationException e) {
@@ -320,10 +321,12 @@ public class GroupStatsResetRecount {
             }
             boardRunRepository.markDirty(sportId, "GROUP", claim.groupId(), now);
         });
+        // the board is rebuilt from the new numbers right away, as the last step of the recount, on this thread: it neither waits for a user's
+        // refresh nor for the nightly job (the ranking worker's retry pass takes only failed boards, so a nudge would not have built it)
         try {
-            rankingWorker.nudge(com.sportconnect.session.ranking.LeaderboardRanker.Mode.RETRY);
+            ranker.buildGroupBoard(sportId, claim.groupId());
         } catch (RuntimeException e) {
-            log.warn("Could not nudge the ranking worker after the leaderboard reset of group {}", claim.groupId(), e);
+            log.warn("Could not rebuild the leaderboard of group {} after its reset; the nightly job builds it", claim.groupId(), e);
         }
         log.info("Leaderboard reset of group {} finished: reset date {}", claim.groupId(), claim.clearing() ? "cleared" : claim.targetAt());
     }

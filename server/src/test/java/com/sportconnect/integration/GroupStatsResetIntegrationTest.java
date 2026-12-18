@@ -304,9 +304,8 @@ class GroupStatsResetIntegrationTest extends RedisBaseIT {
         // the statistics screens now read it, and say so
         read(hostId, "/api/sessions/group/" + groupId + "/stats/members/" + aliceId).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.resetState").value("READY")).andExpect(jsonPath("$.data.totals.games").value(1.0));
-        // the board was marked dirty by the recount and is ranked on current: alice and bob are first
-        assertThat(boardRunRepository.findById(new StatBoardRun.Key(sportId, "GROUP", groupId)).orElseThrow().getDirty()).isTrue();
-        ranker.run(LeaderboardRanker.Mode.NIGHTLY);
+        // the recount's last step rebuilt the board at once (no nightly run, no refresh): it is clean and ranked on current
+        assertThat(boardRunRepository.findById(new StatBoardRun.Key(sportId, "GROUP", groupId)).orElseThrow().getDirty()).isFalse();
         assertThat(boardFirst()).as("on current: alice and bob won once, carol and dan not at all").isIn(aliceId.toString(), bobId.toString());
         read(hostId, "/api/sessions/group/" + groupId + "/leaderboard").andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.resetState").value("READY"));
