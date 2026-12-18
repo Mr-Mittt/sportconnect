@@ -9,7 +9,9 @@ import { useSessionParticipationAction } from '@/features/session/hooks/useSessi
 import { useCreateSessionModalData } from '@/features/session/useCreateSessionModalData';
 import { useDiscoverModalData } from '@/features/session/useDiscoverModalData';
 import { RailLeaderboard } from '@/features/leaderboard/components/RailLeaderboard';
+import { PhoneChatSheet } from '@/shared/components/PhoneChatSheet';
 import { UpcomingMatches } from '@/shared/components/UpcomingMatches';
+import { useMinWidth } from '@/shared/hooks/useMinWidth';
 import { useAddSportProfile } from '@/shared/hooks/useAddSportProfile';
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
@@ -147,9 +149,13 @@ export function FriendsPage() {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const selectPersonAndClosePicker = (personId: string) => {
     data.selectPerson(personId);
+    setIsPhoneChatOpen(false);
     setIsPickerOpen(false);
   };
 
+  // CLIENT-MOBILE-SUPPORT-4: below `md` the chat opens as a full-screen sheet from a button under the profile.
+  const isDesktop = useMinWidth(768);
+  const [isPhoneChatOpen, setIsPhoneChatOpen] = useState(false);
   const h1Ref = useRef<HTMLHeadingElement>(null);
   const contentColumn = useRef<HTMLDivElement>(null);
   const profileWrapper = useRef<HTMLDivElement>(null);
@@ -230,7 +236,7 @@ export function FriendsPage() {
                 }
                 const { requestId } = selectedPerson;
                 return (
-                  <div ref={contentColumn} key={selectedPerson.id} className="flex h-[calc(100dvh-14rem)] min-h-112 flex-col gap-3.5 md:h-full md:min-h-0">
+                  <div ref={contentColumn} key={selectedPerson.id} className="flex flex-col gap-3.5 md:h-full md:min-h-0">
                     {/* CLIENT-MOBILE-SUPPORT-2: below `md` the profile keeps its own height (at most 40%, scrolling) and the chat takes the rest, so the composer sits at the bottom of the screen. */}
                     <div ref={profileWrapper} className="shrink-0">
                       <FriendProfilePanel
@@ -255,9 +261,26 @@ export function FriendsPage() {
                         }
                       />
                     </div>
-                    <div className="min-h-0 flex-1">
-                      <FriendChatPanel userId={selectedPerson.id} currentUserId={user.id} />
-                    </div>
+                    {isDesktop ? (
+                      <div className="min-h-0 flex-1">
+                        <FriendChatPanel userId={selectedPerson.id} currentUserId={user.id} />
+                      </div>
+                    ) : isPhoneChatOpen ? (
+                      <PhoneChatSheet
+                        title={selectedPerson.fullName}
+                        onClose={() => setIsPhoneChatOpen(false)}
+                      >
+                        <FriendChatPanel userId={selectedPerson.id} currentUserId={user.id} />
+                      </PhoneChatSheet>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setIsPhoneChatOpen(true)}
+                        className="border-hairline h-9 w-full cursor-pointer rounded-lg border-border-accent bg-surface-2 text-2sm font-medium text-text-accent focus-visible:ring-2 focus-visible:ring-border-accent focus-visible:outline-none"
+                      >
+                        {t('chat.open')}
+                      </button>
+                    )}
                   </div>
                 );
               })()}

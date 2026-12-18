@@ -53,9 +53,9 @@ export function GroupTabs({ activeTab, onChange, showFund = false, i18nOverrideP
   const TABS = showFund ? ALL_TABS : ALL_TABS.filter((tab) => tab.key !== 'fund');
   const t = useOverridableText('groups', i18nOverridePrefix);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  // CLIENT-MOBILE-SUPPORT-3: the row (below 640px) stays on one line and scrolls sideways; the active tab is kept in sight.
+  // CLIENT-MOBILE-SUPPORT-3: the row (below 640px) stays on one line and scrolls sideways; the active tab is centered when the row can scroll that far.
   const rowRef = useRef<HTMLDivElement>(null);
-  useScrollSelectedIntoView(rowRef, activeTab);
+  useScrollSelectedIntoView(rowRef, activeTab, 'center');
   // CLIENT-SESSION-65: the 150px rail from 640px of viewport, a wrapping row above the content below it (the rail left about 160px for the content on a phone).
   const isRail = useMinWidth(640);
 
@@ -84,7 +84,7 @@ export function GroupTabs({ activeTab, onChange, showFund = false, i18nOverrideP
       role="tablist"
       aria-orientation={isRail ? 'vertical' : 'horizontal'}
       aria-label={t('tabs.ariaLabel')}
-      className="-my-0.5 flex flex-row gap-1 overflow-x-auto py-0.5 sm:my-0 sm:w-(--side-rail-width) sm:shrink-0 sm:flex-col sm:gap-0.5 sm:overflow-visible sm:py-0"
+      className="-my-0.5 flex scroll-smooth flex-row gap-1 overflow-x-auto py-0.5 sm:my-0 sm:w-(--side-rail-width) sm:shrink-0 sm:flex-col sm:gap-0.5 sm:overflow-visible sm:py-0"
     >
       {TABS.map((tab, index) => {
         const isActive = tab.key === activeTab;

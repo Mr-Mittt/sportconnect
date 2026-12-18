@@ -6,9 +6,9 @@ import { useScrollSelectedIntoView } from './useScrollSelectedIntoView';
 const KEYS = ['a', 'b', 'c'] as const;
 type Key = (typeof KEYS)[number];
 
-function Row({ selected }: { selected: Key }) {
+function Row({ selected, align }: { selected: Key; align?: 'center' }) {
   const ref = useRef<HTMLDivElement>(null);
-  useScrollSelectedIntoView(ref, selected);
+  useScrollSelectedIntoView(ref, selected, align);
   return (
     <div ref={ref} data-testid="row">
       {KEYS.map((key) => (
@@ -64,5 +64,14 @@ describe('useScrollSelectedIntoView (CLIENT-MOBILE-SUPPORT-3)', () => {
 
     expect(row.scrollLeft).toBe(0);
     expect(pageScrolls).toBe(0);
+  });
+
+  it("with align 'center' scrolls so the selected item's middle meets the row's middle, even when it was already in view",() => {
+    const view = render(<Row selected="a" align="center" />);
+    const row = setBoxes({ a: { left: 0, right: 40 }, b: { left: 50, right: 90 }, c: { left: 150, right: 200 } });
+
+    view.rerender(<Row selected="b" align="center" />);
+
+    expect(row.scrollLeft).toBe(20);
   });
 });
