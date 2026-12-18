@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-8 · Update the visual baselines for the next release
 
-**Status:** `IN PROGRESS`
+**Status:** `DONE` (2026-12-18)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-17, at the close of [BASELINE-UPDATE-7](BASELINE-UPDATE-7_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -35,4 +35,4 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 - `client-visual` run with `update-baselines=true` on `master` (owner's word); artifact `visual-baselines.zip` applied with `/updatebaseline`: 267 baselines, SHA-256 compared against the committed set: 3 changed (the three above), 264 byte-identical, none new, none missing.
 - Eyeball check: `groups-chat-tab-375` shows the dialog (title, X, messages, composer, Send); `group-statistics-375` shows the tab row scrolled with Statistics centered.
-- Open: a `client-visual` run without the box (no `update-baselines`) must pass before this ticket closes and `BASELINE-UPDATE-9` is filed.
+- Closed: the `client-visual` run without `update-baselines` on this branch is green (owner's word, 2026-12-18). [BASELINE-UPDATE-9](BASELINE-UPDATE-9_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) is filed for the next release.
