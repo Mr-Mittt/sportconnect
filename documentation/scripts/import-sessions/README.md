@@ -26,9 +26,9 @@ the games (check their spelling) and the totals, then writes the file. It overwr
 | Option | Meaning |
 |---|---|
 | `--file` | the downloaded workbook (required; quote the path) |
-| `--sheet` | the sheet's name (required). The name is the month: `102026` = October 2026, `92026` = September 2026 |
+| `--sheet` | the sheet's name (required). The name is the month: `102026` = October 2026, `92026` = September 2026. Several sheets: a comma-separated list (`102026,112026`); their sessions go into one file, oldest first, and `sheet` in the file is the list. Every sheet must exist and be named like a month, or nothing is written; a listed sheet with no session is reported and the others still go in. Keep the total under the page's 100 sessions per file (the script warns) |
 | `--out` | the file to write (default `sessions.json` in the folder you run it from) |
-| `--month YYYY-MM` | only when the sheet name is not `MMYYYY` (for example `122024.`); a block dated in another month is skipped |
+| `--month YYYY-MM` | only when the sheet name is not `MMYYYY` (for example `122024.`), and only with one sheet; a block dated in another month is skipped |
 | `--start`, `--end` | local start and end of every session (default `07:00` and `09:00`) |
 | `--title` | the session title; `{date}` becomes `29th, Oct 2026` (default `BkBg's session on {date}`) |
 

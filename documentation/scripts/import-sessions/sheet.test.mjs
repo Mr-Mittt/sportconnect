@@ -279,3 +279,40 @@ test('a title without {date} and an end not after the start are refused', async 
   assert.equal(run(['--file', file, '--sheet', '102026', '--title', 'Same'], dir).status, 1);
   assert.equal(run(['--file', file, '--sheet', '102026', '--start', '09:00', '--end', '07:00'], dir).status, 1);
 });
+
+// ---- several sheets ---------------------------------------------------------------------------------------------------
+
+async function writeTwoSheets(dir) {
+  const wb = new ExcelJS.Workbook();
+  for (const [name, y, m] of [['112026', 2026, 11], ['102026', 2026, 10]]) {
+    const ws = wb.addWorksheet(name);
+    ws.getCell(65, 2).value = { formula: `DATE(${y},${m},5)`, result: new Date(Date.UTC(y, m - 1, 5)) };
+    [['Hiếu', 'Đức', 'WIN', 'Bảo', 'Viên']].forEach((g, i) => g.forEach((v, k) => { ws.getCell(66 + i, 2 + k).value = v; }));
+  }
+  const file = path.join(dir, 'two.xlsx');
+  await wb.xlsx.writeFile(file);
+  return file;
+}
+
+test('a comma-separated --sheet merges the sheets into one file, oldest first', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-sessions-'));
+  const file = await writeTwoSheets(dir);
+  const r = run(['--file', file, '--sheet', '112026,102026'], dir);
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(fs.readFileSync(path.join(dir, 'sessions.json'), 'utf8'));
+  assert.equal(out.sheet, '112026,102026');
+  assert.deepEqual(out.sessions.map((s) => s.localDate), ['2026-10-05', '2026-11-05']);
+  assert.match(r.stdout, /2 sessions, 2 games/);
+});
+
+test('a list with a missing or unnamed sheet, or with --month, is refused and writes nothing', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-sessions-'));
+  const file = await writeTwoSheets(dir);
+  const missing = run(['--file', file, '--sheet', '102026,122026'], dir);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /no sheet named "122026"/);
+  const withMonth = run(['--file', file, '--sheet', '102026,112026', '--month', '2026-10'], dir);
+  assert.equal(withMonth.status, 1);
+  assert.match(withMonth.stderr, /one sheet only/);
+  assert.equal(fs.existsSync(path.join(dir, 'sessions.json')), false);
+});
