@@ -46,6 +46,27 @@ class SqlZoneResolverSpec extends Specification {
         r.toSqlZone(ZoneId.of("Asia/Saigon")).getId() == "Asia/Ho_Chi_Minh"
     }
 
+    def "when no known zone has equal rules, one that agrees from 2000 on is used (tz data of different versions)"() {
+        given: "Bangkok and Ho Chi Minh differ only in the history before 1975, like an old JDK's CST6CDT against America/Chicago"
+        def r = resolver(["Asia/Bangkok", "Europe/Paris"])
+
+        expect:
+        !ZoneId.of("Asia/Ho_Chi_Minh").getRules().equals(ZoneId.of("Asia/Bangkok").getRules())
+        r.toSqlZone(ZoneId.of("Asia/Ho_Chi_Minh")).getId() == "Asia/Bangkok"
+    }
+
+    def "an exactly equal zone wins over one that only agrees from 2000"() {
+        expect:
+        resolver(["Asia/Bangkok", "Asia/Ho_Chi_Minh"]).toSqlZone(ZoneId.of("Asia/Saigon")).getId() == "Asia/Ho_Chi_Minh"
+    }
+
+    def "agreeing from 2000 needs the same offset and the same recurring rule"() {
+        expect:
+        !SqlZoneResolver.agreeFrom2000(ZoneId.of("Asia/Ho_Chi_Minh").getRules(), ZoneId.of("Europe/Paris").getRules())
+        !SqlZoneResolver.agreeFrom2000(ZoneId.of("America/Chicago").getRules(), ZoneId.of("America/Denver").getRules())
+        SqlZoneResolver.agreeFrom2000(ZoneId.of("America/Chicago").getRules(), ZoneId.of("America/Chicago").getRules())
+    }
+
     def "a zone with no equal known zone is a 400, not a database error"() {
         when:
         resolver(DEBIAN_13).toSqlZone(ZoneId.of("America/Argentina/Buenos_Aires"))

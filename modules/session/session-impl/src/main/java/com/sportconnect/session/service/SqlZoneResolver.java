@@ -7,7 +7,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.ZoneId;
+import java.time.zone.ZoneOffsetTransition;
+import java.time.zone.ZoneRules;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -29,7 +32,8 @@ import java.util.function.Supplier;
  *
  * <p>How: the names the database knows are read once from {@code pg_timezone_names}. A zone the database knows passes through. Any
  * other is replaced by a known zone whose {@link java.time.zone.ZoneRules} are <b>equal</b> to its own (every transition and every
- * rule, so the two give the same local date for every instant, which is all the SQL needs). There is no alias list to keep up to
+ * rule, so the two give the same local date for every instant, which is all the SQL needs); failing that, one that agrees from the
+ * year 2000 on (the JDK's and the database's tz data can be different versions, and an old alias then lacks the history before). There is no alias list to keep up to
  * date: the JDK and the database each say what they know. A zone with no equal known zone (a name the database and the JDK
  * disagree on, such as the obsolete {@code SystemV/*}) is a 400, not a 500.
  *
@@ -39,6 +43,8 @@ import java.util.function.Supplier;
 @Slf4j
 @Component
 public class SqlZoneResolver {
+
+    private static final Instant AGREE_FROM = Instant.parse("2000-01-01T00:00:00Z");
 
     private final Supplier<Collection<String>> source;
     private final ConcurrentMap<String, ZoneId> resolved = new ConcurrentHashMap<>();
@@ -64,21 +70,49 @@ public class SqlZoneResolver {
         if (cached != null) {
             return cached;
         }
-        for (String name : k.names()) {
+        ZoneId match = firstMatch(k.names(), zone, false);
+        if (match == null) {
+            // The JDK's and the database's tz data can be different versions (CI, 2026-12-21: CST6CDT is an alias of America/Chicago in
+            // tz data 2024b and later, its own zone with a shorter history before), so no listed zone has rules that are EQUAL. Accept one that
+            // gives the same offsets from 2000 on: the queries bucket sessions of the last months, never a date before that.
+            match = firstMatch(k.names(), zone, true);
+        }
+        if (match != null) {
+            resolved.put(zone.getId(), match);
+            log.info("Viewer zone {} is unknown to the database, using {}", zone.getId(), match.getId());
+            return match;
+        }
+        log.warn("Viewer zone {} is unknown to the database and no known zone has the same rules", zone.getId());
+        throw new BadRequestException("viewerZoneId is not supported: " + zone.getId());
+    }
+
+    private static ZoneId firstMatch(List<String> names, ZoneId zone, boolean fromYear2000) {
+        for (String name : names) {
             ZoneId candidate;
             try {
                 candidate = ZoneId.of(name);
             } catch (DateTimeException e) {
                 continue;
             }
-            if (candidate.getRules().equals(zone.getRules())) {
-                resolved.put(zone.getId(), candidate);
-                log.info("Viewer zone {} is unknown to the database, using {} (equal rules)", zone.getId(), name);
+            boolean same = fromYear2000
+                    ? agreeFrom2000(candidate.getRules(), zone.getRules())
+                    : candidate.getRules().equals(zone.getRules());
+            if (same) {
                 return candidate;
             }
         }
-        log.warn("Viewer zone {} is unknown to the database and no known zone has equal rules", zone.getId());
-        throw new BadRequestException("viewerZoneId is not supported: " + zone.getId());
+        return null;
+    }
+
+    /** The same offset on 2000-01-01, the same transitions after it and the same rule for every later year. */
+    static boolean agreeFrom2000(ZoneRules a, ZoneRules b) {
+        return a.getOffset(AGREE_FROM).equals(b.getOffset(AGREE_FROM))
+                && transitionsFrom2000(a).equals(transitionsFrom2000(b))
+                && a.getTransitionRules().equals(b.getTransitionRules());
+    }
+
+    private static List<ZoneOffsetTransition> transitionsFrom2000(ZoneRules rules) {
+        return rules.getTransitions().stream().filter(t -> !t.getInstant().isBefore(AGREE_FROM)).toList();
     }
 
     private Known known() {

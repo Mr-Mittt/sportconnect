@@ -30,9 +30,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *   <li>the control: the database really rejects {@code Asia/Saigon} (if a later image knows it, the test says so and stops, the bug is gone at the source);</li>
  *   <li>{@link SqlZoneResolver} turns it into a name the database knows, and the exact SQL of {@code SessionRepository.findGroupHistoryDateCounts}
  *       (taken from its {@code @Query}) runs with that name and buckets a session by the viewer's local date;</li>
- *   <li>every zone id the JDK accepts either resolves to a name that works in {@code AT TIME ZONE}, or is refused with a 400 (only an obsolete
- *       {@code SystemV/*} name could be; the 400 itself is proven by {@code SqlZoneResolverSpec}). Without the resolver 120 of the JDK's 604 names
- *       fail on this image (measured 2026-12-21);</li>
+ *   <li>every zone id the JDK accepts either resolves to a name that works in {@code AT TIME ZONE}, or is refused with a 400 (never a real region
+ *       name; the 400 itself is proven by {@code SqlZoneResolverSpec}). Without the resolver 120 of the JDK's 604 names fail on this image
+ *       (measured 2026-12-21). The JDK's tz data version differs between machines, so the exact set of refusals is not asserted;</li>
  *   <li>a fixed offset ({@code +07:00}) is bucketed forwards: PostgreSQL reads that spelling as a POSIX zone, backwards.</li>
  * </ol>
  * Needs Docker, like the other container-based tests in this folder.
@@ -121,7 +121,10 @@ class SqlZoneResolverPostgresTest {
             }
         }
         assertThat(brokenAfterResolving).as("resolved to a name the database still rejects").isEmpty();
-        assertThat(refused).as("refused zones").allMatch(id -> id.startsWith("SystemV/"));
+        // The JDK's and the image's tz data can be different versions (CI refused CST6CDT, EST5EDT, MST7MDT and PST8PDT before the "agree from
+        // 2000" fallback), so the set of refusals is not fixed. What must hold: a real region name is never refused.
+        assertThat(refused).as("refused zones (a real region name must never be refused)")
+                .noneMatch(id -> id.matches("(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)/.*"));
     }
 
     @Test

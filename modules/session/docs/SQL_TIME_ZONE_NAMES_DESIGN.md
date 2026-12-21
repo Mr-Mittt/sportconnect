@@ -17,7 +17,7 @@
 
 `SqlZoneResolver` (`session-impl`, `service/`) turns the viewer's zone into a name PostgreSQL lists in `pg_timezone_names`:
 a listed name passes through; any other becomes a listed zone whose `ZoneRules` are **equal** (every transition and rule, so the same local date for every instant);
-none equal = 400 `viewerZoneId is not supported`. The list is read once (lazily) from `pg_timezone_names`; when it cannot be read (H2) the zone passes through unchanged.
+if none is equal (the JDK's and the database's tz data can be different versions: CI on 2026-12-21 refused `CST6CDT`, `EST5EDT`, `MST7MDT` and `PST8PDT`, which tz data 2024b and later makes aliases of `America/Chicago` and its neighbours, while an older JDK keeps them as their own zones with a shorter history), a listed zone that agrees **from 2000 on** (same offset on 2000-01-01, same transitions and recurring rule after it; the queries bucket sessions of the last months); none of those either = 400 `viewerZoneId is not supported`. The list is read once (lazily) from `pg_timezone_names`; when it cannot be read (H2) the zone passes through unchanged.
 No alias table to maintain: the JDK and the database each say what they know. Real city names are preferred over `Etc/*` and `SystemV/*` for a stable choice.
 
 Why not the image fix (`tzdata-legacy` in `infra/postgis/Dockerfile`): the Dockerfile pins `postgresql-16-postgis-3=3.6.*`, which PGDG no longer offers (3.7.0 only), so it does not build today;
@@ -32,9 +32,9 @@ No other module's SQL takes a zone (location, group, user and reference only sto
 
 ## Proof
 
-- `SqlZoneResolverSpec` (Spock, 7 cases): pass-through, aliases, fixed offset, preference, 400, unreadable list, read once.
-- `SqlZoneResolverPostgresTest` (real PostgreSQL, 5): control that the image rejects `Asia/Saigon`; the exact `@Query` text of `findGroupHistoryDateCounts` buckets a Saigon viewer by the Vietnamese date; **every one of the JDK's 604 zone ids** resolves to a name `AT TIME ZONE` accepts; `+07:00` is bucketed forwards; `SystemV/EST5` resolves to a listed zone.
+- `SqlZoneResolverSpec` (Spock, 10 cases): pass-through, aliases, fixed offset, preference, the from-2000 fallback (Ho Chi Minh against Bangkok, which differ only before 1975; removing the fallback fails it), an exact match winning over the fallback, the fallback's own rule, 400, unreadable list, read once.
+- `SqlZoneResolverPostgresTest` (real PostgreSQL, 5): control that the image rejects `Asia/Saigon`; the exact `@Query` text of `findGroupHistoryDateCounts` buckets a Saigon viewer by the Vietnamese date; **every one of the JDK's 604 zone ids** resolves to a name `AT TIME ZONE` accepts, and no real region name is refused (forcing every zone through the from-2000 fallback also passes it); `+07:00` is bucketed forwards; `SystemV/EST5` resolves to a listed zone.
 - `SessionParticipantPostgresRaceTest` (real PostgreSQL, real service): one test per call site with `Asia/Saigon`. **Mutation check:** un-wrapping each of the three call sites makes its test fail (the Discover test first passed vacuously on an empty table, because PostgreSQL only evaluates the zone for a row that reaches it; it now has a matching session).
 - `TimeZoneQueryCensusTest`: the guard above.
 
-Not proven: the browser actually sending `Asia/Saigon` (the user's report is from the log), a PostgreSQL whose tzdata differs from the JDK's by version (a zone with no equal rules is then a 400 instead of a 500).
+Not proven: the browser actually sending `Asia/Saigon` (the user's report is from the log); the CI JDK's own tz data version (inferred from which zones it refused, not read); a fallback match that differs from the real zone before 2000 (not used by these queries).
