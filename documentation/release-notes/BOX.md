@@ -7,14 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- `sportconnect-deploy` mounts the server's `/opt/native` tmpfs with `uid=10001,gid=10001,mode=0700` (MEDIA-1 fix): the box mounted it root-owned, mode 755, so the server's user could not unpack the WebP library and every picture confirm (avatar, group image) returned a 500 (`UnsatisfiedLinkError`). The mount no longer depends on Docker's default tmpfs mode. `test-server-native-lib.sh` gains cases 7a and 7b for it.
 
 ### Applied automatically
 
 ### Manual actions on the box
+- box: after the box release is installed (`sportconnect-setup`), `sportconnect-deploy --recreate=server`. A short server outage while the container restarts. Check: `docker exec sc-server sh -c 'stat -c "%u %a" /opt/native'` prints `10001 700`, then save an avatar in the app and `docker logs sc-server 2>&1 | grep -c UnsatisfiedLinkError` stays at the old count.
 
 ### Rollback
+- The previous box image works; the old flags bring the avatar failure back on a Docker whose default tmpfs mode is 755.
 
 ### Depends on
+- Nothing in the server image: the fix is entirely in the deploy script.
 
 ## 0.5.0 — 2026-12-17
 

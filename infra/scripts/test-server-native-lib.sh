@@ -137,5 +137,14 @@ echo "$mounts" | grep -E ' /tmp ' | grep -q 'noexec' && ok "6a. /tmp is still mo
 nl="$(echo "$mounts" | grep -E ' /opt/native ')"
 if [ -n "$nl" ] && ! echo "$nl" | grep -q 'noexec' && echo "$nl" | grep -q 'nosuid' && echo "$nl" | grep -q 'nodev'; then ok "6b. the native folder allows exec and is nosuid, nodev"; else no "6b. the native folder allows exec and is nosuid, nodev"; echo "$nl"; fi
 
+# 7 (MEDIA fix, 2026-12-21): the folder must be the server user's by explicit option, not by Docker's default tmpfs mode. The box mounted it
+# root-owned, mode 755, and the WebP loader could not write its .lck file there.
+own="$(docker run --rm --user 10001:10001 "${REAL_FLAGS[@]}" "$IMAGE" sh -c 'stat -c "%u %a" /opt/native && touch /opt/native/w && echo writable' 2>&1)"
+echo "$own" | grep -q '^10001 700$' && echo "$own" | grep -q '^writable$' && ok "7a. the native folder is owned by uid 10001, mode 700, and writable by it" || { no "7a. the native folder is owned by uid 10001, mode 700, and writable by it"; echo "$own"; }
+BOX_STATE=()
+for f in "${REAL_FLAGS[@]}"; do BOX_STATE+=("${f//,uid=10001,gid=10001,mode=0700/,mode=0755}"); done
+outbox="$(probe "${BOX_STATE[@]}")"
+webp_works "$outbox" && no "7b. control: a root-owned mode 755 folder (the box's state) still loads WebP, so 7a proves nothing" || ok "7b. control: a root-owned mode 755 folder (the box's state) cannot load WebP"
+
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]

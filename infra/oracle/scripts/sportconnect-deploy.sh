@@ -210,8 +210,11 @@ replace_container() {
   # The variable is set after --env-file, so it wins over one in server.env; a JVM option someone adds there must be repeated here.
   # MEDIA-1: the WebP encoder (webp-imageio, behind ImageIO) unpacks its native library the same way, into the folder named by
   # com.luciad.imageio.webp.tmpdir; the same exec tmpfs holds it, so a second option joins the same variable.
+  # /opt/native names its owner and mode (uid=10001 is the image's `app` user): a tmpfs without them is root-owned, mode 755 on the
+  # box (2026-12-18, avatar saves failed: the loader could not create its .lck file, "Permission denied"), and only world-writable
+  # where Docker's default says so. 0700: only the server's user reads or writes the library.
   # /tmp stays noexec. infra/scripts/test-server-native-lib.sh reads this line.
-  [ "$c" = server ] && flags+=(--tmpfs /tmp --tmpfs /opt/native:rw,exec,nosuid,nodev,size=16m -e "JAVA_TOOL_OPTIONS=-DZstdTempFolder=/opt/native -Dcom.luciad.imageio.webp.tmpdir=/opt/native" -v "$cn-logs:/var/log/sportconnect")
+  [ "$c" = server ] && flags+=(--tmpfs /tmp --tmpfs /opt/native:rw,exec,nosuid,nodev,size=16m,uid=10001,gid=10001,mode=0700 -e "JAVA_TOOL_OPTIONS=-DZstdTempFolder=/opt/native -Dcom.luciad.imageio.webp.tmpdir=/opt/native" -v "$cn-logs:/var/log/sportconnect")
   docker run -d --name "$cn" --restart unless-stopped --network "$NET" --env-file "$ENV_DIR/$c.env" "${flags[@]}" "$ref" >/dev/null \
     || { FAIL_REASON="docker run failed for $ref"; return 1; }
   if [ "$c" = server ]; then wait_server_healthy "$cn"; else wait_chat_healthy "$cn"; fi
