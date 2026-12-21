@@ -69,7 +69,7 @@ class SessionParticipantAdminSpec extends Specification {
             sessionDetailGate, sessionShareGate, sessionOutboxEventRepository, sessionOutboxWriter,
             new SessionAttributeResolver(sportService, new ObjectMapper()),
             new GroupSessionRecipients(groupService, sessionParticipantRepository, userService),
-            eventPublisher)
+            eventPublisher, new SqlZoneResolver({ null }))
 
     UUID caller = UUID.randomUUID()
     UUID target = UUID.randomUUID()

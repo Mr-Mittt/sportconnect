@@ -34,6 +34,7 @@ import com.sportconnect.sport.api.service.UserSportProfileService;
 import com.sportconnect.user.api.service.UserFriendService;
 import com.sportconnect.user.api.service.UserService;
 import java.time.Instant;
+import com.sportconnect.sport.api.dto.UserSportProfileResponse;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -152,15 +153,25 @@ class SessionParticipantPostgresRaceTest {
         }
 
         @Bean
+        UserSportProfileService userSportProfileService() {
+            UserSportProfileService profiles = mock(UserSportProfileService.class);
+            // the caller plays sport 1, so Discover's date counts have a sport to count
+            when(profiles.getUserProfiles(any())).thenReturn(List.of(UserSportProfileResponse.builder().sportId(1L).build()));
+            return profiles;
+        }
+
+        @Bean
         SessionServiceImpl sessionService(SessionRepository sessions, SessionParticipantRepository participants, GroupService groups,
                                           UserService users, SessionOutboxEventRepository outbox, SessionOutboxWriter writer,
-                                          CommentService comments) {
+                                          CommentService comments, UserSportProfileService profiles, JdbcTemplate jdbc) {
             SportService sports = mock(SportService.class);
             return new SessionServiceImpl(sessions, participants, groups, mock(LocationService.class), users,
-                    mock(UserFriendService.class), sports, mock(UserSportProfileService.class), mock(PostService.class), comments,
+                    mock(UserFriendService.class), sports, profiles, mock(PostService.class), comments,
                     mock(SessionGate.class), mock(SessionDetailGate.class), mock(SessionShareGate.class), outbox, writer,
                     new SessionAttributeResolver(sports, new ObjectMapper()),
-                    new GroupSessionRecipients(groups, participants, users), mock(ApplicationEventPublisher.class));
+                    new GroupSessionRecipients(groups, participants, users), mock(ApplicationEventPublisher.class),
+                    // the REAL resolver on the REAL database: the viewer-zone tests below depend on it
+                    new SqlZoneResolver(jdbc));
         }
     }
 
@@ -287,5 +298,57 @@ class SessionParticipantPostgresRaceTest {
             verify(writer, times(1)).record(eq("session.participant.joined"), any());
             verify(writer, times(1)).record(eq("session.participant.left"), any());
         }
+    }
+
+    // ---- Production 2026-12-21: a viewer whose browser reports Asia/Saigon got a 500 ("time zone Asia/Saigon not recognized") ----
+    // This image is Debian 13, whose PostgreSQL does not know the legacy zone names Java accepts. One test per service method that hands a
+    // zone name to SQL; each runs the real query. Without SqlZoneResolver in the service each of them fails with that exact error.
+
+    private Long completedYesterdayInVietnam(Long groupId) {
+        // 18:30 UTC two days ago is 01:30 yesterday (UTC) in Vietnam (UTC+7): bucketed by the viewer's date, not UTC's
+        Instant end = java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(2).atTime(18, 30).toInstant(java.time.ZoneOffset.UTC);
+        return sessions.save(Session.builder().title("Finished").groupId(groupId).isPublic(false).postId(System.nanoTime())
+                .sessionType(SessionType.GROUP_RECURRING).createdBy(UUID.randomUUID()).sportId(1L).locationId(1L)
+                .scheduledStart(end.minusSeconds(1800)).scheduledEndAt(end)
+                .status(SessionStatus.COMPLETED).capacity(10).feeType(FeeType.FREE).initialSlot(0).autoApprove(false)
+                .build()).getId();
+    }
+
+    @Test
+    void groupHistoryDates_forAViewerReportingAsiaSaigon_works() {
+        completedYesterdayInVietnam(1L);
+
+        var response = service.getGroupHistoryDates(1L, UUID.randomUUID(), List.of(SessionStatus.COMPLETED), null, 30, "Asia/Saigon");
+
+        assertThat(response.getDates()).hasSize(1);
+        assertThat(response.getDates().get(0).getDate()).isEqualTo(java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1));
+    }
+
+    @Test
+    void myHistoryDates_forAViewerReportingAsiaSaigon_works() {
+        UUID caller = UUID.randomUUID();
+        Long id = completedYesterdayInVietnam(null);
+        row(id, caller, ParticipantStatus.JOINED);
+
+        var response = service.getSessionHistoryDates(caller, 5, null, "Asia/Saigon", 1L);
+
+        assertThat(response.getDates()).hasSize(1);
+    }
+
+    @Test
+    void discoverDateCounts_forAViewerReportingAsiaSaigon_works() {
+        // PostgreSQL only evaluates the zone for a row that reaches it, so there must be a public standalone session to count
+        Instant start = Instant.now().plusSeconds(2 * 86400);
+        sessions.save(Session.builder().title("Open").isPublic(true).postId(System.nanoTime())
+                .sessionType(SessionType.STANDALONE).createdBy(UUID.randomUUID()).sportId(1L).locationId(1L)
+                .scheduledStart(start).scheduledEndAt(start.plusSeconds(3600))
+                .status(SessionStatus.SCHEDULED).capacity(10).feeType(FeeType.FREE).initialSlot(0).autoApprove(false)
+                .build());
+
+        var response = service.getSessionDiscoverDateCounts(UUID.randomUUID(), 1L, null, null, null, null, null, null,
+                null, null, "Asia/Saigon", null);
+
+        assertThat(response.getCounts()).isNotEmpty();
+        assertThat(response.getCounts().stream().mapToLong(c -> c.getCount()).sum()).isEqualTo(1L);
     }
 }
