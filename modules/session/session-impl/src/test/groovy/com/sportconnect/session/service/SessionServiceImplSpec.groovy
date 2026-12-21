@@ -104,7 +104,7 @@ class SessionServiceImplSpec extends Specification {
             sessionDetailGate, sessionShareGate, sessionOutboxEventRepository, sessionOutboxWriter,
             new SessionAttributeResolver(sportService, objectMapper),
             new GroupSessionRecipients(groupService, sessionParticipantRepository, userService),
-            eventPublisher)
+            eventPublisher, new SqlZoneResolver({ null }))
 
     def basketballLocation = LocationResponse.builder().id(1L).sportId(1L).name("Court").build()
     def tennisLocation = LocationResponse.builder().id(2L).sportId(2L).name("Tennis Court").build()

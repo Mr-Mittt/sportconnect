@@ -134,6 +134,8 @@ public class SessionServiceImpl implements SessionService {
     // SESSION-GROUP-5: who to tell about a group session (shared with the generator) and the generation trigger events.
     private final GroupSessionRecipients groupRecipients;
     private final ApplicationEventPublisher eventPublisher;
+    // The viewer's zone as a name the database knows (Asia/Saigon is a name Java accepts and PostgreSQL on Debian 13 does not).
+    private final SqlZoneResolver sqlZones;
 
     /** SESSION-65 — a {@code JOINED} participant may leave only until this long before {@code scheduledStart}.
      * The client mirrors the number ({@code LEAVE_CUTOFF_MINUTES} in {@code leaveCutoff.ts}); this is the authority. */
@@ -490,7 +492,7 @@ public class SessionServiceImpl implements SessionService {
         LocalDate windowStartDay = windowEndDay.minusDays(Math.min(days, GROUP_HISTORY_MAX_DAYS));
         Instant windowStart = windowStartDay.atStartOfDay(zone).toInstant();
         List<SessionDateCountProjection> rows = sessionRepository.findGroupHistoryDateCounts(groupId,
-                wanted.stream().map(SessionStatus::name).toList(), zone.getId(), windowStart,
+                wanted.stream().map(SessionStatus::name).toList(), sqlZones.toSqlZone(zone).getId(), windowStart,
                 windowEndDay.atStartOfDay(zone).toInstant());
         return GroupSessionHistoryDatesResponse.builder()
                 .dates(rows.stream()
@@ -642,7 +644,7 @@ public class SessionServiceImpl implements SessionService {
     @Transactional(readOnly = true)
     public SessionHistoryDatesResponse getSessionHistoryDates(
             UUID userId, int dateCount, LocalDate before, String viewerZoneId, Long sportId) {
-        String zoneId = resolveZone(viewerZoneId).getId();
+        String zoneId = sqlZones.toSqlZone(resolveZone(viewerZoneId)).getId();
         List<SessionDateCountProjection> rows = sessionRepository.findHistoryDateCounts(
                 HISTORY_SESSION_STATUS_NAMES, userId, ParticipantStatus.JOINED.name(), before, zoneId,
                 sportId, memberGroupIds(userId), dateCount + 1);
@@ -1516,7 +1518,7 @@ public class SessionServiceImpl implements SessionService {
                 title, hasLocationIds, effectiveLocationIds, feeType != null ? feeType.name() : null,
                 maxFeeAmountVnd, minOpenSlots,
                 startTimeResolution.startTimeBeforeOrEqual(), startTimeResolution.startTimeAfterOrEqual(),
-                startTimeResolution.zoneOffsetSeconds(), zone.getId());
+                startTimeResolution.zoneOffsetSeconds(), sqlZones.toSqlZone(zone).getId());
 
         // The query's GROUP BY naturally omits a date with zero matching sessions — backfill every
         // effective date not present in the row set with count=0 rather than relying on the row set.
