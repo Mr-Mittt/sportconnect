@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `client` (new SportHub app — the existing CRA app in this folder is being dropped and rebuilt, see `client/CLAUDE.md`)  
-**Last updated:** 2026-12-16 (CLIENT-MEDIA-2 done)
+**Last updated:** 2026-12-21 (CLIENT-SESSION-83 filed)
 
 ---
 
@@ -106,6 +106,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 38 | [CLIENT-ADMIN-GROUP-KEY-1](MVP/CLIENT-ADMIN-GROUP-KEY-1_ADMIN_PAGE_FOR_A_GROUP_API_KEY.md) | Admin page for a group's third-party API key (create, rotate, label, revoke; raw key shown once; hardcoded English like the other admin pages; depends on B33) | `TODO` |
 | 39 | [CLIENT-MOBILE-SUPPORT-3](MVP/CLIENT-MOBILE-SUPPORT-3_SMALL_SCREEN_HEADERS_TAB_ROWS_AND_PROFILE_IN_THE_ACCOUNT_MENU.md) | Small screens (below `md`): 40×40 header avatars with the info under them, icon-only Edit profile, group pills and group/profile tabs on one scrolling line, tighter gaps, no right rail on the group Chat tab and the chat frame fills the viewport height; the app header and navigator pinned; plus a "Profile" item in the Account menu on every viewport; folds in CLIENT-MOBILE-SUPPORT-1 point 2 | `IN PROGRESS` |
 | 40 | [FRIEND-5](MVP/FRIEND-5_USER_INFO_CARD_ON_THE_ACTOR_NAME_IN_NOTIFICATIONS.md) | User info card on the actor name inside notification sentences (split out of FRIEND-4: the name is embedded in one translated string, so en/vi copy is split with `Trans`); depends on FRIEND-4 | `TODO` |
+| 41 | [CLIENT-SESSION-83](MVP/CLIENT-SESSION-83_BOARD_AND_RANKING_LABELS_PLAYERS_AND_PAIRS_NOT_SINGLE.md) | Board and ranking labels say "Players" and "Pairs", not "Single" (the server's `SINGLE` kind is one player, any game format; en and vi copy in `statistics.json` and `groups.json`, values and API unchanged; paired with SESSION-107's Naming note) | `TODO` |
 
 #### Removed / Deferred
 
