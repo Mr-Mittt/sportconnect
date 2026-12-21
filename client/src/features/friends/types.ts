@@ -46,6 +46,14 @@ export interface UserInfo {
   activeSportIds: number[];
 }
 
+// UserRelationshipResponse (U36) — `GET /api/users/{userId}/relationship`: the caller's friendship state with one
+// other user. `requestId` is set only for `PENDING_SENT` / `PENDING_RECEIVED` (what cancel / accept / decline are keyed
+// by) and is `null` for `NONE` and `FRIENDS`. The caller themself and a deactivated user are both `NONE`.
+export interface UserRelationship {
+  status: FriendshipStatus;
+  requestId: string | null;
+}
+
 // UserSearchResponse (GET /api/users/search) — U6's directory-search
 // projection, lighter than UserResponse (no bio/coverUrl). `username` is
 // `string | null`, not always a set string (live-verified against the real

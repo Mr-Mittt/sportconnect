@@ -35,7 +35,7 @@ test('Home Feed — tag a friend in a post with a line break, then in a comment 
     await page.getByRole('button', { name: 'Post', exact: true }).click();
     const article = page.getByRole('article').first();
     await expect(article).toContainText('Court 3 at 7pm');
-    await expect(article.getByRole('img', { name: 'Mention: Priya Shah' })).toBeVisible();
+    await expect(article.getByRole('button', { name: 'Mention: Priya Shah' })).toBeVisible();
     await expect(article.getByRole('button', { name: '#derby' })).toBeVisible();
     // The id is never shown.
     await expect(article).not.toContainText('@[');
@@ -56,7 +56,7 @@ test('Home Feed — tag a friend in a post with a line break, then in a comment 
     await expect(comment.getByRole('img', { name: 'Mention: Priya Shah' })).toBeVisible();
     await comment.press('Enter');
     // two chips now: the one in the post body and the one in the new comment
-    await expect(dialog.getByRole('img', { name: 'Mention: Priya Shah' })).toHaveCount(2);
+    await expect(dialog.getByRole('button', { name: 'Mention: Priya Shah' })).toHaveCount(2);
     await expect(comment).toHaveText('');
   });
 
@@ -102,7 +102,7 @@ test('Groups — a group post tags the group members, not friends; its comments 
   await test.step('2. the group post shows the member chip', async () => {
     await page.getByRole('button', { name: 'Post', exact: true }).click();
     const article = page.getByRole('article').first();
-    await expect(article.getByRole('img', { name: 'Mention: Alex Chen' })).toBeVisible();
+    await expect(article.getByRole('button', { name: 'Mention: Alex Chen' })).toBeVisible();
     await expect(article).not.toContainText('@[');
   });
 
@@ -115,7 +115,7 @@ test('Groups — a group post tags the group members, not friends; its comments 
     await expect(dialog.getByRole('listbox', { name: 'People you can tag' }).getByRole('option', { name: 'Sam Ito' })).toBeVisible();
     await comment.press('Enter');
     await comment.press('Enter');
-    await expect(dialog.getByRole('img', { name: 'Mention: Sam Ito' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Mention: Sam Ito' })).toBeVisible();
   });
 });
 

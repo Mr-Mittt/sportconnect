@@ -256,6 +256,7 @@ e2e/
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
     post-tags.spec.ts           # CLIENT-GL-50 part 2
+    user-info-card.spec.ts      # FRIEND-4
     timestamps-time-zone.spec.ts # C13 slice 1 (browser in UTC+7)
     notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7, CLIENT-GROUP-NOTIF-1
     admin-route-guard.spec.ts # ADMIN-1, ADMIN-4
@@ -1532,6 +1533,21 @@ Tagging in normal posts. The first test runs on Home Feed (a user post: the fixt
 | Draft 1. open a post | A half-written post in the box, View comments → no "Leave without posting?", the comment box has the caret (part 5, own test) | Opening a post moves `/` to `/posts/:id` on the same page; the draft is not lost, so nothing is asked. |
 | Draft 2. Keep editing | Type a comment, Esc → "Leave without posting?" → Keep editing → the comment box has the caret and its text | The question is about the unsent comment; staying returns to it. |
 | Draft 3. Leave | Esc, Leave → the post closes, nothing more is asked, the half-written post is still in the box | Leaving the modal keeps the page's own draft. |
+
+### `e2e/flows/user-info-card.spec.ts` (FRIEND-4, 2 `test()`s: 5 steps and 1 flow)
+
+The user info card a user's name opens. The relationship comes from `GET /users/{id}/relationship` (U36) and the buttons are the real friend hooks over the stateful friends mock, so the card turns into the next state by itself. The mock directory (`KNOWN_USERS` in `handlers/friends.ts`) gained the group's other members, Sam Ito and Alex Chen, as strangers.
+
+| Step | What it does | Why it exists |
+|---|---|---|
+| Group 1. click | `/groups`, "Weekend Tennis Ladder", Members tab: click "Sam Ito" → the card shows `@samito`, the bio and "Add friend", no "Chat" | A click opens the card with the profile and the stranger's action. |
+| Group 2. Add friend | "Add friend" → the card shows "Cancel request" and no "Add friend" | Sending refetches the relationship; the button turns by itself. |
+| Group 3. Cancel | "Cancel request" → "Add friend" again | Withdrawing a sent request returns to the first state. |
+| Group 4. hover, one card | Hover "Alex Chen" for a second → one card, the `@alexchen` one; the Sam Ito card is gone | The hover opens the card (1 second) and at most one card is open. |
+| Group 5. scroll | The mouse wheel scrolls the page → no card | Scrolling closes the card. |
+| Feed (own test) | Home Feed, View comments, click "Priya Shah" (the fixture friend) → the card has "Chat" and no "Add friend"; Chat → `/friends` | A friend's card offers Chat, which hands the person to the Friends page. |
+
+Also changed by FRIEND-4: a rendered @mention chip (in a post, a comment or the session thread) is a `button` named "Mention: <name>" for a signed-in user, so `post-tags.spec.ts` (steps Home 2, Home 3, Group 2, Group 3) and `session-thread-tags.spec.ts` (the chip in the thread, the copy step, the reply step) look it up by that role; the copy step selects the chip's text (`selectText`) instead of double-clicking it, which would open its card. The composer's own chips stay images.
 
 ### `e2e/flows/session-share.spec.ts` (CLIENT-SESSION-49, CLIENT-GROUP-SESSION-3, 6 `test()`s)
 

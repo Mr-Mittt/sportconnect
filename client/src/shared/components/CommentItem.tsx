@@ -27,6 +27,7 @@ import {
 } from '@/shared/ui/dropdown-menu';
 import { groupReplies } from '@/shared/lib/groupReplies';
 import { PostText } from './PostText';
+import { UserName } from './UserName';
 
 interface CommentItemProps {
   comment: Comment;
@@ -216,7 +217,9 @@ export function CommentItem({
         <div className="min-w-0 flex-1">
           <div className="rounded-lg bg-surface-1 px-2.5 py-1.5">
             <div className="flex items-center gap-1.5">
-              <span className="text-2sm font-medium text-text-primary">{comment.userFullName}</span>
+              <span className="text-2sm font-medium text-text-primary">
+                <UserName userId={comment.userId} name={comment.userFullName} />
+              </span>
               <span className="text-2xs text-text-muted" title={formatFullDateTime(comment.createdAt)}>
                 {formatTimestamp(comment.createdAt)}
               </span>

@@ -20,6 +20,7 @@ import { useMemo, useRef, useState } from 'react';
 import { sportKeyForId } from '@/features/feed/sportIdMap';
 import type { Comment } from '@/features/feed/types';
 import { SportIcon } from '@/shared/components/SportIcon';
+import { UserName } from '@/shared/components/UserName';
 import { ResourceUnavailable } from '@/shared/components/ResourceUnavailable';
 import { getApiError } from '@/shared/lib/apiError';
 import { getSportLabelForId } from '@/shared/lib/sportProfileFromId';
@@ -316,7 +317,7 @@ function PlayersRoster({
               </AvatarFallback>
             </Avatar>
             <span className="text-2xs whitespace-nowrap text-text-primary">
-              {participant.userFullName}
+              <UserName userId={participant.userId} name={participant.userFullName} />
             </span>
             {qualifier !== null && (
               <span className="text-2xs whitespace-nowrap text-text-muted">{qualifier}</span>
@@ -646,7 +647,7 @@ export function SessionDetailModal({
                                     </AvatarFallback>
                                   </Avatar>
                                   <span className="truncate text-2sm text-text-primary">
-                                    {participant.userFullName}
+                                    <UserName userId={participant.userId} name={participant.userFullName} />
                                   </span>
                                 </div>
                                 <div className="flex shrink-0 gap-1.5">

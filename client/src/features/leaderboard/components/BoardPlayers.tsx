@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { UserName } from '@/shared/components/UserName';
 import { initialsFor } from '@/shared/lib/initialsFor';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import type { StatsPlayer } from '@/shared/types/statistics';
@@ -37,7 +38,7 @@ export function BoardPlayers({ players, meId }: BoardPlayersProps) {
               className="min-w-0 truncate text-2sm font-medium text-text-primary"
               data-testid="board-player-name"
             >
-              {name}
+              <UserName userId={player.fullName === null ? null : player.id} name={name} />
               {meId !== undefined && player.id.toLowerCase() === meId.toLowerCase() && (
                 <span className="ml-1 font-normal text-text-accent">{t('board.you')}</span>
               )}

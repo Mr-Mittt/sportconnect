@@ -4,6 +4,7 @@ import type { GroupInvitation, GroupMember } from '@/features/feed/types';
 import { formatNameList } from '@/shared/lib/formatNameList';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
+import { UserName } from '@/shared/components/UserName';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import type { ApprovalQueueItem } from '../useGroupMembersTabData';
@@ -26,6 +27,8 @@ function matchesQuery(name: string, query: string): boolean {
 }
 
 interface MemberRowProps {
+  /** FRIEND-4: set for a member row (the name opens the user info card); an invitation or join-request row has none. */
+  userId?: string;
   avatarUrl: string | null;
   name: string;
   subtitle?: string;
@@ -34,7 +37,7 @@ interface MemberRowProps {
   t: Translate;
 }
 
-function MemberRow({ avatarUrl, name, subtitle, action, isCurrentUser = false, t }: MemberRowProps) {
+function MemberRow({ userId, avatarUrl, name, subtitle, action, isCurrentUser = false, t }: MemberRowProps) {
   return (
     <div className="border-hairline flex items-center justify-between gap-3 rounded-lg border-border p-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -46,7 +49,7 @@ function MemberRow({ avatarUrl, name, subtitle, action, isCurrentUser = false, t
         </Avatar>
         <div className="min-w-0">
           <div className="truncate text-2sm font-medium text-text-primary">
-            {name}
+            <UserName userId={userId} name={name} />
             {isCurrentUser && <span className="font-normal text-text-muted">{` ${t('members.you')}`}</span>}
           </div>
           {subtitle !== undefined && <div className="text-2xs text-text-muted">{subtitle}</div>}
@@ -341,6 +344,7 @@ export function GroupMembersTab({
           <MemberRow
             t={t}
             key={member.id}
+            userId={member.userId}
             avatarUrl={member.userAvatarUrl}
             name={member.userFullName}
             subtitle={member.roleName === 'group_owner' ? t('members.owner') : t('members.admin')}
@@ -362,6 +366,7 @@ export function GroupMembersTab({
           <MemberRow
             t={t}
             key={member.id}
+            userId={member.userId}
             avatarUrl={member.userAvatarUrl}
             name={member.userFullName}
             isCurrentUser={member.userId === currentUserId}

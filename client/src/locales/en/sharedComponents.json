@@ -150,6 +150,17 @@
     "noResults": "No members found.",
     "error": "Couldn't search members. Try again."
   },
+  "userCard": {
+    "cardLabel": "Profile card of {{name}}",
+    "loading": "Loading…",
+    "loadError": "Couldn't load this profile.",
+    "retry": "Retry",
+    "add": "Add friend",
+    "cancelRequest": "Cancel request",
+    "accept": "Accept",
+    "decline": "Decline",
+    "chat": "Chat"
+  },
   "mention": {
     "chipLabel": "Mention: {{name}}",
     "lengthCounter": "{{count}} / {{max}}"

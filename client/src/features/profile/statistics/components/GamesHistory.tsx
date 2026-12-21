@@ -2,6 +2,7 @@ import { IconEqual, IconMedal, IconTrophy, IconX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useLocaleStore } from '@/app/localeStore';
 import { EmptyHint } from '@/shared/components/EmptyHint';
+import { UserName } from '@/shared/components/UserName';
 import { formatShortDate } from '@/shared/lib/statsFormat';
 import { cn } from '@/shared/lib/utils';
 import type { StatsGame, StatsOutcome } from '@/shared/types/statistics';
@@ -155,7 +156,10 @@ function TeamNames({
         data-me={player.id === currentUserId || undefined}
         className={player.id === currentUserId ? 'font-semibold text-text-accent' : undefined}
       >
-        {player.fullName ?? t('groups.formerPlayer')}
+        <UserName
+          userId={player.fullName === null ? null : player.id}
+          name={player.fullName ?? t('groups.formerPlayer')}
+        />
       </span>
     </span>
   ));

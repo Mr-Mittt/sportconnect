@@ -79,6 +79,26 @@ const KNOWN_USERS: Record<
     username: 'diegoalvarez',
     activeSportIds: [],
   },
+  // FRIEND-4: the group's other members (`mockGroupMembers`: Sam Ito, Alex Chen) are strangers to the caller, so their
+  // user info card resolves (profile + a NONE relationship) and "Add friend" works on them.
+  '33333333-3333-4333-8333-333333333333': {
+    id: '33333333-3333-4333-8333-333333333333',
+    fullName: 'Sam Ito',
+    avatarUrl: null,
+    coverUrl: null,
+    bio: 'Doubles specialist.',
+    username: 'samito',
+    activeSportIds: [3],
+  },
+  '44444444-4444-4444-8444-444444444444': {
+    id: '44444444-4444-4444-8444-444444444444',
+    fullName: 'Alex Chen',
+    avatarUrl: null,
+    coverUrl: null,
+    bio: null,
+    username: 'alexchen',
+    activeSportIds: [],
+  },
   [mockSearchResultUser.id]: {
     id: mockSearchResultUser.id,
     fullName: mockSearchResultUser.fullName,
@@ -412,6 +432,27 @@ export const friendHandlers: HttpHandler[] = [
       activeSportIds: user.activeSportIds,
     };
     return HttpResponse.json(apiResponse(profile, 'User retrieved successfully'));
+  }),
+
+  // FRIEND-4 (U36): the caller's friendship state with one user, resolved from the same stateful lists the friend
+  // handlers mutate, so accepting / sending / cancelling turns the next lookup into the next state. `requestId` is
+  // only set for the two pending states; an unknown id is a 404 like the real endpoint.
+  http.get('/api/users/:userId/relationship', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const userId = String(params.userId);
+    if (KNOWN_USERS[userId] === undefined) {
+      return HttpResponse.json(apiError('User not found', 'USER_NOT_FOUND'), { status: 404 });
+    }
+    const session = friendsSessions.get(sessionIdFromRequest(request));
+    const status = resolveFriendshipStatus(session, userId);
+    const requestId =
+      status === 'PENDING_RECEIVED'
+        ? (session.receivedRequestsState.find((req) => req.senderId === userId)?.requestId ?? null)
+        : status === 'PENDING_SENT'
+          ? (session.sentRequestsState.find((req) => req.receiverId === userId)?.requestId ?? null)
+          : null;
+    return HttpResponse.json(apiResponse({ status, requestId }, 'Relationship retrieved successfully'));
   }),
 
   // PROFILE-8: `/profile`'s Edit Profile modal (PROFILE-5/useUpdateMyProfile) — didn't exist

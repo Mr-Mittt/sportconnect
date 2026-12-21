@@ -150,6 +150,17 @@
     "noResults": "Không tìm thấy thành viên.",
     "error": "Không tìm được thành viên. Hãy thử lại."
   },
+  "userCard": {
+    "cardLabel": "Thẻ hồ sơ của {{name}}",
+    "loading": "Đang tải…",
+    "loadError": "Không tải được hồ sơ này.",
+    "retry": "Thử lại",
+    "add": "Thêm bạn",
+    "cancelRequest": "Hủy lời mời",
+    "accept": "Chấp nhận",
+    "decline": "Từ chối",
+    "chat": "Nhắn tin"
+  },
   "mention": {
     "chipLabel": "Nhắc đến: {{name}}",
     "lengthCounter": "{{count}} / {{max}}"

@@ -23,6 +23,7 @@ import { CommentItem } from './CommentItem';
 import { MentionInput, type MentionDraft, type MentionInputHandle, type MentionSource } from './MentionInput';
 import { PostText } from './PostText';
 import { SportIcon } from './SportIcon';
+import { UserName } from './UserName';
 import { EmptyHint } from '@/shared/components/EmptyHint';
 
 interface CommentSectionProps {
@@ -215,7 +216,9 @@ export function CommentSection({
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
-                <div className="text-sm font-medium text-text-primary">{displayName}</div>
+                <div className="text-sm font-medium text-text-primary">
+                  <UserName userId={post?.userFullName == null ? null : post.userId} name={displayName} />
+                </div>
                 <div className="text-xs text-text-muted" title={formatFullDateTime(post.createdAt)}>
                   {formatTimestamp(post.createdAt)}
                 </div>

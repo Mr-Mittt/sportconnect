@@ -10,6 +10,7 @@ import {
   type PlayerNames,
 } from '../resultDisplay';
 import type { RecordData } from '../resultTypes';
+import { UserName } from '@/shared/components/UserName';
 
 const ROW_GRID = 'grid items-center gap-1.5 px-1.5';
 const COLUMNS = 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]';
@@ -118,7 +119,12 @@ export function RecordCard({
         {shown.map((name, position) => (
           <span key={position} className="flex min-w-0 items-baseline">
             {position > 0 && <span className="shrink-0 px-0.5">/</span>}
-            <span className="min-w-0 truncate">{name}</span>
+            <span className="min-w-0 truncate">
+              <UserName
+                userId={names.has(read.teams[index].players[position]) ? read.teams[index].players[position] : null}
+                name={name}
+              />
+            </span>
           </span>
         ))}
         {more !== null && <span className="shrink-0 pl-0.5">{`/ ...(${more})`}</span>}

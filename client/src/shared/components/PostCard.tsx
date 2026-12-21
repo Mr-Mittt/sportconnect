@@ -22,6 +22,7 @@ import {
 } from '@/shared/ui/dropdown-menu';
 import { PostText } from './PostText';
 import { SportIcon } from './SportIcon';
+import { UserName } from './UserName';
 
 interface PostCardProps {
   post: Post;
@@ -115,7 +116,7 @@ export function PostCard({
         </Avatar>
         <div className="flex-1">
           <div className="text-sm font-medium text-text-primary">
-            {displayName}
+            <UserName userId={post.userFullName === null ? null : post.userId} name={displayName} />
             {groupName !== null && (
               <>
                 <span className="text-text-muted"> &gt; </span>

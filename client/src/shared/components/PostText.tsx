@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { MentionChip } from './MentionChip';
 import { parseMarkup } from '@/shared/lib/mentionMarkup';
 import { cn } from '@/shared/lib/utils';
 import { HashtagText } from './HashtagText';
@@ -16,21 +16,13 @@ interface PostTextProps {
  * text without any tag renders exactly as `HashtagText` did.
  */
 export function PostText({ text, onHashtagClick, className }: PostTextProps) {
-  const { t } = useTranslation('sharedComponents');
   return (
     <p className={cn('whitespace-pre-line', className)}>
       {parseMarkup(text).map((segment, index) =>
         segment.kind === 'text' ? (
           <HashtagText key={index} text={segment.text} onHashtagClick={onHashtagClick} as="span" />
         ) : (
-          <span
-            key={`${index}-${segment.userId}`}
-            role="img"
-            aria-label={t('mention.chipLabel', { name: segment.name })}
-            className="mx-0.5 inline-block rounded-md bg-surface-2 px-1 font-medium text-text-accent"
-          >
-            @{segment.name}
-          </span>
+          <MentionChip key={`${index}-${segment.userId}`} userId={segment.userId} name={segment.name} />
         ),
       )}
     </p>
