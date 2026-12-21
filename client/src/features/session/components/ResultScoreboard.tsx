@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/utils';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { scoreboardTitle, type RecordSchema } from '../recordSchema';
 import { formatScoreboardCell, type ScoreboardRow } from '../scoreboard';
+import { UserName } from '@/shared/components/UserName';
 
 interface ResultScoreboardProps {
   /** i18next `"namespace:key.path"` prefix that overrides this component's copy (see `useOverridableText`). */
@@ -89,7 +90,9 @@ export function ResultScoreboard({
                 >
                   <td className="px-0.5 py-1 text-right tabular-nums text-text-muted">{index + 1}</td>
                   <th scope="row" className="truncate px-1.5 py-1 text-left font-normal" title={row.name}>
-                    <span className={cn(isMe && 'font-medium')}>{row.name}</span>
+                    <span className={cn(isMe && 'font-medium')}>
+                      <UserName userId={row.userId} name={row.name} />
+                    </span>
                     {isMe && <span className="ml-1 text-text-accent">({t('result.scoreboard.you')})</span>}
                   </th>
                   {columns.map((column) => (

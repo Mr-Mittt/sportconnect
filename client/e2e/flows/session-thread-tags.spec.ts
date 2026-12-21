@@ -77,12 +77,12 @@ test('Session thread — tag a person in a comment and in a reply, Backspace rem
     await composer.pressSequentially('see you at 7');
     await composer.press('Enter');
     await expect(composer).toHaveText('');
-    await expect(discussion.getByRole('img', { name: 'Mention: Priya Shah' })).toBeVisible();
+    await expect(discussion.getByRole('button', { name: 'Mention: Priya Shah' })).toBeVisible();
     await expect(discussion).toContainText('hi @Priya Shah see you at 7');
     // Never the id markup on screen.
     await expect(discussion).not.toContainText('](');
-    // Copying a chip out of the thread gives the plain @Full Name too.
-    await discussion.getByRole('img', { name: 'Mention: Priya Shah' }).dblclick();
+    // Copying a chip out of the thread gives the plain @Full Name too (FRIEND-4: a rendered chip is a button now, so it is selected, not double-clicked, which would open its card).
+    await discussion.getByRole('button', { name: 'Mention: Priya Shah' }).selectText();
     await page.keyboard.press('Control+C');
     const copiedFromThread = await page.evaluate<string>('navigator.clipboard.readText()');
     expect(copiedFromThread).toContain('Priya');
@@ -99,7 +99,7 @@ test('Session thread — tag a person in a comment and in a reply, Backspace rem
     await expect(listed('Priya Shah')).toBeVisible();
     await reply.press('Enter');
     await reply.press('Enter');
-    await expect(discussion.getByRole('img', { name: 'Mention: Priya Shah' })).toHaveCount(2);
+    await expect(discussion.getByRole('button', { name: 'Mention: Priya Shah' })).toHaveCount(2);
   });
 });
 

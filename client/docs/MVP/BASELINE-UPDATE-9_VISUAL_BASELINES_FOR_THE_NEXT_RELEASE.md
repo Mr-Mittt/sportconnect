@@ -13,6 +13,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 | Baselines | Ticket | Change |
 |---|---|---|
 | _none expected_ | CLIENT-SESSION-82 | The reset row sits inside the collapsed "Statistics and leaderboard" section (hidden in `groups-settings-tab*`), and the mocks' default group has no reset, so the "Counting from" label and the notice do not draw in `group-statistics` or `group-leaderboard`. No baseline expected to change. |
+| _none expected_ | FRIEND-4 | A user name is now a `<button>` carrying the same text classes in every baselined surface (post and comment authors, mention chips, roster and attendee names, group members, boards, records), and its card opens only on a click or a 1 s mouse hover, which no visual spec does. Watch `app-post-modal`, `app-session-detail-modal`, `app-groups` (members) and `app-leaderboard`: a changed pixel means the button added padding, a focus ring or a different text colour, which is a defect to fix, not a baseline to regenerate. |
 | _none yet_ | | The client tickets after the next client release each add their row when they land. |
 
 ## Learned in earlier baseline tickets

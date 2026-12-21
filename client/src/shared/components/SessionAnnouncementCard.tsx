@@ -6,6 +6,7 @@ import { systemEntryText } from '@/shared/lib/systemEntryText';
 import { formatFullDateTime, formatTimestamp } from '@/shared/lib/timestamp';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { useTranslation } from 'react-i18next';
+import { UserName } from './UserName';
 
 interface SessionAnnouncementCardProps {
   post: Post;
@@ -49,7 +50,9 @@ export function SessionAnnouncementCard({
           </AvatarFallback>
         </Avatar>
         <div className="flex-1">
-          <div className="text-sm font-medium text-text-primary">{displayName}</div>
+          <div className="text-sm font-medium text-text-primary">
+            <UserName userId={post.userFullName === null ? null : post.userId} name={displayName} />
+          </div>
           <div className="text-xs text-text-muted" title={formatFullDateTime(post.createdAt)}>
             {formatTimestamp(post.createdAt)}
           </div>

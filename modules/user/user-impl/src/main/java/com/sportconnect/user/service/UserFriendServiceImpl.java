@@ -6,7 +6,9 @@ import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.NotFoundException;
 import com.sportconnect.user.api.dto.FriendRequestResponse;
 import com.sportconnect.user.api.dto.FriendRequestStatus;
+import com.sportconnect.user.api.dto.UserFriendshipStatus;
 import com.sportconnect.user.api.dto.UserInfoResponse;
+import com.sportconnect.user.api.dto.UserRelationshipResponse;
 import com.sportconnect.user.api.event.FriendRequestAcceptedEvent;
 import com.sportconnect.user.api.event.FriendRequestCreatedEvent;
 import com.sportconnect.user.api.service.UserFriendService;
@@ -300,6 +302,39 @@ public class UserFriendServiceImpl implements UserFriendService {
     @Transactional(readOnly = true)
     public boolean areFriends(UUID userId, UUID otherUserId) {
         return friendshipRepository.existsByUserIdAndFriendId(userId, otherUserId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserRelationshipResponse getRelationship(UUID callerId, UUID targetId) {
+        userRepository.findByIdAndIsActiveTrue(callerId)
+                .orElseThrow(() -> new NotFoundException("USER_NOT_FOUND", "User not found", null));
+        if (callerId.equals(targetId)) {
+            return relationship(UserFriendshipStatus.NONE, null);
+        }
+        User target = userRepository.findById(targetId)
+                .orElseThrow(() -> new NotFoundException("USER_NOT_FOUND", "User not found", null));
+        if (!Boolean.TRUE.equals(target.getIsActive())) {
+            return relationship(UserFriendshipStatus.NONE, null);
+        }
+        if (friendshipRepository.existsByUserIdAndFriendId(callerId, targetId)) {
+            return relationship(UserFriendshipStatus.FRIENDS, null);
+        }
+        Optional<FriendRequest> sent = friendRequestRepository
+                .findBySenderIdAndReceiverIdAndStatus(callerId, targetId, FriendRequestStatus.PENDING);
+        if (sent.isPresent()) {
+            return relationship(UserFriendshipStatus.PENDING_SENT, sent.get().getId());
+        }
+        Optional<FriendRequest> received = friendRequestRepository
+                .findBySenderIdAndReceiverIdAndStatus(targetId, callerId, FriendRequestStatus.PENDING);
+        if (received.isPresent()) {
+            return relationship(UserFriendshipStatus.PENDING_RECEIVED, received.get().getId());
+        }
+        return relationship(UserFriendshipStatus.NONE, null);
+    }
+
+    private static UserRelationshipResponse relationship(UserFriendshipStatus status, UUID requestId) {
+        return UserRelationshipResponse.builder().status(status).requestId(requestId).build();
     }
 
     @Override

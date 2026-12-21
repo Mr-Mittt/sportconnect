@@ -94,7 +94,7 @@ export function MembersList({
           firstColumnLabel={t('group.membersTitle')}
           rows={shown.map((row) => ({
             key: row.member.id,
-            who: <StatsPlayers players={[row.member]} meId={meId} />,
+            who: <StatsPlayers players={[row.member]} meId={meId} cardNames={false} />,
             values: row.values,
             onOpen: () => onOpenMember(row.member.id),
             openLabel: t('group.openMember', {

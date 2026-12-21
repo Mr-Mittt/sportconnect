@@ -2,6 +2,7 @@ package com.sportconnect.user.api.service;
 
 import com.sportconnect.user.api.dto.FriendRequestResponse;
 import com.sportconnect.user.api.dto.UserInfoResponse;
+import com.sportconnect.user.api.dto.UserRelationshipResponse;
 
 import java.util.List;
 import java.util.UUID;
@@ -30,6 +31,18 @@ public interface UserFriendService {
     List<UUID> getAcceptedFriendIds(UUID userId);
 
     boolean areFriends(UUID userId, UUID otherUserId);
+
+    /**
+     * U36: the caller's friendship state with {@code targetId}, plus the id of the pending request between
+     * them when there is one (what accept, decline and cancel are keyed by).
+     *
+     * <p>Flow: the caller must be active (404 {@code USER_NOT_FOUND}, the rule of {@code sendFriendRequest}); a
+     * lookup of oneself is {@code NONE}; an unknown target is 404; a deactivated target is {@code NONE}, never
+     * {@code FRIENDS} or a pending state, because nothing new can reach that account. Otherwise: friends, else a
+     * pending request the caller sent, else one the caller received, else {@code NONE}. Only {@code PENDING} rows
+     * count: an accepted, declined or cancelled request is {@code NONE}. At most three point queries.
+     */
+    UserRelationshipResponse getRelationship(UUID callerId, UUID targetId);
 
     List<FriendRequestResponse> getPendingReceivedRequests(UUID userId);
 
