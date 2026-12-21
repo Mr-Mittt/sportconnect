@@ -39,6 +39,7 @@ double longitude = point.getX();
 
 ```
 GET    /api/users/{userId}
+GET    /api/users/{userId}/relationship  ROLE_USER  (U36: the caller's friendship state with that user -> { status: NONE | PENDING_SENT | PENDING_RECEIVED | FRIENDS, requestId (only for the two pending states) }; self and a deactivated target are NONE, an unknown target 404; `UserFriendService.getRelationship`, at most 3 point queries)
 GET    /api/users/email/{email}
 GET    /api/users/username/{username}
 GET    /api/users/check/email?email=

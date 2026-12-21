@@ -5,6 +5,7 @@ import com.sportconnect.common.exception.BadRequestException
 import com.sportconnect.common.exception.ConflictException
 import com.sportconnect.common.exception.NotFoundException
 import com.sportconnect.user.api.dto.FriendRequestStatus
+import com.sportconnect.user.api.dto.UserFriendshipStatus
 import com.sportconnect.user.api.dto.UserInfoResponse
 import com.sportconnect.user.api.event.FriendRequestAcceptedEvent
 import com.sportconnect.user.api.event.FriendRequestCreatedEvent
@@ -574,5 +575,122 @@ class UserFriendServiceImplSpec extends Specification {
 
         result.size() == 1
         result[0].senderId == senderId
+    }
+
+    // ─── getRelationship (U36) ───────────────────────────────────────────────
+
+    def "getRelationship is FRIENDS with no requestId when the two are friends"() {
+        when:
+        def result = service.getRelationship(senderId, receiverId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.of(user(senderId))
+        1 * userRepository.findById(receiverId) >> Optional.of(user(receiverId))
+        1 * friendshipRepository.existsByUserIdAndFriendId(senderId, receiverId) >> true
+        0 * friendRequestRepository._
+        result.status == UserFriendshipStatus.FRIENDS
+        result.requestId == null
+    }
+
+    def "getRelationship is PENDING_SENT with the request id when the caller sent the pending request"() {
+        when:
+        def result = service.getRelationship(senderId, receiverId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.of(user(senderId))
+        1 * userRepository.findById(receiverId) >> Optional.of(user(receiverId))
+        1 * friendshipRepository.existsByUserIdAndFriendId(senderId, receiverId) >> false
+        1 * friendRequestRepository.findBySenderIdAndReceiverIdAndStatus(senderId, receiverId, FriendRequestStatus.PENDING) >>
+                Optional.of(FriendRequest.builder().id(requestId).senderId(senderId).receiverId(receiverId).build())
+        result.status == UserFriendshipStatus.PENDING_SENT
+        result.requestId == requestId
+    }
+
+    def "getRelationship is PENDING_RECEIVED with the request id when the target sent the pending request"() {
+        when:
+        def result = service.getRelationship(senderId, receiverId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.of(user(senderId))
+        1 * userRepository.findById(receiverId) >> Optional.of(user(receiverId))
+        1 * friendshipRepository.existsByUserIdAndFriendId(senderId, receiverId) >> false
+        1 * friendRequestRepository.findBySenderIdAndReceiverIdAndStatus(senderId, receiverId, FriendRequestStatus.PENDING) >> Optional.empty()
+        1 * friendRequestRepository.findBySenderIdAndReceiverIdAndStatus(receiverId, senderId, FriendRequestStatus.PENDING) >>
+                Optional.of(FriendRequest.builder().id(requestId).senderId(receiverId).receiverId(senderId).build())
+        result.status == UserFriendshipStatus.PENDING_RECEIVED
+        result.requestId == requestId
+    }
+
+    def "getRelationship is NONE when there is no friendship and no pending request in either direction"() {
+        when:
+        def result = service.getRelationship(senderId, receiverId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.of(user(senderId))
+        1 * userRepository.findById(receiverId) >> Optional.of(user(receiverId))
+        1 * friendshipRepository.existsByUserIdAndFriendId(senderId, receiverId) >> false
+        2 * friendRequestRepository.findBySenderIdAndReceiverIdAndStatus(_, _, FriendRequestStatus.PENDING) >> Optional.empty()
+        result.status == UserFriendshipStatus.NONE
+        result.requestId == null
+    }
+
+    def "getRelationship only counts PENDING rows (a declined or cancelled request is NONE)"() {
+        when:
+        service.getRelationship(senderId, receiverId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.of(user(senderId))
+        1 * userRepository.findById(receiverId) >> Optional.of(user(receiverId))
+        1 * friendshipRepository.existsByUserIdAndFriendId(senderId, receiverId) >> false
+        0 * friendRequestRepository.findBySenderIdAndReceiverId(*_)
+        2 * friendRequestRepository.findBySenderIdAndReceiverIdAndStatus(_, _, { it == FriendRequestStatus.PENDING }) >> Optional.empty()
+    }
+
+    def "getRelationship of oneself is NONE without reading the friendship tables"() {
+        when:
+        def result = service.getRelationship(senderId, senderId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.of(user(senderId))
+        0 * userRepository.findById(_)
+        0 * friendshipRepository._
+        0 * friendRequestRepository._
+        result.status == UserFriendshipStatus.NONE
+        result.requestId == null
+    }
+
+    def "getRelationship throws NotFoundException for an unknown target"() {
+        when:
+        service.getRelationship(senderId, receiverId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.of(user(senderId))
+        1 * userRepository.findById(receiverId) >> Optional.empty()
+        thrown(NotFoundException)
+    }
+
+    def "getRelationship is NONE for a deactivated target even when a friendship row exists"() {
+        when:
+        def result = service.getRelationship(senderId, receiverId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.of(user(senderId))
+        1 * userRepository.findById(receiverId) >> Optional.of(User.builder().id(receiverId).isActive(false).build())
+        0 * friendshipRepository._
+        0 * friendRequestRepository._
+        result.status == UserFriendshipStatus.NONE
+        result.requestId == null
+    }
+
+    def "getRelationship throws NotFoundException for a deactivated or unknown caller before anything else is read"() {
+        when:
+        service.getRelationship(senderId, receiverId)
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(senderId) >> Optional.empty()
+        0 * userRepository.findById(_)
+        0 * friendshipRepository._
+        0 * friendRequestRepository._
+        thrown(NotFoundException)
     }
 }

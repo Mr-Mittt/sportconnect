@@ -7,6 +7,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- New `GET /api/users/{userId}/relationship` (U36): the caller's friendship state with another user (`NONE`, `PENDING_SENT`, `PENDING_RECEIVED`, `FRIENDS`) and, for the two pending states, the request id that accept, decline and cancel use. A lookup of oneself or of a deactivated user is `NONE`; an unknown user is 404.
 - A group owner or admin can restart the group's all-time leaderboard from a past date (SESSION-105): `PUT /api/sessions/group/{groupId}/stats-reset` with `{ "resetDate": "YYYY-MM-DD" }` (today at the latest, not before the group was created, read in the group's timezone; `null` clears it). The group's member statistics and leaderboard then count only the games of sessions that ended on or after the date; the all-time statistics, the head-to-head, seasons, the region and country boards and the players' own statistics are unchanged. The call only records the date: a background recount follows, and until it finishes the group's `GET .../stats`, `.../stats/members/{id}` and `.../leaderboard` answer `resetState: PENDING` with no data, the statistics engine defers that group's sessions, and a second reset or the manual board refresh is `409 SESSION_GROUP_RESET_IN_PROGRESS`. New codes `SESSION_GROUP_RESET_DATE_INVALID` (400) and `SESSION_GROUP_RESET_IN_PROGRESS` (409). `GET .../settings` gains `statsReset` and the three read responses gain `resetState` (additive; the client ticket CLIENT-SESSION-82 renders them). **Behaviour change:** none for a group that never sets a reset.
 - A counted group session's statistics job result now records `g` (the group whose member rows it wrote, `0` when the group's switch was off) and `p` (the players given the `sessions` count).
 
@@ -18,9 +19,11 @@ writes a fresh template and uses the section as the release PR description. Vers
 - none
 
 ### Rollback
+- Rolling the image back removes `GET /api/users/{userId}/relationship` (U36, no data or schema change); nothing but FRIEND-4's card calls it.
 - Roll the server image back; `V134` only adds columns and a table, which the previous version ignores. A reset set before the rollback is then not applied by the old board builder (it ranks all-time again); no data is lost.
 
 ### Depends on
+- Client: FRIEND-4 (user info card) is the only consumer of `GET /api/users/{userId}/relationship`; the endpoint works without it.
 - Client: CLIENT-SESSION-82 renders the reset (picker, label, pending notice, en/vi copy); without it the API works but the screens do not show `resetState` (a `PENDING` group would show an empty list with no explanation), so release the client with it.
 
 ## 0.9.0 — 2026-12-17

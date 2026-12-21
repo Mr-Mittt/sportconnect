@@ -10,8 +10,10 @@ import com.sportconnect.user.api.dto.DeactivateAccountRequest;
 import com.sportconnect.user.api.dto.NewEmailCodeRequest;
 import com.sportconnect.user.api.dto.UpdateProfileRequest;
 import com.sportconnect.user.api.dto.UserInfoResponse;
+import com.sportconnect.user.api.dto.UserRelationshipResponse;
 import com.sportconnect.user.api.dto.UserResponse;
 import com.sportconnect.user.api.dto.UserSearchResponse;
+import com.sportconnect.user.api.service.UserFriendService;
 import com.sportconnect.user.api.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -46,6 +48,7 @@ import java.util.stream.Collectors;
 public class UserController {
 
     private final UserService userService;
+    private final UserFriendService userFriendService;
 
     @Operation(summary = "Search users by keyword")
     @ApiResponses({
@@ -87,6 +90,21 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserInfoResponse>> getUserById(@PathVariable UUID userId) {
         UserResponse response = userService.getUserById(userId);
         return ResponseEntity.ok(ApiResponse.success("User retrieved successfully", userService.toPublicUserInfo(response)));
+    }
+
+    @Operation(summary = "The caller's friendship state with another user", description = "U36: { status: NONE | PENDING_SENT | PENDING_RECEIVED | FRIENDS, requestId } for the user info card; requestId is set only for the two pending states (what accept, decline and cancel are keyed by). Looking up oneself, or a deactivated user, is NONE.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Relationship resolved"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Target (or a deactivated caller) not found")
+    })
+    @GetMapping("/{userId}/relationship")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<UserRelationshipResponse>> getRelationship(
+            @PathVariable UUID userId,
+            @AuthenticationPrincipal String callerIdStr) {
+        UserRelationshipResponse response = userFriendService.getRelationship(UUID.fromString(callerIdStr), userId);
+        return ResponseEntity.ok(ApiResponse.success("Relationship retrieved successfully", response));
     }
 
     @Operation(summary = "Get a user by email", description = "U11: returns the safe PII-free subset (UserInfoResponse) — see GET /api/users/{userId}.")
