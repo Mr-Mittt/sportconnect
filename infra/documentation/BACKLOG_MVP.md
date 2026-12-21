@@ -2,7 +2,7 @@
 
 **Version:** MVP v1
 **Module:** `infra` (repo-level infrastructure: CI/CD, environments, deployment)
-**Last updated:** 2026-12-14 (INFRA-34 done in the repo)
+**Last updated:** 2026-12-21 (INFRA-35 filed)
 
 ---
 
@@ -43,6 +43,7 @@ green run exists" pattern.
 | 12 | [INFRA-29](MVP/INFRA-29_RENAME_SPORTCONNECT_TO_YOURSPORT_IN_KEYCLOAK_EMAILS_AND_REALM.md) | Rename SportConnect to YourSport in the Keycloak email theme (en/vi) and the realm display name; a box manual action (follow-up of CLIENT-BRAND-1) | `TODO` |
 | 13 | [INFRA-30](MVP/INFRA-30_RELEASE_PR_SKIPS_CI_AND_THE_PR_IMAGE_BUILD_WHEN_ONLY_VERSIONS_CHANGE.md) | A release PR skips `client-ci` and the PR image build when only versions, release notes and docs changed (`version-only-change.sh`); proven by the next release PR | `IN PROGRESS` |
 | 14 | [INFRA-32](MVP/INFRA-32_FREEZE_MERGES_TO_MASTER_DURING_A_RELEASE.md) | Freeze merges to `master` between cutting a release and merging it, so the last CI run on `master` stays the source of trust (the release PR itself skips CI); PR builds are not blocked; a repository setting plus a step in `/release` and the deployment guide | `TODO` |
+| 15 | [INFRA-35](MVP/INFRA-35_POSTGIS_IMAGE_BUILD_FAILS_POSTGIS_3_6_PACKAGES_ARE_GONE.md) | The PostGIS image cannot be rebuilt: `infra/postgis/Dockerfile` pins PostGIS 3.6 and the PostgreSQL package repo now offers only 3.7.0 (found 2026-12-21, amd64; arm64 not tried); the box runs the already-published `16-3.6` image, so nothing running is affected, but any change to that image is blocked; options (bump to 3.7 with `postgis_extensions_upgrade()`, keep 3.6 another way, retire the image) to decide at pickup | `TODO` |
 
 ---
 
