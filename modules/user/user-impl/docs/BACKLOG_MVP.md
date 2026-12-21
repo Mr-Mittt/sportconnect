@@ -23,6 +23,7 @@
 | 2 | [U28](MVP/U28_FINISH_THE_DEACTIVATED_ACCOUNT_INTERACTION_AUDIT.md) | Finish the audit of "new interaction" paths against the deactivated-account rule (session approve/reject, group accept/approve, `acceptFriendRequest`, notification fan-out, tags, every other user-id input); file a ticket in the owning module for each gap (NEXT_TOPICS) | `TODO` |
 | 3 | [U29](MVP/U29_FRIEND_SEARCH_FOR_THE_SHARE_DIALOG.md) | Search the caller's friends by name: optional `q` and `size` on `GET /api/users/friends` (the app's name rule, active friends, plain call unchanged), for the Share dialog; client ticket CLIENT-SESSION-53 | `TODO` |
 | 4 | [U31](MVP/U31_COPY_THE_GOOGLE_PICTURE_INTO_OUR_OWN_STORAGE.md) | Copy the hotlinked Google picture (A36) into our own storage through the media module; low priority follow-up of A36; depends on MEDIA-1 and U30 | `TODO` |
+| 5 | [U36](MVP/U36_RELATIONSHIP_LOOKUP_FOR_ANOTHER_USER.md) | `GET /api/users/{userId}/relationship`: the caller's friendship status with another user plus the pending `requestId`, for the client user info card; client ticket FRIEND-4 | `TODO` |
 
 ---
 
