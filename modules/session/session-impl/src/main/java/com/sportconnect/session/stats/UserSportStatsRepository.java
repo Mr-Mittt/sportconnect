@@ -12,6 +12,11 @@ import java.util.UUID;
 
 public interface UserSportStatsRepository extends JpaRepository<UserSportStats, UserSportStats.Key> {
 
+    /** SESSION-107: only the {@code scopes} column of one player's row (nothing else is loaded); none when the player has no row. */
+    @Query("SELECT new com.sportconnect.session.stats.UserScopesColumn(s.scopes) FROM UserSportStats s "
+            + "WHERE s.userId = :userId AND s.sportId = :sportId")
+    java.util.Optional<UserScopesColumn> findScopesByKey(@Param("userId") UUID userId, @Param("sportId") Long sportId);
+
     /** Which of these users already have a row for the sport (no lock). */
     @Query("SELECT s.userId FROM UserSportStats s WHERE s.sportId = :sportId AND s.userId IN :userIds")
     List<UUID> findExistingUserIds(@Param("sportId") Long sportId, @Param("userIds") Collection<UUID> userIds);

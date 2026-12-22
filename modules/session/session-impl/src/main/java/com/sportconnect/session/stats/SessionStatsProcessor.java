@@ -327,7 +327,7 @@ public class SessionStatsProcessor {
                 List<UUID> team = game.facts().teams().get(participant.team());
                 Map<String, List<String>> groups = GameCounting.groupKeys(stats, participant.userId(), team);
                 PlayerStatsDoc doc = players.get(participant.userId());
-                countPlayer(doc, participant, groups, game.ranking(), stats, venue);
+                countPlayer(doc, participant, groups, game.ranking(), stats, venue, recordId);
                 doc.addPointer(recordId, game.ranking());
                 if (groupId != null) {
                     GroupStatsDoc member = members.get(participant.userId());
@@ -431,9 +431,13 @@ public class SessionStatsProcessor {
         }
     }
 
-    /** The counters of one player for one game: personal, every group of their team, and the venue's scopes (ranking games). */
+    /**
+     * The counters of one player for one game: personal, every group of their team, and the venue's scopes (ranking games).
+     * SESSION-107: a ranking game at a venue with a region also puts its record id in the region entry's list of each partner
+     * (only a sport grouped by {@code PARTNER} has partner keys, so a team-grouped sport and a game with no teammate store none).
+     */
     private void countPlayer(PlayerStatsDoc doc, RecordFacts.Participant p, Map<String, List<String>> groups, boolean ranking,
-                             StatisticsSchema stats, Venue venue) {
+                             StatisticsSchema stats, Venue venue, long recordId) {
         doc.personal().all().add(p.outcome(), p.metrics(), stats.collected());
         GameCounting.addToGroups(groups, (by, key) -> doc.group(by, key).all(), p, stats);
         if (!ranking) {
@@ -445,6 +449,7 @@ public class SessionStatsProcessor {
             PlayerStatsDoc.Scope region = doc.scope("REGION", venue.countryId(), venue.regionId());
             region.counters().add(p.outcome(), p.metrics(), stats.collected());
             GameCounting.addToGroups(groups, region::group, p, stats);
+            groups.getOrDefault(StatisticsSchema.PARTNER, List.of()).forEach(partner -> region.addPairGame(partner, recordId));
         }
         if (venue.countryId() != null) {
             PlayerStatsDoc.Scope country = doc.scope("COUNTRY", venue.countryId(), null);

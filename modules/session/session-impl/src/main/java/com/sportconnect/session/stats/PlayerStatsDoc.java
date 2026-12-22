@@ -14,8 +14,9 @@ import java.util.TreeMap;
  *   <li>{@code personal}: {@code {all: counters, ranked: counters}}</li>
  *   <li>{@code groupings}: {@code {PARTNER: {<partnerId>: {all, ranked}}, TEAM: {<comboKey>: {all, ranked}}}}, the counters of
  *       the games played with each teammate, and with each team of {@code size} players ({@link StatsGroupings})</li>
- *   <li>{@code scopes}: {@code [{scope: REGION|COUNTRY, countryId, regionId, counters, groupings: {<by>: {<key>: counters}}}]},
- *       the ranking games counted at one place</li>
+ *   <li>{@code scopes}: {@code [{scope: REGION|COUNTRY, countryId, regionId, counters, groupings: {<by>: {<key>: counters}},
+ *       pairGames: {<partnerId>: [recordId, ...]}}]}, the ranking games counted at one place; SESSION-107: a {@code REGION} entry
+ *       also keeps the latest {@value Scope#PAIR_GAMES_CAP} record ids of each partner, newest first</li>
  *   <li>{@code history}: the pointers of {@link StatsHistory}</li>
  * </ul>
  * The full reference is {@code documentation/md/STATISTICS_JSONB_REFERENCE.md}.
@@ -72,19 +73,24 @@ public final class PlayerStatsDoc {
 
     /** The ranking games counted at one region or country. */
     public static final class Scope {
+        /** SESSION-107: how many record ids a {@code REGION} entry keeps for each partner. */
+        public static final int PAIR_GAMES_CAP = 10;
+
         private final String scope;
         private final Long countryId;
         private final Long regionId;
         private final StatsCounters counters;
         private final Map<String, Map<String, StatsCounters>> groupings;
+        private final Map<String, List<Long>> pairGames;
 
         Scope(String scope, Long countryId, Long regionId, StatsCounters counters,
-              Map<String, Map<String, StatsCounters>> groupings) {
+              Map<String, Map<String, StatsCounters>> groupings, Map<String, List<Long>> pairGames) {
             this.scope = scope;
             this.countryId = countryId;
             this.regionId = regionId;
             this.counters = counters;
             this.groupings = groupings;
+            this.pairGames = pairGames;
         }
 
         public String scope() {
@@ -115,6 +121,26 @@ public final class PlayerStatsDoc {
             return java.util.Collections.unmodifiableMap(groupings.getOrDefault(by, Map.of()));
         }
 
+        /**
+         * SESSION-107: remembers a game played with a partner at this place: the record id goes first and the list is cut at
+         * {@value #PAIR_GAMES_CAP}. An id already in the list is not added again, so counting the same game twice changes nothing.
+         */
+        public void addPairGame(String partnerId, long recordId) {
+            List<Long> ids = pairGames.computeIfAbsent(partnerId, key -> new ArrayList<>());
+            if (ids.contains(recordId)) {
+                return;
+            }
+            ids.add(0, recordId);
+            while (ids.size() > PAIR_GAMES_CAP) {
+                ids.remove(ids.size() - 1);
+            }
+        }
+
+        /** SESSION-107: the record ids of the latest ranking games with one partner at this place, newest first (empty when none). */
+        public List<Long> pairGames(String partnerId) {
+            return java.util.Collections.unmodifiableList(pairGames.getOrDefault(partnerId, List.of()));
+        }
+
         boolean matches(String scopeType, Long country, Long region) {
             return scope.equals(scopeType) && java.util.Objects.equals(countryId, country)
                     && java.util.Objects.equals(regionId, region);
@@ -130,13 +156,43 @@ public final class PlayerStatsDoc {
             if (!grouped.isEmpty()) {
                 map.put("groupings", grouped);
             }
+            Map<String, Object> games = new LinkedHashMap<>();
+            pairGames.forEach((partner, ids) -> {
+                if (!ids.isEmpty()) {
+                    games.put(partner, new ArrayList<>(ids));      // a partner with no id is left out, like every empty node
+                }
+            });
+            if (!games.isEmpty()) {
+                map.put("pairGames", games);
+            }
             return map;
         }
 
         static Scope fromMap(Map<?, ?> map) {
             return new Scope(String.valueOf(map.get("scope")), longOrNull(map.get("countryId")),
                     longOrNull(map.get("regionId")), StatsCounters.decode(map.get("counters")),
-                    StatsGroupings.read(map.get("groupings"), StatsCounters::decode));
+                    StatsGroupings.read(map.get("groupings"), StatsCounters::decode), readPairGames(map.get("pairGames")));
+        }
+
+        /** Reads {@code {partnerId: [recordId]}}; anything that is not a map of number lists reads as empty (an old row has none). */
+        private static Map<String, List<Long>> readPairGames(Object node) {
+            Map<String, List<Long>> games = new TreeMap<>();
+            if (node instanceof Map<?, ?> byPartner) {
+                byPartner.forEach((partner, ids) -> {
+                    if (ids instanceof List<?> list) {
+                        List<Long> parsed = new ArrayList<>();
+                        for (Object id : list) {
+                            if (id instanceof Number number && parsed.size() < PAIR_GAMES_CAP) {
+                                parsed.add(number.longValue());
+                            }
+                        }
+                        if (!parsed.isEmpty()) {
+                            games.put(String.valueOf(partner), parsed);
+                        }
+                    }
+                });
+            }
+            return games;
         }
     }
 
@@ -167,6 +223,22 @@ public final class PlayerStatsDoc {
         }
         List<Object> history = row.getHistory() == null ? new ArrayList<>() : new ArrayList<>(row.getHistory());
         return new PlayerStatsDoc(personal, groupings, scopes, history);
+    }
+
+    /**
+     * SESSION-107: the {@code scopes} column read on its own (a reader that selects only that column, see
+     * {@code UserSportStatsRepository#findScopesByKey}); an entry that is not a map is skipped.
+     */
+    public static List<Scope> readScopes(List<?> stored) {
+        List<Scope> scopes = new ArrayList<>();
+        if (stored != null) {
+            for (Object entry : stored) {
+                if (entry instanceof Map<?, ?> map) {
+                    scopes.add(Scope.fromMap(map));
+                }
+            }
+        }
+        return scopes;
     }
 
     /** Writes the blobs back into the row, which the caller holds a lock on. */
@@ -214,7 +286,7 @@ public final class PlayerStatsDoc {
                 return scope;
             }
         }
-        Scope created = new Scope(scopeType, countryId, regionId, new StatsCounters(), new TreeMap<>());
+        Scope created = new Scope(scopeType, countryId, regionId, new StatsCounters(), new TreeMap<>(), new TreeMap<>());
         scopes.add(created);
         return created;
     }

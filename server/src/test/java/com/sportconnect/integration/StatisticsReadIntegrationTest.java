@@ -23,7 +23,9 @@ import com.sportconnect.session.repository.SessionRepository;
 import com.sportconnect.session.stats.GroupMemberStatsRepository;
 import com.sportconnect.session.stats.LeaderboardEntryRepository;
 import com.sportconnect.session.stats.SessionStatsJobRepository;
+import com.sportconnect.session.stats.PlayerStatsDoc;
 import com.sportconnect.session.stats.SessionStatsRunner;
+import com.sportconnect.session.stats.UserSportStats;
 import com.sportconnect.session.stats.StatBoardRunRepository;
 import com.sportconnect.session.stats.UserSportStatsRepository;
 import com.sportconnect.social.post.api.dto.PostType;
@@ -493,6 +495,73 @@ class StatisticsReadIntegrationTest extends RedisBaseIT {
         JsonNode page = data(read(aliceId, "/api/stats/me/games?sportId=" + sportId));
 
         assertThat(ids(page.get("games"))).containsExactly(game3, game1);
+    }
+
+    /** SESSION-107: writes a REGION entry into alice's real row, through the document class the engine uses. */
+    private void aliceKeepsPairGamesWithBob(long region, List<Long> recordIds, int gamesTogether) {
+        UserSportStats row = userStatsRepository.findById(new UserSportStats.Key(aliceId, sportId)).orElseThrow();
+        PlayerStatsDoc doc = PlayerStatsDoc.read(row);
+        PlayerStatsDoc.Scope scope = doc.scope("REGION", 1L, region);
+        for (int i = 0; i < gamesTogether; i++) {
+            scope.group("PARTNER", bobId.toString()).add(com.sportconnect.session.record.RecordFacts.Outcome.WIN, java.util.Map.of(),
+                    com.sportconnect.session.stats.StatisticsSchema.of(badmintonSchema(List.of(Map.of("by", "PARTNER")))).collected());
+        }
+        List<Long> oldestFirst = new java.util.ArrayList<>(recordIds);
+        java.util.Collections.reverse(oldestFirst);
+        oldestFirst.forEach(id -> scope.addPairGame(bobId.toString(), id));
+        doc.writeTo(row);
+        userStatsRepository.save(row);
+    }
+
+    @Test
+    void anotherPlayerReadsAPairsLatestGamesAtARegionWithTheListedPlayersOutcome() throws Exception {
+        aliceKeepsPairGamesWithBob(11L, List.of(game3, game1), 5);
+
+        JsonNode r = data(read(carolId, "/api/stats/players/" + aliceId + "/region-games?sportId=" + sportId
+                + "&regionId=11&partnerId=" + bobId));
+
+        assertThat(r.get("total").asLong()).isEqualTo(5);
+        assertThat(r.get("truncated").asBoolean()).isTrue();                    // 2 stored of 5
+        assertThat(r.get("playerId").asText()).isEqualTo(aliceId.toString());
+        assertThat(r.get("partnerId").asText()).isEqualTo(bobId.toString());
+        JsonNode games = r.get("games");
+        assertThat(ids(games)).containsExactly(game3, game1);                   // newest first, as stored
+        assertThat(outcomes(games)).containsExactly("LOSS", "WIN");            // alice's outcome, not the reader's
+        assertThat(playerNames(games.get(1).get("teams").get(0))).containsExactly("Alice User", "Bob User");
+    }
+
+    @Test
+    void aRegionWithNoEntryAnUnknownPartnerOrNoStoredListAnswersEmptyAndAMissingRecordIsSkipped() throws Exception {
+        aliceKeepsPairGamesWithBob(11L, List.of(game2, game1), 2);
+        recordRepository.deleteById(game2);
+
+        JsonNode skipped = data(read(carolId, "/api/stats/players/" + aliceId + "/region-games?sportId=" + sportId
+                + "&regionId=11&partnerId=" + bobId));
+        JsonNode otherRegion = data(read(carolId, "/api/stats/players/" + aliceId + "/region-games?sportId=" + sportId
+                + "&regionId=12&partnerId=" + bobId));
+        JsonNode otherPartner = data(read(carolId, "/api/stats/players/" + aliceId + "/region-games?sportId=" + sportId
+                + "&regionId=11&partnerId=" + danId));
+
+        assertThat(ids(skipped.get("games"))).containsExactly(game1);
+        assertThat(skipped.get("total").asLong()).isEqualTo(2);
+        assertThat(otherRegion.get("games")).isEmpty();
+        assertThat(otherRegion.get("total").asLong()).isZero();
+        assertThat(otherPartner.get("games")).isEmpty();
+        assertThat(otherPartner.get("truncated").asBoolean()).isFalse();
+    }
+
+    @Test
+    void theRegionGamesReadRefusesAnonymousAndDeactivatedCallersABadPartnerAndAnUnknownSport() throws Exception {
+        UUID inactive = createUser("Gone", false);
+        String base = "/api/stats/players/" + aliceId + "/region-games?regionId=11&partnerId=" + bobId + "&sportId=";
+
+        mockMvc.perform(get(base + sportId)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(base + sportId).header("Authorization", bearerFor(inactive, "USER"))).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/stats/players/" + aliceId + "/region-games?regionId=11&sportId=" + sportId + "&partnerId=" + aliceId)
+                .header("Authorization", bearerFor(carolId, "USER"))).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/stats/players/" + aliceId + "/region-games?regionId=11&sportId=" + sportId)
+                .header("Authorization", bearerFor(carolId, "USER"))).andExpect(status().isBadRequest());           // partnerId is required
+        mockMvc.perform(get(base + "999999").header("Authorization", bearerFor(carolId, "USER"))).andExpect(status().isNotFound());
     }
 
     @Test

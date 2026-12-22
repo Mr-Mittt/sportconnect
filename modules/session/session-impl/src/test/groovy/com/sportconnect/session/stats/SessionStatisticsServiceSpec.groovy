@@ -889,4 +889,156 @@ class SessionStatisticsServiceSpec extends Specification {
         r.pairs() == []
         r.asOf() == null
     }
+
+    // ---- GET /api/stats/players/{userId}/region-games (SESSION-107) -----------------------------------------------------
+
+    /** Alice's row: a REGION 1/11 entry holding 7 ranking games with Bob and the stored ids of the latest ones, and another region. */
+    UserSportStats regionRow(List bobGames, int bobGamesPlayed = 7) {
+        playerRow(alice, t1) { doc ->
+            def region = doc.scope('REGION', 1L, 11L)
+            wins(region.counters(), bobGamesPlayed, 0)
+            wins(region.group('PARTNER', bob.toString()), bobGamesPlayed, 0)
+            bobGames.reverse().each { region.addPairGame(bob.toString(), it as long) }
+            wins(doc.scope('REGION', 1L, 12L).group('PARTNER', bob.toString()), 1, 0)
+            doc.scope('REGION', 1L, 12L).addPairGame(bob.toString(), 999L)
+        }
+    }
+
+    def "a pair's games at a region are the stored ids, newest first, with total from the partner's counters, read through one column and three batches"() {
+        given:
+        def row = regionRow([103, 102, 101])
+
+        when:
+        def r = service.getRegionGames(alice, SPORT, 11L, bob)
+
+        then:
+        1 * sportService.getResultSchema(SPORT) >> schema()
+        1 * userStatsRepository.findScopesByKey(alice, SPORT) >> Optional.of(new UserScopesColumn(row.scopes))
+        0 * userStatsRepository.findById(_)
+        1 * recordRepository.findAllById({ it as Set == [101L, 102L, 103L] as Set }) >> [
+                game(101, 10, [alice, bob], [carol, dan], 21, 15),
+                game(102, 11, [carol, dan], [alice, bob], 21, 18),
+                game(103, 12, [alice, bob], [carol, dan], 21, 19)]
+        1 * sessionRepository.findAllById({ it as Set == [10L, 11L, 12L] as Set }) >> [
+                session(10, 'Monday', t1), session(11, 'Tuesday', t2), session(12, 'Friday', t3)]
+        1 * userService.getUserSummariesByIds({ it as Set == [alice, bob, carol, dan] as Set }) >> known()
+        0 * recordRepository._
+        0 * sessionRepository._
+        0 * userService.getUserSummariesByIds(_)
+        r.sportId() == SPORT
+        r.regionId() == 11L
+        r.playerId() == alice
+        r.partnerId() == bob
+        r.total() == 7
+        r.truncated()                                           // 3 stored of 7
+        r.games()*.recordId() == [103L, 102L, 101L]
+        r.games()*.ranking() == [true, true, true]
+        r.games()*.outcome() == ['WIN', 'LOSS', 'WIN']          // the listed player's, not the partner's
+        r.games()[0].teams()[0].players()*.fullName() == ['Alice', 'Bob']
+    }
+
+    def "the list is not truncated when it holds every game the pair played there"() {
+        given:
+        def row = regionRow([102, 101], 2)
+
+        when:
+        def r = service.getRegionGames(alice, SPORT, 11L, bob)
+
+        then:
+        1 * sportService.getResultSchema(SPORT) >> schema()
+        1 * userStatsRepository.findScopesByKey(alice, SPORT) >> Optional.of(new UserScopesColumn(row.scopes))
+        1 * recordRepository.findAllById(_) >> [game(101, 10, [alice, bob], [carol, dan], 21, 15), game(102, 11, [alice, bob], [carol, dan], 21, 15)]
+        1 * sessionRepository.findAllById(_) >> [session(10, 'A', t1), session(11, 'B', t2)]
+        1 * userService.getUserSummariesByIds(_) >> known()
+        r.total() == 2
+        !r.truncated()
+        r.games().size() == 2
+    }
+
+    def "a stored id whose record is gone is skipped and total still counts it"() {
+        given:
+        def row = regionRow([102, 101], 2)
+
+        when:
+        def r = service.getRegionGames(alice, SPORT, 11L, bob)
+
+        then:
+        1 * sportService.getResultSchema(SPORT) >> schema()
+        1 * userStatsRepository.findScopesByKey(alice, SPORT) >> Optional.of(new UserScopesColumn(row.scopes))
+        1 * recordRepository.findAllById(_) >> [game(102, 11, [alice, bob], [carol, dan], 21, 15)]
+        1 * sessionRepository.findAllById(_) >> [session(11, 'B', t2)]
+        1 * userService.getUserSummariesByIds(_) >> known()
+        r.total() == 2
+        r.games()*.recordId() == [102L]
+    }
+
+    def "a region with no entry, a pair that never played there, a player with no row all answer empty with total 0 and nothing is looked up"() {
+        given:
+        def row = regionRow([103])
+
+        when:
+        def other = service.getRegionGames(alice, SPORT, 99L, bob)
+        def stranger = service.getRegionGames(alice, SPORT, 11L, carol)
+        def nobody = service.getRegionGames(dan, SPORT, 11L, bob)
+
+        then:
+        3 * sportService.getResultSchema(SPORT) >> schema()
+        2 * userStatsRepository.findScopesByKey(alice, SPORT) >> Optional.of(new UserScopesColumn(row.scopes))
+        1 * userStatsRepository.findScopesByKey(dan, SPORT) >> Optional.empty()
+        0 * recordRepository._
+        0 * sessionRepository._
+        0 * userService._
+        [other, stranger, nobody].every { it.total() == 0 && !it.truncated() && it.games() == [] }
+    }
+
+    def "only a REGION entry holds a list: a COUNTRY entry of the same place answers empty"() {
+        given:
+        def row = playerRow(alice, t1) { doc ->
+            doc.scope('COUNTRY', 1L, null).group('PARTNER', bob.toString()).add(Outcome.WIN, [:], collected)
+        }
+
+        when:
+        def r = service.getRegionGames(alice, SPORT, 11L, bob)
+
+        then:
+        1 * sportService.getResultSchema(SPORT) >> schema()
+        1 * userStatsRepository.findScopesByKey(alice, SPORT) >> Optional.of(new UserScopesColumn(row.scopes))
+        0 * recordRepository._
+        r.total() == 0
+        r.games() == []
+    }
+
+    def "a partner who is the player is a 400 before anything is read"() {
+        when:
+        service.getRegionGames(alice, SPORT, 11L, alice)
+
+        then:
+        0 * sportService._
+        0 * userStatsRepository._
+        thrown(BadRequestException)
+    }
+
+    def "while the sport's statistics are off the read answers empty without reading the row"() {
+        given:
+        statisticsOn = false
+
+        when:
+        def r = service.getRegionGames(alice, SPORT, 11L, bob)
+
+        then:
+        0 * userStatsRepository._
+        0 * recordRepository._
+        r.total() == 0
+        r.games() == []
+    }
+
+    def "a missing sport is refused before any row is read"() {
+        when:
+        service.getRegionGames(alice, 99L, 11L, bob)
+
+        then:
+        1 * sportService.isStatisticsEnabled(99L) >> { throw ResourceNotFoundException.coded('SPORT_NOT_FOUND', 'Sport not found', null) }
+        0 * userStatsRepository._
+        thrown(ResourceNotFoundException)
+    }
 }
