@@ -24,7 +24,9 @@ import { useOpenGroupFromNotification } from '@/features/notifications/useOpenGr
 import { SessionDetailModal } from '@/features/session/components/SessionDetailModal';
 import { useSessionErrorDialog } from '@/features/session/sessionErrors';
 import { useSessionDetailModalData } from '@/features/session/useSessionDetailModalData';
+import { useSubmitFeedback } from '@/features/feedback/useSubmitFeedback';
 import { useActiveSportFavicon } from '@/shared/hooks/useActiveSportFavicon';
+import { useMinWidth } from '@/shared/hooks/useMinWidth';
 import { useSportCatalog } from '@/shared/hooks/useSportCatalog';
 import { useSportProfiles } from '@/shared/hooks/useSportProfiles';
 import { useSportCatalogStore } from '@/shared/lib/sportCatalogStore';
@@ -35,6 +37,8 @@ import { ChangeEmailDialog } from './ChangeEmailDialog';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { DeactivateAccountDialog } from './DeactivateAccountDialog';
 import { AuthLoadingState } from './AuthLoadingState';
+import { FeedbackButton } from './FeedbackButton';
+import { FeedbackDialog } from './FeedbackDialog';
 import { JoinFeedbackDialog } from './JoinFeedbackDialog';
 import { PostActionErrorDialog } from './PostActionErrorDialog';
 import { NavTabs, type NavTabKey } from './NavTabs';
@@ -129,6 +133,16 @@ export function AppShell() {
   // a page — it is reachable from every page.
   // It is mounted only while open, so its draft (and its reference-data queries) reset on every open.
   const [isAccountSettingsOpen, setIsAccountSettingsOpen] = useState(false);
+  // CLIENT-FEEDBACK-1: the feedback dialog opens from the nav row (md and up) or the phone TopBar (below md), never both:
+  // exactly one entry is rendered. Mounted only while open, so the draft is dropped on every close.
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const feedback = useSubmitFeedback();
+  const isWide = useMinWidth(768);
+  const openFeedback = () => setIsFeedbackOpen(true);
+  const closeFeedback = () => {
+    feedback.reset();
+    setIsFeedbackOpen(false);
+  };
   const profileQuery = useMyProfile();
   const preferencesQuery = useUserPreferences();
   const accountSettingsSave = useEditProfileSave();
@@ -234,8 +248,13 @@ export function AppShell() {
           }}
           notificationBell={<NotificationBell {...notificationBell} />}
           sportSlotRef={setSportSlot}
+          feedbackButton={isWide ? undefined : <FeedbackButton variant="icon" onClick={openFeedback} />}
         />
-        <NavTabs active={activeTabFromPath(pathname)} onChange={(tab) => navigate(pathByTab[tab])} />
+        <NavTabs
+          active={activeTabFromPath(pathname)}
+          onChange={(tab) => navigate(pathByTab[tab])}
+          onOpenFeedback={isWide ? openFeedback : undefined}
+        />
       </div>
       <TopBarSportSlotProvider value={sportSlot}>
         <Outlet />
@@ -247,6 +266,17 @@ export function AppShell() {
         onStay={dismissLogoutFailure}
         isRetrying={isLoggingOut}
       />
+
+      {isFeedbackOpen && (
+        <FeedbackDialog
+          isOpen
+          onClose={closeFeedback}
+          onSubmit={(message) => feedback.submit({ message, pagePath: pathname })}
+          isSubmitting={feedback.isPending}
+          isSent={feedback.isSuccess}
+          errorMessage={feedback.errorMessage}
+        />
+      )}
 
       {completeProfilePrompt.isOpen && profileQuery.data !== undefined && !isAccountSettingsOpen && (
         <CompleteProfileDialog

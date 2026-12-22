@@ -8,12 +8,18 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/lib/utils';
+import { FeedbackButton } from './FeedbackButton';
 
 export type NavTabKey = 'home' | 'friends' | 'groups' | 'matches' | 'profile';
 
 interface NavTabsProps {
   active: NavTabKey;
   onChange: (tab: NavTabKey) => void;
+  /**
+   * CLIENT-FEEDBACK-1: when given, a "Feedback" action button is pushed to the right end of the row. It is not a tab (no
+   * `aria-current`, no route). Omitted below `md`, where the entry lives in the TopBar.
+   */
+  onOpenFeedback?: () => void;
 }
 
 const tabs: ReadonlyArray<{ key: NavTabKey; labelKey: string; TabIcon: Icon }> = [
@@ -28,7 +34,7 @@ const tabs: ReadonlyArray<{ key: NavTabKey; labelKey: string; TabIcon: Icon }> =
  * Presentational primary nav row — does not own routing. The parent (AppShell)
  * decides what onChange does.
  */
-export function NavTabs({ active, onChange }: NavTabsProps) {
+export function NavTabs({ active, onChange, onOpenFeedback }: NavTabsProps) {
   const { t } = useTranslation('shell');
   return (
     // overflow-x-auto: five tabs outgrow a 375px viewport (the mockup never
@@ -59,6 +65,9 @@ export function NavTabs({ active, onChange }: NavTabsProps) {
           </button>
         );
       })}
+      {onOpenFeedback !== undefined && (
+        <FeedbackButton variant="labeled" onClick={onOpenFeedback} className="ml-auto" />
+      )}
     </nav>
   );
 }

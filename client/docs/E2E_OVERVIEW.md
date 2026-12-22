@@ -270,6 +270,7 @@ e2e/
     auth-reactivate.spec.ts   # AUTH-10
     auth-logout-failed.spec.ts # AUTH-14
     account-change-password.spec.ts # ACCOUNT-3
+    feedback.spec.ts          # CLIENT-FEEDBACK-1
     account-change-email.spec.ts # ACCOUNT-7
     account-deactivate.spec.ts # ACCOUNT-4
     account-settings-unsaved.spec.ts # ACCOUNT-5
@@ -1340,6 +1341,16 @@ Changing one's own password from Account Settings. The auth handler mirrors `Use
 | shared lock | After the lock in this dialog, Cancel and open Deactivate account: that dialog opens already locked, with the countdown (`passwordLockStore`; the backend allowance is per user, not per action). |
 | 503 on the change (ACCOUNT-7) | A forced 503 `SERVICE_UNAVAILABLE` on `PUT /me/password` shows the shared "This service isn’t available right now. Try again later." line and keeps both typed passwords. |
 | 503 on sending the code (ACCOUNT-7) | A forced 503 on `POST /me/confirmation-code` shows the same line, starts no "Resend in" countdown and leaves Send code enabled. |
+
+### `e2e/flows/feedback.spec.ts` (CLIENT-FEEDBACK-1, 3 `test()`s)
+
+The feedback entry and dialog. `mocks/handlers/feedback.ts` mirrors `POST /api/feedback` (blank message 400 `FEEDBACK_MESSAGE_REQUIRED`, over 2000 characters 400 `FEEDBACK_MESSAGE_TOO_LONG`, the message `mockRateLimitedFeedback` answers 429 `FEEDBACK_RATE_LIMITED` with `seconds: 600`; the real limit counts rows per user, which a stateless stand-in does not).
+
+| Test | What it checks |
+|---|---|
+| 1280, send | The "Feedback" button is in the `Primary` nav row and not in the header; the dialog's Send is disabled while empty; the counter reads `25 / 2000`; the request body is `{ message, pagePath: '/friends' }`; the thank-you shows, Close closes it, and a second open starts with an empty draft. |
+| 1280, rate limited | The 429 shows "You have sent a lot of feedback. You can send more in 600 seconds." in the dialog's alert, keeps the typed text and leaves Send enabled. |
+| 375, TopBar | The nav row has no Feedback button; the icon button is in the header (`aria-label` "Feedback") and opens the same dialog. |
 
 ### `e2e/flows/account-change-email.spec.ts` (ACCOUNT-7, 18 `test()`s)
 

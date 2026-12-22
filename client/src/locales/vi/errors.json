@@ -262,6 +262,9 @@
     "COUNTRY_CHANGE_CONFLICT": "Không thể vừa đổi vừa xóa quốc gia cùng lúc.",
     "MEDIA_UPLOAD_FAILED": "Tải lên chưa thành công. Hãy kiểm tra kết nối và thử lại.",
     "SESSION_GROUP_RESET_DATE_INVALID": "Hãy chọn ngày từ ngày nhóm được tạo đến hôm nay.",
-    "SESSION_GROUP_RESET_IN_PROGRESS": "Số liệu của nhóm đang được tính lại. Vui lòng thử lại sau."
+    "SESSION_GROUP_RESET_IN_PROGRESS": "Số liệu của nhóm đang được tính lại. Vui lòng thử lại sau.",
+    "FEEDBACK_MESSAGE_REQUIRED": "Hãy viết nội dung trước khi gửi.",
+    "FEEDBACK_MESSAGE_TOO_LONG": "Nội dung quá dài. Hãy giữ dưới {{max}} ký tự.",
+    "FEEDBACK_RATE_LIMITED": "Bạn đã gửi khá nhiều phản hồi. Bạn có thể gửi thêm sau {{seconds}} giây."
   }
 }

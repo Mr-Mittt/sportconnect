@@ -75,5 +75,17 @@
     "save": "Save",
     "saving": "Saving…",
     "skip": "Skip for now"
+  },
+  "feedbackDialog": {
+    "title": "Send feedback",
+    "body": "Tell us what works, what doesn’t, or what you’d like to see. We read every message.",
+    "messageLabel": "Your feedback",
+    "placeholder": "Write your feedback here",
+    "counter": "{{count}} / {{max}}",
+    "send": "Send",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "thanks": "Thank you! Your feedback was sent.",
+    "close": "Close"
   }
 }

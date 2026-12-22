@@ -13,6 +13,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - The group feed shows the new "leaderboard reset" system post in English and Vietnamese; the two new error codes have en/vi copy.
 - Board and ranking labels (CLIENT-SESSION-83): the first kind pill, the season rule and the group ranking settings read "Players" / "Player" instead of "Single" (Vietnamese "Người chơi"), and the pair kind reads "Đôi" in Vietnamese. Text only; the values and the API are unchanged.
 - Group Sessions tab (CLIENT-GROUP-UI-2): the History month lists only the days that have a finished session (no empty day rows; a month with none still shows "No finished session in <month>"), and Today's status filter starts with Completed ticked as well (a filter a viewer already set in this browser session is kept).
+- Feedback (CLIENT-FEEDBACK-1): a "Feedback" button at the right end of the main navigation row (a feedback icon in the top bar, beside the sport dropdown, on a phone) opens a dialog with one message box (up to 2000 characters, with a counter). Sending posts the message with the page the user was on and shows a thank-you; the three server errors (empty, too long, too many in an hour with the wait) have English and Vietnamese copy. Needs the server release carrying FEEDBACK-1.
 
 ### Applied automatically
 - The new client is served with the next client image; nothing to run.
@@ -26,6 +27,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 ### Depends on
 - Server with U36 (`GET /api/users/{userId}/relationship`): without it the card shows the profile but no friend actions (it reports a load error).
 - Server with SESSION-105 (`PUT /api/sessions/group/{groupId}/stats-reset`, `statsReset` in the group settings, `resetState` on the statistics and leaderboard reads). Without it the section does not appear (`statsReset` absent) and the reads are unchanged.
+- Server with FEEDBACK-1 (`POST /api/feedback`, `V135`): without it the dialog opens but every send fails.
 
 ## 0.9.0 — 2026-12-18
 

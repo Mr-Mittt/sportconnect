@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
+import { FeedbackButton } from './FeedbackButton';
 import { TopBar } from './TopBar';
 
 const user = { initials: 'JL', name: 'Jordan Lee', email: 'jordan@example.com', avatarUrl: null };
@@ -11,6 +12,24 @@ describe('TopBar', () => {
   // revert doesn't cover.
   afterEach(async () => {
     await i18n.changeLanguage('en');
+  });
+
+  it('renders the feedback slot beside the sport slot, and nothing when it is not given', () => {
+    const { rerender } = render(
+      <TopBar user={user} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Feedback' })).not.toBeInTheDocument();
+    rerender(
+      <TopBar
+        user={user}
+        onLogout={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenAccountSettings={vi.fn()}
+        notificationBell={null}
+        feedbackButton={<FeedbackButton variant="icon" onClick={vi.fn()} />}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Feedback' })).toBeInTheDocument();
   });
 
   it('shows the user initials', () => {

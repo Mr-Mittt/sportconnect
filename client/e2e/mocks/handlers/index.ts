@@ -2,6 +2,7 @@ import type { HttpHandler } from 'msw';
 import { adminImportHandlers } from './adminImport.ts';
 import { authHandlers } from './auth.ts';
 import { chatHandlers } from './chat.ts';
+import { feedbackHandlers } from './feedback.ts';
 import { feedHandlers } from './feed.ts';
 import { friendHandlers } from './friends.ts';
 import { groupHandlers } from './groups.ts';
@@ -35,4 +36,5 @@ export const handlers: HttpHandler[] = [
   ...seasonStatsHandlers,
   ...headToHeadHandlers,
   ...mediaHandlers,
+  ...feedbackHandlers,
 ];
