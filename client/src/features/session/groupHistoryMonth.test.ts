@@ -39,9 +39,6 @@ describe('historyMonthWindow', () => {
     const window = historyMonthWindow('2026-10', '2026-11-20')!;
     expect(window.before).toBe('2026-11-01');
     expect(window.days).toBe(31);
-    expect(window.daysNewestFirst[0]).toBe('2026-10-31');
-    expect(window.daysNewestFirst).toHaveLength(31);
-    expect(window.daysNewestFirst[30]).toBe('2026-10-01');
   });
   it('knows a short month and a leap February', () => {
     expect(historyMonthWindow('2026-02', '2026-11-20')!.days).toBe(28);
@@ -52,8 +49,6 @@ describe('historyMonthWindow', () => {
     const window = historyMonthWindow('2026-11', '2026-11-20')!;
     expect(window.before).toBe('2026-11-20');
     expect(window.days).toBe(19);
-    expect(window.daysNewestFirst[0]).toBe('2026-11-19');
-    expect(window.daysNewestFirst[18]).toBe('2026-11-01');
   });
   it('has no window when no day of the month has ended: the current month on its 1st, a future month', () => {
     expect(historyMonthWindow('2026-12', '2026-12-01')).toBeNull();

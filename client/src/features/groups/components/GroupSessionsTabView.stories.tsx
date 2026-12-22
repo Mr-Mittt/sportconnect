@@ -70,9 +70,9 @@ export const NoStatusSelected: Story = {
 export const WithFinishedSessions: Story = {
   args: { today: { ...idle, sessions: [evening, done] }, statuses: { today: ['ONGOING', 'SCHEDULED', 'PREPARING', 'COMPLETED', 'CANCELLED'], others: ['PREPARING', 'SCHEDULED'], history: ['COMPLETED'] } },
 };
-/** A month with no finished session: one hint instead of a row per day; both arrows enabled (a month in the middle of the range). */
+/** A month with no finished session: one hint and no row; both arrows enabled (a month in the middle of the range). */
 export const EmptyMonth: Story = {
   args: {
-    history: { ...idle, dates: [{ date: '2026-10-31', count: 0 }, { date: '2026-10-30', count: 0 }], ...historyMonth, month: '2026-10', canGoNext: true, expandedDates: new Set(), onToggleDate: () => {} },
+    history: { ...idle, dates: [], ...historyMonth, month: '2026-10', canGoNext: true, expandedDates: new Set(), onToggleDate: () => {} },
   },
 };

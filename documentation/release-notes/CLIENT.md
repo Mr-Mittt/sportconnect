@@ -12,6 +12,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - While the numbers are rebuilt (the server answers PENDING, or FAILED which it retries by itself) the member list, member detail and Leaderboard show a "Rebuilding the numbers" notice with a Refresh button (no automatic polling), and the picker is off. Once applied, the Leaderboard and the member statistics show "Counting from {date}".
 - The group feed shows the new "leaderboard reset" system post in English and Vietnamese; the two new error codes have en/vi copy.
 - Board and ranking labels (CLIENT-SESSION-83): the first kind pill, the season rule and the group ranking settings read "Players" / "Player" instead of "Single" (Vietnamese "Người chơi"), and the pair kind reads "Đôi" in Vietnamese. Text only; the values and the API are unchanged.
+- Group Sessions tab (CLIENT-GROUP-UI-2): the History month lists only the days that have a finished session (no empty day rows; a month with none still shows "No finished session in <month>"), and Today's status filter starts with Completed ticked as well (a filter a viewer already set in this browser session is kept).
 
 ### Applied automatically
 - The new client is served with the next client image; nothing to run.

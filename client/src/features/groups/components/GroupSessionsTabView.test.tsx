@@ -188,14 +188,14 @@ describe('GroupSessionsTabView: History', () => {
     expect(within(section('History')).getByRole('button', { name: 'Expand Today (2)' })).toBeInTheDocument();
   });
 
-  // CLIENT-GROUP-SESSION-2 (owner, 2026-11-20): History lists every day of the window, whether or not it has a finished session.
-  it('shows a day with no finished session as a row reading "(0)", and opening it says so without asking for sessions', async () => {
+  // CLIENT-GROUP-UI-2: History has a row only for a day that has a finished session.
+  it('shows one row per date it is given with its count, and opening a date asks for that date\'s sessions', async () => {
     const renderDateSessions = vi.fn((date: string) => <p>sessions of {date}</p>);
     renderView({
       renderDateSessions,
       history: {
         ...idle,
-        dates: [{ date: '2026-11-19', count: 0 }, { date: '2026-11-18', count: 2 }],
+        dates: [{ date: '2026-11-19', count: 1 }, { date: '2026-11-05', count: 2 }],
         ...month(),
         expandedDates: new Set(['2026-11-19']),
         onToggleDate: vi.fn(),
@@ -203,17 +203,19 @@ describe('GroupSessionsTabView: History', () => {
     });
     const history = section('History');
     const rows = within(history).getAllByRole('button', { name: /^(Expand|Collapse) / });
-    expect(rows[0]).toHaveAccessibleName(/Collapse .*\(0\)/);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAccessibleName(/Collapse .*\(1\)/);
     expect(rows[1]).toHaveAccessibleName(/Expand .*\(2\)/);
-    expect(within(history).getByText('No session on this day.')).toBeInTheDocument();
-    expect(renderDateSessions).not.toHaveBeenCalled();
+    expect(within(history).queryByText('No session on this day.')).not.toBeInTheDocument();
+    expect(renderDateSessions).toHaveBeenCalledTimes(1);
+    expect(renderDateSessions.mock.calls[0][0]).toBe('2026-11-19');
   });
 
-  it('shows one hint instead of a row per day for a month with no finished session', () => {
+  it('shows one hint and no row for a month with no finished session', () => {
     renderView({
       history: {
         ...idle,
-        dates: [{ date: '2026-11-19', count: 0 }, { date: '2026-11-18', count: 0 }],
+        dates: [],
         ...month(),
         expandedDates: new Set(),
         onToggleDate: vi.fn(),

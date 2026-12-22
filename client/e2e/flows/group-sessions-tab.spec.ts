@@ -48,16 +48,16 @@ test('Group Sessions tab: See all, the three sections, their filters, the histor
   const others = section(page, 'Next sessions');
   const history = section(page, 'History');
 
-  await test.step("2. Today's lists what overlaps today, ongoing first; finished and cancelled ones are not in the defaults", async () => {
+  await test.step("2. Today's lists what overlaps today, ongoing first; the completed ones are in the defaults (CLIENT-GROUP-UI-2), the cancelled ones are not", async () => {
     await expect(today.getByText('Night ladder')).toBeVisible();
     await expect(today.getByText('Ladder night')).toBeVisible();
+    await expect(today.getByText('Early drills')).toBeVisible();
+    await expect(today.getByRole('button', { name: /^Filter .* by status$/ })).toContainText('Status (4)');
     const titles = await today.getByText(/^(Night ladder|Ladder night|Early drills|Cancelled today)$/).allTextContents();
-    expect(titles).toEqual(['Night ladder', 'Ladder night']);
+    expect(titles).toEqual(['Night ladder', 'Ladder night', 'Early drills']);
   });
 
-  await test.step("3. Today's status filter: ticking Completed and Cancelled adds those, in the server's order", async () => {
-    await toggleStatus(page, "Today's sessions", 'Completed');
-    await expect(today.getByText('Early drills')).toBeVisible();
+  await test.step("3. Today's status filter: ticking Cancelled adds it, in the server's order", async () => {
     await toggleStatus(page, "Today's sessions", 'Cancelled');
     await expect(today.getByText('Cancelled today')).toBeVisible();
     await expect(today.getByRole('button', { name: /^Filter .* by status$/ })).toContainText('Status (5)');
@@ -85,14 +85,13 @@ test('Group Sessions tab: See all, the three sections, their filters, the histor
   const monthLabel = (date: Date) => date.toLocaleString('en-US', { month: 'long', year: 'numeric' });
   const sameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
   const yesterday = daysAgo(1);
-  const lastDayShown = (month: Date) => (sameMonth(month, new Date()) ? daysAgo(1).getDate() : new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate());
 
-  await test.step("5. History: opens on yesterday's month with a row for each of its days up to yesterday, zero days included; yesterday is open with its sessions (newest end first)", async () => {
+  await test.step("5. History: opens on yesterday's month with a row only for each of its days that has a finished session (CLIENT-GROUP-UI-2); yesterday is open with its sessions (newest end first)", async () => {
     await expect(history.getByText(monthLabel(yesterday), { exact: true })).toBeVisible();
     await expect(history.getByRole('button', { name: 'Next month' })).toBeDisabled();
     const lastWeekShown = sameMonth(daysAgo(6), yesterday);
-    await expect(history.getByRole('button', { name: /^(Expand|Collapse) / })).toHaveCount(lastDayShown(yesterday));
-    await expect(history.getByRole('button', { name: /^Expand .*\(0\)$/ })).toHaveCount(lastDayShown(yesterday) - 1 - (lastWeekShown ? 1 : 0));
+    await expect(history.getByRole('button', { name: /^(Expand|Collapse) / })).toHaveCount(lastWeekShown ? 2 : 1);
+    await expect(history.getByRole('button', { name: /\(0\)$/ })).toHaveCount(0);
     const yesterdayRow = history.getByRole('button', { name: /^Collapse .*\(2\)$/ });
     await expect(yesterdayRow).toHaveAttribute('aria-expanded', 'true');
     const titles = await history.getByText(/^(Yesterday evening|Yesterday morning)$/).allTextContents();
@@ -104,9 +103,7 @@ test('Group Sessions tab: See all, the three sections, their filters, the histor
       await lastWeekRow.click();
       await expect(history.getByText('Last week play')).toBeVisible();
     }
-    // A day with no finished session opens to a plain line, with no request for its sessions.
-    await history.getByRole('button', { name: /^Expand .*\(0\)$/ }).first().click();
-    await expect(history.getByText('No session on this day.')).toBeVisible();
+    await expect(history.getByText('No session on this day.')).toHaveCount(0);
     await expect(history.getByRole('button', { name: 'Load the previous 30 days' })).toHaveCount(0);
   });
 
@@ -117,12 +114,12 @@ test('Group Sessions tab: See all, the three sections, their filters, the histor
       await history.getByRole('button', { name: 'Previous month' }).click();
       shown = new Date(shown.getFullYear(), shown.getMonth() - 1, 15);
       await expect(history.getByText(monthLabel(shown), { exact: true })).toBeVisible();
-      // A month holding one of the fixture sessions lists a row per day; a month between them holds none and shows the one hint
-      // (CLIENT-GROUP-UI-1). Which months are empty depends on today's date, so decide it from the fixture dates, not from a fixed month.
-      const hasSession = [yesterday, daysAgo(6), longAgo].some((day) => sameMonth(shown, day));
+      // A month holding one of the fixture sessions lists one row, for that day only; a month between them holds none and shows the
+      // one hint (CLIENT-GROUP-UI-1, CLIENT-GROUP-UI-2). Which months are empty depends on today's date, so decide it from the fixture
+      // dates, not from a fixed month (the shown month is always before yesterday's, so yesterday's sessions are never in it).
+      const hasSession = [daysAgo(6), longAgo].some((day) => sameMonth(shown, day));
       if (hasSession) {
-        const days = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate();
-        await expect(history.getByRole('button', { name: /^(Expand|Collapse) / })).toHaveCount(days);
+        await expect(history.getByRole('button', { name: /^(Expand|Collapse) / })).toHaveCount(1);
       } else {
         await expect(history.getByText(`No finished session in ${monthLabel(shown)}.`)).toBeVisible();
         await expect(history.getByRole('button', { name: /^(Expand|Collapse) / })).toHaveCount(0);
@@ -200,7 +197,7 @@ test('Group Sessions tab: a group with no session shows the empty hint today and
   await page.getByRole('group', { name: 'Group filter' }).getByRole('button', { name: /Friday Night Football/ }).click();
   await page.getByRole('tab', { name: 'Sessions' }).click();
   await expect(section(page, "Today's sessions").getByText('No session today.')).toBeVisible();
-  // CLIENT-GROUP-UI-1: a month with no finished session shows one hint (the month's name in it) instead of a row per day.
+  // CLIENT-GROUP-UI-1: a month with no finished session shows one hint (the month's name in it); CLIENT-GROUP-UI-2: and no row.
   const history = section(page, 'History');
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);

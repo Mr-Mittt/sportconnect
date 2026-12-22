@@ -705,7 +705,7 @@ confirmation (members are told), a reason, confirm; the detail then shows "Reaso
 
 **Test 4 (CLIENT-GROUP-UI-1) — the shortcut sits above the chat window on the Chat tab, and the composer stays in view:** in a 1280x1100 window (the chat box ends at the bottom of the viewport and shares its height with the shortcut) the Chat tab of "Weekend Tennis Ladder" shows the "Today's session" region with "Ladder night", the shortcut ends above the "Message the group" composer, the composer's bottom is inside the viewport, and the "+" card still opens the group-mode create form. Uses the fake chat socket.
 
-### `e2e/flows/group-sessions-tab.spec.ts` (CLIENT-GROUP-SESSION-2, CLIENT-GROUP-UI-1, 4 `test()`s)
+### `e2e/flows/group-sessions-tab.spec.ts` (CLIENT-GROUP-SESSION-2, CLIENT-GROUP-UI-1, CLIENT-GROUP-UI-2, 4 `test()`s)
 
 Uses `mockOwnedGroup` ("Weekend Tennis Ladder") and `mockGroup` ("Friday Night Football"). The group list mocks (`/today`, `/later`,
 `/history/dates`, `/history`, in `handlers/sessions.ts`) lay sessions out around the real today for the owned group: an ongoing "Night
@@ -719,11 +719,11 @@ rules as the server (member gate 403, `viewerZoneId` and `status` 400, overlap, 
 | Step | What it checks | Notes |
 |---|---|---|
 | 1. "See all" opens the Sessions tab | the link in the Posts shortcut header reads "See all", sits to the right of the title, and selecting it makes the Sessions tab selected | a tab switch, not a route |
-| 2. Today's lists what overlaps today, ongoing first | "Night ladder" then "Ladder night"; "Early drills" and "Cancelled today" are not in the defaults | defaults ONGOING, SCHEDULED, PREPARING |
-| 3. Today's filter | ticking Completed and Cancelled adds those, button reads "Status (5)", order Night ladder, Ladder night, Early drills, Cancelled today | the server's status order |
+| 2. Today's lists what overlaps today, ongoing first | "Night ladder", "Ladder night", then "Early drills" (completed); "Cancelled today" is not in the defaults; the filter button reads "Status (4)" | defaults ONGOING, SCHEDULED, PREPARING, COMPLETED (CLIENT-GROUP-UI-2) |
+| 3. Today's filter | ticking Cancelled adds it, button reads "Status (5)", order Night ladder, Ladder night, Early drills, Cancelled today | the server's status order |
 | 4. Other sessions starts collapsed | collapsed with nothing listed; opening it lists "Tomorrow doubles" and "Next week draft", not "Cancelled tomorrow" until Cancelled is ticked | defaults PREPARING, SCHEDULED |
-| 5. History: yesterday's month, a row for each of its days up to yesterday | the header shows the month's name (yesterday's) with the Next arrow disabled; one row per day of that month up to yesterday, all but yesterday's (and "Last week play"'s, when it falls in the month) "(0)"; the "(2)" row (yesterday) is expanded with "Yesterday evening" then "Yesterday morning" (newest end first); "Last week play" loads when its "(1)" row is opened; a "(0)" row opens to "No session on this day."; no "Load the previous 30 days" button | zero days are rows too (owner, 2026-11-20); the counts are worked out from the date the test runs, since the mock dates sessions relative to today (CLIENT-GROUP-UI-1) |
-| 6. History: the previous arrow | goes back a month at a time (month name and day-row count of each) to the month of "Long ago play" (40 days ago), whose "(1)" row opens to it; the Next arrow comes back | one request per month |
+| 5. History: yesterday's month, a row only for each day that has a finished session | the header shows the month's name (yesterday's) with the Next arrow disabled; two rows ("Last week play"'s day too, when it falls in the month) or one, no "(0)" row; the "(2)" row (yesterday) is expanded with "Yesterday evening" then "Yesterday morning" (newest end first); "Last week play" loads when its "(1)" row is opened; no "No session on this day." line; no "Load the previous 30 days" button | days with no session have no row (CLIENT-GROUP-UI-2; they did, owner 2026-11-20); the rows are worked out from the date the test runs, since the mock dates sessions relative to today (CLIENT-GROUP-UI-1) |
+| 6. History: the previous arrow | goes back a month at a time (month name and its one row, or the empty-month hint) to the month of "Long ago play" (40 days ago), whose "(1)" row opens to it; the Next arrow comes back | one request per month |
 | 6b. History: the first month | the Previous arrow goes on until it is disabled at "June 2026" (the mock group's creation month); leaving the tab and coming back shows yesterday's month again | the month is not remembered |
 | 7. History filter | ticking Cancelled makes yesterday's row "(3)" with "Cancelled yesterday" | |
 | 8. filters stay | switching to Posts and back keeps "Status (5)" on Today's and "Status (2)" on History | `sessionStorage` store |

@@ -87,9 +87,9 @@ describe('GroupSessionsTab (CLIENT-GROUP-SESSION-2)', () => {
     // History: both dates as rows with their counts; yesterday's sessions are loaded and shown, the older date's are not.
     expect(await screen.findByText('Finished yesterday')).toBeInTheDocument();
     expect(screen.queryByText('Finished last week')).not.toBeInTheDocument();
-    // Every day of November up to yesterday (the 19th) has a row; only yesterday's (1) is open, and no request is made for a day with no session.
-    expect(screen.getAllByRole('button', { name: /^(Expand|Collapse) / })).toHaveLength(19);
-    expect(screen.getAllByRole('button', { name: /^Expand .*\(0\)/ })).toHaveLength(17);
+    // Only the two days the server answered have a row (CLIENT-GROUP-UI-2); only yesterday's (1) is open, and no request is made for the other.
+    expect(screen.getAllByRole('button', { name: /^(Expand|Collapse) / })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Expand .*\(0\)/ })).not.toBeInTheDocument();
     expect(get.mock.calls.filter(([url]) => String(url).endsWith('/history'))).toHaveLength(1);
   });
 
@@ -139,9 +139,9 @@ describe('GroupSessionsTab (CLIENT-GROUP-SESSION-2)', () => {
     await waitFor(() => {
       const todayCalls = get.mock.calls.filter(([url]) => String(url).endsWith('/today'));
       expect(todayCalls).toHaveLength(2);
-      expect((todayCalls[1][1] as { params: { status: string } }).params.status).toBe('ONGOING,SCHEDULED,PREPARING,CANCELLED');
+      expect((todayCalls[1][1] as { params: { status: string } }).params.status).toBe('ONGOING,SCHEDULED,PREPARING,COMPLETED,CANCELLED');
     });
-    expect(useGroupSessionsTabStore.getState().statuses.today).toEqual(['ONGOING', 'SCHEDULED', 'PREPARING', 'CANCELLED']);
+    expect(useGroupSessionsTabStore.getState().statuses.today).toEqual(['ONGOING', 'SCHEDULED', 'PREPARING', 'COMPLETED', 'CANCELLED']);
   });
 
   it('unticking every status of a section asks for nothing and says to select one', async () => {

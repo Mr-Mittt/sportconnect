@@ -126,9 +126,8 @@ export function GroupSessionsTabView({
   const showTodayList = statuses.today.length > 0 && !today.isLoading && !today.isError;
   const showOthersList = statuses.others.length > 0 && !others.isLoading && !others.isError;
   const showHistoryList = statuses.history.length > 0 && !history.isLoading && !history.isError;
-  // A month with no finished session shows one hint instead of a row per day (CLIENT-GROUP-UI-1).
-  const isHistoryEmpty = history.dates.every(({ count }) => count === 0);
-  // Every day of the window has a row, with its count, 0 included, whether or not the group has any finished session (owner, 2026-11-20).
+  // Only a day with a finished session has a row; a month with none shows one hint (CLIENT-GROUP-UI-2).
+  const isHistoryEmpty = history.dates.length === 0;
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -198,9 +197,7 @@ export function GroupSessionsTabView({
                     <div className="h-px flex-1 bg-border" />
                   </button>
                   {isExpanded && (
-                    <div className="mt-3">
-                      {count === 0 ? <EmptyHint>{t('sessionsTab.history.emptyDate')}</EmptyHint> : renderDateSessions(date, dateLabel)}
-                    </div>
+                    <div className="mt-3">{renderDateSessions(date, dateLabel)}</div>
                   )}
                 </div>
               );
