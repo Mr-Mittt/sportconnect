@@ -2,7 +2,7 @@
 
 **Version:** MVP v1
 **Module:** `modules/session/session-impl`
-**Last updated:** 2026-12-22 (SESSION-107 done; SESSION-108 filed)
+**Last updated:** 2026-12-22 (SESSION-107 done; SESSION-108 and SESSION-109 filed)
 
 ---
 
@@ -54,6 +54,7 @@
 | 33 | [SESSION-103](MVP/SESSION-103_EXTERNAL_GROUP_STATISTICS_AND_LEADERBOARD_BY_API_KEY.md) | External group statistics and leaderboard by API key (`/api/external/group/stats` and `/leaderboard`, caller-free variants; depends on B33, A40) | `TODO` |
 | 34 | [SESSION-106](MVP/SESSION-106_GROUP_STATISTICS_CLEAN_UP_AND_REFILL_OF_SESSIONS_COUNTED_WHILE_THE_SWITCH_WAS_OFF.md) | Group statistics clean up and refill of sessions counted while the group switch was off (follow-up of SESSION-105; detail TBD) | `TODO` |
 | 35 | [SESSION-108](MVP/SESSION-108_ELO_RATING_FOR_REGION_AND_COUNTRY_LEADERBOARDS.md) | Elo rating for the region and country leaderboards, configurable per sport (enable, K, initial rating, constant 400); a day's games all use the previous day's ratings; **on hold, owner is reconsidering; Phase 1 questions open** | `TODO` |
+| 36 | [SESSION-109](MVP/SESSION-109_A_GAME_IS_DROPPED_FOR_EVERY_PLAYER_WHEN_ONE_PLAYER_LEFT_THE_GROUP.md) | One named player who left the group before counting makes the whole game count for nobody (SESSION-94's rule, silent); choose: tell the players, count for the eligible ones only, or keep the save-time membership; recovery of dropped games through SESSION-77 | `TODO` |
 
 ---
 
