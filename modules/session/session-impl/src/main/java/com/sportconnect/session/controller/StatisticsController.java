@@ -6,6 +6,7 @@ import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
 import com.sportconnect.session.api.dto.PlayerStatisticsResponse;
 import com.sportconnect.session.api.dto.StatsGamesPageResponse;
+import com.sportconnect.session.api.dto.StatsRegionGamesResponse;
 import com.sportconnect.session.api.service.SessionStatisticsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -76,6 +77,28 @@ public class StatisticsController {
             Authentication authentication) {
         StatsGamesPageResponse response = statisticsService.getMyGames(
                 SecurityUtils.extractUserId(authentication), sportId, cursor, size);
+        return ResponseEntity.ok(ApiResponse.success("Games retrieved successfully", response));
+    }
+
+    @Operation(summary = "The latest ranking games of a player and a partner at one region",
+            description = "SESSION-107: up to 10 ranking games the player and the partner played together at venues of the region, newest "
+                    + "counted first, with total (all their ranking games there) and truncated (the list holds fewer than total). Any "
+                    + "signed-in user may read any pair. An unknown region, a pair that never played there, a sport grouped by team or a "
+                    + "sport with statistics off answer an empty list with total 0.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Games returned"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "partnerId equal to the player"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "SPORT_NOT_FOUND")
+    })
+    @GetMapping("/stats/players/{userId}/region-games")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<StatsRegionGamesResponse>> getRegionGames(
+            @PathVariable UUID userId,
+            @RequestParam Long sportId,
+            @RequestParam Long regionId,
+            @RequestParam UUID partnerId) {
+        StatsRegionGamesResponse response = statisticsService.getRegionGames(userId, sportId, regionId, partnerId);
         return ResponseEntity.ok(ApiResponse.success("Games retrieved successfully", response));
     }
 

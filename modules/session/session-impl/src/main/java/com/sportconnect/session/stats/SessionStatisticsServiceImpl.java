@@ -11,6 +11,7 @@ import com.sportconnect.session.api.dto.PlayerStatisticsResponse;
 import com.sportconnect.session.api.dto.StatsGameDto;
 import com.sportconnect.session.api.dto.StatsGameTeamDto;
 import com.sportconnect.session.api.dto.StatsGamesPageResponse;
+import com.sportconnect.session.api.dto.StatsRegionGamesResponse;
 import com.sportconnect.session.api.dto.StatsGroupDto;
 import com.sportconnect.session.api.dto.StatsPlayerDto;
 import com.sportconnect.session.api.dto.StatsScopeDto;
@@ -157,9 +158,21 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
             return new StatsGamesPageResponse(List.of(), null);
         }
 
-        Map<Long, SessionRecord> records = recordRepository.findAllById(slice.stream().map(StatsHistory.Pointer::recordId).toList())
+        List<StatsGameDto> games = gamesOf(slice, schema, userId);
+        return new StatsGamesPageResponse(games, nextCursor);
+    }
+
+    /**
+     * The games of some pointers as the history shows them: one {@code findAllById} for the records, one for their sessions and one
+     * batch name lookup; a pointer whose record or session is gone is skipped, so there can be fewer games than pointers. The entry
+     * carries no session id: it is the record's own. The outcome is read for {@code subject} through the sport's current schema.
+     */
+    private List<StatsGameDto> gamesOf(List<StatsHistory.Pointer> pointers, Map<String, Object> schema, UUID subject) {
+        if (pointers.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, SessionRecord> records = recordRepository.findAllById(pointers.stream().map(StatsHistory.Pointer::recordId).toList())
                 .stream().collect(Collectors.toMap(SessionRecord::getId, Function.identity()));
-        // The entry carries no session id: it is the record's own, read from the records just loaded.
         Map<Long, Session> sessions = sessionRepository.findAllById(
                         records.values().stream().map(SessionRecord::getSessionId).distinct().toList())
                 .stream().collect(Collectors.toMap(Session::getId, Function.identity()));
@@ -169,7 +182,7 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
         }
         List<Resolved> resolved = new ArrayList<>();
         Set<UUID> ids = new LinkedHashSet<>();
-        for (StatsHistory.Pointer pointer : slice) {
+        for (StatsHistory.Pointer pointer : pointers) {
             SessionRecord record = records.get(pointer.recordId());
             Session session = record == null ? null : sessions.get(record.getSessionId());
             if (record == null || session == null) {
@@ -190,9 +203,44 @@ public class SessionStatisticsServiceImpl implements SessionStatisticsService {
                     .toList();
             games.add(new StatsGameDto(game.record().getId(), game.session().getId(), title,
                     game.session().getScheduledStart(), game.pointer().ranking(),
-                    outcomeOf(reader, schema, game.record(), userId), teams));
+                    outcomeOf(reader, schema, game.record(), subject), teams));
         }
-        return new StatsGamesPageResponse(games, nextCursor);
+        return games;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Flow: the sport's switch (404 for a missing sport; off answers empty), then only the {@code scopes} column of the player's
+     * row, the region's entry, the pair's stored record ids and the partner's counters for {@code total}, then
+     * {@link #gamesOf} for the ids. Nothing is written, and no region or partner is checked for existence: an unknown one is an empty
+     * list, so the read reveals nothing about who exists.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public StatsRegionGamesResponse getRegionGames(UUID playerId, Long sportId, Long regionId, UUID partnerId) {
+        if (playerId.equals(partnerId)) {
+            throw invalid("partnerId must differ from the player");
+        }
+        if (!sportService.isStatisticsEnabled(sportId)) {
+            return new StatsRegionGamesResponse(sportId, regionId, playerId, partnerId, 0, false, List.of());
+        }
+        Map<String, Object> schema = sportService.getResultSchema(sportId);
+        String partnerKey = partnerId.toString();
+        PlayerStatsDoc.Scope region = userStatsRepository.findScopesByKey(playerId, sportId)
+                .map(column -> PlayerStatsDoc.readScopes(column.scopes()))
+                .flatMap(scopes -> scopes.stream()
+                        .filter(s -> "REGION".equals(s.scope()) && Objects.equals(regionId, s.regionId())).findFirst())
+                .orElse(null);
+        if (region == null) {
+            return new StatsRegionGamesResponse(sportId, regionId, playerId, partnerId, 0, false, List.of());
+        }
+        StatsCounters together = region.groups(StatisticsSchema.PARTNER).get(partnerKey);
+        long total = together == null ? 0 : together.games();
+        List<Long> stored = region.pairGames(partnerKey);
+        List<StatsHistory.Pointer> pointers = stored.stream().map(id -> new StatsHistory.Pointer(id, true)).toList();
+        List<StatsGameDto> games = gamesOf(pointers, schema, playerId);
+        return new StatsRegionGamesResponse(sportId, regionId, playerId, partnerId, total, total > stored.size(), games);
     }
 
     /**

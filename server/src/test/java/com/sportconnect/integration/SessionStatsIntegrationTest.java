@@ -286,6 +286,79 @@ class SessionStatsIntegrationTest extends RedisBaseIT {
         assertThat(h2h(danId).against(no(aliceId))).containsExactly(1L, 2L, 3L);
     }
 
+    /** SESSION-107: one raw {@code scopes} entry of a player's row (the stored map, to look at the keys it holds). */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> rawScope(UUID userId, Long sport, String scopeType) {
+        UserSportStats row = userStatsRepository.findById(new UserSportStats.Key(userId, sport)).orElseThrow();
+        return row.getScopes().stream().map(entry -> (Map<String, Object>) entry)
+                .filter(entry -> scopeType.equals(entry.get("scope"))).findFirst().orElseThrow();
+    }
+
+    @Test
+    void aRankingGameKeepsItsRecordIdPerPartnerAtTheRegionNewestFirstAndNowhereElse() {
+        Long sessionId = completedSession(groupId, venueId, 2);
+        Long first = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        propose(first, aliceId, List.of(aliceId, bobId, carolId, danId));
+        Long withCarol = game(sessionId, List.of(aliceId, carolId), List.of(bobId, danId), 21, 17);
+        propose(withCarol, aliceId, List.of(aliceId, bobId, carolId, danId));
+        Long again = game(sessionId, List.of(bobId, aliceId), List.of(carolId, danId), 21, 10);
+        propose(again, aliceId, List.of(aliceId, bobId, carolId, danId));
+        Long normal = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 19);      // never proposed: a normal game
+
+        runner.processDue();
+
+        PlayerStatsDoc.Scope region = player(aliceId).scope("REGION", COUNTRY, REGION);
+        assertThat(region.pairGames(bobId.toString())).containsExactly(again, first);              // newest counted first
+        assertThat(region.pairGames(carolId.toString())).containsExactly(withCarol);
+        assertThat(region.pairGames(danId.toString())).isEmpty();                                   // an opponent is not a partner
+        assertThat(region.pairGames(bobId.toString())).doesNotContain(normal);
+        // the same game is in bob's row under alice, so each player reads their own side
+        assertThat(player(bobId).scope("REGION", COUNTRY, REGION).pairGames(aliceId.toString())).containsExactly(again, first);
+        // only a REGION entry holds it: the stored COUNTRY entry has no such key, and a region entry keeps its counters as before
+        assertThat(rawScope(aliceId, sportId, "COUNTRY").keySet()).doesNotContain("pairGames");
+        assertThat(rawScope(aliceId, sportId, "REGION").keySet()).contains("pairGames");
+        assertThat(player(aliceId).scope("REGION", COUNTRY, REGION).group("PARTNER", bobId.toString()).value("games")).isEqualTo(2.0);
+    }
+
+    @Test
+    void aOneAgainstOneRankingGameHasNoPartnerAndKeepsNoPairGames() {
+        Long sessionId = completedSession(null, venueId, 2);
+        Long single = game(sessionId, List.of(aliceId), List.of(carolId), 21, 15);
+        propose(single, aliceId, List.of(aliceId, carolId));
+
+        runner.processDue();
+
+        assertThat(player(aliceId).scope("REGION", COUNTRY, REGION).counters().value("games")).isEqualTo(1.0);    // counted at the region
+        assertThat(rawScope(aliceId, sportId, "REGION").keySet()).doesNotContain("pairGames", "groupings");
+    }
+
+    @Test
+    void aRankingGameAtAVenueWithNoRegionKeepsNoPairGames() {
+        Long noRegion = venue(COUNTRY, null);
+        Long sessionId = completedSession(null, noRegion, 2);
+        Long ranked = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        propose(ranked, aliceId, List.of(aliceId, bobId, carolId, danId));
+
+        runner.processDue();
+
+        assertThat(rawScope(aliceId, sportId, "COUNTRY").keySet()).doesNotContain("pairGames");
+        assertThat(userStatsRepository.findById(new UserSportStats.Key(aliceId, sportId)).orElseThrow().getScopes()).hasSize(1);
+    }
+
+    @Test
+    void aTeamGroupedSportKeepsNoPairGamesEvenForARankingGame() {
+        Long teamSport = newSport(doublesSchema(Map.of("columns", List.of("games", "wins"),
+                "groupBy", List.of(Map.of("by", "TEAM", "size", 2))), null), true);
+        Long sessionId = completedSession(groupId, venueId, 2, teamSport);
+        Long ranked = game(sessionId, List.of(aliceId, bobId), List.of(carolId, danId), 21, 15);
+        propose(ranked, aliceId, List.of(aliceId, bobId, carolId, danId));
+
+        runner.processDue();
+
+        assertThat(rawScope(aliceId, teamSport, "REGION").get("counters")).isNotNull();            // the game counted at the region
+        assertThat(rawScope(aliceId, teamSport, "REGION").keySet()).doesNotContain("pairGames");
+    }
+
     @Test
     void aNormalGameCountsForThePlayersAndTheGroupButNotForTheRegionOrCountry() {
         Long sessionId = completedSession(groupId, venueId, 2);

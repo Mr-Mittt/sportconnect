@@ -11,3 +11,5 @@ A per-user setting (`personal`, `pair`) and an access request (asker, owner, sta
 **Tests:** Spock and an integration test for the access rule (self, other with setting on, off, approved request, deactivated).
 
 **Hand-over from SESSION-73 (2026-11-24):** the group member detail endpoint `GET /api/sessions/group/{groupId}/stats/members/{userId}` returns that member's pair statistics to **any member of the group**, with no privacy setting. When this ticket adds the `pair` and `personal` visibility setting, that endpoint must follow it (and say what a group member sees when the setting is off); decide at pickup whether a group member is treated like any other signed-in user or has a right of their own.
+
+**Hand-over from SESSION-107 (2026-12-22):** the read that lists a pair's latest ranked games at a region (`SESSION-107`) lets **any signed-in user** read any pair's list, with no setting. When this ticket adds the `personal` and `pair` visibility setting, that read must follow it too (and say what a stranger sees when it is off).

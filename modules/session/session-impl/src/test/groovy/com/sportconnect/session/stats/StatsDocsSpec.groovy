@@ -130,6 +130,67 @@ class StatsDocsSpec extends Specification {
         PlayerStatsDoc.read(row).scope('REGION', 1L, 2L).group('PARTNER', bob.toString()).value('games') == 1d
     }
 
+    def "SESSION-107: a region entry keeps the latest 10 record ids of each partner, newest first, under pairGames, and reads them back"() {
+        given:
+        def row = new UserSportStats(alice, 1L)
+        def doc = PlayerStatsDoc.read(row)
+        def region = doc.scope('REGION', 1L, 2L)
+        region.counters().add(Outcome.WIN, [:], stats)
+        (1..12).each { region.addPairGame(bob.toString(), it as long) }
+        region.addPairGame(carol.toString(), 40L)
+
+        when:
+        doc.writeTo(row)
+        def entry = row.scopes[0]
+        def back = PlayerStatsDoc.read(row).scope('REGION', 1L, 2L)
+
+        then:
+        entry.keySet() == ['scope', 'countryId', 'regionId', 'counters', 'pairGames'] as Set
+        entry.pairGames[bob.toString()] == [12, 11, 10, 9, 8, 7, 6, 5, 4, 3]      // the 10 newest, newest first
+        entry.pairGames[carol.toString()] == [40]
+        back.pairGames(bob.toString()) == [12L, 11L, 10L, 9L, 8L, 7L, 6L, 5L, 4L, 3L]
+        back.pairGames(carol.toString()) == [40L]
+        back.pairGames(alice.toString()) == []
+    }
+
+    def "SESSION-107: the same record id added twice is kept once, so counting a game again changes nothing"() {
+        given:
+        def doc = PlayerStatsDoc.read(new UserSportStats(alice, 1L))
+        def region = doc.scope('REGION', 1L, 2L)
+
+        when:
+        region.addPairGame(bob.toString(), 7L)
+        region.addPairGame(bob.toString(), 8L)
+        region.addPairGame(bob.toString(), 7L)
+
+        then:
+        region.pairGames(bob.toString()) == [8L, 7L]
+    }
+
+    def "SESSION-107: a row written before the key existed reads with no pair games, and a damaged key reads as none"() {
+        given:
+        def row = new UserSportStats(alice, 1L)
+        row.scopes = [
+                [scope: 'REGION', countryId: 1, regionId: 2, counters: '1,1', groupings: [PARTNER: [(bob.toString()): '1,1']]],
+                [scope: 'REGION', countryId: 1, regionId: 3, counters: '1,1', pairGames: 'nonsense'],
+                [scope: 'REGION', countryId: 1, regionId: 4, counters: '1,1', pairGames: [(bob.toString()): [5, 'x', null, 6]]]]
+
+        when:
+        def doc = PlayerStatsDoc.read(row)
+
+        then:
+        doc.scope('REGION', 1L, 2L).pairGames(bob.toString()) == []
+        doc.scope('REGION', 1L, 3L).pairGames(bob.toString()) == []
+        doc.scope('REGION', 1L, 4L).pairGames(bob.toString()) == [5L, 6L]          // only numbers are ids
+    }
+
+    def "SESSION-107: readScopes reads a bare scopes column and skips an entry that is not a map"() {
+        expect:
+        PlayerStatsDoc.readScopes([[scope: 'REGION', countryId: 1, regionId: 2, counters: '3,2', pairGames: [(bob.toString()): [9]]], 'x', null])
+                .collect { [it.scope(), it.regionId(), it.pairGames(bob.toString())] } == [['REGION', 2L, [9L]]]
+        PlayerStatsDoc.readScopes(null) == []
+    }
+
     def "a blob in a damaged shape reads as empty, and an empty group is written as an empty string"() {
         given:
         def row = new UserSportStats(alice, 1L)

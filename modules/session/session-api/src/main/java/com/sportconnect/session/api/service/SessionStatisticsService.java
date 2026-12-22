@@ -4,6 +4,7 @@ import com.sportconnect.session.api.dto.GroupMemberStatisticsResponse;
 import com.sportconnect.session.api.dto.GroupStatisticsResponse;
 import com.sportconnect.session.api.dto.PlayerStatisticsResponse;
 import com.sportconnect.session.api.dto.StatsGamesPageResponse;
+import com.sportconnect.session.api.dto.StatsRegionGamesResponse;
 import org.springframework.data.domain.Pageable;
 
 import java.util.UUID;
@@ -37,6 +38,18 @@ public interface SessionStatisticsService {
      * @throws com.sportconnect.common.exception.ResourceNotFoundException {@code SPORT_NOT_FOUND}
      */
     StatsGamesPageResponse getMyGames(UUID userId, Long sportId, Long cursor, int size);
+
+    /**
+     * SESSION-107: the latest ranking games (at most 10, newest counted first) the player and one partner played at the venues of one
+     * region, read from the list the statistics job keeps in the player's {@code scopes} entry for that region. Any signed-in user may
+     * read any pair (no visibility setting until SESSION-74). A sport whose statistics are off, a player with no row, a region with no
+     * entry, a partner never played with and a team-grouped sport all answer an empty list with {@code total} 0. Games, sessions and
+     * names are each resolved in one batch; a stored id whose record is gone is skipped.
+     *
+     * @throws com.sportconnect.common.exception.BadRequestException {@code partnerId} equal to {@code playerId}
+     * @throws com.sportconnect.common.exception.ResourceNotFoundException {@code SPORT_NOT_FOUND}
+     */
+    StatsRegionGamesResponse getRegionGames(UUID playerId, Long sportId, Long regionId, UUID partnerId);
 
     /**
      * A group's member statistics: one row per current, active member with a counted game, totals only, most games first.

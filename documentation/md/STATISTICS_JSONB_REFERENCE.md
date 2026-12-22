@@ -100,7 +100,8 @@ Each entry is **one string**: the `all` counters, then `/` and the `ranked` coun
     "countryId": 1,
     "regionId": 2,                  // null for a COUNTRY entry
     "counters": "<counters>",
-    "groupings": { "PARTNER": { "<partnerUserId>": "<counters>" } }      // left out when empty
+    "groupings": { "PARTNER": { "<partnerUserId>": "<counters>" } },     // left out when empty
+    "pairGames": { "<partnerUserId>": [9031, 9020] }                    // SESSION-107: REGION entries only, left out when empty
   }
 ]
 ```
@@ -110,6 +111,7 @@ The fields that identify a place (`scope`, `countryId`, `regionId`) stay plain j
 - The player's **ranking games only**, counted at the **venue's** region and country (where the game was played, not where the player lives). A normal game adds nothing here.
 - One `REGION` entry per region and one `COUNTRY` entry per country, created when the first ranking game is counted there. The `COUNTRY` entry is the sum of that country's `REGION` entries and of games at venues with a country but no region.
 - Counters only: no `all` / `ranked` split, because everything here is ranked.
+- **`pairGames` (SESSION-107, owner 2026-12-22):** a `REGION` entry also keeps, for each partner, the record ids of the **latest 10 ranking games** the player and that partner played at the region, **newest counted first** (a game counted later goes first, as in `history`; a record id already in the list is not added twice). The key is the partner's user id, the same as in `groupings.PARTNER`, and the list is written in the same step as the counters beside it, so "which region" is the venue as counted. Only a sport grouped by `PARTNER` has partner keys: a `TEAM`-grouped sport, a 1 v 1 game, a normal game and a venue with no region store nothing, and a `COUNTRY` entry never has the key. The players' counters stay the source of the totals: a partner's `games` counter is the pair's total at that region, so a list shorter than it means older games (or games counted before the key existed; SESSION-77's rebuild fills those). A record deleted later leaves a dead id, which the read skips. Both players of a pair hold the list, each under the other. Readers that do not ask for it (`PlayerEntries`, `BoardScanner`, the scopes of `GET /api/stats/me`) never see it. **Size** (estimate of the JSON text, not measured on PostgreSQL): about 125 bytes per partner and region, so a player with 200 partners in each of 3 regions has about 30 KB of `scopes` without the key and about 97 KB with it.
 - A venue with no country gets no entry at all; with a country but no region, only the `COUNTRY` entry. The job row's `result.notes` says so (section 6).
 
 ### 3.4 `history`
@@ -188,6 +190,8 @@ SESSION-87 (owner, 2026-12-03). The head-to-head lives **in each member's own ro
 
 Design and the whole discussion: `modules/session/docs/SESSION-54_LEADERBOARD_STORAGE_DESIGN.md`. The only code that reads or writes a tree is `BoardTree`, a sort list `SortList`; the tables are session-owned, no foreign keys.
 
+**`SINGLE` and `PARTNER` name the subject of a board, one player or a pair, not the game format** (a `SINGLE` board counts every ranking game a player has at the place, doubles included; `personal` is a different thing, the player's all-time totals with normal games). The client shows these kinds as "Players" and "Pairs" (CLIENT-SESSION-83).
+
 **`leaderboard_entry` is one row per board**, key `(sport_id, scope_type, scope_id, kind)`: `scope_type` `GROUP` + group id, `REGION` + region id or `COUNTRY` + country id; `kind` `SINGLE` (a player) or `PARTNER` (a pair). `tree` is the whole ranked board (jsonb), `entries` how many subjects it holds, `rules_version` the version of the rule row it was built with, `computed_at` when it was published.
 
 ```json
@@ -234,6 +238,7 @@ The client never reads the tables above. It reads four endpoints, which show the
 | `GET /api/stats/me/games?sportId=&cursor=&size=` | the caller | a page of their counted games, newest first |
 | `GET /api/sessions/group/{groupId}/stats?page=&size=` | a member of the group | one totals row per member |
 | `GET /api/sessions/group/{groupId}/stats/members/{userId}?page=&size=` | a member of the group | one member's totals and their pairs or partners (the sport's one grouping) |
+| `GET /api/stats/players/{userId}/region-games?sportId=&regionId=&partnerId=` (SESSION-107, section 9.8) | any signed-in user | the latest ranking games of a player and a partner at one region |
 
 - The personal endpoints need `sportId` (a missing one is 400; a missing or deactivated sport is 404 `SPORT_NOT_FOUND`). **The group endpoints take no `sportId`: a group has one sport, and its statistics are that sport's.** A group with no sport is 400 `SESSION_SPORT_REQUIRED` (after the member gate). Every answer carries the `sportId` it used.
 - A non-member, and a group that does not exist or is inactive, get the same 403 `SESSION_GROUP_MEMBER_REQUIRED` on both group endpoints, before anything else is read.
@@ -362,6 +367,23 @@ Four reads per scope, all `GET`, members only (403 `SESSION_GROUP_MEMBER_REQUIRE
 - **A read never allocates a member number** (`GroupMemberNumberService.findMemberNumbers`, a lookup that does not number anyone): the ids in the URL that have no number have met nobody. A player asked against themselves, or a pair that names the member, the partner or the same player twice, has no record.
 - Only the page's numbers are turned back into users (one batch call) and named (one batch lookup); an entry whose number nobody has is left out of the page and still counted in `total`.
 - "Best partners" and "the opponent a player loses to most" are not read endpoints (owner, 2026-12-03): the partners with games and wins are in 9.5 for a `PARTNER` sport, and a most-lost-to is derived by the client from `/opponents`.
+
+### 9.8 `GET /api/stats/players/{userId}/region-games` (SESSION-107)
+
+```json
+{
+  "sportId": 1, "regionId": 11, "playerId": "<uuid>", "partnerId": "<uuid>",
+  "total": 7, "truncated": true,
+  "games": [ { "recordId": 9031, "sessionId": 457, "title": "Monday night", "playedAt": "2026-11-20T10:00:00Z",
+               "ranking": true, "outcome": "WIN", "teams": [ ... ] } ]
+}
+```
+
+- **Any signed-in user** may read any player's pair (owner, 2026-12-22): there is no visibility setting until SESSION-74, which must then hide this read too. `sportId`, `regionId` and `partnerId` are required; `partnerId` equal to the player is 400.
+- The games are the stored `pairGames` of the player's `REGION` entry for that partner (section 3.3): **at most 10, newest counted first**, shaped like section 9.3 (`ranking` is always `true`; `outcome` is the **listed player's**, read through the sport's current schema). The read selects only the `scopes` column of the player's row.
+- `total` is the partner's `games` counter at that region, so it counts every ranking game the pair has there; `truncated` is `true` when the stored ids are fewer than `total` (older games, or games counted before the list existed).
+- A stored id whose record or session is gone is skipped (fewer games than ids); `total` still counts it.
+- An unknown region, a region the player has no entry for, a partner never played with, a team-grouped sport, a player with no row and a sport with statistics off all answer **200 with `total` 0 and no games**, so the read reveals nothing about who or what exists. A missing sport is 404 `SPORT_NOT_FOUND`.
 
 ## 10. Changing a shape
 

@@ -103,7 +103,7 @@ describe('SeasonForm', () => {
   it('shows the stat list and the ranking rule read-only, with the tip that they come from the group', () => {
     renderForm();
     expect(screen.getByTestId('season-rule-summary')).toHaveTextContent('Games');
-    expect(screen.getByTestId('season-rule-SINGLE')).toHaveTextContent('Single · Won (high first)');
+    expect(screen.getByTestId('season-rule-SINGLE')).toHaveTextContent('Players · Won (high first)');
     expect(
       screen.getByText("These come from the group's settings when the season is created."),
     ).toBeInTheDocument();

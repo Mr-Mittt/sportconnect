@@ -582,7 +582,7 @@
     "ranking": {
       "title": "Xếp hạng · {{kind}}",
       "kind": {
-        "SINGLE": "Cá nhân",
+        "SINGLE": "Người chơi",
         "PARTNER": "Đôi"
       },
       "orderedBy": "Xếp theo",

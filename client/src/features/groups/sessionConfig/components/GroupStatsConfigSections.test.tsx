@@ -71,10 +71,10 @@ const trigger = (name: string) => screen.findByRole('button', { name });
 describe('GroupStatsConfigSections', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('has three collapsed parts for a sport that groups by PARTNER: Statistics, Ranking · Single, Ranking · Pair', async () => {
+  it('has three collapsed parts for a sport that groups by PARTNER: Statistics, Ranking · Player, Ranking · Pair', async () => {
     route();
     renderSections();
-    for (const name of ['Statistics', 'Ranking · Single', 'Ranking · Pair']) {
+    for (const name of ['Statistics', 'Ranking · Player', 'Ranking · Pair']) {
       expect(await trigger(name)).toHaveAttribute('aria-expanded', 'false');
     }
     // folded parts stay mounted (their drafts survive) but hidden
@@ -84,7 +84,7 @@ describe('GroupStatsConfigSections', () => {
   it('a sport with no PARTNER grouping (football) has no Pair part', async () => {
     route({ groupBy: [{ by: 'TEAM', size: 2 }] });
     renderSections();
-    await trigger('Ranking · Single');
+    await trigger('Ranking · Player');
     expect(screen.queryByRole('button', { name: 'Ranking · Pair' })).toBeNull();
   });
 
@@ -106,7 +106,7 @@ describe('GroupStatsConfigSections', () => {
     route();
     const onFocusHandled = vi.fn();
     renderSections({ focusPart: 'rankingSingle' as StatsConfigPart, onFocusHandled });
-    expect(await trigger('Ranking · Single')).toHaveAttribute('aria-expanded', 'true');
+    expect(await trigger('Ranking · Player')).toHaveAttribute('aria-expanded', 'true');
     expect(onFocusHandled).toHaveBeenCalled();
   });
 
@@ -202,7 +202,7 @@ describe('GroupStatsConfigSections', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
     expect(
       await screen.findByText(
-        'Won is used by the Single ranking rule of this group. Change or remove the rule first.',
+        'Won is used by the Player ranking rule of this group. Change or remove the rule first.',
       ),
     ).toBeInTheDocument();
   });
