@@ -17,12 +17,12 @@ const DAY = 'yyyy-MM-dd';
  * are expanded: **yesterday starts expanded**, every other date collapsed (owner, 2026-11-20); a date the viewer toggled stays as
  * they left it. The tab is mounted per group (`key`), so this state starts fresh for every group.
  *
- * **History shows one month at a time and lists every day of it, whether or not it has a finished session** (owner, 2026-11-20 for
- * the days; CLIENT-GROUP-UI-1, 2026-11-22 for the month): the month filter starts on the month of yesterday (the previous month on
- * the 1st) and is not remembered (this state starts fresh every time the tab is opened), its arrows go back to the month the group
- * was created in (`groupCreatedAt`) and forward to yesterday's month. The server's `/history/dates` only returns the days that
- * have sessions, so the day rows are built here from the month's window (`historyMonthWindow`, newest first) and the counts are
- * read from the answer, 0 for the rest. Nothing is requested for a section whose filter is empty.
+ * **History shows one month at a time and lists only the days that have a finished session** (CLIENT-GROUP-UI-2, 2026-12-22; it
+ * used to list every day of the month, CLIENT-GROUP-UI-1): the month filter starts on the month of yesterday (the previous month
+ * on the 1st) and is not remembered (this state starts fresh every time the tab is opened), its arrows go back to the month the
+ * group was created in (`groupCreatedAt`) and forward to yesterday's month. The day rows are the dates the server's
+ * `/history/dates` answers for the month's window (`historyMonthWindow`), newest first; a month with none is empty. Nothing is
+ * requested for a section whose filter is empty.
  */
 export function useGroupSessionsTabData(groupId: number, enabled: boolean, groupCreatedAt?: string) {
   const statuses = useGroupSessionsTabStore((state) => state.statuses);
@@ -40,11 +40,10 @@ export function useGroupSessionsTabData(groupId: number, enabled: boolean, group
   const laterSessions = useMemo<Session[]>(() => (laterQuery.data?.pages ?? []).flatMap((page) => page.content), [laterQuery.data]);
 
   const historyData = historyQuery.data;
-  const historyDays = useMemo<SessionHistoryDate[]>(() => {
-    if (historyWindow === null) return [];
-    const counts = new Map((historyData?.dates ?? []).map(({ date, count }) => [date, count]));
-    return historyWindow.daysNewestFirst.map((date) => ({ date, count: counts.get(date) ?? 0 }));
-  }, [historyWindow, historyData]);
+  const historyDays = useMemo<SessionHistoryDate[]>(
+    () => (historyData?.dates ?? []).filter(({ count }) => count > 0).sort((a, b) => b.date.localeCompare(a.date)),
+    [historyData],
+  );
 
   // Yesterday (the viewer's local day, the zone every call sends) is open unless toggled; others closed unless toggled.
   const yesterday = format(subDays(new Date(), 1), DAY);
@@ -83,7 +82,7 @@ export function useGroupSessionsTabData(groupId: number, enabled: boolean, group
       onLoadMore: () => void laterQuery.fetchNextPage(),
     },
     history: {
-      /** Every day of every loaded window, newest first, each with its count (0 for a day with no finished session). */
+      /** The days of the month that have a finished session, newest first, each with its count (at least 1). */
       dates: historyDays,
       isLoading: historyQuery.isLoading,
       isError: historyQuery.isError,

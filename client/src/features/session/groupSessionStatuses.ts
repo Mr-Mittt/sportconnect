@@ -14,9 +14,9 @@ export const GROUP_SESSION_STATUS_OPTIONS: Record<GroupSessionSection, readonly 
   history: ['COMPLETED', 'CANCELLED'],
 };
 
-/** What each section starts with (and what its filter falls back to on a new browser session). */
+/** What each section starts with (and what its filter falls back to on a new browser session). Today's also starts with the finished ones (CLIENT-GROUP-UI-2). */
 export const GROUP_SESSION_STATUS_DEFAULTS: Record<GroupSessionSection, readonly SessionStatus[]> = {
-  today: ['ONGOING', 'SCHEDULED', 'PREPARING'],
+  today: ['ONGOING', 'SCHEDULED', 'PREPARING', 'COMPLETED'],
   others: ['PREPARING', 'SCHEDULED'],
   history: ['COMPLETED'],
 };

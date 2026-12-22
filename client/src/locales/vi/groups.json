@@ -714,8 +714,7 @@
       "nextMonth": "Tháng sau",
       "emptyMonth": "Không có buổi chơi nào đã kết thúc trong {{month}}.",
       "expand": "Mở rộng {{label}}",
-      "collapse": "Thu gọn {{label}}",
-      "emptyDate": "Ngày này không có buổi chơi nào."
+      "collapse": "Thu gọn {{label}}"
     },
     "filter": {
       "label": "Lọc {{section}} theo trạng thái",

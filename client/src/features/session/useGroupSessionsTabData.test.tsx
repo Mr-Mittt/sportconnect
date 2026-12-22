@@ -66,9 +66,26 @@ describe('useGroupSessionsTabData: what it asks for', () => {
     const get = serve();
     renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
     await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
-    expect(calls(get, '/today')[0]).toEqual(['/sessions/group/5/today', { params: { status: 'ONGOING,SCHEDULED,PREPARING', viewerZoneId: zone } }]);
+    expect(calls(get, '/today')[0]).toEqual(['/sessions/group/5/today', { params: { status: 'ONGOING,SCHEDULED,PREPARING,COMPLETED', viewerZoneId: zone } }]);
     expect(calls(get, '/later')[0][1].params).toEqual({ status: 'PREPARING,SCHEDULED', viewerZoneId: zone, page: 0, size: 20 });
     expect(calls(get, '/history/dates')[0][1].params).toEqual({ status: 'COMPLETED', days: 19, before: '2026-11-20', viewerZoneId: zone });
+  });
+
+  it("Today's starts with the finished sessions too, but not the cancelled ones (CLIENT-GROUP-UI-2)", async () => {
+    expect(GROUP_SESSION_STATUS_DEFAULTS.today).toEqual(['ONGOING', 'SCHEDULED', 'PREPARING', 'COMPLETED']);
+    sessionStorage.clear();
+    vi.resetModules();
+    const { useGroupSessionsTabStore: fresh } = await import('@/app/groupSessionsTabStore');
+    expect(fresh.getState().statuses.today).toEqual(['ONGOING', 'SCHEDULED', 'PREPARING', 'COMPLETED']);
+    expect(fresh.getState().statuses.history).toEqual(['COMPLETED']);
+  });
+
+  it("keeps a Today's selection the viewer already made (it is not put back to the default)", async () => {
+    const get = serve();
+    useGroupSessionsTabStore.getState().setStatuses('today', ['ONGOING']);
+    renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+    expect(calls(get, '/today')[0][1].params.status).toBe('ONGOING');
   });
 
   it('asks again with the new statuses when a filter changes, always in the section order', async () => {
@@ -126,7 +143,7 @@ describe('useGroupSessionsTabData: the filters stay for the browser session', ()
 });
 
 
-describe('useGroupSessionsTabData: the history month (a row for every day of it)', () => {
+describe('useGroupSessionsTabData: the history month (only the days that have a finished session)', () => {
   const sessionDays = [
     { date: '2026-11-19', count: 2 },
     { date: '2026-11-05', count: 1 },
@@ -134,35 +151,55 @@ describe('useGroupSessionsTabData: the history month (a row for every day of it)
   const historyCalls = (get: ReturnType<typeof serve>) => calls(get, '/history/dates').map(([, options]) => options.params);
   const nowAt = (year: number, monthIndex: number, dayOfMonth: number) => vi.setSystemTime(new Date(year, monthIndex, dayOfMonth, 12, 0, 0));
 
-  it('opens on the month of yesterday and lists its days up to yesterday, newest first, with the count of each and 0 for a day with no finished session', async () => {
+  it('opens on the month of yesterday and lists only its days that have a finished session, newest first, with the count of each', async () => {
     const get = serve({ historyDates: sessionDays });
     const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
-    await waitFor(() => expect(result.current.history.dates[0]).toEqual({ date: '2026-11-19', count: 2 }));
-    expect(result.current.history.dates).toHaveLength(19);
+    await waitFor(() => expect(result.current.history.dates).toHaveLength(2));
 
     expect(result.current.history.month).toBe('2026-11');
     expect(historyCalls(get)).toEqual([{ status: 'COMPLETED', days: 19, before: '2026-11-20', viewerZoneId: zone }]);
-    const rows = result.current.history.dates;
-    expect(rows.map((row) => row.date)).toEqual(Array.from({ length: 19 }, (_, i) => `2026-11-${String(19 - i).padStart(2, '0')}`));
-    expect(Object.fromEntries(rows.filter((row) => row.count > 0).map((row) => [row.date, row.count]))).toEqual({ '2026-11-19': 2, '2026-11-05': 1 });
+    expect(result.current.history.dates).toEqual([
+      { date: '2026-11-19', count: 2 },
+      { date: '2026-11-05', count: 1 },
+    ]);
+  });
+
+  it('puts the dates newest first whatever order the server answers in, and leaves out a date with no session', async () => {
+    serve({
+      historyDates: [
+        { date: '2026-11-05', count: 1 },
+        { date: '2026-11-12', count: 0 },
+        { date: '2026-11-19', count: 2 },
+      ],
+    });
+    const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
+    await waitFor(() => expect(result.current.history.dates).toHaveLength(2));
+    expect(result.current.history.dates.map((row) => row.date)).toEqual(['2026-11-19', '2026-11-05']);
+  });
+
+  it('lists nothing for a month the server answers no date for', async () => {
+    const get = serve();
+    const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
+    await waitFor(() => expect(historyCalls(get)).toHaveLength(1));
+    expect(result.current.history.dates).toEqual([]);
   });
 
   it('on the 1st of a month the History shows the previous month, whole', async () => {
     nowAt(2026, 11, 1);
-    const get = serve();
+    const get = serve({ historyDates: [{ date: '2026-11-30', count: 1 }] });
     const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
-    await waitFor(() => expect(result.current.history.dates).toHaveLength(30));
+    await waitFor(() => expect(result.current.history.dates).toHaveLength(1));
     expect(result.current.history.month).toBe('2026-11');
     expect(historyCalls(get)).toEqual([{ status: 'COMPLETED', days: 30, before: '2026-12-01', viewerZoneId: zone }]);
-    expect(result.current.history.dates[0].date).toBe('2026-11-30');
+    expect(result.current.history.dates[0]).toEqual({ date: '2026-11-30', count: 1 });
     expect(result.current.history.canGoNext).toBe(false);
   });
 
   it('on 1 January the History shows December of the year before', async () => {
     nowAt(2027, 0, 1);
-    const get = serve();
+    const get = serve({ historyDates: [{ date: '2026-12-31', count: 1 }] });
     const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
-    await waitFor(() => expect(result.current.history.dates).toHaveLength(31));
+    await waitFor(() => expect(result.current.history.dates).toHaveLength(1));
     expect(result.current.history.month).toBe('2026-12');
     expect(historyCalls(get)[0]).toMatchObject({ days: 31, before: '2027-01-01' });
   });
@@ -170,12 +207,12 @@ describe('useGroupSessionsTabData: the history month (a row for every day of it)
   it('the previous arrow asks for that whole month alone, with before = the first of the month after it', async () => {
     const get = serve({ historyDates: [{ date: '2026-10-31', count: 4 }] });
     const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
-    await waitFor(() => expect(result.current.history.dates).toHaveLength(19));
+    await waitFor(() => expect(historyCalls(get)).toHaveLength(1));
 
     act(() => result.current.history.onPreviousMonth());
     await waitFor(() => expect(result.current.history.month).toBe('2026-10'));
+    await waitFor(() => expect(historyCalls(get)).toHaveLength(2));
     await waitFor(() => expect(result.current.history.dates[0]).toEqual({ date: '2026-10-31', count: 4 }));
-    expect(result.current.history.dates).toHaveLength(31);
     expect(historyCalls(get)[1]).toEqual({ status: 'COMPLETED', days: 31, before: '2026-11-01', viewerZoneId: zone });
     expect(result.current.history.canGoNext).toBe(true);
 
@@ -217,22 +254,22 @@ describe('useGroupSessionsTabData: the history month (a row for every day of it)
   it('opens yesterday and leaves every other date collapsed', async () => {
     serve({ historyDates: sessionDays });
     const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
-    await waitFor(() => expect(result.current.history.dates).toHaveLength(19));
+    await waitFor(() => expect(result.current.history.dates).toHaveLength(2));
     expect([...result.current.history.expandedDates]).toEqual(['2026-11-19']);
   });
 
-  it('opens yesterday even when it has no session (its row is open and empty)', async () => {
+  it('opens nothing when yesterday has no finished session (it has no row)', async () => {
     serve({ historyDates: [{ date: '2026-11-05', count: 1 }] });
     const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
-    await waitFor(() => expect(result.current.history.dates).toHaveLength(19));
-    expect([...result.current.history.expandedDates]).toEqual(['2026-11-19']);
-    expect(result.current.history.dates[0]).toEqual({ date: '2026-11-19', count: 0 });
+    await waitFor(() => expect(result.current.history.dates).toHaveLength(1));
+    expect(result.current.history.dates[0]).toEqual({ date: '2026-11-05', count: 1 });
+    expect([...result.current.history.expandedDates]).toEqual([]);
   });
 
   it('keeps a date as the viewer toggled it: collapse yesterday, open another', async () => {
     serve({ historyDates: sessionDays });
     const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
-    await waitFor(() => expect(result.current.history.dates).toHaveLength(19));
+    await waitFor(() => expect(result.current.history.dates).toHaveLength(2));
 
     act(() => result.current.history.onToggleDate('2026-11-19'));
     expect([...result.current.history.expandedDates]).toEqual([]);
@@ -250,14 +287,14 @@ describe('useGroupSessionsTabData: the history month (a row for every day of it)
     expect(calls(get, '/history/dates')).toHaveLength(0);
   });
 
-  it('reports a failed month and lists no count', async () => {
+  it('reports a failed month and lists no date', async () => {
     const get = vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       if (url.endsWith('/history/dates')) throw new Error('boom');
       return { data: { success: true, message: '', data: { content: [], last: true, number: 0 }, timestamp: '' } };
     });
     const { result } = renderHook(() => useGroupSessionsTabData(5, true), { wrapper });
     await waitFor(() => expect(result.current.history.isError).toBe(true));
-    expect(result.current.history.dates.every((row) => row.count === 0)).toBe(true);
+    expect(result.current.history.dates).toEqual([]);
     expect(calls(get, '/history/dates')).toHaveLength(1);
   });
 });

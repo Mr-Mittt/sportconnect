@@ -714,8 +714,7 @@
       "nextMonth": "Next month",
       "emptyMonth": "No finished session in {{month}}.",
       "expand": "Expand {{label}}",
-      "collapse": "Collapse {{label}}",
-      "emptyDate": "No session on this day."
+      "collapse": "Collapse {{label}}"
     },
     "filter": {
       "label": "Filter {{section}} by status",

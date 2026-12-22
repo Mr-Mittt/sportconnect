@@ -43,8 +43,6 @@ export interface HistoryMonthWindow {
   before: string;
   /** The call's `days`: the days from the first of the month up to `before` (at most 31, the server allows 90). */
   days: number;
-  /** The month's days that can hold a finished session (the first through the day before `before`), newest first. */
-  daysNewestFirst: string[];
 }
 
 /**
@@ -59,7 +57,5 @@ export function historyMonthWindow(month: string, today: string): HistoryMonthWi
   const end = firstOfNext.getTime() < todayDate.getTime() ? firstOfNext : todayDate;
   const days = differenceInCalendarDays(end, first);
   if (days <= 0) return null;
-  const daysNewestFirst: string[] = [];
-  for (let offset = 1; offset <= days; offset += 1) daysNewestFirst.push(format(subDays(end, offset), DAY));
-  return { before: format(end, DAY), days, daysNewestFirst };
+  return { before: format(end, DAY), days };
 }
