@@ -23,7 +23,7 @@ describe('SeasonRuleSummary', () => {
       'Lost',
       'Win rate',
     ]);
-    expect(screen.getByTestId('season-rule-SINGLE')).toHaveTextContent('Single · Won (high first)');
+    expect(screen.getByTestId('season-rule-SINGLE')).toHaveTextContent('Players · Won (high first)');
     expect(screen.getByTestId('season-rule-PARTNER')).toHaveTextContent(
       'Pairs · Win rate (high first), listed from 5 games',
     );

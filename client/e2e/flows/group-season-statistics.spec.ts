@@ -72,7 +72,7 @@ test('Season statistics and leaderboard — an owner reads the numbers, a member
   await test.step('4. Pairs reads the season pairs board', async () => {
     await segment.getByRole('button', { name: 'Pairs' }).click();
     await expect(shown(segment, 'Pair 1 A')).toBeVisible();
-    await segment.getByRole('button', { name: 'Single' }).click();
+    await segment.getByRole('button', { name: 'Players' }).click();
   });
 
   await test.step('5. Build now builds the season board, then waits out the cooldown', async () => {

@@ -26,12 +26,12 @@ test('an unknown session is the neutral not-available page', async ({ page }) =>
   await expect(page.getByText('This session is not available')).toBeVisible();
 });
 
-test('a signed-out visitor reads a region board with both Single and Pairs pills', async ({ page }) => {
+test('a signed-out visitor reads a region board with both Players and Pairs pills', async ({ page }) => {
   await page.goto('/leaderboards/regions/101?sportId=3&countryId=1');
 
   await expect(page).toHaveURL(/\/leaderboards\/regions\/101/);
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Single' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Players' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Pairs' })).toBeVisible();
 });
 

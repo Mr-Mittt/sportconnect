@@ -17,7 +17,7 @@ describe('RankingRulePopup', () => {
     expect(items[0]).toContain('high first');
     expect(items[1]).toContain('Games');
     expect(items[1]).toContain('low first');
-    expect(screen.getByText('Ranked by (Single)')).toBeInTheDocument();
+    expect(screen.getByText('Ranked by (Players)')).toBeInTheDocument();
   });
 
   it('says the sport\'s rule when the group has none, and the group\'s own with its "listed from" when it has', async () => {

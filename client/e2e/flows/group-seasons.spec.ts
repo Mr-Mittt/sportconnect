@@ -94,7 +94,7 @@ test('Group seasons — an owner lists, opens, creates, edits and cancels a seas
     await expect(segment.getByRole('heading', { name: 'Create a season' })).toBeVisible();
     await expect(segment.getByTestId('season-rule-summary')).toContainText('Win rate');
     await expect(segment.getByTestId('season-rule-SINGLE')).toContainText(
-      'Single · Won (high first)',
+      'Players · Won (high first)',
     );
     await expect(
       segment.getByText("These come from the group's settings when the season is created."),

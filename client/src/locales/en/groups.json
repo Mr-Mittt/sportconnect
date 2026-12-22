@@ -582,7 +582,7 @@
     "ranking": {
       "title": "Ranking · {{kind}}",
       "kind": {
-        "SINGLE": "Single",
+        "SINGLE": "Player",
         "PARTNER": "Pair"
       },
       "orderedBy": "Ordered by",

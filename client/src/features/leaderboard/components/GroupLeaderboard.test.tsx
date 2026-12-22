@@ -106,7 +106,7 @@ describe('GroupLeaderboard', () => {
       '/sessions/group/7/leaderboard',
       expect.objectContaining({ params: expect.objectContaining({ kind: 'SINGLE' }) }),
     );
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Single' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Players' }));
     await waitFor(() =>
       expect(get).toHaveBeenCalledWith(
         '/sessions/group/7/leaderboard',
@@ -119,7 +119,7 @@ describe('GroupLeaderboard', () => {
     route();
     renderBoard();
     await screen.findByTestId('leaderboard-board');
-    expect(screen.getByRole('button', { name: 'Single' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Players' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('switches to the pairs board', async () => {

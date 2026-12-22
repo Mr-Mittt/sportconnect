@@ -512,6 +512,6 @@ test('Home Feed — a sport whose result schema says record.leaderboard PARTNER 
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('button', { name: 'Pairs' })).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByTestId('leaderboard-board')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Single' }).click();
-  await expect(dialog.getByRole('button', { name: 'Single' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Players' }).click();
+  await expect(dialog.getByRole('button', { name: 'Players' })).toHaveAttribute('aria-pressed', 'true');
 });

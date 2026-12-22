@@ -54,13 +54,13 @@ test('Group stats config — an owner edits the stats list and the Single rankin
     await expect(page.getByRole('switch', { name: 'Private group' })).toBeVisible();
   });
 
-  await test.step("2. turn the group's statistics on; the section has Statistics and Ranking · Single (Pickleball has no Pair board), collapsed", async () => {
+  await test.step("2. turn the group's statistics on; the section has Statistics and Ranking · Player (Pickleball has no Pair board), collapsed", async () => {
     await page.getByRole('button', { name: SECTION, exact: true }).click();
     await page.getByRole('switch', { name: SECTION, checked: false }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
     await expect(page.getByRole('switch', { name: SECTION, checked: true })).toBeVisible();
     await expect(part(page, 'Statistics')).toHaveAttribute('aria-expanded', 'false');
-    await expect(part(page, 'Ranking · Single')).toHaveAttribute('aria-expanded', 'false');
+    await expect(part(page, 'Ranking · Player')).toHaveAttribute('aria-expanded', 'false');
     await expect(part(page, 'Ranking · Pair')).toHaveCount(0);
   });
 
@@ -89,8 +89,8 @@ test('Group stats config — an owner edits the stats list and the Single rankin
     await expect(list.getByRole('button', { name: 'Reset to default' })).toBeEnabled();
   });
 
-  await test.step('5. Ranking · Single: four slots, set Won then Games (low first), listed from 5 games, Save', async () => {
-    await part(page, 'Ranking · Single').click();
+  await test.step('5. Ranking · Player: four slots, set Won then Games (low first), listed from 5 games, Save', async () => {
+    await part(page, 'Ranking · Player').click();
     const ranking = page.getByTestId('ranking-part-SINGLE');
     await expect(ranking.getByRole('combobox')).toHaveCount(4);
     await expect(ranking.getByText('(this group has none)')).toBeVisible();
@@ -127,7 +127,7 @@ test('Group stats config — an owner edits the stats list and the Single rankin
     await list.getByRole('button', { name: 'Save' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(list.getByRole('alert')).toHaveText(
-      'Won is used by the Single ranking rule of this group. Change or remove the rule first.',
+      'Won is used by the Player ranking rule of this group. Change or remove the rule first.',
     );
     // Undo (left of Save) asks first, then rolls the unsaved change back
     await list.getByRole('button', { name: 'Undo' }).click();
@@ -165,11 +165,11 @@ test('Group stats config — an owner edits the stats list and the Single rankin
     await page.getByRole('tab', { name: 'Statistics', exact: true }).click();
     await page.getByRole('tab', { name: 'Leaderboard' }).click();
     await page.getByRole('button', { name: 'Ranking rule' }).click();
-    await expect(page.getByText('Ranked by (Single)')).toBeVisible();
+    await expect(page.getByText('Ranked by (Players)')).toBeVisible();
     await expect(page.getByTestId('rule-order')).toContainText('Won');
     await page.getByRole('button', { name: 'Change' }).click();
     await expect(page.getByRole('tab', { name: 'Settings', selected: true })).toBeVisible();
-    await expect(part(page, 'Ranking · Single')).toHaveAttribute('aria-expanded', 'true');
+    await expect(part(page, 'Ranking · Player')).toHaveAttribute('aria-expanded', 'true');
   });
 
   await test.step('9. Reset to default fills the sport list (nothing saved); Save clears the group own list', async () => {
@@ -213,7 +213,7 @@ test('Group stats config — a member reads the lists and the popup, a Badminton
   await page.getByRole('button', { name: SECTION, exact: true }).click();
 
   await expect(part(page, 'Statistics')).toBeVisible();
-  await expect(part(page, 'Ranking · Single')).toBeVisible();
+  await expect(part(page, 'Ranking · Player')).toBeVisible();
   await expect(part(page, 'Ranking · Pair')).toBeVisible();
 
   await part(page, 'Statistics').click();

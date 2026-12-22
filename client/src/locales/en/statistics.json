@@ -218,7 +218,7 @@
         "overlapHint": "A season cannot overlap another season of the group. A cancelled season does not count."
       },
       "rule": {
-        "single": "Single",
+        "single": "Players",
         "pair": "Pairs",
         "high": "high first",
         "low": "low first",
@@ -355,7 +355,7 @@
   },
   "board": {
     "kindAria": "Board kind",
-    "single": "Single",
+    "single": "Players",
     "pairs": "Pairs",
     "rank": "Rank",
     "player": "Player",
