@@ -43,6 +43,8 @@ dependencies {
     implementation project(':modules:email:email-api')
     implementation project(':modules:media:media-impl')
     implementation project(':modules:media:media-api')
+    implementation project(':modules:feedback:feedback-impl')
+    implementation project(':modules:feedback:feedback-api')
     implementation project(':modules:common')
     
     // Spring Boot Starters

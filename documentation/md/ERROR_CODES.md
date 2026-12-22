@@ -370,6 +370,14 @@ The only user-reachable error is `PUT /api/notifications/{id}/read`, raised by t
 | `MEDIA_RAW_URL_NOT_ALLOWED` | 400 | none | `PUT /api/users/{id}/profile` (U30), and (B35) `POST /api/groups`, `PUT /api/groups/{id}` and `PUT /api/groups/{id}/generalData`, with an `avatarUrl` or `coverUrl` that is not the stored value: a picture is set by uploading it and sending its `mediaId`, never a URL. Echoing the stored URL is accepted (for a group whose picture is an upload the stored URL string is empty, so only an empty value echoes; a group picture is changed through `PUT /api/groups/{id}/avatar` and `.../cover`). |
 | `MEDIA_CHANGE_CONFLICT` | 400 | none | `PUT /api/users/{id}/profile` (U30) with an `avatarMediaId` and `removeAvatar: true` (or the cover pair) together. A defensive code: the client sends one or the other. |
 
+#### feedback (FEEDBACK-1, `FeedbackServiceImpl`, `FeedbackController`)
+
+| Code | Status | Params | When |
+|---|---|---|---|
+| `FEEDBACK_MESSAGE_REQUIRED` | 400 | none | `POST /api/feedback` with a message that is missing, empty or only whitespace after trimming. |
+| `FEEDBACK_MESSAGE_TOO_LONG` | 400 | `max` (2000) | `POST /api/feedback` with a message over 2000 characters after trimming. |
+| `FEEDBACK_RATE_LIMITED` | 429 | `seconds` | `POST /api/feedback` when the caller already sent 5 messages in the last rolling hour; `seconds` is the wait until one frees. |
+
 Deliberately **not coded**: `GET /api/notifications` and `GET /api/notifications/unread-count` (scoped to the caller, no error path; an empty result is a 200); the STOMP `CONNECT` rejection (`StompAuthenticationException`, a WebSocket frame error outside the `ApiResponse` contract; the client reconnects after a token refresh); and the RabbitMQ consumers (no user surface). A deactivated caller gets the same answers as anyone else on REST and STOMP (U12 known gap, no check added).
 
 That completes the Phase B audits: every module's section is above.
