@@ -34,6 +34,15 @@ export function AdminIndex() {
             Load finished sessions and their games from a sheet&apos;s import file.
           </p>
         </li>
+        <li>
+          <Link
+            to="/admin/feedback"
+            className="text-2sm font-medium text-text-accent underline-offset-4 hover:underline"
+          >
+            Feedback
+          </Link>
+          <p className="text-2sm text-text-muted">Read what users sent, newest first.</p>
+        </li>
       </ul>
     </section>
   );

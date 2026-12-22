@@ -2,6 +2,7 @@ import { createBrowserRouter, createRoutesFromElements, Route } from 'react-rout
 import { AdminImportPage } from './features/admin/import/AdminImportPage';
 import { AdminIndex } from './features/admin/AdminIndex';
 import { AdminLayout } from './features/admin/AdminLayout';
+import { AdminFeedbackPage } from './features/admin/feedback/AdminFeedbackPage';
 import { AdminSportsPage } from './features/admin/AdminSportsPage';
 import { AuthCallbackPage } from './features/auth/AuthCallbackPage';
 import { RedirectToKeycloakPage } from './features/auth/RedirectToKeycloakPage';
@@ -91,6 +92,8 @@ export const routes = createRoutesFromElements(
       <Route path="sports/:sportId" element={<AdminSportsPage />} />
       {/* CLIENT-ADMIN-IMPORT-1: upload the sheet script's file, preview, match names, import finished sessions. */}
       <Route path="import" element={<AdminImportPage />} />
+      {/* CLIENT-FEEDBACK-2: every feedback message, newest first, paged (?page=). */}
+      <Route path="feedback" element={<AdminFeedbackPage />} />
     </Route>
     {/* CLIENT-ERR-1: any URL nothing above matched. Outside AppShell, like the pre-auth routes,
         so it renders the same for a signed-in and a signed-out visitor. */}

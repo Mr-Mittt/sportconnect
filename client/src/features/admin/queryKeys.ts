@@ -17,4 +17,6 @@ export const adminKeys = {
   /** CLIENT-GL-38 / SPORT-18: one sport's raw *result* (record) schema, read via the admin-only
    * `GET /api/sports/all/{sportId}/result-schema`. */
   resultSchema: (sportId: number) => [...adminKeys.all, 'resultSchema', sportId] as const,
+  /** CLIENT-FEEDBACK-2: one page (0-based) of the admin feedback list. */
+  feedback: (page: number) => [...adminKeys.all, 'feedback', page] as const,
 };

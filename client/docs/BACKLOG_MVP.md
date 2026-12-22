@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `client` (new SportHub app — the existing CRA app in this folder is being dropped and rebuilt, see `client/CLAUDE.md`)  
-**Last updated:** 2026-12-22 (CLIENT-FEEDBACK-1 done; CLIENT-FEEDBACK-2 filed)
+**Last updated:** 2026-12-22 (CLIENT-FEEDBACK-1 and -2 done)
 
 ---
 
@@ -107,7 +107,6 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 39 | [CLIENT-MOBILE-SUPPORT-3](MVP/CLIENT-MOBILE-SUPPORT-3_SMALL_SCREEN_HEADERS_TAB_ROWS_AND_PROFILE_IN_THE_ACCOUNT_MENU.md) | Small screens (below `md`): 40×40 header avatars with the info under them, icon-only Edit profile, group pills and group/profile tabs on one scrolling line, tighter gaps, no right rail on the group Chat tab and the chat frame fills the viewport height; the app header and navigator pinned; plus a "Profile" item in the Account menu on every viewport; folds in CLIENT-MOBILE-SUPPORT-1 point 2 | `IN PROGRESS` |
 | 40 | [FRIEND-5](MVP/FRIEND-5_USER_INFO_CARD_ON_THE_ACTOR_NAME_IN_NOTIFICATIONS.md) | User info card on the actor name inside notification sentences (split out of FRIEND-4: the name is embedded in one translated string, so en/vi copy is split with `Trans`); depends on FRIEND-4 | `TODO` |
 | 41 | [CLIENT-UI-1](MVP/CLIENT-UI-1_SHUTTLECOCK_SEND_BUTTON_ON_BADMINTON_COMMENTS.md) | The comment send button (new comment, reply, session comment) is a shuttlecock when the post or session is badminton, the current icon for any other sport or a post with no sport id; chat keeps the arrow (no sport id there); one custom SVG in Tabler style, no server change | `TODO` |
-| 43 | [CLIENT-FEEDBACK-2](MVP/CLIENT-FEEDBACK-2_ADMIN_FEEDBACK_PAGE.md) | Admin page listing feedback newest first, 20 per page, sender name and avatar, message, page path, time; waits on server FEEDBACK-1 | `TODO` |
 
 #### Removed / Deferred
 
@@ -165,9 +164,10 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
-| 1 | [CLIENT-FEEDBACK-1](MVP/CLIENT-FEEDBACK-1_HEADER_FEEDBACK_ENTRY_AND_DIALOG.md) | Header feedback entry that opens a dialog on the current page (message 1 to 2000 characters, sends `pagePath`), en/vi copy incl. the three `FEEDBACK_*` error codes; waits on server FEEDBACK-1 | `DONE` (2026-12-22) |
-| 2 | [CLIENT-GROUP-UI-2](MVP/CLIENT-GROUP-UI-2_PRODUCTION_UI_ENHANCEMENTS_COLLECTOR.md) | Done 2026-12-22: production UI enhancements (collector, two points): the group Sessions tab History month lists only the dates that have a finished session (no zero rows; the empty-month hint stays), and Today's default status filter includes Completed. en/vi (one dead key removed), no server change. Vitest 1,434 in the touched folders, mutation 9 of 9 killed, affected e2e 16 passed, no baseline change expected | `DONE` (2026-12-22) |
-| 3 | [CLIENT-SESSION-83](MVP/CLIENT-SESSION-83_BOARD_AND_RANKING_LABELS_PLAYERS_AND_PAIRS_NOT_SINGLE.md) | Done 2026-12-22: board and ranking labels say "Players" and "Pairs", not "Single" (en and vi copy only; values and API unchanged; the vi pair word is "Đôi" everywhere on the boards) | `DONE` |
+| 1 | [CLIENT-FEEDBACK-2](MVP/CLIENT-FEEDBACK-2_ADMIN_FEEDBACK_PAGE.md) | Admin page listing feedback newest first, 20 per page, sender name and avatar, message, page path, time; waits on server FEEDBACK-1 | `DONE` (2026-12-22) |
+| 2 | [CLIENT-FEEDBACK-1](MVP/CLIENT-FEEDBACK-1_HEADER_FEEDBACK_ENTRY_AND_DIALOG.md) | Header feedback entry that opens a dialog on the current page (message 1 to 2000 characters, sends `pagePath`), en/vi copy incl. the three `FEEDBACK_*` error codes; waits on server FEEDBACK-1 | `DONE` (2026-12-22) |
+| 3 | [CLIENT-GROUP-UI-2](MVP/CLIENT-GROUP-UI-2_PRODUCTION_UI_ENHANCEMENTS_COLLECTOR.md) | Done 2026-12-22: production UI enhancements (collector, two points): the group Sessions tab History month lists only the dates that have a finished session (no zero rows; the empty-month hint stays), and Today's default status filter includes Completed. en/vi (one dead key removed), no server change. Vitest 1,434 in the touched folders, mutation 9 of 9 killed, affected e2e 16 passed, no baseline change expected | `DONE` (2026-12-22) |
+| 4 | [CLIENT-SESSION-83](MVP/CLIENT-SESSION-83_BOARD_AND_RANKING_LABELS_PLAYERS_AND_PAIRS_NOT_SINGLE.md) | Done 2026-12-22: board and ranking labels say "Players" and "Pairs", not "Single" (en and vi copy only; values and API unchanged; the vi pair word is "Đôi" everywhere on the boards) | `DONE` |
 | 47 |  [FRIEND-4](MVP/FRIEND-4_USER_INFO_CARD_ON_EVERY_USER_NAME.md) | Done 2026-12-21: a user's name opens a card (cover, avatar, name, bio, sports, friend actions or Chat) on click, keyboard or a 1 s hover; one at a time; centered below `md`. Needs server U36. | `DONE` |
 | 46 | [CLIENT-SESSION-82](MVP/CLIENT-SESSION-82_GROUP_LEADERBOARD_RESET_DATE_PICKER.md) | Done 2026-12-18: group leaderboard reset. Owner/admin date picker in the group Settings statistics section (creation day to today in the group's timezone, confirm, Clear, off while PENDING/FAILED), "Rebuilding the numbers" notice with Refresh (no polling) on the member list, member detail and Leaderboard, "Counting from {date}" label, `GROUP_STATS_RESET` post and 2 error codes in en/vi, MSW recount simulation. New e2e `group-stats-reset` (2). No baseline change expected (BASELINE-UPDATE-9 row) | `DONE` (2026-12-18) |
 | 45 | [BASELINE-UPDATE-8](MVP/BASELINE-UPDATE-8_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) | Visual baselines for the phone-chat release: 3 regenerated at 375 px (`groups-chat-tab`, `group-statistics`, `group-leaderboard`; the Chat tab dialog and the centered group tab row), 264 byte-identical; the diff run is green | `DONE` (2026-12-18) |

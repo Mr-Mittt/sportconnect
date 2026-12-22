@@ -1,4 +1,5 @@
 import type { HttpHandler } from 'msw';
+import { adminFeedbackHandlers } from './adminFeedback.ts';
 import { adminImportHandlers } from './adminImport.ts';
 import { authHandlers } from './auth.ts';
 import { chatHandlers } from './chat.ts';
@@ -37,4 +38,5 @@ export const handlers: HttpHandler[] = [
   ...headToHeadHandlers,
   ...mediaHandlers,
   ...feedbackHandlers,
+  ...adminFeedbackHandlers,
 ];

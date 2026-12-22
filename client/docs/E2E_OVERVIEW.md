@@ -263,6 +263,7 @@ e2e/
     admin-sports.spec.ts      # ADMIN-2, ADMIN-4
     admin-sports-statistics.spec.ts # SPORT-19
     admin-import.spec.ts      # CLIENT-ADMIN-IMPORT-1
+    admin-feedback.spec.ts    # CLIENT-FEEDBACK-2
     profile-journey.spec.ts   # PROFILE-8
     locale.spec.ts            # CLIENT-I18N-1, CLIENT-I18N-7, CLIENT-I18N-8, CLIENT-I18N-9, CLIENT-I18N-10, CLIENT-I18N-11, CLIENT-I18N-12
     error-handling.spec.ts    # CLIENT-ERR-1
@@ -1176,6 +1177,15 @@ The statistics and ranking switch inside the "Record schema" section of the admi
 | notes that an on sport with no scoreboard columns collects nothing | `/admin/sports/4` (Tennis, on, no schema): the `note` role mentions `STATISTICS_NOT_CONFIGURED`; `/admin/sports/1` (Badminton, on, columns listed): no note. |
 
 Related docs: `client/docs/MVP/SPORT-19_ADMIN_SWITCH_FOR_A_SPORTS_STATISTICS_AND_RANKING.md`.
+
+### `e2e/flows/admin-feedback.spec.ts` (CLIENT-FEEDBACK-2, 2 `test()`s)
+
+The admin feedback list. `mocks/handlers/adminFeedback.ts` serves 45 synthetic rows (newest first; row `n` says "Feedback message n", every 5th has no sender name, every 7th has a line break) and pages them for real with the server's rules (size 20 by default, 50 at most), so the list has 3 pages (20, 20, 5).
+
+| Test | What it checks |
+|---|---|
+| read and page | From `/admin` the "Feedback" link opens `/admin/feedback`; 20 rows, the first with its sender, message and page path; a sender-less row shows "Unknown user" and a message keeps its second line; "Page 1 of 3 · 45 in total" and Previous disabled; Next goes to `?page=2` and the rows change, the last page has 5 rows and Next disabled; Previous returns to page 2. |
+| deep link | `/admin/feedback?page=3` opens the last page (5 rows) and a reload stays on it. |
 
 ### `e2e/flows/admin-import.spec.ts` (CLIENT-ADMIN-IMPORT-1, 3 `test()`s)
 
