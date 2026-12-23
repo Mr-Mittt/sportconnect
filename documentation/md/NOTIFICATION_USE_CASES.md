@@ -307,3 +307,10 @@ The reset writes a group system post only. Open: whether the group's members sho
 **Source:** `/feature group` (owner request: the Treasurer sets a bank QR and account information).
 
 B37 writes no notification. Open: whether the group's members should be told when the Treasurer sets, changes or removes the payment details ("{treasurer} updated the group fund's payment details"), especially when the account or QR changes, since a member may transfer to the old one. Related: the details stay when the Treasurer changes, and the client warns instead (CLIENT-GROUP-FUND-6). Design: `modules/social/group-impl/docs/GROUP_FUND_PAYMENT_INFO_DESIGN.md`.
+
+### NOTIF-19 · A newly scheduled public session matches a player's reminder
+**Date added:** 2026-12-23
+**Status:** `DECIDED` - to be built by SESSION-111 (client text CLIENT-SESSION-84)
+**Source:** `/feature session` (owner request: a player adds a reminder for a place and a time).
+
+When a public standalone session becomes `SCHEDULED` (created, or moved out of `PREPARING`), each player with a matching reminder (same sport; a saved venue or the player's profile region; a local date; a window, before or after time, read in the session location's timezone) is told, own type `session.reminder.matched`, actor = the host, clicking it opens the session. Excluded: the host, deactivated accounts (new-interaction rule), group sessions (their members already get `session.group.created`), private sessions, and sessions already `SCHEDULED` before the reminder was created. One notification per player however many reminders match. Best effort: after-commit and not retried, a lost one is accepted (as SESSION-100). Tickets: SESSION-110 (reminders), SESSION-111 (matching), CLIENT-SESSION-84, CLIENT-SESSION-85. Related candidate: NOTIF-6 (matching by sport-profile attributes) stays open and separate.

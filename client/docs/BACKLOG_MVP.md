@@ -108,6 +108,8 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 40 | [FRIEND-5](MVP/FRIEND-5_USER_INFO_CARD_ON_THE_ACTOR_NAME_IN_NOTIFICATIONS.md) | User info card on the actor name inside notification sentences (split out of FRIEND-4: the name is embedded in one translated string, so en/vi copy is split with `Trans`); depends on FRIEND-4 | `TODO` |
 | 41 | [CLIENT-UI-1](MVP/CLIENT-UI-1_SHUTTLECOCK_SEND_BUTTON_ON_BADMINTON_COMMENTS.md) | The comment send button (new comment, reply, session comment) is a shuttlecock when the post or session is badminton, the current icon for any other sport or a post with no sport id; chat keeps the arrow (no sport id there); one custom SVG in Tabler style, no server change | `TODO` |
 | 42 | [CLIENT-GROUP-FUND-6](MVP/CLIENT-GROUP-FUND-6_PAYMENT_DETAILS_ON_THE_FUND_TAB.md) | Group fund: the Treasurer's payment details on the Fund tab (members see the QR, bank, copyable account number, note and who set them; the Treasurer edits; en/vi) (depends on B37 and CLIENT-MEDIA-3) | `DONE` (2026-12-23) |
+| 43 | [CLIENT-SESSION-84](MVP/CLIENT-SESSION-84_NOTIFICATION_TEXT_FOR_A_MATCHED_SESSION_REMINDER.md) | Notification text and route for `session.reminder.matched`, en and vi; client pair of session SESSION-111, release before or with it | `TODO` |
+| 44 | [CLIENT-SESSION-85](MVP/CLIENT-SESSION-85_SESSION_REMINDERS_DIALOG.md) | Session reminders dialog on the discover page (list, add form, delete), en/vi, error codes, I18N-4 row, e2e; client pair of session SESSION-110 | `TODO` |
 
 #### Removed / Deferred
 

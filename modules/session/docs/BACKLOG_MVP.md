@@ -55,6 +55,8 @@
 | 34 | [SESSION-106](MVP/SESSION-106_GROUP_STATISTICS_CLEAN_UP_AND_REFILL_OF_SESSIONS_COUNTED_WHILE_THE_SWITCH_WAS_OFF.md) | Group statistics clean up and refill of sessions counted while the group switch was off (follow-up of SESSION-105; detail TBD) | `TODO` |
 | 35 | [SESSION-108](MVP/SESSION-108_ELO_RATING_FOR_REGION_AND_COUNTRY_LEADERBOARDS.md) | Elo rating for the region and country leaderboards, configurable per sport (enable, K, initial rating, constant 400); a day's games all use the previous day's ratings; **on hold, owner is reconsidering; Phase 1 questions open** | `TODO` |
 | 36 | [SESSION-109](MVP/SESSION-109_A_GAME_IS_DROPPED_FOR_EVERY_PLAYER_WHEN_ONE_PLAYER_LEFT_THE_GROUP.md) | One named player who left the group before counting makes the whole game count for nobody (SESSION-94's rule, silent); choose: tell the players, count for the eligible ones only, or keep the save-time membership; recovery of dropped games through SESSION-77 | `TODO` |
+| 37 | [SESSION-110](MVP/SESSION-110_SESSION_REMINDERS_TABLE_ENDPOINTS_AND_PRUNE_JOB.md) | Session reminders: the `session_reminders` table, `/api/session-reminders` create, list and delete (cap 10, coded errors), and the daily prune job; **review gate: data model** | `TODO` |
+| 38 | [SESSION-111](MVP/SESSION-111_MATCH_A_NEWLY_SCHEDULED_PUBLIC_SESSION_AGAINST_REMINDERS_AND_NOTIFY.md) | Match a newly `SCHEDULED` public standalone session against reminders (sport, venue or profile region, date and time rule in the location zone) and notify with `session.reminder.matched`; after-commit async, chunked; depends on SESSION-110; **review gate: async work** | `TODO` |
 
 ---
 
