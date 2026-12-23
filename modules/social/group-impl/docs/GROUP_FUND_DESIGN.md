@@ -120,3 +120,8 @@ Group settings and their endpoints, `transferOwnership`, chat sync, posts, sessi
 
 ## Delta 2026-12-11 (B31, owner)
 - **Edit rule:** the amount and the message change only while the task is `OPEN` (`409 GROUP_FUND_TASK_EDIT_NOT_ALLOWED` otherwise); the deadline changes in any non-final status and never sends the task back to `OPEN`. The reset-to-`OPEN` rule of B30 is gone (a reject is the only way back). An edit sends **no notification**.
+
+## Delta 2026-12-23 (B37, owner): the Treasurer's payment details
+- The fund carries payment details the Treasurer writes: a QR picture (`payment_qr_media_id`, a `GROUP_FUND_QR` media id, private bucket) and four text fields (bank name 100, account number 50, holder 100, note 500), plus who set them last and when. Seven nullable columns on `group_funds` (V137), not a table. Design and review answers: `GROUP_FUND_PAYMENT_INFO_DESIGN.md`; ticket `MVP/B37_*`.
+- Only the **Treasurer** writes (not the owner or an admin; a deactivated Treasurer is refused). Every member reads them while the fund is enabled; while it is disabled a plain member gets nothing and the Treasurer gets only `paymentInfo`.
+- The details **stay** when the Treasurer changes; `updatedById` lets the client warn that the person who set them is no longer the Treasurer.

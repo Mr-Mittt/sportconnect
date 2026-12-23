@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `modules/social/group-impl`  
-**Last updated:** 2026-12-17 (B36 done)
+**Last updated:** 2026-12-23 (B37 done)
 
 ---
 
@@ -31,6 +31,7 @@
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 1 | [B37](MVP/B37_GROUP_FUND_PAYMENT_DETAILS_QR_AND_BANK_ACCOUNT.md) | Group fund: the Treasurer's payment details: V137 columns on `group_funds` (QR media id, bank name, account number, holder, note, who and when), `PUT /fund/payment-info` and `PUT/DELETE /fund/payment-info/qr` (Treasurer only), `paymentInfo` in the fund state for members; depends on MEDIA-4; **review gate after it**; design `docs/GROUP_FUND_PAYMENT_INFO_DESIGN.md` | `DONE` 2026-12-23 |
 | 1 | [B36](MVP/B36_OPTIONAL_REASON_WHEN_DECLINING_A_JOIN_REQUEST.md) | Optional reason when an owner or admin declines a join request: `PUT /join-requests/{id}/decline` takes `{ reason }` (body optional, max 500, trimmed, blank is none), sent as the `message` of `group.join_request.rejected`; client halves CLIENT-GROUP-NOTIF-1 (text) and CLIENT-GROUP-NOTIF-2 (dialog) | `DONE` 2026-12-17 |
 | 1 | [B35](MVP/B35_GROUP_AVATAR_AND_COVER_FROM_AN_UPLOADED_MEDIA_ID.md) | A group's avatar and cover come from an uploaded `mediaId`: private bucket, signed reads resolved in one batch per page, owner/admin permission checked before the claim, a private group's images never public; depends on MEDIA-1, client CLIENT-MEDIA-2 | `DONE` 2026-12-15 (branch `feature/B35-group-avatar-cover-media`) |
 | 1 | [B21](MVP/B21_NOTIFICATION_OUTBOX_WIRING.md) | Notification outbox wiring — join requests, invites (eight `group.join_request.*` / `group.invitation.*` keys on B31's group outbox, group name as `entityTitle`; client pair CLIENT-GROUP-NOTIF-1) | `DONE` 2026-12-11 |

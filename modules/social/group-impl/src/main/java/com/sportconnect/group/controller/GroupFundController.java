@@ -4,6 +4,8 @@ import com.sportconnect.common.auth.SecurityUtils;
 import com.sportconnect.common.dto.ApiResponse;
 import com.sportconnect.group.api.dto.ChangeGroupFundTreasurerRequest;
 import com.sportconnect.group.api.dto.GroupFundStateResponse;
+import com.sportconnect.group.api.dto.SetGroupFundPaymentQrRequest;
+import com.sportconnect.group.api.dto.UpdateGroupFundPaymentInfoRequest;
 import com.sportconnect.group.api.dto.UpdateGroupFundRequest;
 import com.sportconnect.group.api.service.GroupFundService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -79,5 +82,49 @@ public class GroupFundController {
             @Valid @RequestBody ChangeGroupFundTreasurerRequest request) {
         return ResponseEntity.ok(ApiResponse.success("Treasurer changed",
                 groupFundService.changeTreasurer(groupId, SecurityUtils.extractUserId(authentication), request)));
+    }
+
+    @Operation(summary = "Set the payment details' text", description = "The Treasurer only (not the owner or an admin). Replaces bankName, accountNumber, accountHolder and note; a blank value empties that field. Limits 100 / 50 / 100 / 500.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The new state"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "A value is too long (GROUP_FUND_PAYMENT_FIELD_TOO_LONG, with field and max)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not a member (GROUP_MEMBER_REQUIRED), or not the Treasurer or deactivated (GROUP_FUND_TREASURER_ONLY)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Group not found"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "The fund has not been set up (GROUP_FUND_NOT_SET_UP)")
+    })
+    @PutMapping("/payment-info")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<GroupFundStateResponse>> setPaymentInfo(
+            @PathVariable Long groupId,
+            Authentication authentication,
+            @RequestBody UpdateGroupFundPaymentInfoRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Payment details updated",
+                groupFundService.setPaymentInfo(groupId, SecurityUtils.extractUserId(authentication), request)));
+    }
+
+    @Operation(summary = "Attach the payment QR picture", description = "The Treasurer only. mediaId is a GROUP_FUND_QR picture the caller uploaded and confirmed; the previous picture is released in the same transaction.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The new state"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "The picture is not confirmed yet (MEDIA_NOT_READY)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not a member, or not the Treasurer / deactivated (GROUP_FUND_TREASURER_ONLY)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Group not found, or the picture is not the caller's or not for this purpose (MEDIA_NOT_FOUND)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "No fund (GROUP_FUND_NOT_SET_UP), or the picture expired or is used elsewhere (MEDIA_EXPIRED, MEDIA_ALREADY_USED)")
+    })
+    @PutMapping("/payment-info/qr")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<GroupFundStateResponse>> setPaymentQr(
+            @PathVariable Long groupId,
+            Authentication authentication,
+            @Valid @RequestBody SetGroupFundPaymentQrRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Payment QR updated",
+                groupFundService.setPaymentQr(groupId, SecurityUtils.extractUserId(authentication), request)));
+    }
+
+    @Operation(summary = "Remove the payment QR picture", description = "The Treasurer only. Releases the picture; a fund with none is unchanged.")
+    @DeleteMapping("/payment-info/qr")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<GroupFundStateResponse>> removePaymentQr(@PathVariable Long groupId, Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Payment QR removed",
+                groupFundService.removePaymentQr(groupId, SecurityUtils.extractUserId(authentication))));
     }
 }

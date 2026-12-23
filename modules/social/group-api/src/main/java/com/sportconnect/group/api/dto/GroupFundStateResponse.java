@@ -31,4 +31,9 @@ public class GroupFundStateResponse {
     private boolean ownerOrAdmin;
     /** The caller is the fund's Treasurer. */
     private boolean treasurer;
+    /**
+     * B37: the Treasurer's payment details. Null when none are set, and for a plain member while the fund is disabled; the Treasurer
+     * always gets them (so they can set them before the fund goes on), nothing else of a disabled fund.
+     */
+    private GroupFundPaymentInfoResponse paymentInfo;
 }

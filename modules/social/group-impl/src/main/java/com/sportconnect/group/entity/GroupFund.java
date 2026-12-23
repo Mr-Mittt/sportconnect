@@ -56,6 +56,29 @@ public class GroupFund {
     @Column(nullable = false, updatable = false)
     private long balance;
 
+    /** B37: the Treasurer's payment details. Written only by {@code GroupFundServiceImpl} under the fund row lock. */
+    @Column(name = "payment_qr_media_id")
+    private UUID paymentQrMediaId;
+
+    @Column(name = "payment_bank_name", length = 100)
+    private String paymentBankName;
+
+    @Column(name = "payment_account_number", length = 50)
+    private String paymentAccountNumber;
+
+    @Column(name = "payment_account_holder", length = 100)
+    private String paymentAccountHolder;
+
+    @Column(name = "payment_note", length = 500)
+    private String paymentNote;
+
+    /** Who set the details last (a plain id); the client warns when this is no longer the Treasurer. */
+    @Column(name = "payment_updated_by")
+    private UUID paymentUpdatedBy;
+
+    @Column(name = "payment_updated_at")
+    private Instant paymentUpdatedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

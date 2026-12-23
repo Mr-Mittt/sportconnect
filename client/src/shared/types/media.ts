@@ -1,11 +1,11 @@
 /**
  * CLIENT-MEDIA-1: hand-mirrored from the media module's records (`modules/media/media-api`, MEDIA-1):
- * `MediaPurpose`, `UploadUrlRequest`, `UploadUrlResponse` and `MediaResponse`. Nothing links these to the
+ * `MediaPurpose` (MEDIA-4 added `GROUP_FUND_QR`), `UploadUrlRequest`, `UploadUrlResponse` and `MediaResponse`. Nothing links these to the
  * Java side, so a change there is a change here.
  */
 
 /** What a picture is for. The server fixes bucket and variant sizes from it; the client never chooses either. */
-export type MediaPurpose = 'USER_AVATAR' | 'USER_COVER' | 'GROUP_AVATAR' | 'GROUP_COVER';
+export type MediaPurpose = 'USER_AVATAR' | 'USER_COVER' | 'GROUP_AVATAR' | 'GROUP_COVER' | 'GROUP_FUND_QR';
 
 /** `POST /api/media/upload-url` body. */
 export interface UploadUrlRequest {

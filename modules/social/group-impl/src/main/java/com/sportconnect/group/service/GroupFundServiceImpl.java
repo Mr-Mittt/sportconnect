@@ -5,7 +5,10 @@ import com.sportconnect.common.exception.ConflictException;
 import com.sportconnect.common.exception.ForbiddenException;
 import com.sportconnect.common.exception.NotFoundException;
 import com.sportconnect.group.api.dto.ChangeGroupFundTreasurerRequest;
+import com.sportconnect.group.api.dto.GroupFundPaymentInfoResponse;
 import com.sportconnect.group.api.dto.GroupFundStateResponse;
+import com.sportconnect.group.api.dto.SetGroupFundPaymentQrRequest;
+import com.sportconnect.group.api.dto.UpdateGroupFundPaymentInfoRequest;
 import com.sportconnect.group.api.dto.UpdateGroupFundRequest;
 import com.sportconnect.group.api.event.GroupFundEventTypes;
 import com.sportconnect.group.api.event.GroupFundTaskEvent;
@@ -21,6 +24,8 @@ import com.sportconnect.group.repository.GroupMemberRepository;
 import com.sportconnect.group.repository.GroupRepository;
 import com.sportconnect.group.repository.GroupRoleRepository;
 import com.sportconnect.group.repository.GroupSettingsRepository;
+import com.sportconnect.media.api.model.MediaPurpose;
+import com.sportconnect.media.api.service.MediaService;
 import com.sportconnect.social.post.api.dto.SystemCode;
 import com.sportconnect.social.post.api.service.PostService;
 import com.sportconnect.user.api.dto.UserSummaryResponse;
@@ -70,6 +75,7 @@ public class GroupFundServiceImpl implements GroupFundService {
     private final UserService userService;
     private final GroupOutboxWriter outbox;
     private final PostService postService;
+    private final MediaService mediaService;
 
     /**
      * Explicit constructor because {@code postService} is {@code @Lazy}: PostServiceImpl depends on GroupService, which depends on this
@@ -78,7 +84,8 @@ public class GroupFundServiceImpl implements GroupFundService {
     public GroupFundServiceImpl(GroupFundRepository groupFundRepository, GroupFundTaskRepository groupFundTaskRepository,
                                 GroupMemberRepository groupMemberRepository, GroupRepository groupRepository,
                                 GroupRoleRepository groupRoleRepository, GroupSettingsRepository groupSettingsRepository,
-                                UserService userService, GroupOutboxWriter outbox, @Lazy PostService postService) {
+                                UserService userService, GroupOutboxWriter outbox, @Lazy PostService postService,
+                                MediaService mediaService) {
         this.groupFundRepository = groupFundRepository;
         this.groupFundTaskRepository = groupFundTaskRepository;
         this.groupMemberRepository = groupMemberRepository;
@@ -88,6 +95,7 @@ public class GroupFundServiceImpl implements GroupFundService {
         this.userService = userService;
         this.outbox = outbox;
         this.postService = postService;
+        this.mediaService = mediaService;
     }
 
     @Override
@@ -181,6 +189,90 @@ public class GroupFundServiceImpl implements GroupFundService {
                     groupId, oldId, newId, callerId, movedIn, movedOut);
         }
         return buildState(groupId, callerId, caller, fund);
+    }
+
+    @Override
+    @Transactional
+    public GroupFundStateResponse setPaymentInfo(Long groupId, UUID callerId, UpdateGroupFundPaymentInfoRequest request) {
+        GroupMember caller = requireMember(groupId, callerId);
+        GroupFund fund = lockFundForTreasurer(groupId, callerId);
+        // clean every field first: a too-long value refuses the whole request, nothing is half written
+        String bank = GroupFundPaymentText.singleLine(GroupFundPaymentText.BANK_NAME, request.getBankName(), GroupFundPaymentText.BANK_NAME_MAX);
+        String number = GroupFundPaymentText.singleLine(GroupFundPaymentText.ACCOUNT_NUMBER, request.getAccountNumber(), GroupFundPaymentText.ACCOUNT_NUMBER_MAX);
+        String holder = GroupFundPaymentText.singleLine(GroupFundPaymentText.ACCOUNT_HOLDER, request.getAccountHolder(), GroupFundPaymentText.ACCOUNT_HOLDER_MAX);
+        String note = GroupFundPaymentText.multiLine(GroupFundPaymentText.NOTE, request.getNote(), GroupFundPaymentText.NOTE_MAX);
+        fund.setPaymentBankName(bank);
+        fund.setPaymentAccountNumber(number);
+        fund.setPaymentAccountHolder(holder);
+        fund.setPaymentNote(note);
+        stampPaymentInfo(fund, callerId);
+        groupFundRepository.save(fund);
+        // never the values: an account number is personal data
+        log.info("Group {} fund payment details set by Treasurer {} (bank {}, number {}, holder {}, note {})", groupId, callerId,
+                bank != null, number != null, holder != null, note != null);
+        return buildState(groupId, callerId, caller, fund);
+    }
+
+    @Override
+    @Transactional
+    public GroupFundStateResponse setPaymentQr(Long groupId, UUID callerId, SetGroupFundPaymentQrRequest request) {
+        GroupMember caller = requireMember(groupId, callerId);
+        GroupFund fund = lockFundForTreasurer(groupId, callerId);
+        UUID mediaId = request.getMediaId();
+        if (!mediaId.equals(fund.getPaymentQrMediaId())) {
+            // claim and release join this transaction, so a failure after them undoes both
+            mediaService.claim(mediaId, callerId, MediaPurpose.GROUP_FUND_QR);
+            if (fund.getPaymentQrMediaId() != null) {
+                mediaService.release(fund.getPaymentQrMediaId());
+            }
+            fund.setPaymentQrMediaId(mediaId);
+            stampPaymentInfo(fund, callerId);
+            groupFundRepository.save(fund);
+            log.info("Group {} fund payment QR set by Treasurer {}", groupId, callerId);
+        }
+        return buildState(groupId, callerId, caller, fund);
+    }
+
+    @Override
+    @Transactional
+    public GroupFundStateResponse removePaymentQr(Long groupId, UUID callerId) {
+        GroupMember caller = requireMember(groupId, callerId);
+        GroupFund fund = lockFundForTreasurer(groupId, callerId);
+        if (fund.getPaymentQrMediaId() != null) {
+            mediaService.release(fund.getPaymentQrMediaId());
+            fund.setPaymentQrMediaId(null);
+            stampPaymentInfo(fund, callerId);
+            groupFundRepository.save(fund);
+            log.info("Group {} fund payment QR removed by Treasurer {}", groupId, callerId);
+        }
+        return buildState(groupId, callerId, caller, fund);
+    }
+
+    /** 404 GROUP_NOT_FOUND, then 403 GROUP_MEMBER_REQUIRED. */
+    private GroupMember requireMember(Long groupId, UUID callerId) {
+        requireActiveGroup(groupId);
+        return groupMemberRepository.findByGroupIdAndUserId(groupId, callerId)
+                .orElseThrow(() -> new ForbiddenException("GROUP_MEMBER_REQUIRED", "Only group members can view the group fund", null));
+    }
+
+    /**
+     * B37: the fund row, locked, for a write by its Treasurer. 409 GROUP_FUND_NOT_SET_UP when there is none, then 403
+     * GROUP_FUND_TREASURER_ONLY for anyone but the Treasurer or a deactivated caller (checked explicitly, not left to the request
+     * filter). The Treasurer is read <b>under the lock</b>: {@link #changeTreasurer} takes the same lock, so an old Treasurer's edit
+     * racing a change reads the new Treasurer and loses. The member row is never locked here (lock order stays member, then fund).
+     */
+    private GroupFund lockFundForTreasurer(Long groupId, UUID callerId) {
+        GroupFund fund = groupFundRepository.findByGroupIdForUpdate(groupId)
+                .orElseThrow(() -> new ConflictException("GROUP_FUND_NOT_SET_UP", "The group fund has not been set up yet", null));
+        if (!callerId.equals(fund.getTreasurerId()) || !userService.getActiveUserIds(List.of(callerId)).contains(callerId)) {
+            throw new ForbiddenException("GROUP_FUND_TREASURER_ONLY", "Only the group fund's Treasurer can change its payment details", null);
+        }
+        return fund;
+    }
+
+    private static void stampPaymentInfo(GroupFund fund, UUID callerId) {
+        fund.setPaymentUpdatedBy(callerId);
+        fund.setPaymentUpdatedAt(Instant.now());
     }
 
     @Override
@@ -301,9 +393,15 @@ public class GroupFundServiceImpl implements GroupFundService {
         }
         boolean treasurer = callerId.equals(fund.getTreasurerId());
         if (!fund.isEnabled() && !ownerOrAdmin) {
-            return GroupFundStateResponse.builder().setUp(true).enabled(false).ownerOrAdmin(false).treasurer(treasurer).build();
+            // B37: a plain member sees nothing of a disabled fund; the Treasurer still gets the payment details (and only those)
+            return GroupFundStateResponse.builder().setUp(true).enabled(false).ownerOrAdmin(false).treasurer(treasurer)
+                    .paymentInfo(treasurer ? paymentInfoOf(fund, Map.of()) : null).build();
         }
-        UserSummaryResponse treasurerSummary = userService.getUserSummariesByIds(List.of(fund.getTreasurerId())).get(fund.getTreasurerId());
+        // one display lookup for the Treasurer and whoever set the payment details (a deactivated person keeps their real name)
+        List<UUID> nameIds = fund.getPaymentUpdatedBy() == null || fund.getPaymentUpdatedBy().equals(fund.getTreasurerId())
+                ? List.of(fund.getTreasurerId()) : List.of(fund.getTreasurerId(), fund.getPaymentUpdatedBy());
+        Map<UUID, UserSummaryResponse> names = userService.getUserSummariesByIds(nameIds);
+        UserSummaryResponse treasurerSummary = names.get(fund.getTreasurerId());
         return GroupFundStateResponse.builder()
                 .setUp(true)
                 .enabled(fund.isEnabled())
@@ -314,6 +412,36 @@ public class GroupFundServiceImpl implements GroupFundService {
                 .balance(fund.getBalance())
                 .ownerOrAdmin(ownerOrAdmin)
                 .treasurer(treasurer)
+                .paymentInfo(paymentInfoOf(fund, names))
+                .build();
+    }
+
+    /**
+     * B37: the details as a reader gets them, or null when nothing is set. The QR is one {@code getUrls} call for the one picture (a
+     * signed, expiring URL, never stored); {@code names} may be empty (the disabled-fund Treasurer view), then the name is looked up.
+     */
+    private GroupFundPaymentInfoResponse paymentInfoOf(GroupFund fund, Map<UUID, UserSummaryResponse> names) {
+        UUID qr = fund.getPaymentQrMediaId();
+        if (qr == null && fund.getPaymentBankName() == null && fund.getPaymentAccountNumber() == null
+                && fund.getPaymentAccountHolder() == null && fund.getPaymentNote() == null) {
+            return null;
+        }
+        String qrUrl = qr == null ? null : mediaService.getUrls(List.of(qr)).get(qr);
+        UUID updatedBy = fund.getPaymentUpdatedBy();
+        UserSummaryResponse updater = null;
+        if (updatedBy != null) {
+            updater = names.containsKey(updatedBy) ? names.get(updatedBy)
+                    : userService.getUserSummariesByIds(List.of(updatedBy)).get(updatedBy);
+        }
+        return GroupFundPaymentInfoResponse.builder()
+                .bankName(fund.getPaymentBankName())
+                .accountNumber(fund.getPaymentAccountNumber())
+                .accountHolder(fund.getPaymentAccountHolder())
+                .note(fund.getPaymentNote())
+                .qrUrl(qrUrl)
+                .updatedById(updatedBy)
+                .updatedByName(updater == null ? null : updater.getFullName())
+                .updatedAt(fund.getPaymentUpdatedAt())
                 .build();
     }
 }

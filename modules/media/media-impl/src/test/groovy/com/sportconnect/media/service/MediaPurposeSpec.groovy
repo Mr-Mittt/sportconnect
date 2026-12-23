@@ -6,21 +6,24 @@ import spock.lang.Specification
 /** MEDIA-1: the owner's rule, written out so the enum cannot drift: user pictures are public, every group picture is private. */
 class MediaPurposeSpec extends Specification {
 
-    def "which purposes live in the public bucket and which are avatars"() {
+    def "which purposes live in the public bucket and which shape each has"() {
         expect:
         purpose.isPublicBucket() == publicBucket
-        purpose.isAvatar() == avatar
+        purpose.getShape() == shape
+        purpose.isAvatar() == (shape == MediaPurpose.Shape.AVATAR)
+        purpose.isFit() == (shape == MediaPurpose.Shape.FIT)
 
         where:
-        purpose                   | publicBucket | avatar
-        MediaPurpose.USER_AVATAR  | true         | true
-        MediaPurpose.USER_COVER   | true         | false
-        MediaPurpose.GROUP_AVATAR | false        | true
-        MediaPurpose.GROUP_COVER  | false        | false
+        purpose                     | publicBucket | shape
+        MediaPurpose.USER_AVATAR    | true         | MediaPurpose.Shape.AVATAR
+        MediaPurpose.USER_COVER     | true         | MediaPurpose.Shape.COVER
+        MediaPurpose.GROUP_AVATAR   | false        | MediaPurpose.Shape.AVATAR
+        MediaPurpose.GROUP_COVER    | false        | MediaPurpose.Shape.COVER
+        MediaPurpose.GROUP_FUND_QR  | false        | MediaPurpose.Shape.FIT
     }
 
     def "every purpose is covered here, so a new one must state its bucket"() {
         expect:
-        MediaPurpose.values().length == 4
+        MediaPurpose.values().length == 5
     }
 }

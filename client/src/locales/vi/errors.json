@@ -265,6 +265,8 @@
     "SESSION_GROUP_RESET_IN_PROGRESS": "Số liệu của nhóm đang được tính lại. Vui lòng thử lại sau.",
     "FEEDBACK_MESSAGE_REQUIRED": "Hãy viết nội dung trước khi gửi.",
     "FEEDBACK_MESSAGE_TOO_LONG": "Nội dung quá dài. Hãy giữ dưới {{max}} ký tự.",
-    "FEEDBACK_RATE_LIMITED": "Bạn đã gửi khá nhiều phản hồi. Bạn có thể gửi thêm sau {{seconds}} giây."
+    "FEEDBACK_RATE_LIMITED": "Bạn đã gửi khá nhiều phản hồi. Bạn có thể gửi thêm sau {{seconds}} giây.",
+    "GROUP_FUND_TREASURER_ONLY": "Chỉ thủ quỹ mới được thay đổi thông tin chuyển khoản.",
+    "GROUP_FUND_PAYMENT_FIELD_TOO_LONG": "Giá trị này quá dài. Tối đa {{max}} ký tự."
   }
 }

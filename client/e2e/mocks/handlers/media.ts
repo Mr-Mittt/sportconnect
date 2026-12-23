@@ -15,6 +15,16 @@ export function mockMediaUrl(mediaId: string, purpose: 'avatar' | 'cover'): stri
   return `/images/mock-media-${purpose}-${mediaId.slice(0, 8)}.webp`;
 }
 
+/**
+ * CLIENT-GROUP-FUND-6: the signed private URL the fund handler turns a QR `mediaId` into. A data URI (a small black and white pattern), so the
+ * picture loads in e2e without a file server; the real one is a signed URL that expires after an hour.
+ */
+export function mockQrUrl(): string {
+  const cells = [0, 1, 2, 4, 5, 6, 7, 9, 10, 12, 14, 15, 17, 19, 20, 21, 22, 24];
+  const rects = cells.map((cell) => `<rect x="${(cell % 5) * 8 + 4}" y="${Math.floor(cell / 5) * 8 + 4}" width="8" height="8"/>`).join('');
+  return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#fff"/>${rects}</svg>`)}`;
+}
+
 export function forgetMedia(mediaId: string): void {
   issued.delete(mediaId);
   uploaded.delete(mediaId);

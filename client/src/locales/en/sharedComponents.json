@@ -189,6 +189,7 @@
     "confirm": "Use this crop",
     "size": "Zoom",
     "frame": "Crop frame",
-    "hintCover": "Drag the frame over the picture to choose what to keep, and use the slider to zoom. The dashed circle shows where your avatar will sit."
+    "hintCover": "Drag the frame over the picture to choose what to keep, and use the slider to zoom. The dashed circle shows where your avatar will sit.",
+    "hintQr": "Drag the frame over the picture so it holds only the QR code, and use the slider to zoom. Keep a little white border around it."
   }
 }

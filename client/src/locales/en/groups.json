@@ -226,6 +226,48 @@
         "hint": "Edit",
         "confirm": "Confirm?"
       }
+    },
+    "payment": {
+      "title": "Payment details",
+      "promptTreasurer": "Add the bank account or QR code members should transfer to.",
+      "add": "Add payment details",
+      "edit": "Edit",
+      "bankName": "Bank",
+      "accountNumber": "Account number",
+      "accountHolder": "Account holder",
+      "note": "Note",
+      "copy": "Copy",
+      "copyLabel": "Copy the account number",
+      "copied": "Account number copied",
+      "copyFailed": "Couldn't copy. Select the number and copy it by hand.",
+      "qrAlt": "Bank QR code for the group fund",
+      "qrOpen": "Enlarge the QR code",
+      "qrTitle": "Bank QR code",
+      "qrBroken": "The QR code could not be loaded. Reopen this tab to refresh it.",
+      "setBy": "Set by {{name}} on {{date}}",
+      "someone": "someone who",
+      "previousTreasurer": "These details were set by {{name}}, who is no longer the Treasurer. Check them with the current Treasurer before you transfer.",
+      "form": {
+        "title": "Payment details",
+        "visibleNote": "Every member of the group can see these details.",
+        "counter": "{{count}} / {{max}}",
+        "qr": "QR code picture",
+        "choose": "Choose a picture",
+        "replace": "Replace the picture",
+        "removeQr": "Remove the picture",
+        "cancelUpload": "Cancel",
+        "retryUpload": "Try again",
+        "fileInput": "Choose the QR code picture",
+        "qrProgress": "QR code upload progress",
+        "qrResizing": "Preparing the picture…",
+        "qrUploading": "Uploading… {{percent}}%",
+        "qrConfirming": "Checking the picture…",
+        "qrApplying": "Saving the picture…",
+        "qrFailed": "Couldn't save the picture. Try again.",
+        "saveFailed": "Couldn't save the details. Try again.",
+        "save": "Save",
+        "close": "Close"
+      }
     }
   },
   "reject": {

@@ -11,7 +11,7 @@ import {
   frameHeight,
   type CropFrame,
 } from '@/shared/lib/cropFrame';
-import { CROP_ASPECT, type CropArea, type ImageKind } from '@/shared/lib/imageResize';
+import { CROP_ASPECT, type CropArea, type CropKind } from '@/shared/lib/imageResize';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogHeader } from '@/shared/ui/dialog';
 import { Slider } from '@/shared/ui/slider';
@@ -19,8 +19,8 @@ import { Slider } from '@/shared/ui/slider';
 interface ImageCropDialogProps {
   /** The picked file; null keeps the dialog closed. */
   file: File | null;
-  /** Fixes the frame: a square for an avatar, 16:9 for a cover. */
-  kind: ImageKind;
+  /** Fixes the frame: a square for an avatar or a QR, 3:1 for a cover. */
+  kind: CropKind;
   /** "Avatar" / "Cover", named in the title and the controls. */
   label: string;
   /** The chosen region, in the picture's own pixels. */
@@ -203,7 +203,7 @@ function CropBody({ file, kind, onConfirm, onCancel }: Omit<ImageCropDialogProps
           }}
           valueText={`${Math.round(zoom * 100)}%`}
         />
-        <p className="text-2sm text-text-muted">{kind === 'cover' ? t('imageCrop.hintCover') : t('imageCrop.hint')}</p>
+        <p className="text-2sm text-text-muted">{kind === 'cover' ? t('imageCrop.hintCover') : kind === 'qr' ? t('imageCrop.hintQr') : t('imageCrop.hint')}</p>
       </div>
       <div className="border-hairline-t flex justify-end gap-2 border-border px-4 py-3">
         <Button type="button" variant="ghost" onClick={onCancel}>

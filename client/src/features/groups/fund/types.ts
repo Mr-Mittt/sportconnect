@@ -16,7 +16,39 @@ export interface GroupFundState {
   /** The caller's own flags (Jackson names them `ownerOrAdmin` and `treasurer`). */
   ownerOrAdmin: boolean;
   treasurer: boolean;
+  /**
+   * CLIENT-GROUP-FUND-6 (B37): the Treasurer's payment details; `null` when none are set, and for a plain member while the fund is
+   * disabled. A disabled fund gives the Treasurer this and nothing else. Optional so a state written before B37 still types.
+   */
+  paymentInfo?: GroupFundPaymentInfo | null;
 }
+
+/**
+ * CLIENT-GROUP-FUND-6: hand-mirrored from B37's `GroupFundPaymentInfoResponse`. `qrUrl` is a signed URL that **expires** (an hour); the state
+ * query refetches, and a picture that no longer loads falls back to a placeholder. `updatedById` is who set the details last: when that
+ * is not the current Treasurer (the details stay when the Treasurer changes) the card warns.
+ */
+export interface GroupFundPaymentInfo {
+  bankName: string | null;
+  accountNumber: string | null;
+  accountHolder: string | null;
+  note: string | null;
+  qrUrl: string | null;
+  updatedById: string | null;
+  updatedByName: string | null;
+  updatedAt: string | null;
+}
+
+/** `PUT /api/groups/{groupId}/fund/payment-info` (the Treasurer only): replaces the four text fields; a blank value empties it. */
+export interface UpdateFundPaymentInfoPayload {
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  note: string;
+}
+
+/** The server's limits for the four fields (B37), counted after trimming. */
+export const FUND_PAYMENT_LIMITS = { bankName: 100, accountNumber: 50, accountHolder: 100, note: 500 } as const;
 
 /** `PUT /api/groups/{groupId}/fund` (owner or admin): the first enable sends the Treasurer and an optional opening balance; later switches only `enabled`. */
 export interface UpdateGroupFundPayload {

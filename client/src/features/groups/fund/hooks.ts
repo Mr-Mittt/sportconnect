@@ -13,6 +13,7 @@ import type {
   FundTaskSide,
   FundTaskStatus,
   GroupFundState,
+  UpdateFundPaymentInfoPayload,
   UpdateGroupFundPayload,
   UpdateTaskPayload,
 } from './types';
@@ -49,6 +50,42 @@ export function useUpdateGroupFund() {
     onSuccess: (state, { groupId }) => {
       queryClient.setQueryData(fundKeys.state(groupId), state);
     },
+  });
+}
+
+/** CLIENT-GROUP-FUND-6 (B37): every payment-details write answers the new fund state, which goes straight into the cache. */
+function useFundPaymentMutation<V>(groupId: number, send: (variables: V) => Promise<GroupFundState>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { errorDisplay: 'inline' },
+    mutationFn: send,
+    onSuccess: (state) => {
+      queryClient.setQueryData(fundKeys.state(groupId), state);
+    },
+  });
+}
+
+/** `PUT /fund/payment-info` (the Treasurer only): the bank name, account number, holder and note. */
+export function useSetFundPaymentInfo(groupId: number) {
+  return useFundPaymentMutation(groupId, async (payload: UpdateFundPaymentInfoPayload) => {
+    const response = await apiClient.put<ApiResponse<GroupFundState>>(`/groups/${groupId}/fund/payment-info`, payload);
+    return response.data.data;
+  });
+}
+
+/** `PUT /fund/payment-info/qr` (the Treasurer only): attaches a confirmed `GROUP_FUND_QR` picture; the previous one is released by the server. */
+export function useSetFundPaymentQr(groupId: number) {
+  return useFundPaymentMutation(groupId, async (mediaId: string) => {
+    const response = await apiClient.put<ApiResponse<GroupFundState>>(`/groups/${groupId}/fund/payment-info/qr`, { mediaId });
+    return response.data.data;
+  });
+}
+
+/** `DELETE /fund/payment-info/qr` (the Treasurer only). */
+export function useRemoveFundPaymentQr(groupId: number) {
+  return useFundPaymentMutation<void>(groupId, async () => {
+    const response = await apiClient.delete<ApiResponse<GroupFundState>>(`/groups/${groupId}/fund/payment-info/qr`);
+    return response.data.data;
   });
 }
 

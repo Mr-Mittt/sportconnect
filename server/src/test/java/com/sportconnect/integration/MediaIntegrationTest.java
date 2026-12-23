@@ -144,6 +144,33 @@ class MediaIntegrationTest extends RedisBaseIT {
     }
 
     @Test
+    void aFundQrKeepsTheWholePictureAt800InThePrivateBucketAndCanBeClaimed() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        byte[] png = png(1600, 800);
+        JsonNode upload = uploadUrl(user, "GROUP_FUND_QR", "image/png", png.length);
+        UUID id = UUID.fromString(upload.at("/data/mediaId").asText());
+        put(upload, png, "image/png");
+
+        // MEDIA-4: the whole picture, longest side 800, ratio kept (a cover would be cropped by the client, an avatar 256)
+        mockMvc.perform(post("/api/media/{id}/confirm", id).header("Authorization", bearer(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("READY"))
+                .andExpect(jsonPath("$.data.width").value(800))
+                .andExpect(jsonPath("$.data.height").value(400));
+
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + id + "/full.webp")).isNotNull();
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + id + "/thumb.webp")).isNotNull();
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + id + "/full.webp")).as("never in the public bucket").isNull();
+
+        assertThat(org.junit.jupiter.api.Assertions.assertThrows(com.sportconnect.common.exception.NotFoundException.class,
+                () -> mediaService.claim(id, user, MediaPurpose.GROUP_AVATAR)).getErrorCode())
+                .as("another purpose looks like no such picture").isEqualTo("MEDIA_NOT_FOUND");
+        mediaService.claim(id, user, MediaPurpose.GROUP_FUND_QR);
+        assertThat(mediaRepository.findById(id).orElseThrow().getStatus()).isEqualTo(MediaStatus.ATTACHED);
+        assertThat(mediaService.getUrls(List.of(id))).containsKey(id);
+    }
+
+    @Test
     void claimAttachesOnceAndNameTheReasonWhenItCannot() throws Exception {
         UUID owner = createUserWithRoles(true, "USER");
         UUID stranger = createUserWithRoles(true, "USER");

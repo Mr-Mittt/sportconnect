@@ -14,6 +14,7 @@ export function fundState(overrides: Partial<GroupFundState> = {}): GroupFundSta
     balance: 250000,
     ownerOrAdmin: true,
     treasurer: false,
+    paymentInfo: null,
     ...overrides,
   };
 }

@@ -63,6 +63,30 @@ class MediaImageProcessorSpec extends Specification {
         thumb.width == 480 && thumb.height == 160
     }
 
+    def "a fund QR keeps its whole picture: longest side 800 and 240, ratio kept, nothing cropped"() {
+        when:
+        def wide = processor.process(encode(picture(2000, 1000), 'png'), MediaPurpose.GROUP_FUND_QR)
+        def tall = processor.process(encode(picture(900, 1800), 'jpeg'), MediaPurpose.GROUP_FUND_QR)
+
+        then:
+        wide.width() == 800 && wide.height() == 400
+        def wideThumb = readWebp(wide.variants()[MediaVariant.THUMB])
+        wideThumb.width == 240 && wideThumb.height == 120
+        tall.width() == 400 && tall.height() == 800
+        def tallFull = readWebp(tall.variants()[MediaVariant.FULL])
+        tallFull.width == 400 && tallFull.height == 800
+        readWebp(tall.variants()[MediaVariant.THUMB]).height == 240
+    }
+
+    def "a fund QR smaller than 800 is never enlarged"() {
+        when:
+        def result = processor.process(encode(picture(300, 300), 'png'), MediaPurpose.GROUP_FUND_QR)
+
+        then:
+        result.width() == 300 && result.height() == 300
+        readWebp(result.variants()[MediaVariant.THUMB]).width == 240
+    }
+
     def "a picture smaller than a variant is never enlarged"() {
         when:
         def result = processor.process(encode(picture(60, 40), 'png'), MediaPurpose.USER_AVATAR)

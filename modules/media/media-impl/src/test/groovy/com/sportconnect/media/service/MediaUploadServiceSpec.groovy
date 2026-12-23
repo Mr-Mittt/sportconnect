@@ -315,6 +315,7 @@ class MediaUploadServiceSpec extends Specification {
         purpose                  | bucket            | cache
         MediaPurpose.USER_AVATAR | 'sc-media-public'  | 'public, max-age=31536000, immutable'
         MediaPurpose.GROUP_COVER | 'sc-media-private' | 'private, max-age=3600'
+        MediaPurpose.GROUP_FUND_QR | 'sc-media-private' | 'private, max-age=3600'
     }
 
     def "when a second confirm won the race this one answers the same and keeps the variants"() {

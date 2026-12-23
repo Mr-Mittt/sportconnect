@@ -804,6 +804,13 @@ CREATE TABLE IF NOT EXISTS group_funds (
     balance BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payment_qr_media_id UUID,
+    payment_bank_name VARCHAR(100),
+    payment_account_number VARCHAR(50),
+    payment_account_holder VARCHAR(100),
+    payment_note VARCHAR(500),
+    payment_updated_by UUID,
+    payment_updated_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT uq_group_funds_group UNIQUE (group_id),
     CONSTRAINT chk_group_funds_currency CHECK (currency = 'VND'),
     CONSTRAINT chk_group_funds_opening CHECK (opening_balance BETWEEN 0 AND 1000000000000)

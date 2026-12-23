@@ -30,6 +30,10 @@ describe('isFundTabVisible', () => {
     expect(isFundTabVisible(fund({ enabled: false }), 'group_member')).toBe(false);
   });
 
+  it('shows a disabled fund to its Treasurer even as a plain member (the payment details, CLIENT-GROUP-FUND-6)', () => {
+    expect(isFundTabVisible(fund({ enabled: false, treasurer: true }), 'group_member')).toBe(true);
+  });
+
   it('never shows a fund that was never set up to a plain member, and shows it to a manager', () => {
     const neverSetUp = fund({ setUp: false, enabled: false });
     expect(isFundTabVisible(neverSetUp, 'group_member')).toBe(false);
