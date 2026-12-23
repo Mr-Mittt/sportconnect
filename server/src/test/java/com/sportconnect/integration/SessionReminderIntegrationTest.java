@@ -21,8 +21,8 @@ import com.sportconnect.sport.repository.SportRepository;
 import com.sportconnect.sport.repository.UserSportProfileRepository;
 import com.sportconnect.user.entity.User;
 import com.sportconnect.user.repository.UserRepository;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +39,7 @@ import org.springframework.test.web.servlet.ResultActions;
 /**
  * SESSION-110 through the real request pipeline: create, list and delete a player's session reminders ({@code /api/session-reminders}),
  * the coded refusals through {@code GlobalExceptionHandler}, the owner-only delete (another player's id is a 404 and the row stays),
- * the soft cap of 10, "active" meaning a date of today or later in the app zone, and the prune job's delete (the exact native SQL, run
+ * the soft cap of 10, "active" meaning the range has not ended (instants), and the prune job's delete (the exact native SQL, run
  * on H2). Real sport, location and user-sport-profile wiring; a deactivated caller is refused by the request gate (A25).
  * Not proven: the native {@code DELETE ... LIMIT} on PostgreSQL, two instances pruning at once, two creates racing past the soft cap.
  */
@@ -105,8 +105,12 @@ class SessionReminderIntegrationTest extends RedisBaseIT {
     }
 
     private Map<String, Object> venueBody(LocalDate date) {
-        return Map.of("sportId", sportId, "areaType", "LOCATION", "locationId", locationId, "date", date.toString(),
-                "timeMode", "WINDOW", "timeFrom", "18:00:00", "timeTo", "21:00:00");
+        return Map.of("sportId", sportId, "areaType", "LOCATION", "locationId", locationId, "timeMode", "WINDOW",
+                "zoneId", APP_ZONE.getId(), "fromAt", at(date, 18, 0).toString(), "toAt", at(date, 21, 0).toString());
+    }
+
+    private static Instant at(LocalDate date, int hour, int minute) {
+        return date.atTime(hour, minute).atZone(APP_ZONE).toInstant();
     }
 
     private ResultActions create(UUID caller, Map<String, Object> body) throws Exception {
@@ -116,7 +120,8 @@ class SessionReminderIntegrationTest extends RedisBaseIT {
 
     private SessionReminder save(UUID userId, LocalDate date) {
         return reminderRepository.save(SessionReminder.builder().userId(userId).sportId(sportId).areaType(ReminderAreaType.LOCATION)
-                .locationId(locationId).remindDate(date).timeMode(ReminderTimeMode.AFTER).timeFrom(LocalTime.of(17, 0)).build());
+                .locationId(locationId).timeMode(ReminderTimeMode.AFTER).zoneId(APP_ZONE.getId())
+                .fromAt(at(date, 17, 0)).toAt(date.plusDays(1).atStartOfDay(APP_ZONE).toInstant()).build());
     }
 
     @Test
@@ -127,20 +132,46 @@ class SessionReminderIntegrationTest extends RedisBaseIT {
                 .andExpect(jsonPath("$.data.sportId").value(sportId))
                 .andExpect(jsonPath("$.data.areaType").value("LOCATION"))
                 .andExpect(jsonPath("$.data.locationId").value(locationId))
-                .andExpect(jsonPath("$.data.date").value(today().plusDays(3).toString()))
-                .andExpect(jsonPath("$.data.timeMode").value("WINDOW"));
+                .andExpect(jsonPath("$.data.timeMode").value("WINDOW"))
+                .andExpect(jsonPath("$.data.fromAt").exists())
+                .andExpect(jsonPath("$.data.toAt").exists());
 
         List<SessionReminder> stored = reminderRepository.findAll();
         assertThat(stored).hasSize(1);
         assertThat(stored.get(0).getUserId()).isEqualTo(player);
-        assertThat(stored.get(0).getTimeFrom()).isEqualTo(LocalTime.of(18, 0));
-        assertThat(stored.get(0).getTimeTo()).isEqualTo(LocalTime.of(21, 0));
+        assertThat(stored.get(0).getZoneId()).isEqualTo(APP_ZONE.getId());
+        assertThat(stored.get(0).getFromAt()).isEqualTo(at(today().plusDays(3), 18, 0));
+        assertThat(stored.get(0).getToAt()).isEqualTo(at(today().plusDays(3), 21, 0));
+    }
+
+    @Test
+    void anAfterReminderEndsAtTheStartOfTheNextLocalDay() throws Exception {
+        Map<String, Object> body = Map.of("sportId", sportId, "areaType", "LOCATION", "locationId", locationId, "timeMode", "AFTER",
+                "zoneId", APP_ZONE.getId(), "fromAt", at(today().plusDays(2), 18, 0).toString());
+
+        create(player, body).andExpect(status().isCreated());
+
+        SessionReminder stored = reminderRepository.findAll().get(0);
+        assertThat(stored.getToAt()).isEqualTo(today().plusDays(3).atStartOfDay(APP_ZONE).toInstant());
+    }
+
+    @Test
+    void aBeforeReminderRunsFromNowToTheInstantGiven() throws Exception {
+        Instant before = Instant.now();
+        Map<String, Object> body = Map.of("sportId", sportId, "areaType", "LOCATION", "locationId", locationId, "timeMode", "BEFORE",
+                "zoneId", APP_ZONE.getId(), "toAt", at(today().plusDays(2), 9, 0).toString());
+
+        create(player, body).andExpect(status().isCreated());
+
+        SessionReminder stored = reminderRepository.findAll().get(0);
+        assertThat(stored.getFromAt()).isBetween(before.minusSeconds(1), Instant.now().plusSeconds(1));
+        assertThat(stored.getToAt()).isEqualTo(at(today().plusDays(2), 9, 0));
     }
 
     @Test
     void aRegionReminderNeedsAProfileRegion() throws Exception {
-        Map<String, Object> body = Map.of("sportId", sportId, "areaType", "PROFILE_REGION", "date", today().plusDays(1).toString(),
-                "timeMode", "BEFORE", "timeTo", "09:00:00");
+        Map<String, Object> body = Map.of("sportId", sportId, "areaType", "PROFILE_REGION", "timeMode", "BEFORE",
+                "zoneId", APP_ZONE.getId(), "toAt", at(today().plusDays(1), 9, 0).toString());
 
         create(player, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("SESSION_REMINDER_NO_REGION"));
         assertThat(reminderRepository.count()).isZero();
@@ -162,7 +193,7 @@ class SessionReminderIntegrationTest extends RedisBaseIT {
                 .andExpect(jsonPath("$.errorCode").value("SESSION_REMINDER_NO_SPORT_PROFILE"));
 
         Map<String, Object> wrongVenue = Map.of("sportId", sportId, "areaType", "LOCATION", "locationId", otherSportLocationId,
-                "date", today().plusDays(1).toString(), "timeMode", "AFTER", "timeFrom", "17:00:00");
+                "timeMode", "AFTER", "zoneId", APP_ZONE.getId(), "fromAt", at(today().plusDays(1), 17, 0).toString());
         create(player, wrongVenue).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("SESSION_LOCATION_SPORT_MISMATCH"));
 
@@ -170,7 +201,7 @@ class SessionReminderIntegrationTest extends RedisBaseIT {
                 .andExpect(jsonPath("$.errorCode").value("SESSION_REMINDER_DATE_PAST"));
 
         Map<String, Object> badWindow = Map.of("sportId", sportId, "areaType", "LOCATION", "locationId", locationId,
-                "date", today().plusDays(1).toString(), "timeMode", "WINDOW", "timeFrom", "21:00:00", "timeTo", "18:00:00");
+                "timeMode", "WINDOW", "zoneId", APP_ZONE.getId(), "fromAt", at(today().plusDays(1), 21, 0).toString(), "toAt", at(today().plusDays(1), 18, 0).toString());
         create(player, badWindow).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("SESSION_REMINDER_TIME_INVALID"));
 
@@ -227,9 +258,9 @@ class SessionReminderIntegrationTest extends RedisBaseIT {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         JsonNode data = objectMapper.readTree(body).get("data");
 
-        List<String> dates = new ArrayList<>();
-        data.forEach(n -> dates.add(n.get("date").asText()));
-        assertThat(dates).containsExactly(today().toString(), today().plusDays(2).toString(), today().plusDays(5).toString());
+        List<Instant> starts = new ArrayList<>();
+        data.forEach(n -> starts.add(Instant.parse(n.get("fromAt").asText())));
+        assertThat(starts).containsExactly(at(today(), 17, 0), at(today().plusDays(2), 17, 0), at(today().plusDays(5), 17, 0));
     }
 
     @Test
@@ -249,7 +280,7 @@ class SessionReminderIntegrationTest extends RedisBaseIT {
     }
 
     @Test
-    void thePrunerDeletesWhatIsBeforeTodayAndKeepsTodayAndLater() {
+    void thePrunerDeletesWhatHasEndedAndKeepsTodayAndLater() {
         SessionReminder old = save(player, today().minusDays(10));
         SessionReminder yesterday = save(player, today().minusDays(1));
         SessionReminder todays = save(player, today());
@@ -263,5 +294,18 @@ class SessionReminderIntegrationTest extends RedisBaseIT {
         assertThat(reminderRepository.existsById(todays.getId())).isTrue();
         assertThat(reminderRepository.existsById(later.getId())).isTrue();
         assertThat(pruner.prune()).isZero();
+    }
+
+    @Test
+    void thePrunerLeavesAnotherZonesLapsedReminderAlone() {
+        SessionReminder foreign = reminderRepository.save(SessionReminder.builder().userId(player).sportId(sportId)
+                .areaType(ReminderAreaType.LOCATION).locationId(locationId).timeMode(ReminderTimeMode.WINDOW).zoneId("America/New_York")
+                .fromAt(at(today().minusDays(5), 18, 0)).toAt(at(today().minusDays(5), 21, 0)).build());
+        SessionReminder local = save(other, today().minusDays(5));
+
+        assertThat(pruner.prune()).isEqualTo(1);
+
+        assertThat(reminderRepository.existsById(foreign.getId())).isTrue();
+        assertThat(reminderRepository.existsById(local.getId())).isFalse();
     }
 }

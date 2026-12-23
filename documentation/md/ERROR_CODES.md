@@ -267,11 +267,11 @@ SESSION-45 moved statuses the same way A11 and A18 did: permission failures 400 
 | `SESSION_FEE_AMOUNT_REQUIRED` | 400 | none | `feeType` FIXED without `feeAmountVnd`. |
 | `SESSION_GENDER_SLOTS_EXCEED_OPEN` | 400 | `{requested, open}` | `maleSlots + femaleSlots` is more than the open seats (`capacity - initialSlot`), checked on the resulting values at create and update (SESSION-46). |
 | `SESSION_NOT_READY` | 400 | `{missing}` | `POST /api/sessions/{id}/schedule` on a `PREPARING` session that still lacks `location`, `fee` (no fee type, or `FIXED` without an amount) or `duration`; `missing` lists the names (SESSION-46). |
-| `SESSION_REMINDER_TIME_INVALID` | 400 | `{timeMode}` | `POST /api/session-reminders` whose time rule does not fit its mode: `WINDOW` needs `timeFrom` before `timeTo`, `BEFORE` only `timeTo`, `AFTER` only `timeFrom` (SESSION-110). |
-| `SESSION_REMINDER_DATE_PAST` | 400 | none | `POST /api/session-reminders` with a `date` already past in the caller's zone (`viewerZoneId`, else the app zone) (SESSION-110). |
+| `SESSION_REMINDER_TIME_INVALID` | 400 | `{timeMode}` | `POST /api/session-reminders` whose range does not fit its mode: `WINDOW` needs `fromAt` before `toAt` and at most 25 hours, `BEFORE` only `toAt` (at most 90 days ahead), `AFTER` only `fromAt` (SESSION-110). |
+| `SESSION_REMINDER_DATE_PAST` | 400 | none | `POST /api/session-reminders` whose range has already ended (SESSION-110). |
 | `SESSION_REMINDER_NO_SPORT_PROFILE` | 400 | none | `POST /api/session-reminders` for a sport the caller holds no active profile for (SESSION-110). |
 | `SESSION_REMINDER_NO_REGION` | 400 | none | `POST /api/session-reminders` with `areaType` `PROFILE_REGION` while the caller's profile has no region (SESSION-110). |
-| `SESSION_REMINDER_LIMIT_REACHED` | 409 | `{max}` (10) | `POST /api/session-reminders` when the caller already has 10 active reminders (date today or later in the app zone); soft, two creates at once can reach 11 (SESSION-110). |
+| `SESSION_REMINDER_LIMIT_REACHED` | 409 | `{max}` (10) | `POST /api/session-reminders` when the caller already has 10 active reminders (range not yet ended); soft, two creates at once can reach 11 (SESSION-110). |
 | `SESSION_REMINDER_NOT_FOUND` | 404 | none | `DELETE /api/session-reminders/{id}` for an unknown id or another player's reminder (SESSION-110). A venue of another sport on create is the existing `SESSION_LOCATION_SPORT_MISMATCH`. |
 
 A `gameMood` that is missing on create or outside 1-10 is the generic `VALIDATION_FAILED` with `errorParams.fields.gameMood` (SESSION-46, bean validation), not a session code.

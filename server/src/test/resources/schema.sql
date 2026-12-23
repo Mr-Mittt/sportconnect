@@ -878,11 +878,12 @@ CREATE TABLE IF NOT EXISTS session_reminders (
     sport_id BIGINT NOT NULL,
     area_type VARCHAR(20) NOT NULL,
     location_id BIGINT,
-    remind_date DATE NOT NULL,
     time_mode VARCHAR(10) NOT NULL,
-    time_from TIME,
-    time_to TIME,
+    zone_id VARCHAR(64) NOT NULL,
+    from_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    to_at TIMESTAMP WITH TIME ZONE NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX IF NOT EXISTS idx_session_reminders_match ON session_reminders (sport_id, remind_date);
-CREATE INDEX IF NOT EXISTS idx_session_reminders_user ON session_reminders (user_id, remind_date);
+CREATE INDEX IF NOT EXISTS idx_session_reminders_match ON session_reminders (sport_id, to_at);
+CREATE INDEX IF NOT EXISTS idx_session_reminders_user ON session_reminders (user_id, to_at);
+CREATE INDEX IF NOT EXISTS idx_session_reminders_prune ON session_reminders (zone_id, to_at);

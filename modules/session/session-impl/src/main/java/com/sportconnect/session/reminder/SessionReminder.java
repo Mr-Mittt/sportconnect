@@ -18,14 +18,12 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.UUID;
 
 /**
  * SESSION-110 — a player's reminder for a future session: a sport, a place (one saved venue, or the player's profile region
- * read at match time), a local date and a time rule. A row that exists is active; it lapses by date and the daily prune job
- * deletes it. {@code userId}, {@code sportId} and {@code locationId} are plain ids (other domains), no foreign keys.
+ * read at match time), a time range stored as two instants. A row that exists is active until {@code toAt} passes; the daily prune job
+ * then deletes it. {@code userId}, {@code sportId} and {@code locationId} are plain ids (other domains), no foreign keys.
  */
 @Entity
 @Table(name = "session_reminders")
@@ -54,19 +52,22 @@ public class SessionReminder {
     @Column(name = "location_id")
     private Long locationId;
 
-    /** Local date; read in the zone of the session's location when a session is matched (SESSION-111). */
-    @Column(name = "remind_date", nullable = false)
-    private LocalDate remindDate;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "time_mode", nullable = false, length = 10)
     private ReminderTimeMode timeMode;
 
-    @Column(name = "time_from")
-    private LocalTime timeFrom;
+    /** The IANA zone the range was set in (the venue's, or the player's); the prune job cleans the app zone's reminders only. */
+    @Column(name = "zone_id", nullable = false, length = 64)
+    private String zoneId;
 
-    @Column(name = "time_to")
-    private LocalTime timeTo;
+    /** Start of the range (inclusive), an instant, as the client built it. */
+    @Column(name = "from_at", nullable = false)
+    private Instant fromAt;
+
+    /** End of the range, an instant. A reminder is active while this is in the future. */
+    @Column(name = "to_at", nullable = false)
+    private Instant toAt;
+
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

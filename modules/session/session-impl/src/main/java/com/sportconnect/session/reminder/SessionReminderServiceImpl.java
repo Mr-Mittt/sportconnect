@@ -10,6 +10,7 @@ import com.sportconnect.session.api.dto.ReminderAreaType;
 import com.sportconnect.session.api.dto.ReminderTimeMode;
 import com.sportconnect.session.api.dto.SessionReminderResponse;
 import com.sportconnect.session.api.service.SessionReminderService;
+import com.sportconnect.session.service.SqlZoneResolver;
 import com.sportconnect.sport.api.service.UserSportProfileService;
 import com.sportconnect.user.api.dto.UserResponse;
 import com.sportconnect.user.api.service.UserService;
@@ -19,8 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DateTimeException;
-import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -39,34 +40,32 @@ public class SessionReminderServiceImpl implements SessionReminderService {
     /** Active reminders a player may hold. Soft: two creates at the same moment can reach one more, which is harmless. */
     static final int MAX_ACTIVE = 10;
 
+    /** The longest range a reminder may span: a day, with an hour of room for a daylight-saving one. */
+    static final Duration MAX_RANGE = Duration.ofHours(25);
+
+    /** How far ahead a {@code BEFORE} reminder may end. */
+    static final Duration MAX_BEFORE_AHEAD = Duration.ofDays(90);
+
     private final SessionReminderRepository repository;
     private final ReminderCalendar calendar;
     private final UserSportProfileService userSportProfileService;
     private final LocationService locationService;
     private final UserService userService;
+    private final SqlZoneResolver sqlZones;
 
     /**
-     * Validates in this order, so a caller sees the first thing to fix: the area and time shape (a technical 400 the client
-     * never produces, then {@code SESSION_REMINDER_TIME_INVALID}), the date, the sport profile, the cap, then the place (venue
-     * sport rule, or the profile region). Saves and returns the reminder.
+     * Validates in this order, so a caller sees the first thing to fix: the area shape and the zone (technical 400s the client
+     * never produces), the range for the mode ({@code SESSION_REMINDER_TIME_INVALID}), the place (venue sport rule, or the
+     * profile region), whether the range has ended ({@code SESSION_REMINDER_DATE_PAST}), the sport profile, the cap. The server
+     * fills the open end: {@code BEFORE} starts now, {@code AFTER} ends at the start of the next local day in the zone.
      */
     @Override
     @Transactional
     public SessionReminderResponse create(UUID userId, CreateSessionReminderRequest request) {
         requireAreaShape(request);
-        requireTimeRule(request);
-        ZoneId viewerZone = resolveZone(request.getViewerZoneId());
-        if (request.getDate().isBefore(calendar.today(viewerZone))) {
-            throw new BadRequestException("SESSION_REMINDER_DATE_PAST", "The reminder date is already past", null);
-        }
-        if (!userSportProfileService.hasActiveProfileForActiveSport(userId, request.getSportId())) {
-            throw new BadRequestException("SESSION_REMINDER_NO_SPORT_PROFILE",
-                    "A reminder needs an active profile for its sport", null);
-        }
-        if (repository.countActive(userId, calendar.today()) >= MAX_ACTIVE) {
-            throw new ConflictException("SESSION_REMINDER_LIMIT_REACHED",
-                    "You can keep at most " + MAX_ACTIVE + " active reminders", Map.of("max", MAX_ACTIVE));
-        }
+        ZoneId zone = parseZone(request.getZoneId());
+        Instant now = calendar.now();
+        Instant[] range = rangeOf(request, zone, now);
         if (request.getAreaType() == ReminderAreaType.LOCATION) {
             LocationResponse location = locationService.getLocation(request.getLocationId());
             if (!Objects.equals(location.getSportId(), request.getSportId())) {
@@ -80,24 +79,35 @@ public class SessionReminderServiceImpl implements SessionReminderService {
                         "A region reminder needs a region on your profile", null);
             }
         }
+        if (!range[1].isAfter(now)) {
+            throw new BadRequestException("SESSION_REMINDER_DATE_PAST", "The reminder has already ended", null);
+        }
+        if (!userSportProfileService.hasActiveProfileForActiveSport(userId, request.getSportId())) {
+            throw new BadRequestException("SESSION_REMINDER_NO_SPORT_PROFILE",
+                    "A reminder needs an active profile for its sport", null);
+        }
+        if (repository.countActive(userId, now) >= MAX_ACTIVE) {
+            throw new ConflictException("SESSION_REMINDER_LIMIT_REACHED",
+                    "You can keep at most " + MAX_ACTIVE + " active reminders", Map.of("max", MAX_ACTIVE));
+        }
         SessionReminder saved = repository.save(SessionReminder.builder()
                 .userId(userId)
                 .sportId(request.getSportId())
                 .areaType(request.getAreaType())
                 .locationId(request.getAreaType() == ReminderAreaType.LOCATION ? request.getLocationId() : null)
-                .remindDate(request.getDate())
                 .timeMode(request.getTimeMode())
-                .timeFrom(request.getTimeMode() == ReminderTimeMode.BEFORE ? null : request.getTimeFrom())
-                .timeTo(request.getTimeMode() == ReminderTimeMode.AFTER ? null : request.getTimeTo())
+                .zoneId(zone.getId())
+                .fromAt(range[0])
+                .toAt(range[1])
                 .build());
-        log.info("Created session reminder {} for sport {} on {}", saved.getId(), saved.getSportId(), saved.getRemindDate());
+        log.info("Created session reminder {} for sport {} from {}", saved.getId(), saved.getSportId(), saved.getFromAt());
         return toResponse(saved);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<SessionReminderResponse> list(UUID userId) {
-        return repository.findActive(userId, calendar.today()).stream().map(SessionReminderServiceImpl::toResponse).toList();
+        return repository.findActive(userId, calendar.now()).stream().map(SessionReminderServiceImpl::toResponse).toList();
     }
 
     @Override
@@ -119,32 +129,52 @@ public class SessionReminderServiceImpl implements SessionReminderService {
         }
     }
 
-    /** WINDOW: both times, from before to. BEFORE: only {@code timeTo}. AFTER: only {@code timeFrom}. */
-    private static void requireTimeRule(CreateSessionReminderRequest request) {
-        LocalTime from = request.getTimeFrom();
-        LocalTime to = request.getTimeTo();
-        boolean valid = switch (request.getTimeMode()) {
-            case WINDOW -> from != null && to != null && from.isBefore(to);
-            case BEFORE -> from == null && to != null;
-            case AFTER -> from != null && to == null;
-        };
-        if (!valid) {
-            throw new BadRequestException("SESSION_REMINDER_TIME_INVALID", "The time rule is not valid for its mode",
-                    Map.of("timeMode", request.getTimeMode().name()));
+    /**
+     * The caller's zone, with a legacy name converted to the zone the database knows ({@code Asia/Saigon} becomes {@code
+     * Asia/Ho_Chi_Minh}, through the {@link SqlZoneResolver} the session queries already use), so the stored name is the one the
+     * prune job compares; a value that is not a zone, or has no known equivalent, is a technical 400.
+     */
+    private ZoneId parseZone(String zoneId) {
+        try {
+            return sqlZones.toSqlZone(ZoneId.of(zoneId));
+        } catch (DateTimeException e) {
+            log.warn("Rejected invalid zoneId on a session reminder: {}", zoneId);
+            throw new BadRequestException("zoneId is not a valid IANA zone id: " + zoneId);
+        } catch (BadRequestException e) {
+            throw new BadRequestException("zoneId is not supported: " + zoneId);
         }
     }
 
-    /** The caller's zone, or the app's when none is given; a value that is not an IANA zone is a technical 400. */
-    private ZoneId resolveZone(String viewerZoneId) {
-        if (viewerZoneId == null || viewerZoneId.isBlank()) {
-            return calendar.zone();
+    /**
+     * The range as {from, to} for the mode: WINDOW both given, from before to, at most {@link #MAX_RANGE}; BEFORE only {@code
+     * toAt}, from now, at most {@link #MAX_BEFORE_AHEAD} ahead; AFTER only {@code fromAt}, to the start of the next local day in
+     * {@code zone}. Anything else is {@code SESSION_REMINDER_TIME_INVALID}.
+     */
+    private static Instant[] rangeOf(CreateSessionReminderRequest request, ZoneId zone, Instant now) {
+        Instant from = request.getFromAt();
+        Instant to = request.getToAt();
+        ReminderTimeMode mode = request.getTimeMode();
+        boolean valid;
+        switch (mode) {
+            case WINDOW -> valid = from != null && to != null && from.isBefore(to)
+                    && Duration.between(from, to).compareTo(MAX_RANGE) <= 0;
+            case BEFORE -> {
+                valid = from == null && to != null && Duration.between(now, to).compareTo(MAX_BEFORE_AHEAD) <= 0;
+                from = now;
+            }
+            case AFTER -> {
+                valid = from != null && to == null;
+                if (valid) {
+                    to = from.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant();
+                }
+            }
+            default -> valid = false;
         }
-        try {
-            return ZoneId.of(viewerZoneId);
-        } catch (DateTimeException e) {
-            log.warn("Rejected invalid viewerZoneId on a session reminder: {}", viewerZoneId);
-            throw new BadRequestException("viewerZoneId is not a valid IANA zone id: " + viewerZoneId);
+        if (!valid) {
+            throw new BadRequestException("SESSION_REMINDER_TIME_INVALID", "The reminder range is not valid for its mode",
+                    Map.of("timeMode", mode.name()));
         }
+        return new Instant[] {from, to};
     }
 
     private static SessionReminderResponse toResponse(SessionReminder reminder) {
@@ -153,10 +183,10 @@ public class SessionReminderServiceImpl implements SessionReminderService {
                 .sportId(reminder.getSportId())
                 .areaType(reminder.getAreaType())
                 .locationId(reminder.getLocationId())
-                .date(reminder.getRemindDate())
                 .timeMode(reminder.getTimeMode())
-                .timeFrom(reminder.getTimeFrom())
-                .timeTo(reminder.getTimeTo())
+                .zoneId(reminder.getZoneId())
+                .fromAt(reminder.getFromAt())
+                .toAt(reminder.getToAt())
                 .createdAt(reminder.getCreatedAt())
                 .build();
     }

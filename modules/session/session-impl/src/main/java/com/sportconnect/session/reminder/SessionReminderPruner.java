@@ -4,10 +4,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDate;
+import java.time.Instant;
 
 /**
- * SESSION-110 — deletes the reminders whose date is before today (app zone), in batches of {@link #BATCH}, each batch in its
+ * SESSION-110 — deletes the reminders of the app zone that have ended ({@code to_at <= now}; another zone's reminders wait for that zone's own cleanup), in batches of {@link #BATCH}, each batch in its
  * own short transaction. Idempotent: two instances running it at once delete disjoint or no rows, and a repeat finds nothing.
  * Bounded: at most {@link #MAX_BATCHES} batches per run, the rest waits for the next day.
  */
@@ -24,17 +24,18 @@ public class SessionReminderPruner {
 
     /** Deletes every lapsed reminder (up to the cap per run) and returns how many were deleted. */
     public int prune() {
-        LocalDate today = calendar.today();
+        Instant now = calendar.now();
+        String zoneId = calendar.zone().getId();
         int total = 0;
         for (int i = 0; i < MAX_BATCHES; i++) {
-            int deleted = repository.deleteLapsedBatch(today, BATCH);
+            int deleted = repository.deleteLapsedBatch(zoneId, now, BATCH);
             total += deleted;
             if (deleted < BATCH) {
                 break;
             }
         }
         if (total > 0) {
-            log.info("Pruned {} lapsed session reminders (dated before {})", total, today);
+            log.info("Pruned {} lapsed session reminders of {} (ended by {})", total, zoneId, now);
         }
         return total;
     }

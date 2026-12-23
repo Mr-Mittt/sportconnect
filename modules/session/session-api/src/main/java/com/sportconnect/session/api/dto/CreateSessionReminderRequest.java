@@ -6,14 +6,16 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.Instant;
 
 /**
- * SESSION-110 — a new session reminder. {@code date} and the times are local wall-clock values, read in the zone of the session's
- * location when a session is matched (SESSION-111). {@code locationId} is required for {@code LOCATION} and must be absent for
- * {@code PROFILE_REGION}. {@code WINDOW} needs both times with {@code timeFrom} before {@code timeTo}; {@code BEFORE} needs only
- * {@code timeTo}; {@code AFTER} only {@code timeFrom}.
+ * SESSION-110 (reworked 2026-12-23) — a new session reminder: a sport, a place and a time range of instants, the same kind of
+ * value as a session's start and end, plus the IANA {@code zoneId} the player set it in (the venue's zone for a venue reminder,
+ * the player's own for a region one). What the player gives depends on {@code timeMode}, and the server fills the open end:
+ * {@code WINDOW} sends {@code fromAt} and {@code toAt} (from before to, at most 25 hours); {@code BEFORE} sends only {@code toAt}
+ * (the range runs from the moment of creation, at most 90 days ahead); {@code AFTER} sends only {@code fromAt} (the range runs
+ * to the start of the next local day in {@code zoneId}). {@code locationId} is required for {@code LOCATION} and must be absent
+ * for {@code PROFILE_REGION}. The range must not have ended already.
  */
 @Data
 @Builder
@@ -29,16 +31,15 @@ public class CreateSessionReminderRequest {
 
     private Long locationId;
 
-    @NotNull(message = "date is required")
-    private LocalDate date;
-
     @NotNull(message = "timeMode is required")
     private ReminderTimeMode timeMode;
 
-    private LocalTime timeFrom;
+    @NotNull(message = "zoneId is required")
+    private String zoneId;
 
-    private LocalTime timeTo;
+    /** Required for WINDOW and AFTER, must be absent for BEFORE. */
+    private Instant fromAt;
 
-    /** IANA zone of the player, used only to refuse a date that is already past where they are; omitted means the app's zone. */
-    private String viewerZoneId;
+    /** Required for WINDOW and BEFORE, must be absent for AFTER. */
+    private Instant toAt;
 }

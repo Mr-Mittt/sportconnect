@@ -6,8 +6,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalTime;
 
 /** SESSION-110 — one of the caller's session reminders. */
 @Data
@@ -20,9 +18,9 @@ public class SessionReminderResponse {
     private Long sportId;
     private ReminderAreaType areaType;
     private Long locationId;
-    private LocalDate date;
     private ReminderTimeMode timeMode;
-    private LocalTime timeFrom;
-    private LocalTime timeTo;
+    private String zoneId;
+    private Instant fromAt;
+    private Instant toAt;
     private Instant createdAt;
 }
