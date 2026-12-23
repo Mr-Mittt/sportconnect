@@ -301,3 +301,9 @@ Open: whether these need their own keys (three words, `session.*.*`) carrying th
 **Source:** `/ticket session` (owner request).
 
 The reset writes a group system post only. Open: whether the group's members should be notified when an owner or admin sets, changes or clears the leaderboard reset date ("{admin} restarted the {group} leaderboard from {date}"), and whether a member whose rank changed by it should hear of it. Not decided; the ticket builds no notification.
+
+## B37 (group fund payment details, 2026-12-23): candidate trigger, none built
+**Status:** `OPEN`
+**Source:** `/feature group` (owner request: the Treasurer sets a bank QR and account information).
+
+B37 writes no notification. Open: whether the group's members should be told when the Treasurer sets, changes or removes the payment details ("{treasurer} updated the group fund's payment details"), especially when the account or QR changes, since a member may transfer to the old one. Related: the details stay when the Treasurer changes, and the client warns instead (CLIENT-GROUP-FUND-6). Design: `modules/social/group-impl/docs/GROUP_FUND_PAYMENT_INFO_DESIGN.md`.

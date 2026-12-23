@@ -13,12 +13,14 @@ writes a fresh template and uses the section as the release PR description. Vers
 - A counted group session's statistics job result now records `g` (the group whose member rows it wrote, `0` when the group's switch was off) and `p` (the players given the `sessions` count).
 - New `GET /api/stats/players/{userId}/region-games?sportId=&regionId=&partnerId=` (SESSION-107): the latest 10 ranking games a player and one partner played at the venues of a region, with `total` and `truncated`; any signed-in user may read any pair. From this release the statistics job also stores the record ids of those games (`pairGames` on the player's `REGION` entry in `user_sport_stats.scopes`, newest first, 10 per partner); games counted before it have no list until the rebuild (SESSION-77), so `truncated` is `true` for them.
 - New module `feedback` (FEEDBACK-1): `POST /api/feedback` `{message, pagePath}` stores one feedback message of a signed-in user (`201 {id}`; the message is trimmed and must be 1 to 2000 characters; at most 5 per user per rolling hour) and `GET /api/admin/feedback?page&size` (ADMIN only) lists all of it newest first (20 per page by default, 50 at most) with the sender's name and avatar. New codes `FEEDBACK_MESSAGE_REQUIRED` (400), `FEEDBACK_MESSAGE_TOO_LONG` (400) and `FEEDBACK_RATE_LIMITED` (429, `errorParams.seconds`). A deactivated caller gets 401. Nothing deletes feedback. Design: `modules/feedback/docs/FEEDBACK_DESIGN.md`.
+- A new picture purpose `GROUP_FUND_QR` (MEDIA-4): `POST /api/media/upload-url` accepts it (JPEG, PNG or WebP, 5 MB as before); the picture is kept whole, never cropped, shrunk to a longest side of 800 px (thumb 240) and stored in the private bucket. Nothing uses it until the group fund's payment details (B37) ship.
 
 ### Applied automatically
 - Migration `V134__group_stats_reset.sql`: `group_member_stats.current_stats` and `reset_token` (both nullable, no backfill) and the table `group_stats_reset`. The table's row for a group is made the first time the engine counts one of its sessions or a reset is requested.
 - A new background recount (thread `group-stats-reset`, 60-second tick, `app.stats.reset.*`); it has nothing to do until a reset is requested.
 - No migration for SESSION-107: the new key is inside the existing `scopes` jsonb, left out when empty, and an older row reads as it did.
 - Migration `V135__create_feedback.sql`: the table `feedback` and two indexes (empty at first).
+- Migration `V136__media_purpose_group_fund_qr.sql`: replaces the check `chk_media_purpose` on `media` so it also accepts `GROUP_FUND_QR`; no row is touched.
 
 ### Manual actions on the box
 - none
@@ -29,6 +31,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Roll the server image back; `V134` only adds columns and a table, which the previous version ignores. A reset set before the rollback is then not applied by the old board builder (it ranks all-time again); no data is lost.
 - Rolling the image back removes `GET /api/stats/players/{userId}/region-games` (SESSION-107); nothing calls it yet. The previous version ignores the `pairGames` key and drops it the next time it writes that row, so the lists restart empty (the counters are unaffected).
 - Rolling the image back removes the two feedback endpoints (FEEDBACK-1); the `feedback` table and its rows stay and are ignored by the previous version.
+- Rolling the image back refuses `GROUP_FUND_QR` uploads again (MEDIA-4); a row already stored with that purpose would fail the old check only if it is re-written, so roll back only before any such picture exists (nothing creates one until B37).
 
 ### Depends on
 - Client: FRIEND-4 (user info card) is the only consumer of `GET /api/users/{userId}/relationship`; the endpoint works without it.

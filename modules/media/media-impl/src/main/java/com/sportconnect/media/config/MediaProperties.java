@@ -58,6 +58,9 @@ public class MediaProperties {
         private int avatarFull = 256;
         private int coverThumb = 480;
         private int coverFull = 1200;
+        /** MEDIA-4: the whole bank QR picture, never cropped; big enough that the code still scans after the WebP re-encode. */
+        private int qrThumb = 240;
+        private int qrFull = 800;
     }
 
     @Getter

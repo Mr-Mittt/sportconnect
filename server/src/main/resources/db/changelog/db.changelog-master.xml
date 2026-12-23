@@ -367,4 +367,7 @@
     <!-- FEEDBACK-1: feedback table -->
     <include file="db/changelog/changes/V135__create_feedback.sql" relativeToChangelogFile="false"/>
 
+    <!-- MEDIA-4: GROUP_FUND_QR picture purpose -->
+    <include file="db/changelog/changes/V136__media_purpose_group_fund_qr.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

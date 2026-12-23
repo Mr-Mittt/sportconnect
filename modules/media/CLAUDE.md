@@ -4,7 +4,7 @@ Owns every uploaded picture: the `media` table, the S3-compatible client (Cloudf
 
 ## Flow
 
-`POST /api/media/upload-url` (purpose, content type, size) stores a `PENDING` row and returns a presigned PUT URL. **Every raw upload goes to the private bucket under `incoming/{id}`**, even a user picture, because the original may carry EXIF and GPS. The client PUTs, then `POST /api/media/{id}/confirm`: the server reads the object, checks the header (jpeg, png, webp; at most 4000 px a side and 12 MP), decodes, resizes to a thumb and a full variant, encodes both as WebP (pixels only, so no EXIF), writes them to `m/{id}/thumb.webp` and `full.webp` of the bucket the purpose says (USER_* public, **GROUP_* private**, public groups included), flips `PENDING` to `READY` and deletes the raw object. Statuses: `PENDING`, `READY`, `ATTACHED`, `RELEASED`, `DELETED`.
+`POST /api/media/upload-url` (purpose, content type, size) stores a `PENDING` row and returns a presigned PUT URL. **Every raw upload goes to the private bucket under `incoming/{id}`**, even a user picture, because the original may carry EXIF and GPS. The client PUTs, then `POST /api/media/{id}/confirm`: the server reads the object, checks the header (jpeg, png, webp; at most 4000 px a side and 12 MP), decodes, resizes to a thumb and a full variant, encodes both as WebP (pixels only, so no EXIF), writes them to `m/{id}/thumb.webp` and `full.webp` of the bucket the purpose says (USER_* public, **GROUP_* private**, public groups included; MEDIA-4: `GROUP_FUND_QR` is the whole picture, never cropped, 800 / 240 px, chosen by the purpose's `Shape`), flips `PENDING` to `READY` and deletes the raw object. Statuses: `PENDING`, `READY`, `ATTACHED`, `RELEASED`, `DELETED`.
 
 ## Rules that are easy to break
 

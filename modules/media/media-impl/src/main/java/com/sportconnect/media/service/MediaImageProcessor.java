@@ -57,8 +57,16 @@ public class MediaImageProcessor {
     public Processed process(byte[] bytes, MediaPurpose purpose) {
         BufferedImage source = decode(bytes);
         MediaProperties.Variants sizes = properties.getVariants();
-        int fullEdge = purpose.isAvatar() ? sizes.getAvatarFull() : sizes.getCoverFull();
-        int thumbEdge = purpose.isAvatar() ? sizes.getAvatarThumb() : sizes.getCoverThumb();
+        int fullEdge = switch (purpose.getShape()) {
+            case AVATAR -> sizes.getAvatarFull();
+            case COVER -> sizes.getCoverFull();
+            case FIT -> sizes.getQrFull();
+        };
+        int thumbEdge = switch (purpose.getShape()) {
+            case AVATAR -> sizes.getAvatarThumb();
+            case COVER -> sizes.getCoverThumb();
+            case FIT -> sizes.getQrThumb();
+        };
         BufferedImage full = fit(source, fullEdge);
         BufferedImage thumb = fit(full, thumbEdge);
         Map<MediaVariant, byte[]> variants = new EnumMap<>(MediaVariant.class);
