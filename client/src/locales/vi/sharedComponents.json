@@ -189,6 +189,7 @@
     "confirm": "Dùng vùng cắt này",
     "size": "Thu phóng",
     "frame": "Khung cắt",
-    "hintCover": "Kéo khung trên ảnh để chọn phần giữ lại và dùng thanh trượt để thu phóng. Vòng tròn nét đứt cho biết vị trí ảnh đại diện của bạn."
+    "hintCover": "Kéo khung trên ảnh để chọn phần giữ lại và dùng thanh trượt để thu phóng. Vòng tròn nét đứt cho biết vị trí ảnh đại diện của bạn.",
+    "hintQr": "Kéo khung trên ảnh để chỉ giữ lại mã QR, và dùng thanh trượt để phóng to. Hãy chừa một viền trắng nhỏ quanh mã."
   }
 }

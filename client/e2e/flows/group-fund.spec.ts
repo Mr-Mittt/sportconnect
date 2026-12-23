@@ -103,6 +103,8 @@ test('Group fund — the Treasurer adds payment details and a QR picture, then r
   await dialog.getByLabel('Account holder').fill('JORDAN LEE');
   await dialog.getByLabel('Note').fill('Hello\nWorld');
   await dialog.getByLabel('Choose the QR code picture').setInputFiles(QR_PICTURE);
+  await expect(page.getByTestId('crop-selection')).toBeVisible();
+  await page.getByRole('button', { name: 'Use this crop' }).click();
   await expect(dialog.getByRole('button', { name: 'Remove the picture' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Save' }).click();
 

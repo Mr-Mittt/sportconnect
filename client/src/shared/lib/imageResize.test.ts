@@ -36,36 +36,38 @@ describe('imageKindFor', () => {
     ['GROUP_AVATAR', 'avatar'],
     ['USER_COVER', 'cover'],
     ['GROUP_COVER', 'cover'],
-    ['GROUP_FUND_QR', 'fit'],
+    ['GROUP_FUND_QR', 'qr'],
   ] as const)('%s is a %s picture', (purpose, kind) => {
     expect(imageKindFor(purpose)).toBe(kind);
   });
 });
 
-describe('planResize for a fit picture (the fund QR)', () => {
-  it('keeps the whole wide picture and shrinks its longest side to 800, never cropping', () => {
-    expect(planResize('fit', 3000, 1500)).toEqual({ sx: 0, sy: 0, sw: 3000, sh: 1500, dw: 800, dh: 400 });
+describe('planResize for a QR picture (the fund QR, cropped square by the user)', () => {
+  const crop = { x: 100, y: 50, width: 1600, height: 1600 };
+
+  it('reads exactly the chosen square and caps it at 800', () => {
+    expect(planResize('qr', 4000, 3000, crop)).toEqual({ sx: 100, sy: 50, sw: 1600, sh: 1600, dw: 800, dh: 800 });
   });
 
-  it('keeps the whole tall picture and shrinks its longest side to 800', () => {
-    expect(planResize('fit', 1200, 2400)).toEqual({ sx: 0, sy: 0, sw: 1200, sh: 2400, dw: 400, dh: 800 });
+  it('never enlarges a small region', () => {
+    expect(planResize('qr', 1000, 1000, { x: 0, y: 0, width: 300, height: 300 })).toMatchObject({ dw: 300, dh: 300 });
   });
 
-  it('never enlarges a small picture', () => {
-    expect(planResize('fit', 300, 300)).toEqual({ sx: 0, sy: 0, sw: 300, sh: 300, dw: 300, dh: 300 });
+  it('is not the avatar size: 600 px is 600, not 256', () => {
+    expect(planResize('qr', 1000, 1000, { x: 0, y: 0, width: 600, height: 600 })).toMatchObject({ dw: 600, dh: 600 });
   });
 
-  it('is not the cover size: 1000 px wide is 800, not 1000', () => {
-    expect(planResize('fit', 1000, 500)).toMatchObject({ dw: 800, dh: 400 });
+  it('keeps the whole picture, shrunk to 800, when no region is given', () => {
+    expect(planResize('qr', 3000, 1500)).toEqual({ sx: 0, sy: 0, sw: 3000, sh: 1500, dw: 800, dh: 400 });
   });
 });
 
-describe('resizeImage for a fit picture', () => {
-  it('draws the whole picture at the fit size', async () => {
-    const b = backend(2000, 1000, () => new Blob(['x'], { type: 'image/webp' }));
-    const result = await resizeImage(file(), 'fit', b);
+describe('resizeImage for a QR picture', () => {
+  it('draws the chosen square at 800', async () => {
+    const b = backend(2000, 2000, () => new Blob(['x'], { type: 'image/webp' }));
+    const result = await resizeImage(file(), 'qr', b, { x: 0, y: 0, width: 1500, height: 1500 });
     expect(result.width).toBe(800);
-    expect(result.height).toBe(400);
+    expect(result.height).toBe(800);
   });
 });
 

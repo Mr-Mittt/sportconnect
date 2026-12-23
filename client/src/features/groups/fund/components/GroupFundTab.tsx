@@ -1,6 +1,7 @@
 import { IconCoin } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { GroupMember } from '@/features/feed/types';
+import { ImageCropDialog } from '@/shared/components/ImageCropDialog';
 import { useImageUpload } from '@/shared/hooks/useImageUpload';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { formatVnd } from '@/shared/lib/currency';
@@ -77,6 +78,7 @@ export function GroupFundTab({
   const setPaymentQr = useSetFundPaymentQr(groupId);
   const removePaymentQr = useRemoveFundPaymentQr(groupId);
   const qrUpload = useImageUpload('GROUP_FUND_QR');
+  const [qrCropping, setQrCropping] = useState<File | null>(null);
 
   const closeCreate = () => {
     setCreating(null);
@@ -96,6 +98,7 @@ export function GroupFundTab({
     setPaymentQr.reset();
     removePaymentQr.reset();
     qrUpload.reset();
+    setQrCropping(null);
   };
   // The picture is applied at once (like the group pictures): upload and confirm, then attach it to the fund.
   const attachQr = (mediaId: string | null) => {
@@ -121,7 +124,7 @@ export function GroupFundTab({
         onPick: (file) => {
           setPaymentQr.reset();
           removePaymentQr.reset();
-          void qrUpload.start(file).then(attachQr);
+          setQrCropping(file); // the Treasurer frames the QR first; the upload starts when the crop is confirmed
         },
         onCancel: qrUpload.cancel,
         onRetry: () => void qrUpload.retry().then(attachQr),
@@ -133,6 +136,26 @@ export function GroupFundTab({
       onClose={closePayment}
       i18nOverridePrefix={i18nOverridePrefix}
     />
+  );
+  const qrCropDialog = (
+    <ImageCropDialog
+      file={qrCropping}
+      kind="qr"
+      label={t('fund.payment.form.qr')}
+      onCancel={() => setQrCropping(null)}
+      onConfirm={(area) => {
+        if (qrCropping === null) return;
+        const file = qrCropping;
+        setQrCropping(null);
+        void qrUpload.start(file, area).then(attachQr);
+      }}
+    />
+  );
+  const paymentDialogs = (
+    <>
+      {paymentDialog}
+      {qrCropDialog}
+    </>
   );
   const onTaskAction = (task: FundTask, action: FundTaskActionName) => {
     if (action === 'EDIT') setEditTarget(task);
@@ -170,7 +193,7 @@ export function GroupFundTab({
           onEdit={() => setPaymentOpen(true)}
           i18nOverridePrefix={i18nOverridePrefix}
         />
-        {paymentDialog}
+        {paymentDialogs}
       </div>
     );
   }
@@ -228,7 +251,7 @@ export function GroupFundTab({
       <FundTasksSection groupId={groupId} side="assignee" title={t('fund.sections.tasks')} emptyText={t('fund.sections.tasksEmpty')} onAction={onTaskAction} i18nOverridePrefix={i18nOverridePrefix} />
       <FundTasksSection groupId={groupId} side="author" title={t('fund.sections.requests')} emptyText={t('fund.sections.requestsEmpty')} onAction={onTaskAction} i18nOverridePrefix={i18nOverridePrefix} />
 
-      {paymentDialog}
+      {paymentDialogs}
       <FundHistoryDialog groupId={groupId} isOpen={historyOpen} onClose={() => setHistoryOpen(false)} i18nOverridePrefix={i18nOverridePrefix} />
       <CreateInflowDialog
         isOpen={creating === 'inflow'}

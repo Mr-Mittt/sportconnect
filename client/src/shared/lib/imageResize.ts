@@ -1,13 +1,13 @@
 import type { MediaPurpose } from '@/shared/types/media';
 
 /**
- * Which shape the picture takes: a square crop (avatar), the whole picture cropped by the user to 3:1 (cover), or the whole
- * picture exactly as picked, only shrunk (fit: the group fund's bank QR, CLIENT-MEDIA-3, which a crop would cut).
+ * Which shape the picture takes: a square crop (avatar), the whole picture cropped by the user to 3:1 (cover), or a square crop
+ * kept at a larger size (qr: the group fund's bank QR, CLIENT-MEDIA-3, 800 px so it still scans after the re-encode).
  */
-export type ImageKind = 'avatar' | 'cover' | 'fit';
+export type ImageKind = 'avatar' | 'cover' | 'qr';
 
-/** The kinds the crop dialog handles; a `fit` picture is never cropped. */
-export type CropKind = Exclude<ImageKind, 'fit'>;
+/** The kinds the crop dialog handles (all of them: the user always chooses the region). */
+export type CropKind = ImageKind;
 
 /** The server's file limit (`app.media.max-bytes`); a bigger resized file is refused here before any request. */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -26,12 +26,12 @@ export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as
  */
 const AVATAR_SIDE = 256;
 const COVER_LONGEST_SIDE = 1200;
-/** MEDIA-4: the server keeps a fit picture (a QR) at a longest side of 800, thumb 240; a QR must still scan after the re-encode. */
-export const FIT_LONGEST_SIDE = 800;
+/** MEDIA-4: the server keeps a QR picture at a longest side of 800, thumb 240; a QR must still scan after the re-encode. */
+export const QR_SIDE = 800;
 const ENCODE_QUALITY = 0.85;
 
 /** The frame the crop dialog shows, as width over height. A cover is 3:1 everywhere it is displayed. */
-export const CROP_ASPECT: Record<CropKind, number> = { avatar: 1, cover: 3 };
+export const CROP_ASPECT: Record<CropKind, number> = { avatar: 1, cover: 3, qr: 1 };
 
 /** A rectangle of the source picture in its own pixels (what `react-easy-crop` reports as `croppedAreaPixels`). */
 export interface CropArea {
@@ -42,14 +42,14 @@ export interface CropArea {
 }
 
 export function imageKindFor(purpose: MediaPurpose): ImageKind {
-  if (purpose === 'GROUP_FUND_QR') return 'fit';
+  if (purpose === 'GROUP_FUND_QR') return 'qr';
   return purpose === 'USER_AVATAR' || purpose === 'GROUP_AVATAR' ? 'avatar' : 'cover';
 }
 
 /** The longest side a kind is drawn at (an avatar is square, so its side). */
 function longestSideFor(kind: ImageKind): number {
   if (kind === 'avatar') return AVATAR_SIDE;
-  return kind === 'cover' ? COVER_LONGEST_SIDE : FIT_LONGEST_SIDE;
+  return kind === 'cover' ? COVER_LONGEST_SIDE : QR_SIDE;
 }
 
 /**
@@ -78,7 +78,7 @@ export interface ResizePlan {
 
 /**
  * The geometry only (no canvas): an avatar takes the largest centered square and is drawn at most 256 px; a cover
- * keeps its whole picture and is shrunk so its longest side is at most 1200 px, a fit picture likewise at 800 px. A picture is
+ * keeps its whole picture and is shrunk so its longest side is at most 1200 px, a QR (cropped square by the user) at most 800 px. A picture is
  * never enlarged.
  */
 export function planResize(kind: ImageKind, width: number, height: number, crop?: CropArea): ResizePlan {

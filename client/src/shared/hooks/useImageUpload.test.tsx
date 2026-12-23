@@ -65,15 +65,15 @@ describe('useImageUpload', () => {
     expect(postMock).toHaveBeenCalledWith('/media/upload-url', { purpose: 'USER_AVATAR', contentType: 'image/webp', sizeBytes: 1 }, expect.anything());
   });
 
-  it('resizes a fund QR as a whole picture (fit, no crop) and asks for the GROUP_FUND_QR purpose', async () => {
+  it('resizes a fund QR as a square crop (qr) and asks for the GROUP_FUND_QR purpose', async () => {
     script([confirmed('m1')]);
     const { result } = renderHook(() => useImageUpload('GROUP_FUND_QR', 0));
 
     await act(async () => {
-      await result.current.start(picked);
+      await result.current.start(picked, { x: 1, y: 2, width: 300, height: 300 });
     });
 
-    expect(vi.mocked(resizeImage)).toHaveBeenLastCalledWith(picked, 'fit', undefined, undefined);
+    expect(vi.mocked(resizeImage)).toHaveBeenLastCalledWith(picked, 'qr', undefined, { x: 1, y: 2, width: 300, height: 300 });
     expect(postMock).toHaveBeenCalledWith('/media/upload-url', expect.objectContaining({ purpose: 'GROUP_FUND_QR' }), expect.anything());
     expect(result.current.state).toEqual({ status: 'done', mediaId: 'm1' });
   });

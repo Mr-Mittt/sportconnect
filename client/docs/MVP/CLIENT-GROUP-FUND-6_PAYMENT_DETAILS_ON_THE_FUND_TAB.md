@@ -39,3 +39,4 @@ Vitest per component (member, Treasurer, owner/admin, nothing set, previous-Trea
 - Storybook: `FundPaymentCard.stories.tsx` (5 states); the dialog has no story.
 - Not done: a real-server run, a 375 px pass, a keyboard pass by hand, a real banking-app scan.
 - Baseline impact: no visual spec draws the fund tab, none expected.
+- **Scope change (owner, 2026-12-23):** picking a QR file opens the shared crop dialog with a square frame (`kind="qr"`); the upload starts when "Use this crop" is pressed (see CLIENT-MEDIA-3). Test: `GroupFundTabQr.test.tsx`; the e2e flow clicks "Use this crop".
