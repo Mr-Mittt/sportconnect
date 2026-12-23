@@ -53,6 +53,22 @@ Then, by hand (the script prints this list):
 On the phone open `https://HOST`. Sign in again after switching: tokens issued before have the old `iss`. While phone mode is on,
 signing in on the PC at `localhost` fails (the token `iss` no longer matches); use `https://HOST` on the PC too, or switch off.
 
+## Picture uploads (no extra setup)
+
+A picture upload is a browser `PUT` straight to MinIO on a URL the server signs, and the pictures come back as MinIO URLs, all
+`http://localhost:9000/...`: on a phone `localhost` is the phone itself, and an `https` page may not call plain `http`, so uploads
+failed over Tailscale (found 2026-12-23). Nothing to configure: `client/src/shared/lib/devStorageUrl.ts` rewrites those URLs in every
+`/api` answer to `/dev-storage/...` on the page's own origin whenever the page is not on `localhost` (dev build only), and Vite
+proxies `/dev-storage` to `localhost:9000` keeping `Host: localhost:9000`, which the signature covers. So no backend variable,
+no extra `tailscale serve` rule, no MinIO CORS change. The server and MinIO need no change, and `localhost` and production are
+untouched.
+
+Checked 2026-12-23 against the real dev MinIO through a Vite proxy on a spare port: a read URL signed for `localhost:9000` passes
+through it (404 NoSuchKey, the signature accepted), a URL signed for the proxy's own host is refused (403 SignatureDoesNotMatch),
+and the proxy answers MinIO's health check. Not run on a real phone, and an upload to MinIO through the proxy was not run end to end.
+Pictures served by the chat service's own answers are rewritten too (same client), but a MinIO URL stored inside a chat message
+text would not be.
+
 ## When it fails
 
 | Symptom | Cause |
@@ -64,12 +80,14 @@ signing in on the PC at `localhost` fails (the token `iss` no longer matches); u
 | "Blocked request. This host is not allowed" | Vite not restarted after `allowedHosts` was added, or the name does not end in `.ts.net`. |
 | Sign-in dies at once with a `crypto.subtle` error | The page was opened over plain `http://` (a LAN IP). Use `https://HOST`. |
 | Chat history loads but live messages do not arrive, or chat answers 401 | Chat service not restarted, or a shell variable overrides its `.env` block (`CHAT_CORS_ALLOWED_ORIGIN`, `KEYCLOAK_ISSUER_URI`). |
+| A picture does not show or an upload fails on the phone, the network tab shows `localhost:9000` | The page is a dev build opened on a non-`localhost` name, so it should be `/dev-storage/...`: restart `pnpm dev` (the proxy entry is in `vite.config.ts`). The URL came from somewhere other than an `/api` answer (a MinIO URL typed into a post's text is not rewritten). |
 | `tailscale serve` prints a link and no address | HTTPS Certificates is not enabled for the tailnet (step 2 above). |
 
 ## What lives where
 
 - `infra/docker-compose.dev.yml`: `KC_HOSTNAME: ${KC_DEV_HOSTNAME:-http://localhost:8081}` and `KC_PROXY_HEADERS: xforwarded`.
-- `client/vite.config.ts`: `server.allowedHosts: ['.ts.net']` (Vite refuses unknown Host headers).
+- `client/vite.config.ts`: `server.allowedHosts: ['.ts.net']` (Vite refuses unknown Host headers), and the `/dev-storage` proxy to MinIO.
+- `client/src/shared/lib/devStorageUrl.ts` + the response interceptor in `client/src/app/apiClient.ts`: the URL rewrite above.
 - `server/src/main/resources/application-dev.yml`: `app.cors.allowed-origins` gains `https://*.ts.net` and `https://*.ts.net:8443`
   (CORS and the `/ws` socket read the same list). Without it every API call from the phone is rejected with
   "origin is not allowed" (found 2026-12-17, first run). Restart the server after pulling it.

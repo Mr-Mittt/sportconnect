@@ -32,6 +32,15 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api\/chat/, ''),
       },
 
+      // Dev phone testing over Tailscale: the object store (MinIO) through the app's own origin. The server hands out
+      // http://localhost:9000/... URLs, which the client rewrites to /dev-storage/... when the page is not on localhost
+      // (src/shared/lib/devStorageUrl.ts). changeOrigin keeps Host: localhost:9000, which the presigned signature covers.
+      '/dev-storage': {
+        target: 'http://localhost:9000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/dev-storage/, ''),
+      },
+
       // Forward API calls to the Spring Boot backend during development.
       // MSW-1: Playwright's webServer array sets VITE_API_PROXY_TARGET to
       // the standalone e2e mock server's URL for the `e2e`/`visual-regression`

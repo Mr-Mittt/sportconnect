@@ -6,6 +6,7 @@ import axios, {
 } from 'axios';
 import { useAuthStore } from '@/app/authStore';
 import { useLocaleStore } from '@/app/localeStore';
+import { devStorageProxyActive, rewriteDevStorageUrls } from '@/shared/lib/devStorageUrl';
 import type { ApiResponse } from '@/shared/types/api';
 import type { AuthResult } from '@/features/auth/types';
 
@@ -86,6 +87,15 @@ export function attachAcceptLanguageHeader(
 // serialize as repeated bare keys (?sportIds=1&sportIds=2) instead of axios's default
 // bracket notation (?sportIds[]=1&sportIds[]=2) — Spring's List<Long> @RequestParam
 // binding only understands the bare-repeated-key form (verified live against A10).
+/**
+ * Dev only (phone over Tailscale): points the object-store URLs in an answer at the Vite proxy, see `devStorageUrl.ts`.
+ * A no-op on `localhost` and in a production build. Exported for the test.
+ */
+export function rewriteStorageUrls(response: AxiosResponse): AxiosResponse {
+  if (devStorageProxyActive()) response.data = rewriteDevStorageUrls(response.data);
+  return response;
+}
+
 export function createAuthenticatedClient(baseURL: string): AxiosInstance {
   const client = axios.create({
     baseURL,
@@ -99,7 +109,7 @@ export function createAuthenticatedClient(baseURL: string): AxiosInstance {
   // `attachAuthHeader` reads it.
   client.interceptors.request.use(refreshExpiredAccessToken);
   client.interceptors.response.use(
-    (response) => response,
+    (response) => rewriteStorageUrls(response),
     (error: AxiosError) => handleResponseError(error, client),
   );
 
