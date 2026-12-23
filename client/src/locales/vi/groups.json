@@ -226,6 +226,48 @@
         "hint": "Sửa",
         "confirm": "Xác nhận?"
       }
+    },
+    "payment": {
+      "title": "Thông tin chuyển khoản",
+      "promptTreasurer": "Thêm tài khoản ngân hàng hoặc mã QR để các thành viên chuyển tiền vào quỹ.",
+      "add": "Thêm thông tin chuyển khoản",
+      "edit": "Sửa",
+      "bankName": "Ngân hàng",
+      "accountNumber": "Số tài khoản",
+      "accountHolder": "Chủ tài khoản",
+      "note": "Ghi chú",
+      "copy": "Sao chép",
+      "copyLabel": "Sao chép số tài khoản",
+      "copied": "Đã sao chép số tài khoản",
+      "copyFailed": "Không sao chép được. Hãy chọn số tài khoản và sao chép thủ công.",
+      "qrAlt": "Mã QR ngân hàng của quỹ nhóm",
+      "qrOpen": "Phóng to mã QR",
+      "qrTitle": "Mã QR ngân hàng",
+      "qrBroken": "Không tải được mã QR. Hãy mở lại thẻ này để làm mới.",
+      "setBy": "Do {{name}} đặt vào {{date}}",
+      "someone": "người",
+      "previousTreasurer": "Thông tin này do {{name}} đặt, người không còn là thủ quỹ. Hãy xác nhận với thủ quỹ hiện tại trước khi chuyển tiền.",
+      "form": {
+        "title": "Thông tin chuyển khoản",
+        "visibleNote": "Mọi thành viên trong nhóm đều xem được thông tin này.",
+        "counter": "{{count}} / {{max}}",
+        "qr": "Ảnh mã QR",
+        "choose": "Chọn ảnh",
+        "replace": "Đổi ảnh",
+        "removeQr": "Xóa ảnh",
+        "cancelUpload": "Hủy",
+        "retryUpload": "Thử lại",
+        "fileInput": "Chọn ảnh mã QR",
+        "qrProgress": "Tiến độ tải ảnh mã QR lên",
+        "qrResizing": "Đang chuẩn bị ảnh…",
+        "qrUploading": "Đang tải lên… {{percent}}%",
+        "qrConfirming": "Đang kiểm tra ảnh…",
+        "qrApplying": "Đang lưu ảnh…",
+        "qrFailed": "Không lưu được ảnh. Hãy thử lại.",
+        "saveFailed": "Không lưu được thông tin. Hãy thử lại.",
+        "save": "Lưu",
+        "close": "Đóng"
+      }
     }
   },
   "reject": {

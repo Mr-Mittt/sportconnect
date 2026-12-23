@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ImageResizeError, MAX_UPLOAD_BYTES, planResize, resizeImage, type ResizeBackend } from './imageResize';
+import { ImageResizeError, MAX_UPLOAD_BYTES, imageKindFor, planResize, resizeImage, type ResizeBackend } from './imageResize';
 
 function file(type = 'image/png', size = 10): File {
   return new File([new Uint8Array(size)], 'p', { type });
@@ -27,6 +27,45 @@ describe('planResize', () => {
 
   it('leaves a small cover as it is', () => {
     expect(planResize('cover', 800, 400)).toMatchObject({ dw: 800, dh: 400 });
+  });
+});
+
+describe('imageKindFor', () => {
+  it.each([
+    ['USER_AVATAR', 'avatar'],
+    ['GROUP_AVATAR', 'avatar'],
+    ['USER_COVER', 'cover'],
+    ['GROUP_COVER', 'cover'],
+    ['GROUP_FUND_QR', 'fit'],
+  ] as const)('%s is a %s picture', (purpose, kind) => {
+    expect(imageKindFor(purpose)).toBe(kind);
+  });
+});
+
+describe('planResize for a fit picture (the fund QR)', () => {
+  it('keeps the whole wide picture and shrinks its longest side to 800, never cropping', () => {
+    expect(planResize('fit', 3000, 1500)).toEqual({ sx: 0, sy: 0, sw: 3000, sh: 1500, dw: 800, dh: 400 });
+  });
+
+  it('keeps the whole tall picture and shrinks its longest side to 800', () => {
+    expect(planResize('fit', 1200, 2400)).toEqual({ sx: 0, sy: 0, sw: 1200, sh: 2400, dw: 400, dh: 800 });
+  });
+
+  it('never enlarges a small picture', () => {
+    expect(planResize('fit', 300, 300)).toEqual({ sx: 0, sy: 0, sw: 300, sh: 300, dw: 300, dh: 300 });
+  });
+
+  it('is not the cover size: 1000 px wide is 800, not 1000', () => {
+    expect(planResize('fit', 1000, 500)).toMatchObject({ dw: 800, dh: 400 });
+  });
+});
+
+describe('resizeImage for a fit picture', () => {
+  it('draws the whole picture at the fit size', async () => {
+    const b = backend(2000, 1000, () => new Blob(['x'], { type: 'image/webp' }));
+    const result = await resizeImage(file(), 'fit', b);
+    expect(result.width).toBe(800);
+    expect(result.height).toBe(400);
   });
 });
 

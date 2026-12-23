@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { pickSportPill, seedAuthenticatedSession } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
@@ -60,3 +61,74 @@ test('Group fund — a plain member sees the Fund tab with the balance and canno
   await page.getByRole('tab', { name: 'Settings' }).click();
   await expect(page.getByRole('switch', { name: SECTION })).toHaveCount(0);
 });
+
+// CLIENT-GROUP-FUND-6 (B37): the Treasurer's payment details.
+const QR_PICTURE = fileURLToPath(new URL('../mocks/assets/crop-test-picture.png', import.meta.url));
+
+test('Group fund — a member reads the payment details, copies the account number and enlarges the QR; there is no edit button', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openGroup(page, MEMBER);
+  await page.getByRole('tab', { name: 'Fund' }).click();
+
+  const card = page.getByRole('region', { name: 'Payment details' });
+  await expect(card.getByText('Vietcombank')).toBeVisible();
+  await expect(card.getByText('0123 456 789')).toBeVisible();
+  await expect(card.getByText('CHEN ALEX')).toBeVisible();
+  await expect(card.getByText(/Write your name/)).toBeVisible();
+  await expect(card.getByText(/Set by Alex Chen/)).toBeVisible();
+  await expect(card.getByText(/no longer the Treasurer/)).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+
+  await card.getByRole('button', { name: 'Copy the account number' }).click();
+  await expect.poll(() => page.evaluate(() => (navigator as unknown as { clipboard: { readText(): Promise<string> } }).clipboard.readText())).toBe('0123 456 789');
+
+  await card.getByRole('button', { name: 'Enlarge the QR code' }).click();
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'Bank QR code for the group fund' })).toBeVisible();
+});
+
+test('Group fund — the Treasurer adds payment details and a QR picture, then removes the picture', async ({ page }) => {
+  await openGroup(page, OWNED);
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: SECTION, exact: true }).click();
+  await page.getByRole('combobox', { name: 'Choose the Treasurer' }).fill('jordan');
+  await page.getByRole('option', { name: /Jordan Lee/ }).click();
+  await page.getByRole('button', { name: 'Turn on the fund' }).click();
+  await expect(page.getByRole('switch', { name: SECTION, checked: true })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Fund' }).click();
+  await page.getByRole('button', { name: 'Add payment details' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Bank', { exact: true }).fill('  Techcombank ');
+  await dialog.getByLabel('Account number').fill('9876543210');
+  await dialog.getByLabel('Account holder').fill('JORDAN LEE');
+  await dialog.getByLabel('Note').fill('Hello\nWorld');
+  await dialog.getByLabel('Choose the QR code picture').setInputFiles(QR_PICTURE);
+  await expect(dialog.getByRole('button', { name: 'Remove the picture' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  const card = page.getByRole('region', { name: 'Payment details' });
+  await expect(card.getByText('Techcombank')).toBeVisible();
+  await expect(card.getByText('9876543210')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Enlarge the QR code' })).toBeVisible();
+
+  await card.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove the picture' }).click();
+  await page.getByRole('dialog').getByText('Close', { exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Enlarge the QR code' })).toHaveCount(0);
+  await expect(card.getByText('Techcombank')).toBeVisible();
+});
+
+test('Group fund — a value over the limit disables Save and shows the counter in red', async ({ page }) => {
+  await openGroup(page, OWNED);
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: SECTION, exact: true }).click();
+  await page.getByRole('combobox', { name: 'Choose the Treasurer' }).fill('jordan');
+  await page.getByRole('option', { name: /Jordan Lee/ }).click();
+  await page.getByRole('button', { name: 'Turn on the fund' }).click();
+  await page.getByRole('tab', { name: 'Fund' }).click();
+  await page.getByRole('button', { name: 'Add payment details' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Bank', { exact: true }).fill('x'.repeat(101));
+  await expect(dialog.getByText('101 / 100')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+});

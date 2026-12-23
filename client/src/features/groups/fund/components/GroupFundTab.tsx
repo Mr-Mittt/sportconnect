@@ -1,17 +1,27 @@
 import { IconCoin } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { GroupMember } from '@/features/feed/types';
+import { useImageUpload } from '@/shared/hooks/useImageUpload';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { formatVnd } from '@/shared/lib/currency';
 import { isGroupManager } from '@/shared/lib/groupRole';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { Button } from '@/shared/ui/button';
-import { useCreateFundTask, useFundTaskStep, useUpdateFundTask } from '../hooks';
+import {
+  useCreateFundTask,
+  useFundTaskStep,
+  useRemoveFundPaymentQr,
+  useSetFundPaymentInfo,
+  useSetFundPaymentQr,
+  useUpdateFundTask,
+} from '../hooks';
 import { actCopyKey, stepOf } from '../taskView';
 import type { FundTask, FundTaskActionName, GroupFundState } from '../types';
 import { CreateInflowDialog } from './CreateInflowDialog';
 import { FundAmountDialog } from './FundAmountDialog';
 import { FundHistoryDialog } from './FundHistoryDialog';
+import { FundPaymentCard } from './FundPaymentCard';
+import { FundPaymentDialog } from './FundPaymentDialog';
 import { FundStepDialog } from './FundStepDialog';
 import { FundTasksSection } from './FundTasksSection';
 
@@ -62,6 +72,11 @@ export function GroupFundTab({
   const create = useCreateFundTask(groupId);
   const step = useFundTaskStep(groupId);
   const update = useUpdateFundTask(groupId);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const setPaymentInfo = useSetFundPaymentInfo(groupId);
+  const setPaymentQr = useSetFundPaymentQr(groupId);
+  const removePaymentQr = useRemoveFundPaymentQr(groupId);
+  const qrUpload = useImageUpload('GROUP_FUND_QR');
 
   const closeCreate = () => {
     setCreating(null);
@@ -75,6 +90,50 @@ export function GroupFundTab({
     setEditTarget(null);
     update.reset();
   };
+  const closePayment = () => {
+    setPaymentOpen(false);
+    setPaymentInfo.reset();
+    setPaymentQr.reset();
+    removePaymentQr.reset();
+    qrUpload.reset();
+  };
+  // The picture is applied at once (like the group pictures): upload and confirm, then attach it to the fund.
+  const attachQr = (mediaId: string | null) => {
+    if (mediaId !== null) setPaymentQr.mutate(mediaId, { onSuccess: () => qrUpload.reset() });
+  };
+  const paymentQrError = setPaymentQr.isError
+    ? (getCodedErrorMessage(setPaymentQr.error) ?? t('fund.payment.form.qrFailed'))
+    : removePaymentQr.isError
+      ? (getCodedErrorMessage(removePaymentQr.error) ?? t('fund.payment.form.qrFailed'))
+      : undefined;
+  const paymentDialog = (
+    <FundPaymentDialog
+      isOpen={paymentOpen}
+      info={fund?.paymentInfo ?? null}
+      isSaving={setPaymentInfo.isPending}
+      errorText={setPaymentInfo.isError ? (getCodedErrorMessage(setPaymentInfo.error) ?? t('fund.payment.form.saveFailed')) : undefined}
+      onSave={(payload) => setPaymentInfo.mutate(payload, { onSuccess: closePayment })}
+      qr={{
+        state: qrUpload.state,
+        previewUrl: qrUpload.previewUrl,
+        isApplying: setPaymentQr.isPending || removePaymentQr.isPending,
+        errorText: paymentQrError,
+        onPick: (file) => {
+          setPaymentQr.reset();
+          removePaymentQr.reset();
+          void qrUpload.start(file).then(attachQr);
+        },
+        onCancel: qrUpload.cancel,
+        onRetry: () => void qrUpload.retry().then(attachQr),
+        onRemove: () => {
+          setPaymentQr.reset();
+          removePaymentQr.mutate();
+        },
+      }}
+      onClose={closePayment}
+      i18nOverridePrefix={i18nOverridePrefix}
+    />
+  );
   const onTaskAction = (task: FundTask, action: FundTaskActionName) => {
     if (action === 'EDIT') setEditTarget(task);
     else setStepTarget({ task, action });
@@ -104,6 +163,14 @@ export function GroupFundTab({
             {t('fund.openSettings')}
           </Button>
         )}
+        <FundPaymentCard
+          info={fund.paymentInfo ?? null}
+          isTreasurer={fund.treasurer}
+          treasurerId={fund.treasurerId}
+          onEdit={() => setPaymentOpen(true)}
+          i18nOverridePrefix={i18nOverridePrefix}
+        />
+        {paymentDialog}
       </div>
     );
   }
@@ -130,6 +197,13 @@ export function GroupFundTab({
         <span className="font-medium text-text-primary">{fund.treasurerName ?? '-'}</span>
       </div>
       {asTreasurer && <p className="text-2sm text-text-secondary">{t('fund.youAreTreasurer')}</p>}
+      <FundPaymentCard
+        info={fund.paymentInfo ?? null}
+        isTreasurer={asTreasurer}
+        treasurerId={fund.treasurerId}
+        onEdit={() => setPaymentOpen(true)}
+        i18nOverridePrefix={i18nOverridePrefix}
+      />
       <div className="flex flex-wrap gap-2">
         {asTreasurer ? (
           <>
@@ -154,6 +228,7 @@ export function GroupFundTab({
       <FundTasksSection groupId={groupId} side="assignee" title={t('fund.sections.tasks')} emptyText={t('fund.sections.tasksEmpty')} onAction={onTaskAction} i18nOverridePrefix={i18nOverridePrefix} />
       <FundTasksSection groupId={groupId} side="author" title={t('fund.sections.requests')} emptyText={t('fund.sections.requestsEmpty')} onAction={onTaskAction} i18nOverridePrefix={i18nOverridePrefix} />
 
+      {paymentDialog}
       <FundHistoryDialog groupId={groupId} isOpen={historyOpen} onClose={() => setHistoryOpen(false)} i18nOverridePrefix={i18nOverridePrefix} />
       <CreateInflowDialog
         isOpen={creating === 'inflow'}

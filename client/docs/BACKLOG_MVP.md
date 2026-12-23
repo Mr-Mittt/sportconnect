@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `client` (new SportHub app — the existing CRA app in this folder is being dropped and rebuilt, see `client/CLAUDE.md`)  
-**Last updated:** 2026-12-23 (CLIENT-MEDIA-3 and CLIENT-GROUP-FUND-6 filed)
+**Last updated:** 2026-12-23 (CLIENT-MEDIA-3 done)
 
 ---
 
@@ -107,8 +107,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 39 | [CLIENT-MOBILE-SUPPORT-3](MVP/CLIENT-MOBILE-SUPPORT-3_SMALL_SCREEN_HEADERS_TAB_ROWS_AND_PROFILE_IN_THE_ACCOUNT_MENU.md) | Small screens (below `md`): 40×40 header avatars with the info under them, icon-only Edit profile, group pills and group/profile tabs on one scrolling line, tighter gaps, no right rail on the group Chat tab and the chat frame fills the viewport height; the app header and navigator pinned; plus a "Profile" item in the Account menu on every viewport; folds in CLIENT-MOBILE-SUPPORT-1 point 2 | `IN PROGRESS` |
 | 40 | [FRIEND-5](MVP/FRIEND-5_USER_INFO_CARD_ON_THE_ACTOR_NAME_IN_NOTIFICATIONS.md) | User info card on the actor name inside notification sentences (split out of FRIEND-4: the name is embedded in one translated string, so en/vi copy is split with `Trans`); depends on FRIEND-4 | `TODO` |
 | 41 | [CLIENT-UI-1](MVP/CLIENT-UI-1_SHUTTLECOCK_SEND_BUTTON_ON_BADMINTON_COMMENTS.md) | The comment send button (new comment, reply, session comment) is a shuttlecock when the post or session is badminton, the current icon for any other sport or a post with no sport id; chat keeps the arrow (no sport id there); one custom SVG in Tabler style, no server change | `TODO` |
-| 42 | [CLIENT-MEDIA-3](MVP/CLIENT-MEDIA-3_FUND_QR_UPLOAD_WITHOUT_CROP.md) | Upload a picture without a crop: the `GROUP_FUND_QR` purpose and a `fit` image kind (whole picture, longest side 800) in the shared resize and upload hook (depends on MEDIA-4) | `TODO` |
-| 43 | [CLIENT-GROUP-FUND-6](MVP/CLIENT-GROUP-FUND-6_PAYMENT_DETAILS_ON_THE_FUND_TAB.md) | Group fund: the Treasurer's payment details on the Fund tab (members see the QR, bank, copyable account number, note and who set them; the Treasurer edits; en/vi) (depends on B37 and CLIENT-MEDIA-3) | `TODO` |
+| 42 | [CLIENT-GROUP-FUND-6](MVP/CLIENT-GROUP-FUND-6_PAYMENT_DETAILS_ON_THE_FUND_TAB.md) | Group fund: the Treasurer's payment details on the Fund tab (members see the QR, bank, copyable account number, note and who set them; the Treasurer edits; en/vi) (depends on B37 and CLIENT-MEDIA-3) | `DONE` (2026-12-23) |
 
 #### Removed / Deferred
 
@@ -166,6 +165,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 1 | [CLIENT-MEDIA-3](MVP/CLIENT-MEDIA-3_FUND_QR_UPLOAD_WITHOUT_CROP.md) | Upload a picture without a crop: the `GROUP_FUND_QR` purpose and a `fit` image kind (whole picture, longest side 800) in the shared resize and upload hook (depends on MEDIA-4) | `DONE` 2026-12-23 |
 | 1 | [CLIENT-FEEDBACK-2](MVP/CLIENT-FEEDBACK-2_ADMIN_FEEDBACK_PAGE.md) | Admin page listing feedback newest first, 20 per page, sender name and avatar, message, page path, time; waits on server FEEDBACK-1 | `DONE` (2026-12-22) |
 | 2 | [CLIENT-FEEDBACK-1](MVP/CLIENT-FEEDBACK-1_HEADER_FEEDBACK_ENTRY_AND_DIALOG.md) | Header feedback entry that opens a dialog on the current page (message 1 to 2000 characters, sends `pagePath`), en/vi copy incl. the three `FEEDBACK_*` error codes; waits on server FEEDBACK-1 | `DONE` (2026-12-22) |
 | 3 | [CLIENT-GROUP-UI-2](MVP/CLIENT-GROUP-UI-2_PRODUCTION_UI_ENHANCEMENTS_COLLECTOR.md) | Done 2026-12-22: production UI enhancements (collector, two points): the group Sessions tab History month lists only the dates that have a finished session (no zero rows; the empty-month hint stays), and Today's default status filter includes Completed. en/vi (one dead key removed), no server change. Vitest 1,434 in the touched folders, mutation 9 of 9 killed, affected e2e 16 passed, no baseline change expected | `DONE` (2026-12-22) |

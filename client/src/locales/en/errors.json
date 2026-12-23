@@ -265,6 +265,8 @@
     "SESSION_GROUP_RESET_IN_PROGRESS": "The group’s numbers are being rebuilt. Try again later.",
     "FEEDBACK_MESSAGE_REQUIRED": "Write a message before sending.",
     "FEEDBACK_MESSAGE_TOO_LONG": "Your message is too long. Keep it under {{max}} characters.",
-    "FEEDBACK_RATE_LIMITED": "You have sent a lot of feedback. You can send more in {{seconds}} seconds."
+    "FEEDBACK_RATE_LIMITED": "You have sent a lot of feedback. You can send more in {{seconds}} seconds.",
+    "GROUP_FUND_TREASURER_ONLY": "Only the Treasurer can change the payment details.",
+    "GROUP_FUND_PAYMENT_FIELD_TOO_LONG": "That value is too long. The limit is {{max}} characters."
   }
 }

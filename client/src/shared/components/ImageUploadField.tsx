@@ -3,14 +3,14 @@ import i18next from 'i18next';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ImageUploadState } from '@/shared/hooks/useImageUpload';
-import { ACCEPTED_IMAGE_TYPES, type ImageKind } from '@/shared/lib/imageResize';
+import { ACCEPTED_IMAGE_TYPES, type CropKind } from '@/shared/lib/imageResize';
 import { cn } from '@/shared/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 
 interface ImageUploadFieldProps {
   /** Square avatar or wide cover: picks the frame the picture is shown in. */
-  kind: ImageKind;
+  kind: CropKind;
   /** Visible name of the picture ("Avatar", "Cover"); also names the buttons and the file input for screen readers. */
   label: string;
   /** The picture the account has now (a URL), shown until a new one is picked or the picture is removed. */

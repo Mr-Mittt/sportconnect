@@ -11,7 +11,7 @@ import {
   frameHeight,
   type CropFrame,
 } from '@/shared/lib/cropFrame';
-import { CROP_ASPECT, type CropArea, type ImageKind } from '@/shared/lib/imageResize';
+import { CROP_ASPECT, type CropArea, type CropKind } from '@/shared/lib/imageResize';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogHeader } from '@/shared/ui/dialog';
 import { Slider } from '@/shared/ui/slider';
@@ -20,7 +20,7 @@ interface ImageCropDialogProps {
   /** The picked file; null keeps the dialog closed. */
   file: File | null;
   /** Fixes the frame: a square for an avatar, 16:9 for a cover. */
-  kind: ImageKind;
+  kind: CropKind;
   /** "Avatar" / "Cover", named in the title and the controls. */
   label: string;
   /** The chosen region, in the picture's own pixels. */

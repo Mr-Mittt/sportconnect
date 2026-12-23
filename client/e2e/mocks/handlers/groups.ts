@@ -37,7 +37,7 @@ import {
   mockUser,
 } from '../fixtures.ts';
 import { mockRegionsByCountryId } from './reference.ts';
-import { mockMediaUrl } from './media.ts';
+import { mockMediaUrl, mockQrUrl } from './media.ts';
 import type { CreateSeasonPayload, FittingSeason, Season, SeasonLinksPayload, SeasonSession, SeasonStatus, UpdateSeasonPayload } from '../../../src/features/groups/seasons/types.ts';
 import type {
   EffectiveStatsConfig,
@@ -164,6 +164,36 @@ interface MockGroupFund {
   treasurerName: string | null;
   openingBalance: number;
   balance: number;
+  /** CLIENT-GROUP-FUND-6 (B37): the Treasurer's payment details, as the server's `payment_*` columns keep them (the QR as a media id). */
+  payment?: MockFundPayment;
+}
+
+interface MockFundPayment {
+  bankName: string | null;
+  accountNumber: string | null;
+  accountHolder: string | null;
+  note: string | null;
+  qrMediaId: string | null;
+  updatedById: string | null;
+  updatedByName: string | null;
+  updatedAt: string | null;
+}
+
+/** B37's limits and cleaning, in the server's order: the three one-line fields collapse whitespace, the note keeps its line breaks. */
+const FUND_PAYMENT_MAX = { bankName: 100, accountNumber: 50, accountHolder: 100, note: 500 } as const;
+
+function cleanPaymentText(field: keyof typeof FUND_PAYMENT_MAX, value: unknown): { value: string | null } | { tooLong: keyof typeof FUND_PAYMENT_MAX } {
+  if (typeof value !== 'string') return { value: null };
+  const cleaned = field === 'note' ? value.replace(/\r\n?/g, '\n').trim() : value.trim().replace(/\s+/g, ' ');
+  if (cleaned === '') return { value: null };
+  return cleaned.length > FUND_PAYMENT_MAX[field] ? { tooLong: field } : { value: cleaned };
+}
+
+/** `paymentInfo` as the server's state carries it: null when no text and no picture is set. */
+function paymentInfoOf(fund: MockGroupFund): Record<string, unknown> | null {
+  const p = fund.payment;
+  if (p === undefined || (p.bankName === null && p.accountNumber === null && p.accountHolder === null && p.note === null && p.qrMediaId === null)) return null;
+  return { bankName: p.bankName, accountNumber: p.accountNumber, accountHolder: p.accountHolder, note: p.note, qrUrl: p.qrMediaId === null ? null : mockQrUrl(), updatedById: p.updatedById, updatedByName: p.updatedByName, updatedAt: p.updatedAt };
 }
 
 function callerRole(state: { userGroupsState: Group[] }, groupId: number): string | null | undefined {
@@ -177,12 +207,15 @@ function fundStateFor(state: GroupsSession, groupId: number, role: string | null
   const ownerOrAdmin = role === 'group_owner' || role === 'group_admin';
   const flags = { ownerOrAdmin, treasurer: fund?.treasurerId === mockUser.id };
   if (fund === undefined) {
-    return { setUp: false, enabled: false, treasurerId: null, treasurerName: null, currency: null, openingBalance: null, balance: null, ...flags };
+    return { setUp: false, enabled: false, treasurerId: null, treasurerName: null, currency: null, openingBalance: null, balance: null, paymentInfo: null, ...flags };
   }
   if (!fund.enabled && !ownerOrAdmin) {
-    return { setUp: fund.setUp, enabled: false, treasurerId: null, treasurerName: null, currency: null, openingBalance: null, balance: null, ...flags };
+    // B37: a plain member sees nothing of a disabled fund; the Treasurer still gets the payment details, and only those
+    return { setUp: fund.setUp, enabled: false, treasurerId: null, treasurerName: null, currency: null, openingBalance: null, balance: null, paymentInfo: flags.treasurer ? paymentInfoOf(fund) : null, ...flags };
   }
-  return { ...fund, currency: 'VND', ...flags };
+  const visible: Partial<MockGroupFund> = { ...fund };
+  delete visible.payment;
+  return { ...visible, currency: 'VND', paymentInfo: paymentInfoOf(fund), ...flags };
 }
 
 const ALEX_ID = '44444444-4444-4444-8444-444444444444';
@@ -597,7 +630,25 @@ function defaultGroupsSession(): GroupsSession {
     },
     // CLIENT-GROUP-FUND-1
     groupFundState: {
-      [mockGroup.id]: { setUp: true, enabled: true, treasurerId: '44444444-4444-4444-8444-444444444444', treasurerName: 'Alex Chen', openingBalance: 100000, balance: 250000 },
+      [mockGroup.id]: {
+        setUp: true,
+        enabled: true,
+        treasurerId: '44444444-4444-4444-8444-444444444444',
+        treasurerName: 'Alex Chen',
+        openingBalance: 100000,
+        balance: 250000,
+        // CLIENT-GROUP-FUND-6: set by the current Treasurer, so no warning
+        payment: {
+          bankName: 'Vietcombank',
+          accountNumber: '0123 456 789',
+          accountHolder: 'CHEN ALEX',
+          note: 'Write your name and "Friday" in the message.\nThanks!',
+          qrMediaId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          updatedById: '44444444-4444-4444-8444-444444444444',
+          updatedByName: 'Alex Chen',
+          updatedAt: '2026-12-20T09:30:00Z',
+        },
+      },
     },
     // mockGroup (Treasurer Alex Chen): a fresh InFlow asked of the test user, and a request of the test user that Alex already marked done, so a member
     // can answer one and judge the other without a second signed-in person.
@@ -1113,6 +1164,65 @@ export const groupHandlers: HttpHandler[] = [
     if (treasurer === undefined) return codedError(404, 'GROUP_MEMBER_NOT_FOUND', 'That person is not a member of this group');
     current.treasurerId = treasurer.userId;
     current.treasurerName = treasurer.userFullName;
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
+  // CLIENT-GROUP-FUND-6 (B37): the Treasurer's payment details, in the server's check order: group, member, fund set up, Treasurer only, then the values.
+  http.put('/api/groups/:groupId/fund/payment-info', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role === null) return codedError(403, 'GROUP_MEMBER_REQUIRED', 'Only group members can do that');
+    const fund = state.groupFundState[groupId];
+    if (fund === undefined || !fund.setUp) return codedError(409, 'GROUP_FUND_NOT_SET_UP', 'The group fund has not been turned on yet');
+    if (fund.treasurerId !== mockUser.id) return codedError(403, 'GROUP_FUND_TREASURER_ONLY', 'Only the Treasurer can do this');
+    const body = (await request.json()) as Record<string, unknown>;
+    const cleaned = {} as Record<keyof typeof FUND_PAYMENT_MAX, string | null>;
+    for (const field of Object.keys(FUND_PAYMENT_MAX) as Array<keyof typeof FUND_PAYMENT_MAX>) {
+      const value = cleanPaymentText(field, body[field]);
+      if ('tooLong' in value) {
+        return codedError(400, 'GROUP_FUND_PAYMENT_FIELD_TOO_LONG', `The ${value.tooLong} is too long`, { field: value.tooLong, max: FUND_PAYMENT_MAX[value.tooLong] });
+      }
+      cleaned[field] = value.value;
+    }
+    fund.payment = { ...cleaned, qrMediaId: fund.payment?.qrMediaId ?? null, updatedById: mockUser.id, updatedByName: `${mockUser.firstName} ${mockUser.lastName}`, updatedAt: new Date().toISOString() };
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
+  http.put('/api/groups/:groupId/fund/payment-info/qr', async ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role === null) return codedError(403, 'GROUP_MEMBER_REQUIRED', 'Only group members can do that');
+    const fund = state.groupFundState[groupId];
+    if (fund === undefined || !fund.setUp) return codedError(409, 'GROUP_FUND_NOT_SET_UP', 'The group fund has not been turned on yet');
+    if (fund.treasurerId !== mockUser.id) return codedError(403, 'GROUP_FUND_TREASURER_ONLY', 'Only the Treasurer can do this');
+    const body = (await request.json()) as { mediaId: string };
+    const current = fund.payment;
+    fund.payment = { bankName: null, accountNumber: null, accountHolder: null, note: null, ...current, qrMediaId: body.mediaId, updatedById: mockUser.id, updatedByName: `${mockUser.firstName} ${mockUser.lastName}`, updatedAt: new Date().toISOString() };
+    return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
+  }),
+
+  http.delete('/api/groups/:groupId/fund/payment-info/qr', ({ request, params }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const groupId = Number(params.groupId);
+    const state = groupsSessions.get(sessionIdFromRequest(request));
+    const role = callerRole(state, groupId);
+    if (role === undefined) return codedError(404, 'GROUP_NOT_FOUND', 'Group not found');
+    if (role === null) return codedError(403, 'GROUP_MEMBER_REQUIRED', 'Only group members can do that');
+    const fund = state.groupFundState[groupId];
+    if (fund === undefined || !fund.setUp) return codedError(409, 'GROUP_FUND_NOT_SET_UP', 'The group fund has not been turned on yet');
+    if (fund.treasurerId !== mockUser.id) return codedError(403, 'GROUP_FUND_TREASURER_ONLY', 'Only the Treasurer can do this');
+    if (fund.payment !== undefined && fund.payment.qrMediaId !== null) {
+      fund.payment = { ...fund.payment, qrMediaId: null, updatedById: mockUser.id, updatedByName: `${mockUser.firstName} ${mockUser.lastName}`, updatedAt: new Date().toISOString() };
+    }
     return HttpResponse.json(apiResponse(fundStateFor(state, groupId, role)));
   }),
 

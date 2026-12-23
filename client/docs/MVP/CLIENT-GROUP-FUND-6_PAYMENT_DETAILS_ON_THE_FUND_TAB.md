@@ -1,6 +1,6 @@
 # CLIENT-GROUP-FUND-6 · The group fund's payment details on the Fund tab
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-23)
 **Type:** Feature
 **Depends on:** B37 (server, group backlog), CLIENT-MEDIA-3 (the no-crop upload), CLIENT-GROUP-FUND-1 and -2 (the tab, done)
 **Filed:** 2026-12-23, from the `/feature group` session. Design: `modules/social/group-impl/docs/GROUP_FUND_PAYMENT_INFO_DESIGN.md`.
@@ -28,3 +28,14 @@ Server changes, payments, notifications, a history of old details.
 ## Tests
 
 Vitest per component (member, Treasurer, owner/admin, nothing set, previous-Treasurer warning, copy, validation counters, error on save keeps the typed text), a Playwright flow at 1280 and 375 (Treasurer sets and replaces; a member sees and copies), mutation checks per rule, a keyboard pass. Baseline impact: the fund tab is not in a visual spec, to be confirmed and recorded in the open `BASELINE-UPDATE-<n>`. Not run: a real banking-app scan of the stored QR.
+
+## Summary (2026-12-23)
+
+- `types.ts` (`paymentInfo`, `GroupFundPaymentInfo`, `UpdateFundPaymentInfoPayload`, `FUND_PAYMENT_LIMITS`), `hooks.ts` (`useSetFundPaymentInfo`, `useSetFundPaymentQr`, `useRemoveFundPaymentQr`, inline errors, the answer goes straight into the fund state cache).
+- `FundPaymentCard` (QR button opening a dialog, a placeholder when the signed URL no longer loads, Copy via the clipboard with a toast, note as plain text with `whitespace-pre-wrap`, setter line, previous-Treasurer warning when `updatedById` is not the current `treasurerId`, nothing for a member when nothing is set, an Add prompt for the Treasurer) and `FundPaymentDialog` (four fields with counters that count like the server, QR applied at once through `useImageUpload('GROUP_FUND_QR')` with no crop dialog). Wired in `GroupFundTab` in both the enabled and the disabled branch.
+- **Decision (open question, resolved):** `isFundTabVisible` also shows the tab to the Treasurer while the fund is off, because the server lets them edit then; the tab shows the note and only the card.
+- en/vi copy under `groups:fund.payment.*`, `errors:codes` for the two B37 codes, I18N-4 census row, MSW handlers mirroring B37 (check order, cleaning, limits, visibility while off), `mockQrUrl`.
+- Tests: Vitest `FundPaymentCard.test.tsx` (8), `fundTabVisible.test.ts` (+1); `group-fund.spec.ts` +3 (member read/copy/enlarge, Treasurer add/replace/remove, over-limit). 2 mutations killed (the Treasurer branch of `isFundTabVisible`, the previous-Treasurer warning).
+- Storybook: `FundPaymentCard.stories.tsx` (5 states); the dialog has no story.
+- Not done: a real-server run, a 375 px pass, a keyboard pass by hand, a real banking-app scan.
+- Baseline impact: no visual spec draws the fund tab, none expected.

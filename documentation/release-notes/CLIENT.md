@@ -15,6 +15,8 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Group Sessions tab (CLIENT-GROUP-UI-2): the History month lists only the days that have a finished session (no empty day rows; a month with none still shows "No finished session in <month>"), and Today's status filter starts with Completed ticked as well (a filter a viewer already set in this browser session is kept).
 - Feedback (CLIENT-FEEDBACK-1): a "Feedback" button at the right end of the main navigation row (a feedback icon in the top bar, beside the sport dropdown, on a phone) opens a dialog with one message box (up to 2000 characters, with a counter). Sending posts the message with the page the user was on and shows a thank-you; the three server errors (empty, too long, too many in an hour with the wait) have English and Vietnamese copy. Needs the server release carrying FEEDBACK-1.
 - Admin feedback page (CLIENT-FEEDBACK-2): admins have a "Feedback" section (`/admin/feedback`, linked in the admin navigation and on the admin index) listing what users sent, newest first, 20 per page with Previous and Next (the page number is in the address, `?page=2`): the sender's avatar and name, the message with its line breaks, the page they were on (plain text) and the date and time. English only, like the rest of `/admin`.
+- Group fund payment details (CLIENT-GROUP-FUND-6): the Fund tab shows a "Payment details" card to every member while the fund is on: the bank QR picture (tap to enlarge), bank, account number with a Copy button, account holder, note (plain text, line breaks kept), and "Set by {name} on {date}"; when that person is no longer the Treasurer a warning says to check with the current one. The Treasurer gets Add / Edit (four fields with counters 100 / 50 / 100 / 500, and the QR picture: choose, replace, remove, applied at once) and also sees the Fund tab while the fund is off, with only this card. English and Vietnamese copy, two new error codes. Needs the server release carrying B37 and MEDIA-4.
+- Picture upload without a crop (CLIENT-MEDIA-3): the shared resize and upload code can take a whole picture, shrunk to 800 px on its longest side and never cropped, for the new `GROUP_FUND_QR` purpose. Nothing on screen uses it until CLIENT-GROUP-FUND-6.
 
 ### Applied automatically
 - The new client is served with the next client image; nothing to run.
@@ -29,6 +31,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Server with U36 (`GET /api/users/{userId}/relationship`): without it the card shows the profile but no friend actions (it reports a load error).
 - Server with SESSION-105 (`PUT /api/sessions/group/{groupId}/stats-reset`, `statsReset` in the group settings, `resetState` on the statistics and leaderboard reads). Without it the section does not appear (`statsReset` absent) and the reads are unchanged.
 - Server with FEEDBACK-1 (`POST /api/feedback`, `V135`): without it the dialog opens but every send fails.
+- Server with MEDIA-4 (the `GROUP_FUND_QR` upload purpose, `V136`) and B37 (`V137`, `PUT /api/groups/{id}/fund/payment-info`, `.../qr`, `paymentInfo` in the fund state) for CLIENT-GROUP-FUND-6 and CLIENT-MEDIA-3: without them the card never appears and an upload with that purpose is refused.
 
 ## 0.9.0 — 2026-12-18
 

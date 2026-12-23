@@ -619,7 +619,7 @@ The group Settings tab's "Statistics and leaderboard" section (the group's one s
 
 Related docs: `client/docs/MVP/CLIENT-SESSION-60_GROUP_STATISTICS_AND_LEADERBOARD_SWITCH.md`.
 
-### `e2e/flows/group-fund.spec.ts` (CLIENT-GROUP-FUND-1, 2 `test()`s)
+### `e2e/flows/group-fund.spec.ts` (CLIENT-GROUP-FUND-1 and -6, 5 `test()`s)
 
 The group fund's Settings section and Fund tab. In the mock (`groupFundState`, handlers `GET/PUT /api/groups/:id/fund` and `PUT /fund/treasurer`) `mockOwnedGroup` never had a fund and `mockGroup` has it on (Treasurer Alex Chen, balance 250 000 ₫).
 
@@ -627,6 +627,9 @@ The group fund's Settings section and Fund tab. In the mock (`groupFundState`, h
 |---|---|
 | the owner sees the Fund tab before setup, turns it on for the first time, and turning it off asks first | The owner already sees the Fund tab on a never-set-up fund, with the "not set up yet" note (a manager sees it once the state is known; its absence is never asserted, it only holds while the state loads). In Settings the section's "Turn on the fund" is disabled until a member is chosen; the opening balance shows `500 000`; after turning on, the tab shows 500 000 ₫ and the Treasurer. Turning off opens a confirmation; confirming leaves the tab with the "currently off" note. |
 | a plain member sees the Fund tab with the balance and cannot change the setting | On `mockGroup` the tab shows 250 000 ₫ and Alex Chen; Settings has no fund switch. |
+| (CLIENT-GROUP-FUND-6) a member reads the payment details, copies the account number and enlarges the QR; there is no edit button | `mockGroup` carries Alex's details (Vietcombank, `0123 456 789`, holder, a two-line note, a QR, "Set by Alex Chen", no previous-Treasurer warning). Copy puts the number on the clipboard; the QR opens in a dialog; no Edit button. |
+| (CLIENT-GROUP-FUND-6) the Treasurer adds payment details and a QR picture, then removes the picture | The owner turns a fund on with the test user as Treasurer, "Add payment details", fills the four fields (the bank is trimmed), picks a QR file, Save; the card shows them and the QR. Edit > "Remove the picture" > Close: the QR is gone and the text stays. |
+| (CLIENT-GROUP-FUND-6) a value over the limit disables Save and shows the counter in red | 101 characters in Bank shows `101 / 100` and Save is disabled. |
 
 Related docs: `client/docs/MVP/CLIENT-GROUP-FUND-1_FUND_TAB_AND_SETTINGS_SECTION.md`.
 
