@@ -77,6 +77,9 @@ export function getNotificationText(notification: Notification): NotificationTex
       return [actor, plain(i18next.t('enums:notifications.sessionGroupCreated')), entity];
     case 'session.group.cancelled':
       return [actor, plain(i18next.t('enums:notifications.sessionGroupCancelled')), entity];
+    // SESSION-111 / CLIENT-SESSION-84 (owner, 2026-12-24): one fixed sentence, no bold part, no actor and no title (so no fallback either).
+    case 'session.reminder.matched':
+      return [plain(i18next.t('enums:notifications.sessionReminderMatched'))];
     // SESSION-66 / CLIENT-SESSION-49: '{name} shared {session} with you'; a share is not an invitation, so it never says invited.
     case 'session.share.created':
       return [

@@ -192,6 +192,30 @@ describe('getNotificationText', () => {
     await i18n.changeLanguage('en');
   });
 
+  // CLIENT-SESSION-84: one fixed sentence; the actor and the session title the row carries are never shown or bold.
+  it('session.reminder.matched reads a fixed sentence with nothing bold, whatever actor and title it carries', () => {
+    const segments = getNotificationText(baseNotification({ type: 'session.reminder.matched' }));
+    expect(segments.some((s) => s.bold)).toBe(false);
+    expect(notificationTextToString(segments)).toBe('A session match with your reminder');
+    const bare = getNotificationText(baseNotification({ type: 'session.reminder.matched', actors: [], entityTitle: null }));
+    expect(notificationTextToString(bare)).toBe('A session match with your reminder');
+  });
+
+  it('session.reminder.matched reads in Vietnamese', async () => {
+    await i18n.changeLanguage('vi');
+    expect(notificationTextToString(getNotificationText(baseNotification({ type: 'session.reminder.matched' })))).toBe(
+      'Có buổi chơi phù hợp với lời nhắc của bạn',
+    );
+    await i18n.changeLanguage('en');
+  });
+
+  it('does not warn for session.reminder.matched (it has a case)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    getNotificationText(baseNotification({ type: 'session.reminder.matched' }));
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   // CLIENT-GROUP-FUND-3: a fund row is on the group and merges tasks, so the text is '{group} - a fixed sentence': the group name bold, no actor,
   // no amount, whatever the actors list holds.
   const FUND_TEXT: Array<[NotificationType, string, string]> = [

@@ -37,6 +37,9 @@ export type NotificationType =
   // joined was cancelled. Both carry the session id and the actor and no group id.
   | 'session.group.created'
   | 'session.group.cancelled'
+  // SESSION-111 / CLIENT-SESSION-84: a session was scheduled that matches one of the user's reminders (entityType SESSION, entityId the
+  // session id). The text is a fixed sentence that names no one, so a row shows the same line whatever actor or title it carries.
+  | 'session.reminder.matched'
   // SESSION-24 / CLIENT-SESSION-21: fired on every successful updateSession call, regardless of
   // which field changed — field-agnostic by design, hence the generic text below.
   | 'session.details.updated'
