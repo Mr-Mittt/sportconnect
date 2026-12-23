@@ -16,3 +16,7 @@ export const HomeActive: Story = {
 export const ProfileActive: Story = {
   args: { active: 'profile', onChange: () => {} },
 };
+
+export const WithFeedbackButton: Story = {
+  args: { active: 'home', onChange: () => {}, onOpenFeedback: () => {} },
+};

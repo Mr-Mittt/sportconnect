@@ -262,6 +262,9 @@
     "COUNTRY_CHANGE_CONFLICT": "A country cannot be changed and removed at once.",
     "MEDIA_UPLOAD_FAILED": "The upload did not go through. Check your connection and try again.",
     "SESSION_GROUP_RESET_DATE_INVALID": "Pick a date from the day the group was created up to today.",
-    "SESSION_GROUP_RESET_IN_PROGRESS": "The group’s numbers are being rebuilt. Try again later."
+    "SESSION_GROUP_RESET_IN_PROGRESS": "The group’s numbers are being rebuilt. Try again later.",
+    "FEEDBACK_MESSAGE_REQUIRED": "Write a message before sending.",
+    "FEEDBACK_MESSAGE_TOO_LONG": "Your message is too long. Keep it under {{max}} characters.",
+    "FEEDBACK_RATE_LIMITED": "You have sent a lot of feedback. You can send more in {{seconds}} seconds."
   }
 }

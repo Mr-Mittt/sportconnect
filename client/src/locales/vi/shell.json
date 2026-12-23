@@ -13,5 +13,8 @@
     "profile": "Hồ sơ"
   },
   "loading": "Đang tải…",
-  "comingSoon": "Sắp ra mắt."
+  "comingSoon": "Sắp ra mắt.",
+  "feedback": {
+    "label": "Phản hồi"
+  }
 }

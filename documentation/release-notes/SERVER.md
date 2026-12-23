@@ -12,11 +12,13 @@ writes a fresh template and uses the section as the release PR description. Vers
 - A group owner or admin can restart the group's all-time leaderboard from a past date (SESSION-105): `PUT /api/sessions/group/{groupId}/stats-reset` with `{ "resetDate": "YYYY-MM-DD" }` (today at the latest, not before the group was created, read in the group's timezone; `null` clears it). The group's member statistics and leaderboard then count only the games of sessions that ended on or after the date; the all-time statistics, the head-to-head, seasons, the region and country boards and the players' own statistics are unchanged. The call only records the date: a background recount follows, and until it finishes the group's `GET .../stats`, `.../stats/members/{id}` and `.../leaderboard` answer `resetState: PENDING` with no data, the statistics engine defers that group's sessions, and a second reset or the manual board refresh is `409 SESSION_GROUP_RESET_IN_PROGRESS`. New codes `SESSION_GROUP_RESET_DATE_INVALID` (400) and `SESSION_GROUP_RESET_IN_PROGRESS` (409). `GET .../settings` gains `statsReset` and the three read responses gain `resetState` (additive; the client ticket CLIENT-SESSION-82 renders them). **Behaviour change:** none for a group that never sets a reset.
 - A counted group session's statistics job result now records `g` (the group whose member rows it wrote, `0` when the group's switch was off) and `p` (the players given the `sessions` count).
 - New `GET /api/stats/players/{userId}/region-games?sportId=&regionId=&partnerId=` (SESSION-107): the latest 10 ranking games a player and one partner played at the venues of a region, with `total` and `truncated`; any signed-in user may read any pair. From this release the statistics job also stores the record ids of those games (`pairGames` on the player's `REGION` entry in `user_sport_stats.scopes`, newest first, 10 per partner); games counted before it have no list until the rebuild (SESSION-77), so `truncated` is `true` for them.
+- New module `feedback` (FEEDBACK-1): `POST /api/feedback` `{message, pagePath}` stores one feedback message of a signed-in user (`201 {id}`; the message is trimmed and must be 1 to 2000 characters; at most 5 per user per rolling hour) and `GET /api/admin/feedback?page&size` (ADMIN only) lists all of it newest first (20 per page by default, 50 at most) with the sender's name and avatar. New codes `FEEDBACK_MESSAGE_REQUIRED` (400), `FEEDBACK_MESSAGE_TOO_LONG` (400) and `FEEDBACK_RATE_LIMITED` (429, `errorParams.seconds`). A deactivated caller gets 401. Nothing deletes feedback. Design: `modules/feedback/docs/FEEDBACK_DESIGN.md`.
 
 ### Applied automatically
 - Migration `V134__group_stats_reset.sql`: `group_member_stats.current_stats` and `reset_token` (both nullable, no backfill) and the table `group_stats_reset`. The table's row for a group is made the first time the engine counts one of its sessions or a reset is requested.
 - A new background recount (thread `group-stats-reset`, 60-second tick, `app.stats.reset.*`); it has nothing to do until a reset is requested.
 - No migration for SESSION-107: the new key is inside the existing `scopes` jsonb, left out when empty, and an older row reads as it did.
+- Migration `V135__create_feedback.sql`: the table `feedback` and two indexes (empty at first).
 
 ### Manual actions on the box
 - none
@@ -26,10 +28,12 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Rolling the image back removes `GET /api/users/{userId}/relationship` (U36, no data or schema change); nothing but FRIEND-4's card calls it.
 - Roll the server image back; `V134` only adds columns and a table, which the previous version ignores. A reset set before the rollback is then not applied by the old board builder (it ranks all-time again); no data is lost.
 - Rolling the image back removes `GET /api/stats/players/{userId}/region-games` (SESSION-107); nothing calls it yet. The previous version ignores the `pairGames` key and drops it the next time it writes that row, so the lists restart empty (the counters are unaffected).
+- Rolling the image back removes the two feedback endpoints (FEEDBACK-1); the `feedback` table and its rows stay and are ignored by the previous version.
 
 ### Depends on
 - Client: FRIEND-4 (user info card) is the only consumer of `GET /api/users/{userId}/relationship`; the endpoint works without it.
 - Client: CLIENT-SESSION-82 renders the reset (picker, label, pending notice, en/vi copy); without it the API works but the screens do not show `resetState` (a `PENDING` group would show an empty list with no explanation), so release the client with it.
+- Client: CLIENT-FEEDBACK-1 (header entry and dialog, en/vi copy of the three codes) and CLIENT-FEEDBACK-2 (admin page) are the only consumers; the endpoints work without them.
 
 ## 0.9.0 — 2026-12-17
 

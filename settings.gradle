@@ -32,6 +32,8 @@ include 'modules:email:email-api'
 include 'modules:email:email-impl'
 include 'modules:media:media-api'
 include 'modules:media:media-impl'
+include 'modules:feedback:feedback-api'
+include 'modules:feedback:feedback-impl'
 
 // Frontend (pnpm/Vite project wrapped by the node-gradle plugin)
 include 'client'

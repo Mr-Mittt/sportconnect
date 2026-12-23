@@ -31,4 +31,21 @@ describe('NavTabs', () => {
     await user.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith('groups');
   });
+
+  it('shows no Feedback button unless onOpenFeedback is given', () => {
+    render(<NavTabs active="home" onChange={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Feedback' })).not.toBeInTheDocument();
+  });
+
+  it('the Feedback button calls onOpenFeedback, is not a tab and never navigates', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onOpenFeedback = vi.fn();
+    render(<NavTabs active="home" onChange={onChange} onOpenFeedback={onOpenFeedback} />);
+    const button = screen.getByRole('button', { name: 'Feedback' });
+    expect(button).not.toHaveAttribute('aria-current');
+    await user.click(button);
+    expect(onOpenFeedback).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

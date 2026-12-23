@@ -364,4 +364,7 @@
     <!-- SESSION-105: group leaderboard reset (current_stats node, group_stats_reset) -->
     <include file="db/changelog/changes/V134__group_stats_reset.sql" relativeToChangelogFile="false"/>
 
+    <!-- FEEDBACK-1: feedback table -->
+    <include file="db/changelog/changes/V135__create_feedback.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

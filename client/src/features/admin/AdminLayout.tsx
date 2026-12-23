@@ -98,6 +98,16 @@ export function AdminLayout() {
         >
           Import
         </NavLink>
+        <NavLink
+          to="/admin/feedback"
+          className={({ isActive }) =>
+            `text-2sm font-medium underline-offset-4 hover:underline ${
+              isActive ? 'text-text-accent' : 'text-text-secondary'
+            }`
+          }
+        >
+          Feedback
+        </NavLink>
       </nav>
 
       <main className="mt-6">

@@ -75,5 +75,17 @@
     "save": "Lưu",
     "saving": "Đang lưu…",
     "skip": "Để sau"
+  },
+  "feedbackDialog": {
+    "title": "Gửi phản hồi",
+    "body": "Hãy cho chúng tôi biết điều gì hoạt động tốt, chưa tốt hoặc bạn muốn có thêm. Chúng tôi đọc mọi tin nhắn.",
+    "messageLabel": "Phản hồi của bạn",
+    "placeholder": "Viết phản hồi của bạn tại đây",
+    "counter": "{{count}} / {{max}}",
+    "send": "Gửi",
+    "sending": "Đang gửi…",
+    "cancel": "Hủy",
+    "thanks": "Cảm ơn bạn! Phản hồi đã được gửi.",
+    "close": "Đóng"
   }
 }

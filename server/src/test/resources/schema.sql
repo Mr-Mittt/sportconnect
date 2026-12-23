@@ -852,3 +852,14 @@ CREATE TABLE IF NOT EXISTS media (
 );
 CREATE INDEX IF NOT EXISTS idx_media_status_changed ON media (status, status_changed_at);
 CREATE INDEX IF NOT EXISTS idx_media_owner_status ON media (owner_user_id, status, created_at);
+
+-- FEEDBACK-1: mirror of V135__create_feedback.sql
+CREATE TABLE IF NOT EXISTS feedback (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL,
+    message VARCHAR(2000) NOT NULL,
+    page_path VARCHAR(200) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_user_created ON feedback (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_feedback_created_id ON feedback (created_at DESC, id);

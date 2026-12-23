@@ -13,5 +13,8 @@
     "profile": "Profile"
   },
   "loading": "Loading…",
-  "comingSoon": "Coming soon."
+  "comingSoon": "Coming soon.",
+  "feedback": {
+    "label": "Feedback"
+  }
 }

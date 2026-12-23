@@ -41,6 +41,11 @@ interface TopBarProps {
   notificationBell: ReactNode;
   /** CLIENT-MOBILE-SUPPORT-2: receives the slot node to the right of the brand name (below `md` only); the page's sport dropdown is portalled into it. */
   sportSlotRef?: (node: HTMLElement | null) => void;
+  /**
+   * CLIENT-FEEDBACK-1: the phone entry to the feedback dialog (a `FeedbackButton`), shown right of the sport slot. A slot, like
+   * `notificationBell`, so TopBar stays presentational. `AppShell` fills it below `md` only; from `md` the entry is in `NavTabs`.
+   */
+  feedbackButton?: ReactNode;
 }
 
 export function TopBar({
@@ -51,6 +56,7 @@ export function TopBar({
   onOpenAccountSettings,
   notificationBell,
   sportSlotRef,
+  feedbackButton,
 }: TopBarProps) {
   const { t } = useTranslation(['shell', 'common']);
   return (
@@ -58,6 +64,7 @@ export function TopBar({
       <div className="flex min-w-0 items-center gap-2">
         <BrandWordmark className="text-[27px] leading-tight font-medium text-text-primary" />
         <div ref={sportSlotRef} className="md:hidden" />
+        {feedbackButton}
       </div>
       <div className="flex items-center gap-1.5">
         <Button
