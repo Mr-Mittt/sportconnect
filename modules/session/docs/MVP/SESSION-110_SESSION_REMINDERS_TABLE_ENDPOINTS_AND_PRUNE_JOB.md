@@ -1,0 +1,21 @@
+# SESSION-110 · Session reminders: table, endpoints and prune job
+
+**Status:** `TODO`
+**Type:** New Feature · **Depends on:** none
+**Filed:** 2026-12-23, from a `/feature` session (owner: "as a player looking for a session, I can add a reminder for a place and a time and get a notification when a matching session is scheduled"). First of four tickets: SESSION-110 (data), SESSION-111 (matching and notification), CLIENT-SESSION-84 (notification text), CLIENT-SESSION-85 (reminders dialog). **Review gate: stop after this ticket and review the data model with the owner before SESSION-111 builds on it.**
+
+A player keeps a small list of reminders. Each reminder is one sport (an active sport profile is needed), one place (a saved venue, or "my profile region", read from the profile at match time), one local date, and a time rule: a window (from and to), or before a time, or after a time. This ticket builds only the storage, the endpoints to manage it and the cleanup job; nothing notifies anyone yet (SESSION-111).
+
+**Table `session_reminders`** (new migration, next free number, V138 if still free): `id`, `user_id`, `sport_id`, `area_type` (`LOCATION` or `PROFILE_REGION`), `location_id` (nullable; required for `LOCATION`, null for `PROFILE_REGION`, enforced by a check constraint), `remind_date` (local date), `time_mode` (`WINDOW`, `BEFORE`, `AFTER`), `time_from`, `time_to` (local times: `WINDOW` needs both with from before to, `BEFORE` needs `time_to`, `AFTER` needs `time_from`), `created_at`. Indexes on `(sport_id, remind_date)` and `(user_id)`. No status column: a row that exists is active; it lapses by date or the player deletes it. No cross-domain foreign keys.
+
+**Endpoints, `/api/session-reminders`, authenticated:** `POST` (body: `sportId`, `areaType`, `locationId`, `date`, `timeMode`, `timeFrom`, `timeTo`, `viewerZoneId`), `GET` (the caller's active reminders, soonest date first), `DELETE /{id}` (owner only; another player's id is a 404, never a 403). A deactivated caller is refused by the request gate on every path (A25); no extra check in the endpoints.
+
+**Create rules, each a coded error with en/vi copy owed by CLIENT-SESSION-85:** an active profile for the sport (`UserSportProfileService.hasActiveProfileForActiveSport`, the same gate `createGroup` uses); for `LOCATION` the location exists and follows the same location-versus-sport rule `createSession` applies (check at pickup); for `PROFILE_REGION` the player's profile has a region; the date is not in the past in the viewer's zone (`viewerZoneId`, same handling as discover); the time rule is well formed; at most 10 active reminders per player. The cap is soft: two concurrent creates can reach 11, which is harmless because the cap only bounds the matching query. Suggested codes: `SESSION_REMINDER_LIMIT_REACHED`, `SESSION_REMINDER_NO_SPORT_PROFILE`, `SESSION_REMINDER_NO_REGION`, `SESSION_REMINDER_DATE_PAST`, `SESSION_REMINDER_TIME_INVALID`.
+
+**"Active" and "past".** The row stores a local date and no zone, so a date is over everywhere only once it is more than a day behind the UTC date. Active (the cap, the list, the match candidates) means `remind_date >= UTC today - 1 day`; the prune job deletes `remind_date < UTC today - 1 day`. Same boundary in all of them, so a reminder leaves the cap and the list on the day the job removes it. Exact matching in the session's own zone is SESSION-111.
+
+**Prune job `SessionReminderPruneJob`:** daily cron (property, `-` switches it off; off in the test profile), deletes in batches of 1000 until none are left. Idempotent, so two instances only delete disjoint or empty sets; a failure logs a warn and the next day's run retries. Add its row to `documentation/md/BACKGROUND_JOBS.md` in the same change.
+
+**Out of scope:** matching and notifying (SESSION-111); the client (CLIENT-SESSION-85); recurring weekly reminders; radius matching; an edit endpoint (delete and re-create); a history of fired reminders.
+
+**Tests:** Spock for the create rules, the cap and the date boundary. An IT in `server/src/test/java/com/sportconnect/integration/`: create, list and delete through MockMvc, and a second player's id returns 404 (authorization boundary); add the table to `schema.sql`. The prune job: old rows go, today's and yesterday's stay. Not provable here: two real instances running the prune job at once.
