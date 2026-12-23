@@ -870,3 +870,19 @@ CREATE TABLE IF NOT EXISTS feedback (
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_user_created ON feedback (user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_feedback_created_id ON feedback (created_at DESC, id);
+
+-- SESSION-110: a player's reminders for a future session (mirror of V138).
+CREATE TABLE IF NOT EXISTS session_reminders (
+    id BIGSERIAL PRIMARY KEY,
+    user_id UUID NOT NULL,
+    sport_id BIGINT NOT NULL,
+    area_type VARCHAR(20) NOT NULL,
+    location_id BIGINT,
+    remind_date DATE NOT NULL,
+    time_mode VARCHAR(10) NOT NULL,
+    time_from TIME,
+    time_to TIME,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_session_reminders_match ON session_reminders (sport_id, remind_date);
+CREATE INDEX IF NOT EXISTS idx_session_reminders_user ON session_reminders (user_id, remind_date);
