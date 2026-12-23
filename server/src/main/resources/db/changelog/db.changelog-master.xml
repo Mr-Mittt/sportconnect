@@ -370,4 +370,7 @@
     <!-- MEDIA-4: GROUP_FUND_QR picture purpose -->
     <include file="db/changelog/changes/V136__media_purpose_group_fund_qr.sql" relativeToChangelogFile="false"/>
 
+    <!-- B37: group fund payment details -->
+    <include file="db/changelog/changes/V137__group_fund_payment_info.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

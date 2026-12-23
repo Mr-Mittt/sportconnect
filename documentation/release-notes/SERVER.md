@@ -14,6 +14,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - New `GET /api/stats/players/{userId}/region-games?sportId=&regionId=&partnerId=` (SESSION-107): the latest 10 ranking games a player and one partner played at the venues of a region, with `total` and `truncated`; any signed-in user may read any pair. From this release the statistics job also stores the record ids of those games (`pairGames` on the player's `REGION` entry in `user_sport_stats.scopes`, newest first, 10 per partner); games counted before it have no list until the rebuild (SESSION-77), so `truncated` is `true` for them.
 - New module `feedback` (FEEDBACK-1): `POST /api/feedback` `{message, pagePath}` stores one feedback message of a signed-in user (`201 {id}`; the message is trimmed and must be 1 to 2000 characters; at most 5 per user per rolling hour) and `GET /api/admin/feedback?page&size` (ADMIN only) lists all of it newest first (20 per page by default, 50 at most) with the sender's name and avatar. New codes `FEEDBACK_MESSAGE_REQUIRED` (400), `FEEDBACK_MESSAGE_TOO_LONG` (400) and `FEEDBACK_RATE_LIMITED` (429, `errorParams.seconds`). A deactivated caller gets 401. Nothing deletes feedback. Design: `modules/feedback/docs/FEEDBACK_DESIGN.md`.
 - A new picture purpose `GROUP_FUND_QR` (MEDIA-4): `POST /api/media/upload-url` accepts it (JPEG, PNG or WebP, 5 MB as before); the picture is kept whole, never cropped, shrunk to a longest side of 800 px (thumb 240) and stored in the private bucket. Nothing uses it until the group fund's payment details (B37) ship.
+- The group fund's Treasurer can set payment details (B37): `PUT /api/groups/{groupId}/fund/payment-info` `{bankName, accountNumber, accountHolder, note}` (the four text fields are replaced; limits 100, 50, 100 and 500 after trimming, blank is empty), `PUT /api/groups/{groupId}/fund/payment-info/qr` `{mediaId}` and `DELETE` on the same path (a confirmed `GROUP_FUND_QR` picture; the previous one is released). Only the Treasurer may write (not the owner or an admin, and not a deactivated Treasurer). `GET /api/groups/{groupId}/fund` gains `paymentInfo` `{bankName, accountNumber, accountHolder, note, qrUrl, updatedById, updatedByName, updatedAt}` (null when nothing is set; `qrUrl` is a signed URL that expires after an hour): every member reads it while the fund is enabled; while it is disabled a plain member gets nothing and the Treasurer gets only `paymentInfo`. The details stay when the Treasurer changes, with the setter's id. Codes `GROUP_FUND_TREASURER_ONLY` (403) and `GROUP_FUND_PAYMENT_FIELD_TOO_LONG` (400, `{field, max}`).
 
 ### Applied automatically
 - Migration `V134__group_stats_reset.sql`: `group_member_stats.current_stats` and `reset_token` (both nullable, no backfill) and the table `group_stats_reset`. The table's row for a group is made the first time the engine counts one of its sessions or a reset is requested.
@@ -21,6 +22,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - No migration for SESSION-107: the new key is inside the existing `scopes` jsonb, left out when empty, and an older row reads as it did.
 - Migration `V135__create_feedback.sql`: the table `feedback` and two indexes (empty at first).
 - Migration `V136__media_purpose_group_fund_qr.sql`: replaces the check `chk_media_purpose` on `media` so it also accepts `GROUP_FUND_QR`; no row is touched.
+- Migration `V137__group_fund_payment_info.sql`: seven nullable columns on `group_funds` (`payment_qr_media_id`, `payment_bank_name`, `payment_account_number`, `payment_account_holder`, `payment_note`, `payment_updated_by`, `payment_updated_at`); no backfill, a fund starts with no details.
 
 ### Manual actions on the box
 - none
@@ -32,11 +34,13 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Rolling the image back removes `GET /api/stats/players/{userId}/region-games` (SESSION-107); nothing calls it yet. The previous version ignores the `pairGames` key and drops it the next time it writes that row, so the lists restart empty (the counters are unaffected).
 - Rolling the image back removes the two feedback endpoints (FEEDBACK-1); the `feedback` table and its rows stay and are ignored by the previous version.
 - Rolling the image back refuses `GROUP_FUND_QR` uploads again (MEDIA-4); a row already stored with that purpose would fail the old check only if it is re-written, so roll back only before any such picture exists (nothing creates one until B37).
+- Rolling the image back removes the three payment-details endpoints (B37) and the `paymentInfo` field; `V137` only adds nullable columns, which the previous version ignores, so details already saved stay in the table but are not shown, and a stored QR stays attached (its picture is never swept) until the version comes back.
 
 ### Depends on
 - Client: FRIEND-4 (user info card) is the only consumer of `GET /api/users/{userId}/relationship`; the endpoint works without it.
 - Client: CLIENT-SESSION-82 renders the reset (picker, label, pending notice, en/vi copy); without it the API works but the screens do not show `resetState` (a `PENDING` group would show an empty list with no explanation), so release the client with it.
 - Client: CLIENT-FEEDBACK-1 (header entry and dialog, en/vi copy of the three codes) and CLIENT-FEEDBACK-2 (admin page) are the only consumers; the endpoints work without them.
+- Client: CLIENT-MEDIA-3 (the no-crop upload of a `GROUP_FUND_QR` picture) and CLIENT-GROUP-FUND-6 (the Fund tab card and the Treasurer's dialog, en/vi copy of the two new codes) are the only consumers of the payment-details endpoints and of `paymentInfo`; the API works without them.
 
 ## 0.9.0 — 2026-12-17
 

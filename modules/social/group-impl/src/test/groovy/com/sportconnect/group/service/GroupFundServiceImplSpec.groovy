@@ -19,6 +19,7 @@ import com.sportconnect.group.repository.GroupMemberRepository
 import com.sportconnect.group.repository.GroupRepository
 import com.sportconnect.group.repository.GroupRoleRepository
 import com.sportconnect.group.repository.GroupSettingsRepository
+import com.sportconnect.media.api.service.MediaService
 import com.sportconnect.user.api.dto.UserSummaryResponse
 import com.sportconnect.user.api.service.UserService
 import spock.lang.Specification
@@ -36,10 +37,11 @@ class GroupFundServiceImplSpec extends Specification {
     UserService userService = Mock()
     GroupOutboxWriter outbox = Mock()
     PostService postService = Mock()
+    MediaService mediaService = Mock()
 
     @Subject
     GroupFundServiceImpl service = new GroupFundServiceImpl(fundRepository, taskRepository, memberRepository,
-            groupRepository, roleRepository, settingsRepository, userService, outbox, postService)
+            groupRepository, roleRepository, settingsRepository, userService, outbox, postService, mediaService)
 
     Long groupId = 7L
     UUID ownerId = UUID.randomUUID()

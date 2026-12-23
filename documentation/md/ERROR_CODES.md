@@ -163,6 +163,8 @@ A11 also moved statuses: owner/admin/member/invitee permission failures went 400
 | `GROUP_FUND_TREASURER_CANNOT_LEAVE` | 409 | none | The group fund's Treasurer calls leave (B29). The owner must change the Treasurer first. |
 | `GROUP_FUND_TREASURER_CANNOT_BE_REMOVED` | 409 | none | Removing the group fund's Treasurer from the group (B29). |
 | `GROUP_FUND_MEMBER_HAS_OPEN_TASKS` | 409 | none | A member with an `OPEN` or `DONE` group fund task, as author or assignee, leaves or is removed (B29). |
+| `GROUP_FUND_TREASURER_ONLY` | 403 | none | A write to the fund's payment details (text, QR attach or remove) by anyone but the Treasurer: the owner, an admin, a plain member, or a Treasurer whose account is deactivated (B37). Checked after `GROUP_MEMBER_REQUIRED` and `GROUP_FUND_NOT_SET_UP`. |
+| `GROUP_FUND_PAYMENT_FIELD_TOO_LONG` | 400 | `{field, max}` | A payment detail is longer than its limit once cleaned: `bankName` 100, `accountNumber` 50, `accountHolder` 100, `note` 500 (B37). `field` is the request field's name. |
 | `GROUP_FUND_TASK_EDIT_NOT_ALLOWED` | 409 | none | The author changed the amount or the message of a fund task that is no longer `OPEN` (B30, owner 2026-12-11: they are what the assignee answered to). The deadline can still change. The client shows the copy and reloads the task. |
 | `GROUP_FUND_TASK_STATE_CHANGED` | 409 | none | A fund task action (done, decline, verify, reject, cancel, edit) lost to another change, or the task is no longer in a status that allows it (B30). The client reloads the task. |
 | `GROUP_FUND_TREASURER_INACTIVE` | 409 | none | A member asks the fund for money (OutFlow) while the Treasurer's account is deactivated (B30). |

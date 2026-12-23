@@ -1,6 +1,6 @@
 # B37 · Group fund: the Treasurer's payment details (QR picture and bank account)
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-23)
 **Type:** Feature
 **Depends on:** B29 (fund and Treasurer, done), B35 (the picture pattern, done), MEDIA-4 (the `GROUP_FUND_QR` purpose)
 **Needed by:** CLIENT-GROUP-FUND-6 (client backlog)
@@ -54,3 +54,20 @@ Processing or checking a payment, decoding or checking the QR, a history of past
 - Spock (`GroupFundServiceImplSpec`): field rules (trim, blank, line breaks, limits per field), the check order, the Treasurer-only rule, `claim`/`release` order, `updated_by`/`updated_at`.
 - `GroupFundIntegrationTest` (real pipeline, MockMvc + H2): 401 anonymous, 403 non-member, 403 owner/admin/plain member, a deactivated Treasurer refused, the visibility matrix (member enabled / disabled, Treasurer disabled, owner), a QR set, replaced (old released) and removed, **a two-thread race of an old Treasurer's edit against `changeTreasurer`**, one `getUrls` call per read. Not run: PostgreSQL's own lock with two instances; a real scan of the stored QR.
 - Mutation-check each rule.
+
+## Implementation summary (2026-12-23)
+
+- **V137** adds the seven nullable `payment_*` columns to `group_funds` (and to the H2 mirror). `GroupFund` carries them (writable); nothing else about the entity changed.
+- **API (group-api):** `UpdateGroupFundPaymentInfoRequest`, `SetGroupFundPaymentQrRequest`, `GroupFundPaymentInfoResponse`; `GroupFundStateResponse.paymentInfo`; `GroupFundService.setPaymentInfo` / `setPaymentQr` / `removePaymentQr`.
+- **Impl:** `GroupFundServiceImpl` takes `MediaService`; every write goes through `lockFundForTreasurer` (fund row lock, Treasurer re-checked under it, explicit active check). `GroupFundPaymentText` holds the pure field rules. `buildState` adds `paymentInfo` (one batch name lookup for the Treasurer and the setter, one `getUrls` call for the picture) and the disabled-fund rule (a plain member nothing, the Treasurer only `paymentInfo`). `GroupFundController`: `PUT /payment-info`, `PUT` and `DELETE /payment-info/qr`.
+- **Codes:** `GROUP_FUND_TREASURER_ONLY` (403) and `GROUP_FUND_PAYMENT_FIELD_TOO_LONG` (400, `{field, max}`) in `ERROR_CODES.md`; the client copy is CLIENT-GROUP-FUND-6 (filed).
+- **Docs:** SERVER release note, `GROUP_FUND_DESIGN.md` delta, group `CLAUDE.md` (endpoints and rule 17), `NOTIFICATION_USE_CASES.md` candidate (filed at design time).
+- **Consumer census (re-run):** `GroupFundStateResponse` is additive: `GroupFundController`, `GroupFundServiceImpl`, `GroupFundService` updated here; the client mirrors (`types.ts`, `fundTestData.ts`, `hooks.ts`, `GroupFundTab.tsx`, MSW `groups.ts`) are CLIENT-GROUP-FUND-6 (filed); `fundTabVisible.ts` compatible as-is. B34 (external fund read) is not built yet and defines its own response: compatible as-is. `GroupFundServiceImplSpec` updated for the new constructor argument.
+
+## Verification
+
+- `:modules:social:group-impl:test`: 356 tests, 0 failures (new: `GroupFundPaymentInfoSpec` 15, `GroupFundPaymentTextSpec` 6).
+- `GroupFundPaymentInfoIntegrationTest` (real MinIO, MockMvc, H2): 12 of 12: the Treasurer writes and a member reads; blank clears; limits name the field; owner, admin, member, non-member, anonymous, unknown group and no fund all refused in order with nothing claimed; a deactivated Treasurer (the filter's cache window and a never-active user, and the service on its own); QR attach, same id again, replace (old released), remove (released), another user's picture and another purpose are `MEDIA_NOT_FOUND`; a signed URL really serves WebP; one `getUrls` call per read and none without a picture; the disabled-fund visibility matrix; details stay after a Treasurer change and the old Treasurer is refused; **a two-thread race of an old Treasurer's edit against `changeTreasurer` (6 rounds)**: an accepted edit was written before the change, a refused one left nothing.
+- Regression: `GroupFundIntegrationTest` 24, `GroupFundTaskIntegrationTest` 31, `GroupFundTaskOutboxIntegrationTest` 5, `GroupFundTaskPostgresRaceTest` 6, `GroupPictureIntegrationTest` 15: all green.
+- **16 mutations killed** (Treasurer check, active check, fund read without the lock, old QR not released, wrong purpose, remove not releasing, text write not stamped, a member seeing a disabled fund's details, the Treasurer not seeing them, the setter lookup, blank not empty, limit off by one, line breaks kept in single-line fields, note collapsed, note limit, the same QR not a no-op); the real code restored and re-run green.
+- **Not run:** PostgreSQL's own row lock with two instances (the race is H2 and one JVM); a real banking-app scan of the stored QR; the real-endpoint check against a running server (the client MSW mirrors these shapes in CLIENT-GROUP-FUND-6). **Review gate:** the columns and the response shape are for the owner's review before CLIENT-MEDIA-3 and CLIENT-GROUP-FUND-6 build on them.

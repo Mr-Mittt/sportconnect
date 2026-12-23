@@ -2,6 +2,8 @@ package com.sportconnect.group.api.service;
 
 import com.sportconnect.group.api.dto.ChangeGroupFundTreasurerRequest;
 import com.sportconnect.group.api.dto.GroupFundStateResponse;
+import com.sportconnect.group.api.dto.SetGroupFundPaymentQrRequest;
+import com.sportconnect.group.api.dto.UpdateGroupFundPaymentInfoRequest;
 import com.sportconnect.group.api.dto.UpdateGroupFundRequest;
 
 import java.util.UUID;
@@ -35,6 +37,23 @@ public interface GroupFundService {
      * assignee of such a task: author equal to assignee is a valid case.
      */
     GroupFundStateResponse changeTreasurer(Long groupId, UUID callerId, ChangeGroupFundTreasurerRequest request);
+
+    /**
+     * B37: the Treasurer, and only the Treasurer (not the owner or an admin), replaces the four text payment details. Check order:
+     * {@code GROUP_NOT_FOUND} (404), {@code GROUP_MEMBER_REQUIRED} (403), {@code GROUP_FUND_NOT_SET_UP} (409), then
+     * {@code GROUP_FUND_TREASURER_ONLY} (403, also for a deactivated caller), then {@code GROUP_FUND_PAYMENT_FIELD_TOO_LONG} (400).
+     * Takes the fund row lock and re-checks the Treasurer under it, so an edit racing {@link #changeTreasurer} loses.
+     */
+    GroupFundStateResponse setPaymentInfo(Long groupId, UUID callerId, UpdateGroupFundPaymentInfoRequest request);
+
+    /**
+     * B37: attaches a confirmed {@code GROUP_FUND_QR} picture the caller uploaded, and releases the previous one in the same
+     * transaction. The same id again changes nothing. Same checks and lock as {@link #setPaymentInfo}, then the media codes.
+     */
+    GroupFundStateResponse setPaymentQr(Long groupId, UUID callerId, SetGroupFundPaymentQrRequest request);
+
+    /** B37: releases the picture and clears it; a fund with none is unchanged. Same checks and lock as {@link #setPaymentInfo}. */
+    GroupFundStateResponse removePaymentQr(Long groupId, UUID callerId);
 
     /**
      * The leave and remove guard: refuses the Treasurer and any member with an {@code OPEN} or {@code DONE} fund task as author or
