@@ -201,6 +201,17 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<UUID, Long> getRegionIdsByUserIds(Collection<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Long> regions = new HashMap<>();
+        userRepository.findRegionsByIdIn(userIds).forEach(row -> regions.put(row.userId(), row.regionId()));
+        return regions;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public UserResponse getUserByEmail(String email) {
         if (isBlank(email)) {
             throw new ResourceNotFoundException("User", "email", email);

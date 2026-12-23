@@ -21,6 +21,7 @@ import com.sportconnect.user.api.service.UserFriendService
 import com.sportconnect.user.entity.User
 import com.sportconnect.user.entity.UserPreference
 import com.sportconnect.user.repository.UserPreferenceRepository
+import com.sportconnect.user.repository.UserRegionRow
 import com.sportconnect.user.repository.UserRepository
 import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.GeometryFactory
@@ -1612,6 +1613,32 @@ class UserServiceImplSpec extends Specification {
         1 * userRepository.findActiveIdsByIdIn([a, b]) >> [a]
         0 * userRepository.findAllById(_)
         result == [a] as Set
+    }
+
+    def "getRegionIdsByUserIds asks the repository once and maps each user to the region it returned"() {
+        given:
+        def a = UUID.randomUUID()
+        def b = UUID.randomUUID()
+
+        when:
+        def result = userService.getRegionIdsByUserIds([a, b])
+
+        then:
+        1 * userRepository.findRegionsByIdIn([a, b]) >> [new UserRegionRow(a, 21L)]
+        0 * userRepository.findAllById(_)
+        result == [(a): 21L]
+    }
+
+    def "getRegionIdsByUserIds with no ids does not query"() {
+        when:
+        def result = userService.getRegionIdsByUserIds(ids)
+
+        then:
+        0 * userRepository._
+        result.isEmpty()
+
+        where:
+        ids << [null, []]
     }
 
     def "getActiveUserIds with no ids does not query"() {

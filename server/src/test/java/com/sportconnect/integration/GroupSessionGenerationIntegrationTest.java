@@ -45,6 +45,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.sportconnect.session.api.dto.CreateSessionRequest;
+import com.sportconnect.session.api.dto.ReminderAreaType;
+import com.sportconnect.session.api.dto.ReminderTimeMode;
+import com.sportconnect.session.reminder.SessionReminder;
+import com.sportconnect.session.reminder.SessionReminderRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -94,6 +99,7 @@ class GroupSessionGenerationIntegrationTest extends RedisBaseIT {
     @Autowired private SessionParticipantRepository participantRepository;
     @Autowired private SessionOutboxEventRepository outboxRepository;
     @Autowired private GroupRepository groupRepository;
+    @Autowired private SessionReminderRepository reminderRepository;
     @Autowired private GroupMemberRepository groupMemberRepository;
     @Autowired private PostRepository postRepository;
     @Autowired private CommentRepository commentRepository;
@@ -144,6 +150,7 @@ class GroupSessionGenerationIntegrationTest extends RedisBaseIT {
     }
 
     private void clearAll() {
+        reminderRepository.deleteAll();
         outboxRepository.deleteAll();
         commentRepository.deleteAll();
         participantRepository.deleteAll();
@@ -221,6 +228,54 @@ class GroupSessionGenerationIntegrationTest extends RedisBaseIT {
             }
         }
         return ids;
+    }
+
+    // ---- SESSION-111: a group session never triggers the reminder match (today's behaviour, pinned) ----------------
+
+    private void remindMemberOfTheVenue() {
+        Instant now = Instant.now();
+        reminderRepository.save(SessionReminder.builder().userId(memberA).sportId(sportId).areaType(ReminderAreaType.LOCATION)
+                .locationId(locationId).timeMode(ReminderTimeMode.WINDOW).zoneId("UTC")
+                .fromAt(now).toAt(now.plus(Duration.ofHours(24))).build());
+        reminderRepository.save(SessionReminder.builder().userId(memberB).sportId(sportId).areaType(ReminderAreaType.LOCATION)
+                .locationId(locationId).timeMode(ReminderTimeMode.BEFORE).zoneId("UTC")
+                .fromAt(now).toAt(now.plus(Duration.ofDays(2))).build());
+    }
+
+    private long reminderMatches() {
+        return outboxRepository.findAll().stream().filter(e -> "session.reminder.matched".equals(e.getEventType())).count();
+    }
+
+    private void assertNoReminderMatchForAWhile() {
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(reminderMatches()).isZero());
+    }
+
+    @Test
+    void aGeneratedRegularSession_neverTriggersTheReminderMatch() throws Exception {
+        remindMemberOfTheVenue();
+        enableGeneration();
+
+        addRecurrence(slotStart());
+
+        assertThat(regularSessions()).hasSize(1);
+        assertThat(recipientsOf(CREATED)).isNotEmpty();
+        assertNoReminderMatchForAWhile();
+    }
+
+    @Test
+    void aCustomGroupSession_neverTriggersTheReminderMatch() throws Exception {
+        remindMemberOfTheVenue();
+        Instant start = Instant.now().plus(Duration.ofHours(3)).truncatedTo(ChronoUnit.MINUTES);
+        CreateSessionRequest request = CreateSessionRequest.builder().title("Custom group game").groupId(groupId).sportId(sportId)
+                .locationId(locationId).feeType(com.sportconnect.session.api.dto.FeeType.FREE).scheduledStart(start).durationMinutes(90)
+                .capacity(10).gameMood(5).build();
+
+        mockMvc.perform(post("/api/sessions").header("Authorization", bearer(memberA)).contentType(MediaType.APPLICATION_JSON)
+                .content(toJson(request))).andExpect(status().isCreated());
+
+        assertThat(sessionRepository.findAll()).singleElement().satisfies(s -> assertThat(s.getGroupId()).isEqualTo(groupId));
+        assertThat(recipientsOf(CREATED)).isNotEmpty();
+        assertNoReminderMatchForAWhile();
     }
 
     // ---- the configuration asks, the generator creates -----------------------------------------------------------------

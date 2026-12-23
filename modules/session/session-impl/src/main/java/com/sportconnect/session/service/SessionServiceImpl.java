@@ -55,6 +55,7 @@ import com.sportconnect.session.repository.SessionOutboxEventRepository;
 import com.sportconnect.session.repository.SessionParticipantRepository;
 import com.sportconnect.session.repository.SessionRepository;
 import com.sportconnect.session.repository.SessionRepository.SessionDateCountProjection;
+import com.sportconnect.session.reminder.SessionReminderMatchRequested;
 import com.sportconnect.social.post.api.dto.CommentResponse;
 import com.sportconnect.social.post.api.dto.CreateCommentRequest;
 import com.sportconnect.social.post.api.dto.PostLikeInfoResponse;
@@ -863,8 +864,8 @@ public class SessionServiceImpl implements SessionService {
     }
 
     /**
-     * SESSION-100: asks for the announcement post of a session that is now {@code SCHEDULED}, standalone and public. Only publishes
-     * an event; {@link SessionAnnouncementListener} runs after this transaction commits, on another thread, and a failure there
+     * SESSION-100: asks for the announcement post of a session that is now {@code SCHEDULED}, standalone and public (and, SESSION-111,
+     * for the matching of the players' reminders). Only publishes the two events; {@link SessionAnnouncementListener} runs after this transaction commits, on another thread, and a failure there
      * never reaches the session. A {@code PREPARING} session is never announced: it gets here when {@link #scheduleSession}
      * moves it.
      */
@@ -872,6 +873,8 @@ public class SessionServiceImpl implements SessionService {
         if (session.getStatus() == SessionStatus.SCHEDULED && session.getGroupId() == null
                 && Boolean.TRUE.equals(session.getIsPublic())) {
             eventPublisher.publishEvent(new SessionAnnouncementRequested(session.getId()));
+            // SESSION-111: the same moment, the same after-commit rule: match the players' reminders against the new session.
+            eventPublisher.publishEvent(new SessionReminderMatchRequested(session.getId()));
         }
     }
 
