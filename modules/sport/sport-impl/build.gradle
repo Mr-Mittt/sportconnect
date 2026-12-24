@@ -6,7 +6,10 @@ dependencies {
     // Module dependencies
     implementation project(':modules:sport:sport-api')
     implementation project(':modules:common')
-    
+    // A26: a new profile row copies its owner's region (UserService.getRegionIdForUpdate). user-api depends only on :modules:common,
+    // so there is no module cycle; the Spring bean cycle (UserServiceImpl -> UserSportProfileService) is broken by @Lazy.
+    implementation project(':modules:user:user-api')
+
     // Spring Boot
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

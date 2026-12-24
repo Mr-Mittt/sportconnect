@@ -109,6 +109,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 41 | [CLIENT-UI-1](MVP/CLIENT-UI-1_SHUTTLECOCK_SEND_BUTTON_ON_BADMINTON_COMMENTS.md) | The comment send button (new comment, reply, session comment) is a shuttlecock when the post or session is badminton, the current icon for any other sport or a post with no sport id; chat keeps the arrow (no sport id there); one custom SVG in Tabler style, no server change | `TODO` |
 | 42 | [CLIENT-GROUP-FUND-6](MVP/CLIENT-GROUP-FUND-6_PAYMENT_DETAILS_ON_THE_FUND_TAB.md) | Group fund: the Treasurer's payment details on the Fund tab (members see the QR, bank, copyable account number, note and who set them; the Treasurer edits; en/vi) (depends on B37 and CLIENT-MEDIA-3) | `DONE` (2026-12-23) |
 | 43 | [CLIENT-SESSION-86](MVP/CLIENT-SESSION-86_OTHER_REGION_IN_THE_SESSION_REMINDERS_DIALOG.md) | "Other region" in the reminders dialog: a third place radio with the post composer's community picker (regions only); hard-blocked on server SESSION-112; filed at the pickup of CLIENT-SESSION-85 | `TODO` |
+| 44 | [SPORT-20](MVP/SPORT-20_REGION_COMMUNITY_LINE_UNDER_THE_WORDMARK.md) | Top bar: `📍 Country – Region · N` under the YourSport wordmark, the live profile count for the page's active sport in the user's region; hidden without a region or a sport selector. Needs A26 | `TODO` |
 
 #### Removed / Deferred
 

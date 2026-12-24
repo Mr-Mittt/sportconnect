@@ -14,6 +14,7 @@ import com.sportconnect.sport.api.service.SportService
 import com.sportconnect.sport.entity.Sport
 import com.sportconnect.sport.entity.UserSportProfile
 import com.sportconnect.sport.repository.UserSportProfileRepository
+import com.sportconnect.user.api.service.UserService
 import spock.lang.Specification
 import spock.lang.Subject
 
@@ -25,6 +26,8 @@ class UserSportProfileServiceImplSpec extends Specification {
     // lookup needing a boolean rather than a throw reads SportLookupCache directly.
     SportLookupCache sportLookupCache = Mock()
     ObjectMapper objectMapper = new ObjectMapper()
+    // A26: the owner's region for a new row (UserService.getRegionIdForUpdate); null (no region) unless a feature says otherwise.
+    UserService userService = Mock()
     // A23: the value filter is now common's Spring-free static AttributeValueFilter — not a
     // constructor dependency. It is still exercised for real (no mock), same reasoning as before:
     // mocking it would make every attribute assertion below prove only that the mock was told what
@@ -32,7 +35,7 @@ class UserSportProfileServiceImplSpec extends Specification {
 
     @Subject
     UserSportProfileServiceImpl profileService =
-            new UserSportProfileServiceImpl(profileRepository, sportService, sportLookupCache, objectMapper)
+            new UserSportProfileServiceImpl(profileRepository, sportService, sportLookupCache, objectMapper, userService)
 
     /**
      * v3/A19: {@code UserSportProfile.attributes} is keyed by an attribute's full {@code /}-separated
@@ -114,6 +117,86 @@ class UserSportProfileServiceImplSpec extends Specification {
         result.sportId == sportId
         result.skillLevel == "Intermediate"
         result.attributes == g(["dominantHand": "left"])
+    }
+
+    // ---- A26: region on the profile row -------------------------------------------------------------------------------------
+
+    private void stubActiveSport(Long sportId) {
+        sportService.requireActiveSportById(sportId) >> SportResponse.builder().id(sportId).name("Badminton").isActive(true).build()
+    }
+
+    def "A26: a NEW profile row copies the owner's region, read under the user's row lock"() {
+        given:
+        def userId = UUID.randomUUID()
+        stubActiveSport(1L)
+        profileRepository.findByUserIdAndSportId(userId, 1L) >> Optional.empty()
+
+        when:
+        profileService.createProfile(userId, CreateUserSportProfileRequest.builder().sportId(1L).skillLevel("Beginner").build())
+
+        then:
+        1 * userService.getRegionIdForUpdate(userId) >> 80L
+        1 * profileRepository.save(_) >> { UserSportProfile saved ->
+            assert saved.regionId == 80L
+            return saved
+        }
+    }
+
+    def "A26: an owner with no region gives the new row a null region"() {
+        given:
+        def userId = UUID.randomUUID()
+        stubActiveSport(1L)
+        profileRepository.findByUserIdAndSportId(userId, 1L) >> Optional.empty()
+
+        when:
+        profileService.createProfile(userId, CreateUserSportProfileRequest.builder().sportId(1L).skillLevel("Beginner").build())
+
+        then:
+        1 * userService.getRegionIdForUpdate(userId) >> null
+        1 * profileRepository.save(_) >> { UserSportProfile saved ->
+            assert saved.regionId == null
+            return saved
+        }
+    }
+
+    def "A26: reactivating a soft-deleted row does not touch the user's lock or the stored region (it is already kept in sync)"() {
+        given:
+        def userId = UUID.randomUUID()
+        def deleted = UserSportProfile.builder().id(9L).userId(userId).sportId(1L).isActive(false).regionId(55L).build()
+        stubActiveSport(1L)
+        profileRepository.findByUserIdAndSportId(userId, 1L) >> Optional.of(deleted)
+
+        when:
+        profileService.createProfile(userId, CreateUserSportProfileRequest.builder().sportId(1L).skillLevel("Beginner").build())
+
+        then:
+        0 * userService._
+        1 * profileRepository.save(_) >> { UserSportProfile saved ->
+            assert saved.regionId == 55L
+            return saved
+        }
+    }
+
+    def "A26: countProfilesInRegion is one repository count, with no active filter"() {
+        when:
+        def count = profileService.countProfilesInRegion(1L, 80L)
+
+        then:
+        1 * profileRepository.countBySportIdAndRegionId(1L, 80L) >> 128L
+        0 * profileRepository._
+        count == 128L
+    }
+
+    def "A26: updateRegionForUser is one bulk update for the user and returns the rows written"() {
+        given:
+        def userId = UUID.randomUUID()
+
+        when:
+        def rows = profileService.updateRegionForUser(userId, 80L)
+
+        then:
+        1 * profileRepository.updateRegionByUserId(userId, 80L) >> 3
+        rows == 3
     }
 
     def "createProfile should reject oversized attributes payload"() {

@@ -53,7 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.time.Instant;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -210,6 +210,13 @@ public class UserServiceImpl implements UserService {
         return regions;
     }
 
+    /** {@inheritDoc} Takes the row lock {@link #updateProfile} takes when a region changes, so the two are serialised (A26). */
+    @Override
+    @Transactional
+    public Long getRegionIdForUpdate(UUID userId) {
+        return userRepository.findByIdForUpdate(userId).map(User::getRegionId).orElse(null);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public UserResponse getUserByEmail(String email) {
@@ -258,8 +265,12 @@ public class UserServiceImpl implements UserService {
         // U30: a request that changes a picture takes the row lock first. Two saves of one user that both replace the avatar would
         // otherwise read the same old media id, release it twice and leave the other save's picture attached with nothing pointing at
         // it. The second save waits here and then sees the first one's result. The active check is the same either way.
+        // A26: a request that may change the region takes the same lock, so it runs one after the other with a new sport profile
+        // copying this user's region onto its row (getRegionIdForUpdate); see applyGeoSelection.
         boolean picturesChange = request.getAvatarMediaId() != null || request.getCoverMediaId() != null
-                || Boolean.TRUE.equals(request.getRemoveAvatar()) || Boolean.TRUE.equals(request.getRemoveCover());
+                || Boolean.TRUE.equals(request.getRemoveAvatar()) || Boolean.TRUE.equals(request.getRemoveCover())
+                || request.getCountryId() != null || request.getRegionId() != null
+                || Boolean.TRUE.equals(request.getClearCountry());
         User user = (picturesChange
                 ? userRepository.findByIdForUpdate(userId).filter(found -> Boolean.TRUE.equals(found.getIsActive()))
                 : userRepository.findByIdAndIsActiveTrue(userId))
@@ -765,10 +776,12 @@ public class UserServiceImpl implements UserService {
                 throw new BadRequestException("COUNTRY_CHANGE_CONFLICT",
                         "Send either a country, a region or a location, or the clear flag, not both", null);
             }
+            Long previousRegionId = user.getRegionId();
             user.setCountryId(null);
             user.setRegionId(null);
             user.setLocation(null);
             user.setCountry(null); // the old free-text country (U16) would otherwise show as the country again
+            syncProfileRegion(user, previousRegionId);
             return;
         }
         if (request.getCountryId() == null && request.getRegionId() == null) {
@@ -776,8 +789,25 @@ public class UserServiceImpl implements UserService {
         }
         Long countryId = request.getCountryId() != null ? request.getCountryId() : user.getCountryId();
         referenceService.requireValidSelection(countryId, request.getRegionId());
+        Long previousRegionId = user.getRegionId();
         user.setCountryId(countryId);
         user.setRegionId(request.getRegionId());
+        syncProfileRegion(user, previousRegionId);
+    }
+
+    /**
+     * A26: copies a changed region onto the user's sport profile rows, in this same transaction (the region change and the copy
+     * commit or roll back together, so the per-region count never drifts). Nothing is written when the region did not change.
+     * {@code updateProfile} holds the user's row lock here (it takes it for any geo change), the lock a new profile's
+     * {@code getRegionIdForUpdate} waits on.
+     */
+    private void syncProfileRegion(User user, Long previousRegionId) {
+        if (Objects.equals(previousRegionId, user.getRegionId())) {
+            return;
+        }
+        int rows = userSportProfileService.updateRegionForUser(user.getId(), user.getRegionId());
+        log.info("Region of user {} changed {} -> {}: {} sport profile row(s) updated", user.getId(), previousRegionId,
+                user.getRegionId(), rows);
     }
 
     /** {@inheritDoc} Takes the row lock {@link #deleteUser} takes, so a re-activation cannot interleave with a deactivation. */

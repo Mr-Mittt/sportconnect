@@ -7,6 +7,7 @@ import com.sportconnect.common.dto.ApiResponse;
 import com.sportconnect.common.exception.ForbiddenException;
 import com.sportconnect.sport.api.dto.CreateSportRequest;
 import com.sportconnect.sport.api.dto.CreateUserSportProfileRequest;
+import com.sportconnect.sport.api.dto.SportRegionCountResponse;
 import com.sportconnect.sport.api.dto.SportResponse;
 import com.sportconnect.sport.api.dto.UpdateSportRequest;
 import com.sportconnect.sport.api.dto.UserSportProfileResponse;
@@ -417,6 +418,29 @@ public class SportController {
             @PathVariable Long sportId) {
         UserSportProfileResponse response = profileService.getUserProfileForSport(UUID.fromString(callerIdStr), sportId);
         return ResponseEntity.ok(ApiResponse.success("Profile retrieved successfully", response));
+    }
+
+    @Operation(summary = "How many sport profiles exist for a sport in a region",
+            description = "A26: the size of a sport's community in a region. Counts every profile row for the sport "
+                    + "whose owner's region is regionId, deactivated profiles and deactivated accounts included "
+                    + "(owner decision). Read live on every call. An aggregate only: no person is identifiable. "
+                    + "An unknown sport or region is a count of 0.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "The count"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "sportId or regionId missing or not a number"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated")
+    })
+    @GetMapping("/profiles/region-count")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponse<SportRegionCountResponse>> getRegionCount(
+            @RequestParam Long sportId,
+            @RequestParam Long regionId) {
+        SportRegionCountResponse response = SportRegionCountResponse.builder()
+                .sportId(sportId)
+                .regionId(regionId)
+                .count(profileService.countProfilesInRegion(sportId, regionId))
+                .build();
+        return ResponseEntity.ok(ApiResponse.success("Region count retrieved successfully", response));
     }
 
     @Operation(summary = "Update the caller's sport profile", description = "Ownership-gated — the caller must own the profile. Attribute merge is shallow (top-level keys only).")

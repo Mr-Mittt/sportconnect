@@ -61,6 +61,14 @@ public class UserSportProfile {
     @Builder.Default
     private Boolean isActive = true;
 
+    /**
+     * A26: a copy of the owner's {@code users.region_id} (reference domain id, no relation), so a per-region count is one
+     * index-only query in this domain. Written only through {@code UserSportProfileService.updateRegionForUser} (a region
+     * change) and {@code createProfile} (a new row); {@code null} when the owner has no region. Never exposed on a response.
+     */
+    @Column(name = "region_id")
+    private Long regionId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
