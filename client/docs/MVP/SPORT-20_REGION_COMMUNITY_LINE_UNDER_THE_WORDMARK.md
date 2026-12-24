@@ -62,6 +62,6 @@ the `shell:topBar.searchLabel` key.
 `SportSwitcher` and their importers (9 files, 128 tests) passed before the wording change, regionCommunity + `TopBar` (30) after.
 **Not run:** the mutation check, the real server against this client, visual regression.
 
-**Visual-regression expectation:** no baseline is expected to change (the fixture user has no region, so the line renders
+**Visual-regression expectation (updated):** the removed search icon moves every baseline that draws the TopBar (no visual spec seeds a region, so the line itself draws nothing). Executed in `BASELINE-UPDATE-9` (2026-12-24, `9b2a08e`): 66 files regenerated, 201 byte-identical, together with the release's other TopBar changes. Earlier text: no baseline was expected to change (the fixture user has no region, so the line renders
 nothing); the only change for every baseline is a wrapper `div` around the wordmark that keeps its size and position. Recorded in
 `BASELINE-UPDATE-2` as "none expected, check in the artifact". Visual regression was not run here.
