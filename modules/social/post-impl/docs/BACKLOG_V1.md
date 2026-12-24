@@ -128,7 +128,7 @@ start, in that order — C12 depends on C11, see C12's Motivation section.)*
 | 1 | C11 | Migrate Post ids to Snowflake IDs | moved to the MVP backlog (2026-12-06) |
 | 2 | C12 | Cursor pagination for feed-shaped endpoints | `TODO` |
 | 3 | C1 | Presigned upload flow (superseded: delivered by MEDIA-1, media backlog, on Cloudflare R2) | `IDEA` |
-| 4 | C2 | Post media (images + video); waits on MEDIA-1 | `IDEA` |
+| 4 | C2 | Post media (images + video); images superseded by B13 (MVP backlog, 2026-12-25), video still open | `IDEA` |
 | 5 | C3 | Comment image; waits on MEDIA-1 | `IDEA` |
 | 6 | C4 | Comment quote | `IDEA` |
 | 7 | C5 | Visibility enforcement | `IDEA` |

@@ -20,6 +20,8 @@
 | # | Ticket | Title | Status |
 |---|---|---|---|
 | 1 | [A19](MVP/A19_REDIS_OUTAGE_DEGRADATION.md) | Redis outage must degrade, not fail — post/comment counters and preview cache fall back to the DB with a WARN | `TODO` |
+| 2 | [B13](MVP/B13_PICTURES_ON_POSTS.md) | Pictures on posts: `mediaIds` (max 10) on create and edit, public bucket when the post has a sport, private (author and friends, or group members) otherwise, move on a sport change, private pictures stripped for non-friends; **review gate**; depends on MEDIA-5 | `TODO` |
+| 3 | [A21](MVP/A21_PUBLIC_SPORTLESS_POST_READABLE_ONLY_BY_AUTHOR_AND_FRIENDS.md) | `PostGate`: a post with no sport is readable only by its author and friends, whatever its `visibility` says (breaks copy-link and the crawler card for those posts) | `TODO` |
 
 ---
 
