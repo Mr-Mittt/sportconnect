@@ -37,7 +37,7 @@ describe('TopBar', () => {
     const { rerender } = render(
       <TopBar user={user} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />,
     );
-    expect(screen.queryByText('Vietnam – Hanoi · 4 players')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hanoi · 4 players/)).not.toBeInTheDocument();
     rerender(
       <TopBar
         user={user}
@@ -48,9 +48,12 @@ describe('TopBar', () => {
         regionLine={<RegionCommunityLine countryName="Vietnam" regionName="Hanoi" count={4} />}
       />,
     );
-    const line = screen.getByText('Vietnam – Hanoi · 4 players');
-    // Same column as the wordmark, so it sits under it and not beside it.
-    expect(line.closest('.flex-col')).toContainElement(screen.getByText('YourSport'));
+    const line = screen.getByText(/Hanoi · 4 players/);
+    // Its own grid row under the wordmark's cell (col 1, row 2 from md; full width on its own row below md), not beside it.
+    const cell = line.closest('div.row-start-2');
+    expect(cell).toHaveClass('col-span-2', 'md:col-span-1', 'md:col-start-1');
+    expect(cell).not.toContainElement(screen.getByText('YourSport'));
+    expect(screen.getByText('YourSport').compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows the user initials', () => {
@@ -123,24 +126,20 @@ describe('TopBar', () => {
     });
   });
 
-  it('renders the notificationBell slot as a separate click target from the account menu', async () => {
-    const player = userEvent.setup();
-    const onSearchClick = vi.fn();
-    const onLogout = vi.fn();
+  it('renders the notificationBell slot beside the account menu, with no search button (SPORT-20 follow-up: it did nothing)', () => {
     render(
       <TopBar
         user={user}
-        onSearchClick={onSearchClick}
-        onLogout={onLogout}
-        onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()}
+        onLogout={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenAccountSettings={vi.fn()}
         notificationBell={<button type="button">Notifications</button>}
       />,
     );
 
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
-
-    await player.click(screen.getByRole('button', { name: 'Search' }));
-    expect(onSearchClick).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Your account' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument();
   });
 
   it('opens the account menu on click, showing the identity header', async () => {

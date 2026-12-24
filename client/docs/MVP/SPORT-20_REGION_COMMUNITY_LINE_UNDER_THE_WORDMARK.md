@@ -51,6 +51,13 @@ badminton `· 128 shuttlers` (vi: `người chơi` / `lông thủ`).
   `regionCount_*` ("players"); a new sport's noun is two locale entries, no code. Not keyed by sport id (ids differ per database).
 - Mock server: `region-count` handler (128 / 57 / 9 per sport id in region 102), `inRegion` override for `GET /users/me`.
 
+**Follow-up the same day (owner):** the TopBar search icon is removed (it had no handler anywhere: `onSearchClick` was never passed),
+and the line's place depends on the width. From `md` it sits under the wordmark with the country (`📍 Vietnam – Hanoi · 128 players`); below
+`md` it is its own second row under the whole bar (wordmark, sport dropdown, feedback, bell, account on the first row) and drops the
+country (`📍 Hanoi · 128 players`). `TopBar` is now a two-column grid (the line in column 1 / row 2 from `md`, spanning both below `md`;
+the right-hand controls span both rows from `md`). The vi bundle gained the `_one` keys the en/vi parity test requires. Also removed
+the `shell:topBar.searchLabel` key.
+
 **E2E:** affected specs `region-community-line` (2) and `smoke` (1): 3 passed; full e2e: CI. Vitest: regionCommunity, `TopBar`,
 `SportSwitcher` and their importers (9 files, 128 tests) passed before the wording change, regionCommunity + `TopBar` (30) after.
 **Not run:** the mutation check, the real server against this client, visual regression.

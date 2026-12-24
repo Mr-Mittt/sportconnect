@@ -460,6 +460,7 @@ line by default; `profile-journey.spec.ts` step 6 picks a real country/region/la
 | Test | What it checks | Notes |
 |---|---|---|
 | `the region line shows the active sport count, follows a sport change and is hidden without a sport selector` | A user in Vietnam / Ho Chi Minh City (`seedUserInRegionOnNextLoad`) sees `Vietnam – Ho Chi Minh City · N players` under the wordmark on Home Feed; clicking another sport pill changes the text; on Friends (no sport selector) the line is gone | The count comes from the MSW `GET /api/sports/profiles/region-count` handler (128 / 57 / 9 per sport id in region 102, 0 elsewhere) |
+| `below md the line drops the country and sits on its own row under the bar; there is no search button` | At 375px: `Ho Chi Minh City · N players` visible, `Vietnam –` hidden, no `Search` button, and the line is below the account menu button | SPORT-20 follow-up |
 | `a user with no region sees no line` | The default fixture user has no country or region: no line on Home Feed | Why no existing visual baseline changes |
 
 ### `e2e/flows/home-feed-journey.spec.ts` (HF-11, one main `test()` with 8 steps, plus three separate `test()`s)
