@@ -7,6 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.10.0 — 2026-12-24
+
+### Changes
 - A viewer whose browser reports an old time zone name (`Asia/Saigon`, `Asia/Calcutta`, `America/Buenos_Aires`, ...) no longer gets a 500 from the group's history dates, the caller's history dates or Discover's date counts: `SqlZoneResolver` turns the zone into a name PostgreSQL knows (an equal-rules zone from `pg_timezone_names`), and a fixed-offset zone such as `+07:00` is no longer read backwards by PostgreSQL. A zone no database zone matches is a 400. Design: `modules/session/docs/SQL_TIME_ZONE_NAMES_DESIGN.md`.
 - New `GET /api/users/{userId}/relationship` (U36): the caller's friendship state with another user (`NONE`, `PENDING_SENT`, `PENDING_RECEIVED`, `FRIENDS`) and, for the two pending states, the request id that accept, decline and cancel use. A lookup of oneself or of a deactivated user is `NONE`; an unknown user is 404.
 - A group owner or admin can restart the group's all-time leaderboard from a past date (SESSION-105): `PUT /api/sessions/group/{groupId}/stats-reset` with `{ "resetDate": "YYYY-MM-DD" }` (today at the latest, not before the group was created, read in the group's timezone; `null` clears it). The group's member statistics and leaderboard then count only the games of sessions that ended on or after the date; the all-time statistics, the head-to-head, seasons, the region and country boards and the players' own statistics are unchanged. The call only records the date: a background recount follows, and until it finishes the group's `GET .../stats`, `.../stats/members/{id}` and `.../leaderboard` answer `resetState: PENDING` with no data, the statistics engine defers that group's sessions, and a second reset or the manual board refresh is `409 SESSION_GROUP_RESET_IN_PROGRESS`. New codes `SESSION_GROUP_RESET_DATE_INVALID` (400) and `SESSION_GROUP_RESET_IN_PROGRESS` (409). `GET .../settings` gains `statsReset` and the three read responses gain `resetState` (additive; the client ticket CLIENT-SESSION-82 renders them). **Behaviour change:** none for a group that never sets a reset.
@@ -48,14 +60,6 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Rolling the image back stops the reminder notifications (SESSION-111); notifications already written stay and show as the generic text on an old client.
 - Rolling the image back stops removing announcement posts (SESSION-113); the posts already deactivated stay out of the feed and nothing needs undoing.
 - Rolling the image back removes `GET /api/sports/profiles/region-count` (A26); `V139` only adds a nullable column and an index, which the previous version ignores. The previous version no longer keeps `region_id` up to date, so after a rollback the count drifts; roll forward again, or run the repair `UPDATE` in the A26 ticket's operating notes, before relying on it.
-
-### Depends on
-- Client: CLIENT-SESSION-84 (the text of `session.reminder.matched`, en/vi): release the client with it or before it, or the notification reads "You have a new notification".
-- Client: FRIEND-4 (user info card) is the only consumer of `GET /api/users/{userId}/relationship`; the endpoint works without it.
-- Client: CLIENT-SESSION-82 renders the reset (picker, label, pending notice, en/vi copy); without it the API works but the screens do not show `resetState` (a `PENDING` group would show an empty list with no explanation), so release the client with it.
-- Client: CLIENT-FEEDBACK-1 (header entry and dialog, en/vi copy of the three codes) and CLIENT-FEEDBACK-2 (admin page) are the only consumers; the endpoints work without them.
-- Client: CLIENT-MEDIA-3 (the no-crop upload of a `GROUP_FUND_QR` picture) and CLIENT-GROUP-FUND-6 (the Fund tab card and the Treasurer's dialog, en/vi copy of the two new codes) are the only consumers of the payment-details endpoints and of `paymentInfo`; the API works without them.
-- Client: SPORT-20 (the region line under the wordmark) is the only consumer of `GET /api/sports/profiles/region-count`; the endpoint works without it.
 
 ## 0.9.0 — 2026-12-17
 

@@ -7,12 +7,24 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.10.0 — 2026-12-24
+
+### Changes
 - User info card (FRIEND-4): a user's name opens a small card at the pointer with their cover, avatar, name, @username, bio and sports, and the friend actions: Add friend, Cancel request, Accept / Decline, or Chat for a friend (it opens the Friends page on that person; icon-only buttons below 768 px, and the card is centered across the screen there). It opens on a click or tap, from the keyboard, or by itself after the mouse rests on the name for 1 second; only one card is open at a time and scrolling closes it. It replaces the plain name on post and comment authors, @mention chips, session rosters, records and scoreboards, group members, leaderboards and the statistics screens (not in pickers, on the Friends page itself, or on public shared pages).
 - Group leaderboard reset (CLIENT-SESSION-82): in the group Settings tab, under "Statistics and leaderboard", an owner or admin can pick a past date (from the group's creation day to today, in the group's timezone) and confirm, so the group's all-time leaderboard and member statistics count only the games from that date; "Clear reset" returns the group to every game. Plain members see the date read-only.
 - While the numbers are rebuilt (the server answers PENDING, or FAILED which it retries by itself) the member list, member detail and Leaderboard show a "Rebuilding the numbers" notice with a Refresh button (no automatic polling), and the picker is off. Once applied, the Leaderboard and the member statistics show "Counting from {date}".
 - The group feed shows the new "leaderboard reset" system post in English and Vietnamese; the two new error codes have en/vi copy.
 - Board and ranking labels (CLIENT-SESSION-83): the first kind pill, the season rule and the group ranking settings read "Players" / "Player" instead of "Single" (Vietnamese "Người chơi"), and the pair kind reads "Đôi" in Vietnamese. Text only; the values and the API are unchanged.
-- Group Sessions tab (CLIENT-GROUP-UI-2): the History month lists only the days that have a finished session (no empty day rows; a month with none still shows "No finished session in <month>"), and Today's status filter starts with Completed ticked as well (a filter a viewer already set in this browser session is kept).
+- Group Sessions tab (CLIENT-GROUP-UI-2): the History month lists only the days that have a finished session (no empty day rows; a month with none still shows "No finished session in {month}"), and Today's status filter starts with Completed ticked as well (a filter a viewer already set in this browser session is kept).
 - Feedback (CLIENT-FEEDBACK-1): a "Feedback" button at the right end of the main navigation row (a feedback icon in the top bar, beside the sport dropdown, on a phone) opens a dialog with one message box (up to 2000 characters, with a counter). Sending posts the message with the page the user was on and shows a thank-you; the three server errors (empty, too long, too many in an hour with the wait) have English and Vietnamese copy. Needs the server release carrying FEEDBACK-1.
 - Admin feedback page (CLIENT-FEEDBACK-2): admins have a "Feedback" section (`/admin/feedback`, linked in the admin navigation and on the admin index) listing what users sent, newest first, 20 per page with Previous and Next (the page number is in the address, `?page=2`): the sender's avatar and name, the message with its line breaks, the page they were on (plain text) and the date and time. English only, like the rest of `/admin`.
 - Group fund payment details (CLIENT-GROUP-FUND-6): the Fund tab shows a "Payment details" card to every member while the fund is on: the bank QR picture (tap to enlarge), bank, account number with a Copy button, account holder, note (plain text, line breaks kept), and "Set by {name} on {date}"; when that person is no longer the Treasurer a warning says to check with the current one. The Treasurer gets Add / Edit (four fields with counters 100 / 50 / 100 / 500, and the QR picture: choose, crop to a square frame, replace, remove, applied at once) and also sees the Fund tab while the fund is off, with only this card. English and Vietnamese copy, two new error codes. Needs the server release carrying B37 and MEDIA-4.
@@ -32,10 +44,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Redeploy the previous client image; nothing is stored by the client.
 
 ### Depends on
-- Server with U36 (`GET /api/users/{userId}/relationship`): without it the card shows the profile but no friend actions (it reports a load error).
-- Server with SESSION-105 (`PUT /api/sessions/group/{groupId}/stats-reset`, `statsReset` in the group settings, `resetState` on the statistics and leaderboard reads). Without it the section does not appear (`statsReset` absent) and the reads are unchanged.
-- Server with FEEDBACK-1 (`POST /api/feedback`, `V135`): without it the dialog opens but every send fails.
-- Server with MEDIA-4 (the `GROUP_FUND_QR` upload purpose, `V136`) and B37 (`V137`, `PUT /api/groups/{id}/fund/payment-info`, `.../qr`, `paymentInfo` in the fund state) for CLIENT-GROUP-FUND-6 and CLIENT-MEDIA-3: without them the card never appears and an upload with that purpose is refused.
+- server >= 0.10.0
 
 ## 0.9.0 — 2026-12-18
 
