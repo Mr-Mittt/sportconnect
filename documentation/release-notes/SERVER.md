@@ -55,8 +55,8 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Client: CLIENT-SESSION-82 renders the reset (picker, label, pending notice, en/vi copy); without it the API works but the screens do not show `resetState` (a `PENDING` group would show an empty list with no explanation), so release the client with it.
 - Client: CLIENT-FEEDBACK-1 (header entry and dialog, en/vi copy of the three codes) and CLIENT-FEEDBACK-2 (admin page) are the only consumers; the endpoints work without them.
 - Client: CLIENT-MEDIA-3 (the no-crop upload of a `GROUP_FUND_QR` picture) and CLIENT-GROUP-FUND-6 (the Fund tab card and the Treasurer's dialog, en/vi copy of the two new codes) are the only consumers of the payment-details endpoints and of `paymentInfo`; the API works without them.
-
 - Client: SPORT-20 (the region line under the wordmark) is the only consumer of `GET /api/sports/profiles/region-count`; the endpoint works without it.
+
 ## 0.9.0 — 2026-12-17
 
 ### Changes
