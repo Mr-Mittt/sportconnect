@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
+import { RegionCommunityLine } from '@/features/regionCommunity/components/RegionCommunityLine';
 import { FeedbackButton } from './FeedbackButton';
 import { TopBar } from './TopBar';
 
@@ -30,6 +31,26 @@ describe('TopBar', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Feedback' })).toBeInTheDocument();
+  });
+
+  it('renders the region line under the wordmark when given, and nothing when not (SPORT-20)', () => {
+    const { rerender } = render(
+      <TopBar user={user} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />,
+    );
+    expect(screen.queryByText('Vietnam – Hanoi · 4 players')).not.toBeInTheDocument();
+    rerender(
+      <TopBar
+        user={user}
+        onLogout={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenAccountSettings={vi.fn()}
+        notificationBell={null}
+        regionLine={<RegionCommunityLine countryName="Vietnam" regionName="Hanoi" count={4} />}
+      />,
+    );
+    const line = screen.getByText('Vietnam – Hanoi · 4 players');
+    // Same column as the wordmark, so it sits under it and not beside it.
+    expect(line.closest('.flex-col')).toContainElement(screen.getByText('YourSport'));
   });
 
   it('shows the user initials', () => {

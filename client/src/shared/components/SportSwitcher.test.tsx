@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { useTopBarSportStore } from '@/app/topBarSportStore';
 import type { SportProfile } from '@/shared/types/sport';
 import { SportSwitcher } from './SportSwitcher';
 
@@ -11,6 +12,17 @@ const threeSports: SportProfile[] = [
 ];
 
 describe('SportSwitcher', () => {
+  it('publishes its active sport to the shell (SPORT-20), follows a change and clears it when the page leaves', () => {
+    const { rerender, unmount } = render(
+      <SportSwitcher sports={threeSports} active="football" onChange={() => {}} onAddSport={() => {}} />,
+    );
+    expect(useTopBarSportStore.getState().activeSportKey).toBe('football');
+    rerender(<SportSwitcher sports={threeSports} active="tennis" onChange={() => {}} onAddSport={() => {}} />);
+    expect(useTopBarSportStore.getState().activeSportKey).toBe('tennis');
+    unmount();
+    expect(useTopBarSportStore.getState().activeSportKey).toBeNull();
+  });
+
   it('renders one pill per sport, then Add sport, and no All pill (CLIENT-SESSION-42)', () => {
     render(
       <SportSwitcher sports={threeSports} active="football" onChange={() => {}} onAddSport={() => {}} />,

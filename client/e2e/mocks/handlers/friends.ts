@@ -311,7 +311,11 @@ export const friendHandlers: HttpHandler[] = [
       overrides.emailUnverified = false;
       session.myProfileState = { ...session.myProfileState, isEmailVerified: false };
     }
-    return HttpResponse.json(apiResponse(session.myProfileState, 'User retrieved successfully'));
+    // SPORT-20: `inRegion` answers the profile with Vietnam (country 1) / Ho Chi Minh City (region 102).
+    const profile = overrides.inRegion
+      ? { ...session.myProfileState, countryId: 1, regionId: 102, regionName: 'Ho Chi Minh City' }
+      : session.myProfileState;
+    return HttpResponse.json(apiResponse(profile, 'User retrieved successfully'));
   }),
 
   // ACCOUNT-7 / backend U26: POST /api/users/me/email-change-code mails a 6-digit code to the new address

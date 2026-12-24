@@ -1,13 +1,13 @@
 # SPORT-20 · Region community line under the wordmark
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-24)
 **Type:** New Feature
 **Depends on:** A26 (sport backlog), the `region-count` endpoint
 **Filed:** 2026-12-24, client half of the same `/feature` session as A26.
 
 ## What
 Under `BrandWordmark` in `TopBar` a small muted line shows `📍 Country – Region · N` (Tabler `IconMapPin`,
-`aria-hidden`; tooltip and accessible name "N players in this region", en/vi). N is the live count of profiles for the
+`aria-hidden`; the line ends "N players" (or the sport's own noun, Shuttlers for badminton), en/vi). N is the live count of profiles for the
 active sport of the current page in the user's region; it refetches on every mount and sport change (`staleTime: 0`, no
 polling).
 
@@ -33,3 +33,28 @@ keep their active sport.
 one scoped e2e check; en/vi strings with the ticket (no server error copy, no I18N-4 census row). The top bar grows
 taller on small screens: list the affected baselines in `BASELINE-UPDATE-2`, do not regenerate them. Release note under
 `## Unreleased` in `CLIENT.md` (needs the server with A26).
+
+## Implementation summary (2026-12-24)
+
+**Built as designed**, with two owner changes made while reviewing the UI: the line is **italic**, and the sport's noun
+is **on the line itself** (not a tooltip), with no "in this region": `📍 Vietnam – Ho Chi Minh City · 128 players`,
+badminton `· 128 shuttlers` (vi: `người chơi` / `lông thủ`).
+
+- `SportSwitcher` mirrors its `active` sport into `src/app/topBarSportStore.ts` (non-persisted, cleared on unmount); each page
+  still owns its own active sport. `TopBar` got an optional `regionLine` slot (a column under the wordmark); `AppShell` fills it
+  with `RegionCommunityLineContainer`, so the admin layout shows none.
+- `useRegionCommunityLine` combines the store, `useMyProfile` (country/region ids), `useSportCatalog` (key to id), `useCountries`
+  and `useRegions` (names: `Intl.DisplayNames` by iso2, region `nativeName` in vi) and `useRegionCommunityCount`
+  (`GET /sports/profiles/region-count`, `staleTime: 0`, no retry). One hide rule: it returns `null` on no region, no sport
+  selector, loading or any error.
+- The noun is an i18next `context` keyed by the **sport key** (`shell:topBar.regionCount_badminton_*`), falling back to
+  `regionCount_*` ("players"); a new sport's noun is two locale entries, no code. Not keyed by sport id (ids differ per database).
+- Mock server: `region-count` handler (128 / 57 / 9 per sport id in region 102), `inRegion` override for `GET /users/me`.
+
+**E2E:** affected specs `region-community-line` (2) and `smoke` (1): 3 passed; full e2e: CI. Vitest: regionCommunity, `TopBar`,
+`SportSwitcher` and their importers (9 files, 128 tests) passed before the wording change, regionCommunity + `TopBar` (30) after.
+**Not run:** the mutation check, the real server against this client, visual regression.
+
+**Visual-regression expectation:** no baseline is expected to change (the fixture user has no region, so the line renders
+nothing); the only change for every baseline is a wrapper `div` around the wordmark that keeps its size and position. Recorded in
+`BASELINE-UPDATE-2` as "none expected, check in the artifact". Visual regression was not run here.

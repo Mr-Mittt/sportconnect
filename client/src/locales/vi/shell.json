@@ -2,7 +2,9 @@
   "topBar": {
     "searchLabel": "Tìm kiếm",
     "accountMenuLabel": "Tài khoản của bạn",
-    "accountSettings": "Cài đặt tài khoản"
+    "accountSettings": "Cài đặt tài khoản",
+    "regionCount_other": "{{count}} người chơi",
+    "regionCount_badminton_other": "{{count}} lông thủ"
   },
   "navTabs": {
     "primaryLabel": "Điều hướng chính",

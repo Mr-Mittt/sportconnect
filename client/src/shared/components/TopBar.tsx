@@ -46,6 +46,8 @@ interface TopBarProps {
    * `notificationBell`, so TopBar stays presentational. `AppShell` fills it below `md` only; from `md` the entry is in `NavTabs`.
    */
   feedbackButton?: ReactNode;
+  /** SPORT-20: the `RegionCommunityLine` shown under the wordmark (a slot, so TopBar stays presentational and the admin layout shows none). */
+  regionLine?: ReactNode;
 }
 
 export function TopBar({
@@ -57,12 +59,16 @@ export function TopBar({
   notificationBell,
   sportSlotRef,
   feedbackButton,
+  regionLine,
 }: TopBarProps) {
   const { t } = useTranslation(['shell', 'common']);
   return (
     <header className="flex items-center justify-between py-3">
       <div className="flex min-w-0 items-center gap-2">
-        <BrandWordmark className="text-[27px] leading-tight font-medium text-text-primary" />
+        <div className="flex min-w-0 flex-col">
+          <BrandWordmark className="self-start text-[27px] leading-tight font-medium text-text-primary" />
+          {regionLine}
+        </div>
         <div ref={sportSlotRef} className="md:hidden" />
         {feedbackButton}
       </div>

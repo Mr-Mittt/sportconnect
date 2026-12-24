@@ -2,7 +2,11 @@
   "topBar": {
     "searchLabel": "Search",
     "accountMenuLabel": "Your account",
-    "accountSettings": "Account settings"
+    "accountSettings": "Account settings",
+    "regionCount_one": "{{count}} player",
+    "regionCount_other": "{{count}} players",
+    "regionCount_badminton_one": "{{count}} shuttler",
+    "regionCount_badminton_other": "{{count}} shuttlers"
   },
   "navTabs": {
     "primaryLabel": "Primary",

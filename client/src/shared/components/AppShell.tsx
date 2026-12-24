@@ -21,6 +21,7 @@ import { NotificationBell } from '@/features/notifications/components/Notificati
 import { useNotificationBellData } from '@/features/notifications/useNotificationBellData';
 import { useNotificationLiveSocket } from '@/features/notifications/useNotificationLiveSocket';
 import { useOpenGroupFromNotification } from '@/features/notifications/useOpenGroupFromNotification';
+import { RegionCommunityLineContainer } from '@/features/regionCommunity/components/RegionCommunityLineContainer';
 import { SessionDetailModal } from '@/features/session/components/SessionDetailModal';
 import { useSessionErrorDialog } from '@/features/session/sessionErrors';
 import { useSessionDetailModalData } from '@/features/session/useSessionDetailModalData';
@@ -248,6 +249,7 @@ export function AppShell() {
           }}
           notificationBell={<NotificationBell {...notificationBell} />}
           sportSlotRef={setSportSlot}
+          regionLine={<RegionCommunityLineContainer />}
           feedbackButton={isWide ? undefined : <FeedbackButton variant="icon" onClick={openFeedback} />}
         />
         <NavTabs
