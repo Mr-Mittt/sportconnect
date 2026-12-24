@@ -23,6 +23,7 @@ The module owns every uploaded file: the `media` table, the Cloudflare R2 client
 | # | Ticket | Title | Status |
 |---|---|---|---|
 | 1 | [MEDIA-2](MVP/MEDIA-2_MALWARE_SCAN_OF_UPLOADED_FILES.md) | Malware scan of uploaded files (the old V1 ClamAV idea, redesigned without Lambda); deferred until a surface accepts anything but images | `TODO` |
+| 2 | [MEDIA-5](MVP/MEDIA-5_POST_PICTURE_PURPOSES_CAP_PER_PURPOSE_AND_BUCKET_MOVE.md) | Post picture purposes `POST_PUBLIC` / `POST_PRIVATE` (1280 / 480 px), the unused-upload cap counted per purpose, and `MediaService.changeBucket` (move a picture between buckets, sweep cleans the old objects); needed by post B13 | `TODO` |
 
 ---
 
