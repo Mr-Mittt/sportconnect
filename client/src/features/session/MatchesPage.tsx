@@ -1,4 +1,4 @@
-import { IconChevronsLeft, IconChevronsRight, IconPlus } from '@tabler/icons-react';
+import { IconBell, IconChevronsLeft, IconChevronsRight, IconPlus } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -15,6 +15,7 @@ import { getPageAccessNoSportsPrompt } from '@/shared/lib/noSportsPrompt';
 import { AddSportModal } from '@/shared/components/AddSportModal';
 import { getCodedErrorMessage } from '@/shared/lib/codedErrorMessage';
 import { SportSwitcher } from '@/shared/components/SportSwitcher';
+import { SessionRemindersDialog } from '@/features/sessionReminders/components/SessionRemindersDialog';
 import { CreateSessionModal } from './components/CreateSessionModal';
 import { HistoryDateSessions } from './components/HistoryDateSessions';
 import { HistorySection } from './components/HistorySection';
@@ -104,6 +105,11 @@ export function MatchesPage() {
     setIsAddSportOpen(true);
   }, [sportProfilesQuery.isReady, sportProfilesQuery.data.length]);
 
+  // CLIENT-SESSION-85: the reminders dialog. `openCount` remounts it for every open, so each open starts clean.
+  const [reminders, setReminders] = useState({ isOpen: false, openCount: 0 });
+  const openReminders = () =>
+    setReminders((previous) => ({ isOpen: true, openCount: previous.openCount + 1 }));
+
   const closeDetail = () => {
     data.closeDetail();
     setSearchParams(
@@ -135,15 +141,27 @@ export function MatchesPage() {
           onInactiveSelect={inactiveSportPill.onInactiveSelect}
         />
         {inactiveSportPill.nudge && <ReactivateSportNudgeDialog {...inactiveSportPill.nudge} />}
-        <button
-          type="button"
-          onClick={data.openCreateModal}
-          disabled={!sportProfilesQuery.isReady}
-          className="border-hairline flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-dashed border-border-strong bg-surface-2 px-3 py-1.75 text-2sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent disabled:cursor-default disabled:opacity-50"
-        >
-          <IconPlus className="size-4" aria-hidden="true" />
-          {t('matches.createSession')}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {/* CLIENT-SESSION-85: the reminders dialog, opened on its list. */}
+          <button
+            type="button"
+            onClick={openReminders}
+            disabled={!sportProfilesQuery.isReady}
+            className="border-hairline flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-dashed border-border-strong bg-surface-2 px-3 py-1.75 text-2sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent disabled:cursor-default disabled:opacity-50"
+          >
+            <IconBell className="size-4" aria-hidden="true" />
+            {t('reminders.open')}
+          </button>
+          <button
+            type="button"
+            onClick={data.openCreateModal}
+            disabled={!sportProfilesQuery.isReady}
+            className="border-hairline flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-dashed border-border-strong bg-surface-2 px-3 py-1.75 text-2sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent disabled:cursor-default disabled:opacity-50"
+          >
+            <IconPlus className="size-4" aria-hidden="true" />
+            {t('matches.createSession')}
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-col gap-4 md:flex-row md:items-stretch">
@@ -272,6 +290,17 @@ export function MatchesPage() {
           </section>
         )}
       </div>
+
+      {reminders.isOpen && (
+        <SessionRemindersDialog
+          key={reminders.openCount}
+          isOpen
+          onClose={() => setReminders((previous) => ({ ...previous, isOpen: false }))}
+          activeSportId={data.activeSportId}
+          prefillLocation={null}
+          startInForm={false}
+        />
+      )}
 
       <CreateSessionModal
         key={data.isCreateModalOpen ? 'open' : 'closed'}

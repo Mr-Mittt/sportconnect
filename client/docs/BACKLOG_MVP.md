@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `client` (new SportHub app — the existing CRA app in this folder is being dropped and rebuilt, see `client/CLAUDE.md`)  
-**Last updated:** 2026-12-24 (CLIENT-SESSION-84 done)
+**Last updated:** 2026-12-24 (CLIENT-SESSION-85 done)
 
 ---
 
@@ -108,7 +108,7 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 40 | [FRIEND-5](MVP/FRIEND-5_USER_INFO_CARD_ON_THE_ACTOR_NAME_IN_NOTIFICATIONS.md) | User info card on the actor name inside notification sentences (split out of FRIEND-4: the name is embedded in one translated string, so en/vi copy is split with `Trans`); depends on FRIEND-4 | `TODO` |
 | 41 | [CLIENT-UI-1](MVP/CLIENT-UI-1_SHUTTLECOCK_SEND_BUTTON_ON_BADMINTON_COMMENTS.md) | The comment send button (new comment, reply, session comment) is a shuttlecock when the post or session is badminton, the current icon for any other sport or a post with no sport id; chat keeps the arrow (no sport id there); one custom SVG in Tabler style, no server change | `TODO` |
 | 42 | [CLIENT-GROUP-FUND-6](MVP/CLIENT-GROUP-FUND-6_PAYMENT_DETAILS_ON_THE_FUND_TAB.md) | Group fund: the Treasurer's payment details on the Fund tab (members see the QR, bank, copyable account number, note and who set them; the Treasurer edits; en/vi) (depends on B37 and CLIENT-MEDIA-3) | `DONE` (2026-12-23) |
-| 43 | [CLIENT-SESSION-85](MVP/CLIENT-SESSION-85_SESSION_REMINDERS_DIALOG.md) | Session reminders dialog on the discover page (list, add form, delete), en/vi, error codes, I18N-4 row, e2e; client pair of session SESSION-110 | `TODO` |
+| 43 | [CLIENT-SESSION-86](MVP/CLIENT-SESSION-86_OTHER_REGION_IN_THE_SESSION_REMINDERS_DIALOG.md) | "Other region" in the reminders dialog: a third place radio with the post composer's community picker (regions only); hard-blocked on server SESSION-112; filed at the pickup of CLIENT-SESSION-85 | `TODO` |
 
 #### Removed / Deferred
 
@@ -166,6 +166,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 1 | [CLIENT-SESSION-85](MVP/CLIENT-SESSION-85_SESSION_REMINDERS_DIALOG.md) | The session reminders dialog on the Play page: a list with Detail and Delete, an add form (active sport, "Your region" or a venue through the create form's picker, a window, before or after time), two "Remind me" entry points; client pair of session SESSION-110; "Other region" and Edit left out (SESSION-112, CLIENT-SESSION-86) | `DONE` (2026-12-24) |
 | 1 | [CLIENT-SESSION-84](MVP/CLIENT-SESSION-84_NOTIFICATION_TEXT_FOR_A_MATCHED_SESSION_REMINDER.md) | The notification for a matched session reminder (`session.reminder.matched`): one fixed sentence, "A session match with your reminder" (en and vi), no bold part, a click opens the session; client pair of session SESSION-111, release before or with it | `DONE` (2026-12-24) |
 | 1 | [CLIENT-MEDIA-3](MVP/CLIENT-MEDIA-3_FUND_QR_UPLOAD_WITHOUT_CROP.md) | Fund QR upload: the `GROUP_FUND_QR` purpose and a `qr` image kind (square crop frame, at most 800 px; first built as a no-crop `fit` kind, changed to a crop on 2026-12-23) in the shared resize and upload hook (depends on MEDIA-4) | `DONE` 2026-12-23 |
 | 1 | [CLIENT-FEEDBACK-2](MVP/CLIENT-FEEDBACK-2_ADMIN_FEEDBACK_PAGE.md) | Admin page listing feedback newest first, 20 per page, sender name and avatar, message, page path, time; waits on server FEEDBACK-1 | `DONE` (2026-12-22) |

@@ -2,6 +2,7 @@
   "dateFormat": {
     "weekdayTime": "EEE, HH:mm",
     "monthDayTime": "MMM d, HH:mm",
+    "weekdayMonthDay": "EEE, MMM d",
     "weekdayMonthDayTime": "EEE, MMM d '·' HH:mm",
     "weekdayDayMonth": "EEE, do MMM",
     "dayMonth": "do MMM",
@@ -187,6 +188,73 @@
   "calendar": {
     "previousMonth": "Previous month",
     "nextMonth": "Next month"
+  },
+  "reminders": {
+    "open": "Remind me",
+    "footerHint": "Not found? Set a reminder.",
+    "title": "Reminders",
+    "newTitle": "New reminder",
+    "detailTitle": "Reminder",
+    "add": "Add a reminder",
+    "back": "Back",
+    "loading": "Loading your reminders…",
+    "loadError": "Could not load your reminders.",
+    "empty": "No reminders yet. Add one and we'll tell you when a matching session is scheduled.",
+    "limit": "You have {{max}} reminders, the most allowed. Delete one to add another.",
+    "menu": "Reminder actions",
+    "detail": "Detail",
+    "delete": "Delete",
+    "place": {
+      "region": "Your region",
+      "regionNamed": "Your region ({{name}})",
+      "venueLoading": "…"
+    },
+    "rule": {
+      "window": "From {{from}} to {{to}}",
+      "windowSameDay": "On {{day}}, {{from}} – {{to}}",
+      "before": "Before {{to}}",
+      "after": "After {{from}}"
+    },
+    "detailFields": {
+      "sport": "Sport",
+      "place": "Place",
+      "when": "When",
+      "zone": "Time zone",
+      "created": "Set on"
+    },
+    "form": {
+      "sport": "Sport",
+      "sportPlaceholder": "Choose a sport",
+      "place": "Place",
+      "areaRegion": "Your region",
+      "areaRegionNamed": "Your region ({{name}})",
+      "areaLocation": "Specific location",
+      "noRegionHint": "Add your region in your profile to remind for your region.",
+      "noLocation": "No location chosen",
+      "when": "When",
+      "timeMode": {
+        "WINDOW": "Range",
+        "BEFORE": "Before",
+        "AFTER": "After"
+      },
+      "from": "From",
+      "to": "To",
+      "before": "Before",
+      "after": "After",
+      "save": "Save reminder",
+      "saving": "Saving…",
+      "error": "Could not save the reminder. Try again.",
+      "validation": {
+        "sport": "Choose a sport.",
+        "location": "Choose a location.",
+        "from": "Pick the start time.",
+        "to": "Pick the end time.",
+        "order": "The end must be after the start.",
+        "tooLong": "A window can be at most 25 hours long.",
+        "tooFar": "A reminder can look at most 90 days ahead.",
+        "past": "That time has already passed."
+      }
+    }
   },
   "matches": {
     "heading": "Play",

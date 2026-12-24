@@ -133,12 +133,14 @@ function mockGet({
   historyByDate = {},
   discoverSessions = [],
   sportProfiles: sportProfilesOverride = sportProfiles,
+  favoriteLocations = [],
 }: {
   upcomingSessions?: unknown[];
   historyDates?: { date: string; count: number }[];
   historyByDate?: Record<string, unknown[]>;
   discoverSessions?: unknown[];
   sportProfiles?: unknown[];
+  favoriteLocations?: unknown[];
 }) {
   return vi
     .spyOn(apiClient, 'get')
@@ -160,6 +162,10 @@ function mockGet({
         return apiResponse(pageResponse(filtered));
       }
       if (url === '/sessions/discover/counts') return apiResponse({ counts: [] });
+      // CLIENT-SESSION-85: the reminders dialog's own reads.
+      if (url === '/session-reminders') return apiResponse([]);
+      if (url === '/users/me') return apiResponse({ id: 'user-1', regionId: null, regionName: null });
+      if (url === '/locations/favorites') return apiResponse(pageResponse(favoriteLocations));
       if (url === '/sessions/1') return apiResponse(session());
       if (url === '/sessions/1/participants') return apiResponse(pageResponse([]));
       throw new Error(`unexpected GET ${url}`);
@@ -267,6 +273,18 @@ describe('MatchesPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Create session' }));
     expect(await screen.findByRole('heading', { name: 'Create your session' })).toBeInTheDocument();
+  });
+
+  // CLIENT-SESSION-85: two entry points, the header pill (the list) and the Discover footer (the add form, on the active sport).
+  it('opens the reminders list from the "Remind me" pill next to "Create session"', async () => {
+    const user = userEvent.setup();
+    mockGet({});
+    render(<MatchesPage />, { wrapper: wrapperFor('/matches') });
+    await screen.findByText('No sessions to discover on Today.');
+
+    await user.click(screen.getAllByRole('button', { name: 'Remind me' })[0] as HTMLElement);
+    expect(await screen.findByRole('heading', { name: 'Reminders' })).toBeInTheDocument();
+    expect(await screen.findByText(/No reminders yet/)).toBeInTheDocument();
   });
 
   it('clicking an Upcoming sessions card opens the detail dialog', async () => {

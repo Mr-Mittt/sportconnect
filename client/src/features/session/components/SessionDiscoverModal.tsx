@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { LocationPickerProps } from '@/features/location/components/LocationPicker';
 import { LocationPicker } from '@/features/location/components/LocationPicker';
+import { SessionRemindersDialog } from '@/features/sessionReminders/components/SessionRemindersDialog';
 import { AddSportFields, type AddSportProfileSubmission } from '@/shared/components/AddSportFields';
 import type { ResumablePrevious } from '@/shared/hooks/useResumableSports';
 import type { ParticipationActionKind } from '@/shared/lib/sessionParticipation';
@@ -164,6 +166,22 @@ export function SessionDiscoverModal({
   addSportErrorText,
   i18nOverridePrefix,
 }: SessionDiscoverModalProps) {
+  // CLIENT-SESSION-85: the footer's "Remind me" closes this dialog and opens the reminders dialog (two sequential top-level dialogs,
+  // never nested). The sport and the one chosen venue are read at the click, because closing may reset them.
+  const [reminders, setReminders] = useState<{
+    openCount: number;
+    sportId: number | undefined;
+    location: Location | null;
+  } | null>(null);
+  const remindMe = () => {
+    setReminders((previous) => ({
+      openCount: (previous?.openCount ?? 0) + 1,
+      sportId,
+      location: selectedLocations.length === 1 ? (selectedLocations[0] ?? null) : null,
+    }));
+    onClose();
+  };
+
   const t = useOverridableText('session', i18nOverridePrefix);
   const hasNoSportProfiles = Object.keys(sportsByKey).length === 0;
   const navigate = useNavigate();
@@ -262,17 +280,35 @@ export function SessionDiscoverModal({
                   gridClassName="grid grid-cols-1 gap-3 sm:grid-cols-2"
                 />
               </div>
-              <div className="border-hairline-t flex items-center justify-end gap-2 border-border px-4 py-3">
-                <p className="text-2xs text-text-muted">{t('discover.anotherDate')}</p>
-                <Button variant="outline" size="sm" onClick={discoverMore}>
-                  {t('discover.discoverMore')}
-                </Button>
+              <div className="border-hairline-t flex flex-wrap items-center justify-between gap-2 border-border px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={remindMe}>
+                    {t('reminders.open')}
+                  </Button>
+                  <p className="text-2xs text-text-muted">{t('reminders.footerHint')}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <p className="text-2xs text-text-muted">{t('discover.anotherDate')}</p>
+                  <Button variant="outline" size="sm" onClick={discoverMore}>
+                    {t('discover.discoverMore')}
+                  </Button>
+                </div>
               </div>
             </>
           )}
         </DialogContent>
       </Dialog>
       <LocationPicker {...locationPicker} />
+      {reminders !== null && (
+        <SessionRemindersDialog
+          key={reminders.openCount}
+          isOpen
+          onClose={() => setReminders(null)}
+          activeSportId={reminders.sportId}
+          prefillLocation={reminders.location}
+          startInForm
+        />
+      )}
     </>
   );
 }

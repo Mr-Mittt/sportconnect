@@ -14,6 +14,7 @@ import { notificationHandlers } from './notifications.ts';
 import { preferenceHandlers } from './preferences.ts';
 import { referenceHandlers } from './reference.ts';
 import { sessionHandlers } from './sessions.ts';
+import { sessionReminderHandlers } from './sessionReminders.ts';
 import { sportHandlers } from './sport.ts';
 import { leaderboardHandlers } from './leaderboard.ts';
 import { seasonStatsHandlers } from './seasonStats.ts';
@@ -28,6 +29,7 @@ export const handlers: HttpHandler[] = [
   ...chatHandlers,
   ...locationHandlers,
   ...sessionHandlers,
+  ...sessionReminderHandlers,
   ...notificationHandlers,
   ...preferenceHandlers,
   ...referenceHandlers,

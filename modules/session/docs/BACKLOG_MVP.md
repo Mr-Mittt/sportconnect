@@ -55,6 +55,7 @@
 | 34 | [SESSION-106](MVP/SESSION-106_GROUP_STATISTICS_CLEAN_UP_AND_REFILL_OF_SESSIONS_COUNTED_WHILE_THE_SWITCH_WAS_OFF.md) | Group statistics clean up and refill of sessions counted while the group switch was off (follow-up of SESSION-105; detail TBD) | `TODO` |
 | 35 | [SESSION-108](MVP/SESSION-108_ELO_RATING_FOR_REGION_AND_COUNTRY_LEADERBOARDS.md) | Elo rating for the region and country leaderboards, configurable per sport (enable, K, initial rating, constant 400); a day's games all use the previous day's ratings; **on hold, owner is reconsidering; Phase 1 questions open** | `TODO` |
 | 36 | [SESSION-109](MVP/SESSION-109_A_GAME_IS_DROPPED_FOR_EVERY_PLAYER_WHEN_ONE_PLAYER_LEFT_THE_GROUP.md) | One named player who left the group before counting makes the whole game count for nobody (SESSION-94's rule, silent); choose: tell the players, count for the eligible ones only, or keep the save-time membership; recovery of dropped games through SESSION-77 | `TODO` |
+| 37 | [SESSION-112](MVP/SESSION-112_REMINDERS_FOR_ANOTHER_REGION_AREA_TYPE_REGION.md) | Reminders for another region: a `REGION` area type with a `regionId` (migration, create check, one more matcher branch); filed at the pickup of CLIENT-SESSION-85, client pair CLIENT-SESSION-86 | `TODO` |
 
 ---
 
