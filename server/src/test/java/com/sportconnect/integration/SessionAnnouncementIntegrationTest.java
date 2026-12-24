@@ -10,9 +10,12 @@ import com.sportconnect.session.api.dto.UpdateSessionRequest;
 import com.sportconnect.session.repository.SessionOutboxEventRepository;
 import com.sportconnect.session.repository.SessionParticipantRepository;
 import com.sportconnect.session.repository.SessionRepository;
+import com.sportconnect.session.entity.Session;
 import com.sportconnect.session.service.SessionAnnouncer;
+import com.sportconnect.session.service.SessionGenerationService;
 import com.sportconnect.social.post.api.dto.PostType;
 import com.sportconnect.social.post.api.dto.SystemCode;
+import com.sportconnect.social.post.api.service.PostService;
 import com.sportconnect.social.post.entity.Post;
 import com.sportconnect.social.post.repository.CommentRepository;
 import com.sportconnect.social.post.repository.PostRepository;
@@ -70,6 +73,8 @@ class SessionAnnouncementIntegrationTest extends RedisBaseIT {
     @Autowired private UserRepository userRepository;
     @Autowired private CacheManager cacheManager;
     @Autowired private SessionAnnouncer announcer;
+    @Autowired private SessionGenerationService sessionGenerationService;
+    @Autowired private PostService postService;
 
     private UUID hostId;
     private UUID readerId;
@@ -254,6 +259,93 @@ class SessionAnnouncementIntegrationTest extends RedisBaseIT {
         mockMvc.perform(delete("/api/posts/{id}", post.getId()).header("Authorization", bearer(hostId))).andExpect(status().isBadRequest());
         assertThat(postRepository.findById(post.getId()).orElseThrow().getContent()).isEqualTo(post.getContent());
         assertThat(postRepository.findById(post.getId()).orElseThrow().getIsActive()).isTrue();
+    }
+
+    /** The session's own start and end moved to {@code startOffsetSeconds} / {@code endOffsetSeconds} from now (negative = past). */
+    private void moveTimes(long sessionId, long startOffsetSeconds, long endOffsetSeconds) {
+        Session session = sessionRepository.findById(sessionId).orElseThrow();
+        session.setScheduledStart(Instant.now().plusSeconds(startOffsetSeconds));
+        session.setScheduledEndAt(Instant.now().plusSeconds(endOffsetSeconds));
+        sessionRepository.save(session);
+    }
+
+    private void awaitRemoved(long postId) {
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(
+                () -> assertThat(postRepository.findById(postId).orElseThrow().getIsActive()).isFalse());
+    }
+
+    private void assertStillThereForAWhile(long postId) {
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(5)).untilAsserted(
+                () -> assertThat(postRepository.findById(postId).orElseThrow().getIsActive()).isTrue());
+    }
+
+    // -- SESSION-113: the announcement leaves the feed when the session starts, is cancelled or completes ---------------------
+
+    @Test
+    void aSessionThatStarts_losesItsAnnouncement_butNotItsDiscussionPost_andAnotherScheduledSessionKeepsItsOwn() throws Exception {
+        long started = createAs(hostId, complete(regionLocationId).build()).get("id").asLong();
+        long later = createAs(hostId, complete(regionLocationId).title("Saturday hoops").build()).get("id").asLong();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(announcements()).hasSize(2));
+        Post startedPost = announcements().stream().filter(p -> p.getSourceSessionId() == started).findFirst().orElseThrow();
+        Post laterPost = announcements().stream().filter(p -> p.getSourceSessionId() == later).findFirst().orElseThrow();
+        Long discussionPostId = sessionRepository.findById(started).orElseThrow().getPostId();
+        assertThat(feedIds(readerId, "?countryId=" + COUNTRY + "&regionId=" + REGION)).contains(startedPost.getId());
+
+        moveTimes(started, -60, 3600);
+        sessionGenerationService.startOngoingSessions();
+
+        awaitRemoved(startedPost.getId());
+        assertThat(sessionRepository.findById(started).orElseThrow().getStatus()).isEqualTo(SessionStatus.ONGOING);
+        assertThat(feedIds(readerId, "?countryId=" + COUNTRY + "&regionId=" + REGION))
+                .doesNotContain(startedPost.getId()).contains(laterPost.getId());
+        assertThat(postRepository.findById(discussionPostId).orElseThrow().getIsActive()).as("the comment thread anchor stays").isTrue();
+        assertStillThereForAWhile(laterPost.getId());
+    }
+
+    @Test
+    void aCancelledSession_losesItsAnnouncement() throws Exception {
+        long sessionId = createAs(hostId, complete(regionLocationId).build()).get("id").asLong();
+        Post post = awaitOneAnnouncement();
+
+        mockMvc.perform(post("/api/sessions/{id}/cancel", sessionId).header("Authorization", bearer(hostId))).andExpect(status().isOk());
+
+        awaitRemoved(post.getId());
+        assertThat(feedIds(readerId, "?countryId=" + COUNTRY + "&regionId=" + REGION)).doesNotContain(post.getId());
+    }
+
+    @Test
+    void aScheduledSessionClosedStraightToCompleted_neverOngoing_losesItsAnnouncement() throws Exception {
+        long sessionId = createAs(hostId, complete(regionLocationId).build()).get("id").asLong();
+        Post post = awaitOneAnnouncement();
+
+        moveTimes(sessionId, -7200, -3600);
+        sessionGenerationService.closePastSessions();
+
+        awaitRemoved(post.getId());
+        assertThat(sessionRepository.findById(sessionId).orElseThrow().getStatus()).isEqualTo(SessionStatus.COMPLETED);
+    }
+
+    @Test
+    void removingTwice_isHarmless_andARemovedAnnouncementIsNeverMadeAgain() throws Exception {
+        long sessionId = createAs(hostId, complete(regionLocationId).build()).get("id").asLong();
+        Post post = awaitOneAnnouncement();
+
+        assertThat(postService.deactivateSessionAnnouncementPosts(List.of(sessionId))).isEqualTo(1);
+        assertThat(postService.deactivateSessionAnnouncementPosts(List.of(sessionId))).isZero();
+        assertThat(postService.deactivateSessionAnnouncementPosts(List.of(999_999L))).isZero();
+
+        assertThat(postRepository.findById(post.getId()).orElseThrow().getIsActive()).isFalse();
+        assertThat(announcer.announce(sessionId)).isEqualTo(SessionAnnouncer.Outcome.ALREADY_ANNOUNCED);
+    }
+
+    @Test
+    void onlyAnAnnouncementPost_isRemoved_notAnotherPostTypeThatNamesTheSession() {
+        Post other = postRepository.save(Post.builder().userId(hostId).postType(PostType.USER_FEED).content("not an announcement")
+                .visibility("public").sourceSessionId(777L).build());
+
+        assertThat(postService.deactivateSessionAnnouncementPosts(List.of(777L))).isZero();
+
+        assertThat(postRepository.findById(other.getId()).orElseThrow().getIsActive()).isTrue();
     }
 
     private List<Long> feedIds(UUID viewer, String query) throws Exception {

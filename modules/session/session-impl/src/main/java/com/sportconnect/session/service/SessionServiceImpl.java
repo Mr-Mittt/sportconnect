@@ -943,6 +943,8 @@ public class SessionServiceImpl implements SessionService {
         session.setCancelledAt(clock.instant());
         session.endAtStartIfMissing();
         Session saved = sessionRepository.save(session);
+        // SESSION-113: a cancelled session's announcement post leaves the feed once this transaction commits.
+        eventPublisher.publishEvent(new SessionAnnouncementsEnded(List.of(saved.getId())));
 
         if (saved.getGroupId() != null) {
             // SESSION-GROUP-1: tell the audience and the players (a cancel told nobody before). Standalone is unchanged.

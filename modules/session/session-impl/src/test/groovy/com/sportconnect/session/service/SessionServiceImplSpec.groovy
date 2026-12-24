@@ -1458,6 +1458,7 @@ class SessionServiceImplSpec extends Specification {
         def e = thrown(ConflictException)
         e.errorCode == 'SESSION_NOT_CANCELLABLE'
         0 * sessionRepository.save(_)
+        0 * eventPublisher.publishEvent({ it instanceof SessionAnnouncementsEnded })
     }
 
     def "cancelSession rejects cancelling an already-cancelled session"() {
@@ -1495,6 +1496,21 @@ class SessionServiceImplSpec extends Specification {
         interaction { stubBatchEnrichment() }
         result.status == SessionStatus.CANCELLED
         result.cancelReason == "Rained out"
+    }
+
+    def "SESSION-113 cancelSession asks, after the commit, for the removal of the cancelled session's announcement post"() {
+        given:
+        def userId = UUID.randomUUID()
+        def session = Session.builder().id(1L).createdBy(userId).status(SessionStatus.SCHEDULED).build()
+
+        when:
+        sessionService.cancelSession(1L, userId, null)
+
+        then:
+        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.save(_ as Session) >> { Session s -> s }
+        1 * eventPublisher.publishEvent({ it instanceof SessionAnnouncementsEnded && it.sessionIds() == [1L] })
+        interaction { stubBatchEnrichment() }
     }
 
     // SESSION-GROUP-12: a cancelled session always has an end time (its start when it had none).

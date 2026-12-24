@@ -53,6 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -230,6 +231,20 @@ public class PostServiceImpl implements PostService {
                 .build());
         log.info("Created SESSION_ANNOUNCEMENT post for session {} authored by {}", sessionId, authorUserId);
         return true;
+    }
+
+    /** {@inheritDoc} One conditional UPDATE: a post already inactive is not matched, so a second call changes nothing. */
+    @Override
+    @Transactional
+    public int deactivateSessionAnnouncementPosts(Collection<Long> sessionIds) {
+        if (sessionIds == null || sessionIds.isEmpty()) {
+            return 0;
+        }
+        int removed = postRepository.deactivateSessionAnnouncements(sessionIds);
+        if (removed > 0) {
+            log.info("Removed {} SESSION_ANNOUNCEMENT post(s) of {} ended session(s)", removed, sessionIds.size());
+        }
+        return removed;
     }
 
     @Override

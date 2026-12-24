@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,6 +41,17 @@ public interface PostService {
      * @return {@code true} when a post was created, {@code false} when one already existed for the session
      */
     boolean createSessionAnnouncementPost(UUID authorUserId, Long sessionId, Long sportId, Long countryId, Long regionId, String title);
+
+    /**
+     * SESSION-113: removes the announcement posts of sessions that have started, been cancelled or completed (a soft delete, like
+     * {@code deletePost}: the post leaves every feed and stays as a row, so the one-per-session key still holds and a post is never
+     * made again for that session). Only {@code SESSION_ANNOUNCEMENT} posts are touched; the session's companion
+     * {@code SESSION_POST} thread is not. One statement for all the ids, no per-session call. A session with no post, or one already
+     * removed, is skipped, so a repeated or concurrent call is harmless. No access check of its own: {@code session-impl} has decided.
+     *
+     * @return how many posts were removed
+     */
+    int deactivateSessionAnnouncementPosts(Collection<Long> sessionIds);
 
     /**
      * Creates a {@code SESSION_POST} directly, bypassing {@link #createPost}'s validation. Not

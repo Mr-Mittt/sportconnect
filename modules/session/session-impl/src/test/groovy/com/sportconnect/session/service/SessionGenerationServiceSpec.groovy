@@ -66,7 +66,9 @@ class SessionGenerationServiceSpec extends Specification {
                 [SessionStatus.SCHEDULED, SessionStatus.ONGOING], _ as Instant, pageable) >>>
                 [firstBatch, secondBatch]
         1 * sessionRepository.saveAll({ List sessions -> sessions[0].status == SessionStatus.COMPLETED })
-        0 * eventPublisher.publishEvent(_)
+        // SESSION-113: the completed session's announcement post is removed, once for the one batch that held sessions
+        1 * eventPublisher.publishEvent({ e -> e instanceof SessionAnnouncementsEnded && e.sessionIds() == [1L] })
+        0 * eventPublisher.publishEvent({ e -> !(e instanceof SessionAnnouncementsEnded) })
     }
 
     def "closePastSessions does nothing when there are no past-due sessions"() {
@@ -112,6 +114,7 @@ class SessionGenerationServiceSpec extends Specification {
                                            new GroupSessionGenerationEvents.GroupDay(11L, day)] as Set) &&
                     e.days().size() == 2
         })
+        1 * eventPublisher.publishEvent({ e -> e instanceof SessionAnnouncementsEnded && e.sessionIds() == [1L, 2L, 3L, 4L, 5L] })
     }
 
     def "closePastSessions reports nothing when the batch holds no regular session (custom and standalone ones never trigger)"() {
@@ -126,7 +129,7 @@ class SessionGenerationServiceSpec extends Specification {
         then:
         1 * sessionRepository.findSessionsToComplete(_, _ as Instant, pageable) >> new PageImpl([custom, standalone], pageable, 2)
         1 * sessionRepository.saveAll(_)
-        0 * eventPublisher.publishEvent(_)
+        0 * eventPublisher.publishEvent({ e -> e instanceof GroupSessionGenerationEvents.RegularSessionsEnded })
     }
 
     def "startOngoingSessions flips SCHEDULED sessions whose start has arrived to ONGOING, looping until empty"() {
@@ -146,6 +149,8 @@ class SessionGenerationServiceSpec extends Specification {
         1 * sessionOutboxWriter.build("session.status.started", { SessionStatusStartedEvent e -> e.sessionId == 1L }) >>
                 new SessionOutboxEvent()
         1 * sessionOutboxEventRepository.saveAll({ List<SessionOutboxEvent> events -> events.size() == 1 })
+        // SESSION-113: a started session's announcement post is removed, once for the one batch that held sessions
+        1 * eventPublisher.publishEvent({ e -> e instanceof SessionAnnouncementsEnded && e.sessionIds() == [1L] })
     }
 
     def "startOngoingSessions does nothing when nothing is ready to start"() {
@@ -160,6 +165,7 @@ class SessionGenerationServiceSpec extends Specification {
         0 * sessionRepository.saveAll(_)
         0 * sessionOutboxWriter.build(_, _)
         0 * sessionOutboxEventRepository.saveAll(_)
+        0 * eventPublisher.publishEvent(_)
     }
 
     // ── SESSION-21 ────────────────────────────────────────────────────────────

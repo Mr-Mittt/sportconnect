@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,8 +49,19 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     
     Optional<Post> findByIdAndIsActiveTrue(Long id);
 
-    /** SESSION-100: whether a session already has its announcement post. */
+    /** SESSION-100: whether a session already has its announcement post. A deactivated post counts: the unique key keeps one row per session. */
     boolean existsBySourceSessionId(Long sourceSessionId);
+
+    /**
+     * SESSION-113: deactivates the still-active {@code SESSION_ANNOUNCEMENT} posts of the given sessions in one statement. The
+     * {@code isActive = true} condition makes a second run (another instance, a repeated event) change nothing.
+     *
+     * @return how many posts were deactivated
+     */
+    @Modifying
+    @Query("UPDATE Post p SET p.isActive = false WHERE p.sourceSessionId IN :sessionIds AND p.isActive = true "
+            + "AND p.postType = com.sportconnect.social.post.api.dto.PostType.SESSION_ANNOUNCEMENT")
+    int deactivateSessionAnnouncements(@Param("sessionIds") Collection<Long> sessionIds);
 
     List<Post> findByIdInAndIsActiveTrue(List<Long> ids);
     
