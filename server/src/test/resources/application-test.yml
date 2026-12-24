@@ -24,6 +24,9 @@ app:
       start-cron: "-"
       close-cron: "-"
       cancel-cron: "-"
+    reminder:
+      # SESSION-110: "-" switches the daily prune off; the ITs call the pruner directly.
+      prune-cron: "-"
     season:
       # SESSION-55: the ITs run the status pass on the calling thread and keep the 5-minute tick out of the way.
       async: false

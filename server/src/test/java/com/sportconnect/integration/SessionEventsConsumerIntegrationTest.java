@@ -16,6 +16,7 @@ import com.sportconnect.session.api.event.SessionLikedEvent;
 import com.sportconnect.session.api.event.SessionJoinRequestRejectedEvent;
 import com.sportconnect.session.api.event.SessionParticipantLeftEvent;
 import com.sportconnect.session.api.event.SessionRecordsChangedEvent;
+import com.sportconnect.session.api.event.SessionReminderMatchedEvent;
 import com.sportconnect.session.api.event.SessionShareCreatedEvent;
 import com.sportconnect.session.api.event.SessionStatusStartedEvent;
 import com.sportconnect.session.entity.Session;
@@ -389,6 +390,36 @@ class SessionEventsConsumerIntegrationTest extends RabbitMqTestContainerBase {
         });
         assertThat(notificationRepository
                 .findByRecipientUserIdOrderByUpdatedAtDesc(sharerId, PageRequest.of(0, 10))
+                .getContent()).isEmpty();
+    }
+
+    /**
+     * SESSION-111 - {@code session.reminder.matched} over the real exchange: the three-word key matches the queue's
+     * {@code session.*.*} binding, and the consumer turns it into one notification for the player with the reminder, naming the
+     * host and the session. The host never receives one.
+     */
+    @Test
+    void sessionReminderMatchedEvent_consumedOverRealRabbitMq_notifiesThePlayerWithTheReminderType() throws Exception {
+        UUID hostId = UUID.randomUUID();
+        UUID playerId = UUID.randomUUID();
+
+        publish("session.reminder.matched", "it-test:" + UUID.randomUUID(), SessionReminderMatchedEvent.builder()
+                .sessionId(993L).actorId(hostId).recipientUserId(playerId).build());
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            List<Notification> notifications = notificationRepository
+                    .findByRecipientUserIdOrderByUpdatedAtDesc(playerId, PageRequest.of(0, 10))
+                    .getContent();
+            assertThat(notifications).hasSize(1);
+            Notification notification = notifications.get(0);
+            assertThat(notification.getType()).isEqualTo("session.reminder.matched");
+            assertThat(notification.getEntityType()).isEqualTo("SESSION");
+            assertThat(notification.getEntityId()).isEqualTo("993");
+            assertThat(notification.getActorIds()).containsExactly(hostId);
+            assertThat(notification.getMessage()).isNull();
+        });
+        assertThat(notificationRepository
+                .findByRecipientUserIdOrderByUpdatedAtDesc(hostId, PageRequest.of(0, 10))
                 .getContent()).isEmpty();
     }
 

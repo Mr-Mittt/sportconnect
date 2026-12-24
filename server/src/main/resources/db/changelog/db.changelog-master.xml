@@ -372,5 +372,6 @@
 
     <!-- B37: group fund payment details -->
     <include file="db/changelog/changes/V137__group_fund_payment_info.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changes/V138__session_reminders.sql" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

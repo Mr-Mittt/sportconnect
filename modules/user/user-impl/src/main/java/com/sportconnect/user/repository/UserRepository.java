@@ -46,6 +46,15 @@ public interface UserRepository extends JpaRepository<User, UUID>, UserNameSearc
     List<UUID> findActiveIdsByIdIn(@Param("ids") Collection<UUID> ids);
 
     /**
+     * SESSION-111: the profile region of each given user that has one, in one query that selects two columns (no entity is
+     * loaded). Users with no account or no region are simply not in the result; deactivated accounts are included on purpose
+     * (the caller filters with {@link #findActiveIdsByIdIn}).
+     */
+    @Query("SELECT new com.sportconnect.user.repository.UserRegionRow(u.id, u.regionId) FROM User u "
+            + "WHERE u.id IN :ids AND u.regionId IS NOT NULL")
+    List<UserRegionRow> findRegionsByIdIn(@Param("ids") Collection<UUID> ids);
+
+    /**
      * U12: exclusive row lock ({@code SELECT ... FOR UPDATE}), held for the caller's whole
      * transaction. Used by {@code deleteUser()} so a concurrent {@code findByIdAndIsActiveTrueForShare}
      * (from a racing {@code refreshToken()} call) blocks until deactivation fully commits, instead of

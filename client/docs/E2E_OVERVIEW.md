@@ -272,6 +272,7 @@ e2e/
     auth-logout-failed.spec.ts # AUTH-14
     account-change-password.spec.ts # ACCOUNT-3
     feedback.spec.ts          # CLIENT-FEEDBACK-1
+    session-reminders.spec.ts # CLIENT-SESSION-85
     account-change-email.spec.ts # ACCOUNT-7
     account-deactivate.spec.ts # ACCOUNT-4
     account-settings-unsaved.spec.ts # ACCOUNT-5
@@ -1354,6 +1355,15 @@ Changing one's own password from Account Settings. The auth handler mirrors `Use
 | shared lock | After the lock in this dialog, Cancel and open Deactivate account: that dialog opens already locked, with the countdown (`passwordLockStore`; the backend allowance is per user, not per action). |
 | 503 on the change (ACCOUNT-7) | A forced 503 `SERVICE_UNAVAILABLE` on `PUT /me/password` shows the shared "This service isn’t available right now. Try again later." line and keeps both typed passwords. |
 | 503 on sending the code (ACCOUNT-7) | A forced 503 on `POST /me/confirmation-code` shows the same line, starts no "Resend in" countdown and leaves Send code enabled. |
+
+### `e2e/flows/session-reminders.spec.ts` (CLIENT-SESSION-85, 2 `test()`s)
+
+The session reminders dialog: the `/matches` header pill opens the list, and the footer of the Home rail's "Join a match" Discover dialog opens the add form. `mocks/handlers/sessionReminders.ts` mirrors `GET`, `POST` and `DELETE /api/session-reminders` with per-test state (the 10-reminder limit answers `409 SESSION_REMINDER_LIMIT_REACHED`; a `BEFORE` is given `fromAt` = now, an `AFTER` a `toAt` a day after its start). `mockUser` has no profile region, so "Your region" is disabled here.
+
+| Test | What it checks |
+|---|---|
+| add, detail, delete | On Home with no upcoming sessions, after picking the Pickleball pill, "Join a match" opens "Discover today session", whose footer shows "Not found? Set a reminder."; its "Remind me" closes it and opens "New reminder" with the sport already chosen; "Your region" is disabled with its hint; saving with no venue shows "Choose a location." and sends nothing; the venue is chosen through the create form's picker ("Choose location" → "Choose a location…" → search "Riverside"); with "Before" the POST body is `{ areaType: 'LOCATION', locationId, timeMode: 'BEFORE' }` with a `zoneId` and no `fromAt`; the list shows "Pickleball · Riverside Courts" and "Before …"; Detail shows the time zone and Back returns; Delete leaves the empty line. |
+| header pill | The "Remind me" pill beside "Create session" opens the "Reminders" list with the empty line and an enabled "Add a reminder"; Close hides it. |
 
 ### `e2e/flows/feedback.spec.ts` (CLIENT-FEEDBACK-1, 3 `test()`s)
 

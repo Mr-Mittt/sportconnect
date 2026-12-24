@@ -489,6 +489,27 @@ class PostServiceImplSpec extends Specification {
         !created
     }
 
+    def "SESSION-113 deactivateSessionAnnouncementPosts removes the announcements of the given sessions in one statement"() {
+        when:
+        def removed = postService.deactivateSessionAnnouncementPosts([7L, 8L])
+
+        then:
+        1 * postRepository.deactivateSessionAnnouncements([7L, 8L]) >> 2
+        removed == 2
+    }
+
+    def "SESSION-113 deactivateSessionAnnouncementPosts with no ids touches nothing"() {
+        when:
+        def removed = postService.deactivateSessionAnnouncementPosts(ids)
+
+        then:
+        removed == 0
+        0 * postRepository._
+
+        where:
+        ids << [null, []]
+    }
+
     def "SESSION-100 createPost refuses a SESSION_ANNOUNCEMENT post"() {
         when:
         postService.createPost(userId, CreatePostRequest.builder().content("x").postType(PostType.SESSION_ANNOUNCEMENT).build())

@@ -122,6 +122,7 @@
     "sessionShareCreatedSuffix": " with you",
     "sessionGroupCreated": " created ",
     "sessionGroupCancelled": " cancelled ",
+    "sessionReminderMatched": "A session match with your reminder",
     "sessionDetailsUpdated": " updated ",
     "sessionRecordChanged": " updated the result of ",
     "sessionRecordVerificationRequested": " asked you to confirm a ranked game in ",

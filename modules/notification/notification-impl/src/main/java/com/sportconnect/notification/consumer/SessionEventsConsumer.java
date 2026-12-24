@@ -19,6 +19,7 @@ import com.sportconnect.session.api.event.SessionCommentLikeRemovedEvent;
 import com.sportconnect.session.api.event.SessionCommentLikedEvent;
 import com.sportconnect.session.api.event.SessionLikeRemovedEvent;
 import com.sportconnect.session.api.event.SessionLikedEvent;
+import com.sportconnect.session.api.event.SessionReminderMatchedEvent;
 import com.sportconnect.session.api.event.SessionShareCreatedEvent;
 import com.sportconnect.session.api.event.SessionStatusStartedEvent;
 import com.sportconnect.session.api.event.SessionUpdatedEvent;
@@ -170,6 +171,11 @@ public class SessionEventsConsumer {
             case "session.share.created" -> {
                 // SESSION-66 / CLIENT-SESSION-49: a friend shared a session with the recipient (single recipient).
                 SessionShareCreatedEvent e = objectMapper.readValue(body, SessionShareCreatedEvent.class);
+                yield ParsedSessionEvent.single(routingKey, e.getSessionId(), e.getActorId(), e.getRecipientUserId());
+            }
+            case "session.reminder.matched" -> {
+                // SESSION-111: a newly scheduled public session fits one of the recipient's reminders (single recipient).
+                SessionReminderMatchedEvent e = objectMapper.readValue(body, SessionReminderMatchedEvent.class);
                 yield ParsedSessionEvent.single(routingKey, e.getSessionId(), e.getActorId(), e.getRecipientUserId());
             }
             case "session.group.created" -> {

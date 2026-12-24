@@ -2,6 +2,21 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+// CLIENT-SESSION-85: the real dialog needs a query client; the modal's job is only to open it with the right start.
+vi.mock('@/features/sessionReminders/components/SessionRemindersDialog', () => ({
+  SessionRemindersDialog: (props: {
+    activeSportId: number | undefined;
+    prefillLocation: { name: string } | null;
+    startInForm: boolean;
+  }) => (
+    <div
+      data-testid="reminders-dialog"
+      data-sport={String(props.activeSportId)}
+      data-location={props.prefillLocation?.name ?? ''}
+      data-form={String(props.startInForm)}
+    />
+  ),
+}));
 import type { LocationPickerProps } from '@/features/location/components/LocationPicker';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
 import type { Location } from '@/shared/types/location';
@@ -243,6 +258,30 @@ describe('SessionDiscoverModal', () => {
     expect(router.state.location.pathname).toBe('/matches');
   });
 
+  it('"Remind me" closes the modal and opens the add reminder form with the sport and the one chosen venue', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderModal({ onClose, selectedLocations: [location] });
+
+    expect(screen.getByText('Not found? Set a reminder.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remind me' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    const reminders = screen.getByTestId('reminders-dialog');
+    expect(reminders).toHaveAttribute('data-sport', '5');
+    expect(reminders).toHaveAttribute('data-location', 'Riverside Courts');
+    expect(reminders).toHaveAttribute('data-form', 'true');
+  });
+
+  it('"Remind me" starts without a venue when none or several are chosen', async () => {
+    const user = userEvent.setup();
+    renderModal({ selectedLocations: [location, { ...location, id: 2, name: 'Other Court' }] });
+
+    await user.click(screen.getByRole('button', { name: 'Remind me' }));
+
+    expect(screen.getByTestId('reminders-dialog')).toHaveAttribute('data-location', '');
+  });
+
   // CLIENT-SESSION-29 revision (2026-09-23) — the sport dropdown replacing the old search-scope
   // <select>, pre-filled from `sportId` and offering every key in `sportsByKey`.
   it('shows the sport dropdown pre-filled from sportId, offering every held sport', () => {
@@ -258,7 +297,10 @@ describe('SessionDiscoverModal', () => {
     const onSportIdChange = vi.fn();
     renderModal({ onSportIdChange });
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Sport to discover' }), 'Basketball');
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Sport to discover' }),
+      'Basketball',
+    );
     expect(onSportIdChange).toHaveBeenCalledWith(6);
   });
 });

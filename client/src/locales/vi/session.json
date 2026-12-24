@@ -2,6 +2,7 @@
   "dateFormat": {
     "weekdayTime": "EEE, HH:mm",
     "monthDayTime": "d MMM, HH:mm",
+    "weekdayMonthDay": "EEE, d MMM",
     "weekdayMonthDayTime": "EEE, d MMM '·' HH:mm",
     "weekdayDayMonth": "EEE, d MMM",
     "dayMonth": "d MMM",
@@ -187,6 +188,73 @@
   "calendar": {
     "previousMonth": "Tháng trước",
     "nextMonth": "Tháng sau"
+  },
+  "reminders": {
+    "open": "Nhắc tôi",
+    "footerHint": "Không tìm thấy? Hãy đặt lời nhắc.",
+    "title": "Lời nhắc",
+    "newTitle": "Lời nhắc mới",
+    "detailTitle": "Lời nhắc",
+    "add": "Thêm lời nhắc",
+    "back": "Quay lại",
+    "loading": "Đang tải các lời nhắc của bạn…",
+    "loadError": "Không tải được các lời nhắc của bạn.",
+    "empty": "Chưa có lời nhắc nào. Hãy thêm một lời nhắc, chúng tôi sẽ báo khi có buổi chơi phù hợp được lên lịch.",
+    "limit": "Bạn đã có {{max}} lời nhắc, là mức tối đa. Hãy xóa một lời nhắc để thêm lời nhắc khác.",
+    "menu": "Thao tác với lời nhắc",
+    "detail": "Chi tiết",
+    "delete": "Xóa",
+    "place": {
+      "region": "Khu vực của bạn",
+      "regionNamed": "Khu vực của bạn ({{name}})",
+      "venueLoading": "…"
+    },
+    "rule": {
+      "window": "Từ {{from}} đến {{to}}",
+      "windowSameDay": "Vào {{day}}, {{from}} – {{to}}",
+      "before": "Trước {{to}}",
+      "after": "Sau {{from}}"
+    },
+    "detailFields": {
+      "sport": "Môn thể thao",
+      "place": "Địa điểm",
+      "when": "Thời gian",
+      "zone": "Múi giờ",
+      "created": "Đặt lúc"
+    },
+    "form": {
+      "sport": "Môn thể thao",
+      "sportPlaceholder": "Chọn môn thể thao",
+      "place": "Địa điểm",
+      "areaRegion": "Khu vực của bạn",
+      "areaRegionNamed": "Khu vực của bạn ({{name}})",
+      "areaLocation": "Địa điểm cụ thể",
+      "noRegionHint": "Hãy thêm khu vực vào hồ sơ để nhận lời nhắc theo khu vực của bạn.",
+      "noLocation": "Chưa chọn địa điểm",
+      "when": "Khi nào",
+      "timeMode": {
+        "WINDOW": "Khoảng thời gian",
+        "BEFORE": "Trước",
+        "AFTER": "Sau"
+      },
+      "from": "Từ",
+      "to": "Đến",
+      "before": "Trước",
+      "after": "Sau",
+      "save": "Lưu lời nhắc",
+      "saving": "Đang lưu…",
+      "error": "Không lưu được lời nhắc. Hãy thử lại.",
+      "validation": {
+        "sport": "Hãy chọn môn thể thao.",
+        "location": "Hãy chọn địa điểm.",
+        "from": "Hãy chọn giờ bắt đầu.",
+        "to": "Hãy chọn giờ kết thúc.",
+        "order": "Giờ kết thúc phải sau giờ bắt đầu.",
+        "tooLong": "Một khoảng thời gian dài tối đa 25 giờ.",
+        "tooFar": "Lời nhắc chỉ xem trước được tối đa 90 ngày.",
+        "past": "Thời điểm này đã qua."
+      }
+    }
   },
   "matches": {
     "heading": "Chơi",

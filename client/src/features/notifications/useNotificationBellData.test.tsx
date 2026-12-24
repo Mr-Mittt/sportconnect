@@ -96,6 +96,26 @@ describe('useNotificationBellData', () => {
     expect(onViewFriendRequests).not.toHaveBeenCalled();
   });
 
+  it('onSelect opens the session for a session.reminder.matched row (CLIENT-SESSION-84)', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation((url) => {
+      if (url === '/notifications/unread-count') return Promise.resolve(apiResponse(1));
+      if (url === '/notifications') {
+        return Promise.resolve(apiResponse(pageOf([notification({ id: 9, type: 'session.reminder.matched', entityId: '77' })])));
+      }
+      throw new Error(`Unmocked GET ${url}`);
+    });
+    vi.spyOn(apiClient, 'put').mockResolvedValue(apiResponse(null));
+    const onViewSession = vi.fn();
+
+    const { result } = renderHook(() => useNotificationBellData(onViewSession, vi.fn(), vi.fn(), vi.fn()), { wrapper });
+    act(() => result.current.onOpenChange(true));
+    await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+
+    act(() => result.current.onSelect(result.current.notifications[0]!));
+
+    expect(onViewSession).toHaveBeenCalledWith(77);
+  });
+
   it('onSelect calls onViewPost with the post id as a string, never as a number, for a POST notification (CLIENT-NOTIF-9)', async () => {
     // A Snowflake id: above Number.MAX_SAFE_INTEGER, so Number(...) would change it.
     const snowflake = '5551234567890123456';

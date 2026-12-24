@@ -91,6 +91,9 @@ public class SessionGenerationService {
                     .collect(Collectors.toList());
             commentService.createSystemSessionComments(systemComments);
 
+            // SESSION-113: a started session is no longer joinable from the feed; the removal runs after this commits.
+            eventPublisher.publishEvent(new SessionAnnouncementsEnded(sessions.stream().map(Session::getId).collect(Collectors.toList())));
+
             log.info("Started {} session(s)", sessions.size());
         } while (batch.hasNext());
     }
@@ -119,6 +122,8 @@ public class SessionGenerationService {
             List<Session> sessions = batch.getContent();
             sessions.forEach(s -> s.setStatus(SessionStatus.COMPLETED));
             sessionRepository.saveAll(sessions);
+            // SESSION-113: a SCHEDULED session whose end passed before it was started never became ONGOING; its post goes here.
+            eventPublisher.publishEvent(new SessionAnnouncementsEnded(sessions.stream().map(Session::getId).collect(Collectors.toList())));
             log.info("Closed {} past session(s)", sessions.size());
 
             List<GroupSessionGenerationEvents.GroupDay> endedDays = sessions.stream()

@@ -81,6 +81,14 @@ public interface UserService {
     Set<UUID> getActiveUserIds(Collection<UUID> userIds);
 
     /**
+     * SESSION-111 — the profile region of each given user that has one, as {@code userId -> regionId}. One query that selects
+     * only the two columns (no user row is loaded or mapped). A user with no account or no region is simply absent; a deactivated
+     * account is <em>not</em> filtered out, so combine it with {@link #getActiveUserIds} for a new interaction. An empty (or
+     * null) input returns an empty map without querying. Used to match a "my region" session reminder against a venue's region.
+     */
+    Map<UUID, Long> getRegionIdsByUserIds(Collection<UUID> userIds);
+
+    /**
      * Get an active user by email. U23: {@code email} is optional on an account, so a {@code null} or blank value
      * never matches (it is not looked up as "users with no email").
      *
