@@ -18,6 +18,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - A player can keep session reminders (SESSION-110): `POST /api/session-reminders` (a sport, a saved venue or `PROFILE_REGION`, a `zoneId`, a mode `WINDOW`, `BEFORE` or `AFTER` and instants (`fromAt`/`toAt`; the server fills the open end of `BEFORE` and `AFTER`)), `GET /api/session-reminders` (the caller's active ones, soonest first) and `DELETE /api/session-reminders/{id}`. At most 10 active reminders per player (409 `SESSION_REMINDER_LIMIT_REACHED`, soft), six new error codes. Nothing notifies yet (that is SESSION-111). A daily job at 00:10 Vietnam time deletes the reminders dated before today.
 - A newly `SCHEDULED` public session notifies the players whose reminders fit it (SESSION-111): after the session's transaction commits, on another thread, the server finds the players whose reminder has the session's sport, a venue equal to the session's or the player's profile region equal to the venue's region, and a time range that fits the session's start and end as the reminder's mode says, and writes one `session.reminder.matched` notification per player (the host and deactivated accounts are skipped; a player with several matching reminders is told once; at most 100,000 players per session). Best effort, as SESSION-100: a crash or failure loses those notifications and never affects the session. New `UserService.getRegionIdsByUserIds` (one two-column query). The client needs the text for the new type (CLIENT-SESSION-84).
 - The announcement post of a session leaves the feed when the session moves on (SESSION-113): after the status change commits, on another thread, the `SESSION_ANNOUNCEMENT` post of every session that became `ONGOING`, was cancelled, or was completed (a `SCHEDULED` session closed without ever being `ONGOING`) is deactivated in one statement (`PostService.deactivateSessionAnnouncementPosts`). The comment-thread post stays. Posts of sessions already ONGOING or finished before this release stay. No retry: a failure leaves the post and one warn line with the session ids.
+- New `GET /api/sports/profiles/region-count?sportId=&regionId=` (A26): how many sport profiles exist for a sport in a region (deactivated profiles and deactivated accounts count; read live, no cache; any signed-in user; an unknown sport or region is `0`; a missing or non-numeric parameter is `400`). A profile row now carries its owner's region (`user_sport_profiles.region_id`): a new profile takes it when it is created, and a profile update that changes the user's country or region (or clears the country) rewrites it on all the user's profile rows in the same transaction; such an update now takes the user's row lock.
 
 ### Applied automatically
 - Migration `V134__group_stats_reset.sql`: `group_member_stats.current_stats` and `reset_token` (both nullable, no backfill) and the table `group_stats_reset`. The table's row for a group is made the first time the engine counts one of its sessions or a reset is requested.
@@ -30,6 +31,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - A new daily job `SessionReminderPruneJob` (00:10 `Asia/Ho_Chi_Minh`; `app.session.reminder.prune-cron`, `app.session.reminder.zone`); it has nothing to delete until reminders exist.
 - A new after-commit listener on the shared `@Async` pool (`SessionReminderMatchListener`); no switch, no schedule; it has nothing to match until reminders exist.
 - No migration for SESSION-113 and no new switch: a new after-commit listener (`SessionAnnouncementRemovalListener`) on the shared `@Async` pool; a post is only marked inactive (`posts.is_active`), never deleted.
+- Migration `V139__user_sport_profiles_region_id.sql` (A26): adds the nullable column `user_sport_profiles.region_id`, backfills it once from `users.region_id` for every existing profile row (active or not; an owner without a region stays `NULL`) and creates the index `idx_usp_sport_region (sport_id, region_id)`. One `UPDATE` over `user_sport_profiles` and one index build, small at today's size. No switch, no job.
 
 ### Manual actions on the box
 - none
@@ -45,6 +47,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Rolling the image back removes the three `/api/session-reminders` endpoints and the prune job (SESSION-110); the `session_reminders` table and its rows stay and are ignored by the previous version.
 - Rolling the image back stops the reminder notifications (SESSION-111); notifications already written stay and show as the generic text on an old client.
 - Rolling the image back stops removing announcement posts (SESSION-113); the posts already deactivated stay out of the feed and nothing needs undoing.
+- Rolling the image back removes `GET /api/sports/profiles/region-count` (A26); `V139` only adds a nullable column and an index, which the previous version ignores. The previous version no longer keeps `region_id` up to date, so after a rollback the count drifts; roll forward again, or run the repair `UPDATE` in the A26 ticket's operating notes, before relying on it.
 
 ### Depends on
 - Client: CLIENT-SESSION-84 (the text of `session.reminder.matched`, en/vi): release the client with it or before it, or the notification reads "You have a new notification".
@@ -53,6 +56,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - Client: CLIENT-FEEDBACK-1 (header entry and dialog, en/vi copy of the three codes) and CLIENT-FEEDBACK-2 (admin page) are the only consumers; the endpoints work without them.
 - Client: CLIENT-MEDIA-3 (the no-crop upload of a `GROUP_FUND_QR` picture) and CLIENT-GROUP-FUND-6 (the Fund tab card and the Treasurer's dialog, en/vi copy of the two new codes) are the only consumers of the payment-details endpoints and of `paymentInfo`; the API works without them.
 
+- Client: SPORT-20 (the region line under the wordmark) is the only consumer of `GET /api/sports/profiles/region-count`; the endpoint works without it.
 ## 0.9.0 — 2026-12-17
 
 ### Changes

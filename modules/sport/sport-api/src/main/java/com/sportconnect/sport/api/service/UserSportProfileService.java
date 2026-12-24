@@ -96,4 +96,20 @@ public interface UserSportProfileService {
      * keeps resolving after deactivation (see {@code SportService.getActiveSportsByIds}).
      */
     boolean hasActiveProfileForActiveSport(UUID userId, Long sportId);
+
+    /**
+     * A26: how many sport profiles exist for {@code sportId} in {@code regionId}. One indexed {@code COUNT(*)}; counts every row,
+     * whatever its {@code isActive} and whatever the owner's account state (owner decision, the figure shows how big the
+     * community is). Never throws for an unknown sport or region: nothing there is {@code 0}. Not cached, read live.
+     */
+    long countProfilesInRegion(Long sportId, Long regionId);
+
+    /**
+     * A26: copies the owner's new region onto all of the user's profile rows, inactive ones too ({@code regionId == null}
+     * clears it). Called by the user domain inside the transaction that changes {@code users.region_id}, so the two never
+     * disagree: if this fails the region change rolls back with it.
+     *
+     * @return the number of profile rows written (0 for a user without profiles)
+     */
+    int updateRegionForUser(UUID userId, Long regionId);
 }

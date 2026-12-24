@@ -89,6 +89,16 @@ public interface UserService {
     Map<UUID, Long> getRegionIdsByUserIds(Collection<UUID> userIds);
 
     /**
+     * A26 — the profile region of one user, read under the user's row lock ({@code SELECT ... FOR UPDATE}) that is held until the
+     * caller's transaction ends. A new sport profile copies this value onto its own row, and {@link #updateProfile} takes the same
+     * lock when a region changes, so a profile insert and a region change of one user run one after the other: the insert
+     * either reads the new region, or it commits first and the region change then rewrites its row. Must be called inside a
+     * transaction (it joins the caller's). Returns {@code null} for an unknown user or one with no region; a deactivated
+     * account is not filtered out (the caller's own gate has already run).
+     */
+    Long getRegionIdForUpdate(UUID userId);
+
+    /**
      * Get an active user by email. U23: {@code email} is optional on an account, so a {@code null} or blank value
      * never matches (it is not looked up as "users with no email").
      *

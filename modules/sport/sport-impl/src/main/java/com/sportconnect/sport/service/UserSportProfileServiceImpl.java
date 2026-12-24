@@ -15,8 +15,9 @@ import com.sportconnect.sport.api.service.SportService;
 import com.sportconnect.sport.api.service.UserSportProfileService;
 import com.sportconnect.sport.entity.UserSportProfile;
 import com.sportconnect.sport.repository.UserSportProfileRepository;
-import lombok.RequiredArgsConstructor;
+import com.sportconnect.user.api.service.UserService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +29,6 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class UserSportProfileServiceImpl implements UserSportProfileService {
 
     private static final int MAX_ATTRIBUTES_BYTES = 4096;
@@ -37,6 +37,23 @@ public class UserSportProfileServiceImpl implements UserSportProfileService {
     private final SportService sportService;
     private final SportLookupCache sportLookupCache;
     private final ObjectMapper objectMapper;
+    private final UserService userService;
+
+    /**
+     * {@code userService} is {@code @Lazy} (A26) because it is a real startup cycle: {@code UserServiceImpl} already injects
+     * {@link UserSportProfileService} (it lists a user's sports and, since A26, copies a changed region onto the profiles), and this
+     * class now asks {@code UserService} for the owner's region when it inserts a row. The same fix as {@code JwtAuthenticationFilter};
+     * a real-context integration test proves the context starts.
+     */
+    public UserSportProfileServiceImpl(UserSportProfileRepository profileRepository, SportService sportService,
+                                       SportLookupCache sportLookupCache, ObjectMapper objectMapper,
+                                       @Lazy UserService userService) {
+        this.profileRepository = profileRepository;
+        this.sportService = sportService;
+        this.sportLookupCache = sportLookupCache;
+        this.objectMapper = objectMapper;
+        this.userService = userService;
+    }
 
     /**
      * Creates a new sport profile for the caller.
@@ -127,6 +144,11 @@ public class UserSportProfileServiceImpl implements UserSportProfileService {
                 .bio(request.getBio())
                 .attributes(attributes)
                 .isActive(true)
+                // A26: the owner's region, read under the user's row lock held until this transaction commits. A region change of
+                // the same user (UserServiceImpl.updateProfile) takes that lock too, so it either ran first (this reads the new
+                // region) or runs after this commit (its bulk update then rewrites this row). Only a NEW row needs it: a
+                // reactivated or resumed row above is already kept in sync, inactive or not.
+                .regionId(userService.getRegionIdForUpdate(userId))
                 .build();
 
         UserSportProfile savedProfile = profileRepository.save(profile);
@@ -339,6 +361,23 @@ public class UserSportProfileServiceImpl implements UserSportProfileService {
     public boolean hasActiveProfileForActiveSport(UUID userId, Long sportId) {
         return profileRepository.existsByUserIdAndSportIdAndIsActiveTrue(userId, sportId)
                 && sportLookupCache.getActiveSportsById().containsKey(sportId);
+    }
+
+    /** {@inheritDoc} One {@code COUNT(*)} on {@code idx_usp_sport_region}; no active filter on the profile or its owner (A26), no cache. */
+    @Override
+    @Transactional(readOnly = true)
+    public long countProfilesInRegion(Long sportId, Long regionId) {
+        return profileRepository.countBySportIdAndRegionId(sportId, regionId);
+    }
+
+    /**
+     * {@inheritDoc} A bulk update of every row of the user, joining the caller's transaction (the user domain's profile update), so
+     * a failure rolls the region change back too.
+     */
+    @Override
+    @Transactional
+    public int updateRegionForUser(UUID userId, Long regionId) {
+        return profileRepository.updateRegionByUserId(userId, regionId);
     }
 
     @Override

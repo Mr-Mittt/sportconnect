@@ -373,5 +373,7 @@
     <!-- B37: group fund payment details -->
     <include file="db/changelog/changes/V137__group_fund_payment_info.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/changes/V138__session_reminders.sql" relativeToChangelogFile="false"/>
+    <!-- A26: region_id on user_sport_profiles (backfilled from users) + the sport/region count index -->
+    <include file="db/changelog/changes/V139__user_sport_profiles_region_id.sql" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

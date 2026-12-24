@@ -1107,6 +1107,11 @@ export async function seedUnverifiedEmailOnNextLoad(sessionId: string): Promise<
   await postAdmin(sessionId, 'override/emailUnverified');
 }
 
+/** SPORT-20: `GET /users/me` answers a user in Vietnam / Ho Chi Minh City, so the region line shows. Call before `seedAuthenticatedSession`. */
+export async function seedUserInRegionOnNextLoad(sessionId: string): Promise<void> {
+  await postAdmin(sessionId, 'override/inRegion');
+}
+
 /**
  * MSW-1: posts to the mock server's admin API (`/__mock/sessions/:id/...`)
  * — replaces the old `page.addInitScript` + dynamic-import +

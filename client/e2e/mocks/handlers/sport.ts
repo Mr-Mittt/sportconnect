@@ -351,6 +351,23 @@ function defaultSportSession(): SportSession {
 const sportSessions = createSessionStore(defaultSportSession);
 
 export const sportHandlers: HttpHandler[] = [
+  // SPORT-20 / backend A26: how many profiles the sport has in the region (deactivated included). Fixed numbers per
+  // sport id so a test can tell the sports apart; unknown sport or region answers 0 like the real endpoint.
+  http.get('/api/sports/profiles/region-count', ({ request }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const params = new URL(request.url).searchParams;
+    const sportId = Number(params.get('sportId'));
+    const regionId = Number(params.get('regionId'));
+    if (!Number.isInteger(sportId) || !Number.isInteger(regionId)) {
+      return HttpResponse.json(apiError('Bad request'), { status: 400 });
+    }
+    const counts: Record<number, number> = { 1: 128, 2: 57, 3: 9 };
+    return HttpResponse.json(
+      apiResponse({ sportId, regionId, count: regionId === 102 ? (counts[sportId] ?? 0) : 0 }),
+    );
+  }),
+
   // A22: caller-scoped — the owner comes from the JWT, not the path, and the
   // endpoint requires `hasRole('USER')` (anonymous → 401). SPORT-11 repointed
   // the client here from the removed `GET /sports/profiles/user/:userId`.

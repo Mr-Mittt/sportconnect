@@ -176,6 +176,7 @@ const OVERRIDE_NAMES: ReadonlySet<keyof SessionOverrides> = new Set([
   'historyVolume',
   'discoverVolume',
   'emailUnverified',
+  'inRegion',
   'resultsOngoing',
   'resultsRecords',
   'resultsRanked',

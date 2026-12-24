@@ -1,6 +1,7 @@
 import { IconPlus } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useTopBarSportStore } from '@/app/topBarSportStore';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
@@ -118,6 +119,13 @@ export function SportSwitcher({
   const atCap = sports.length >= maxSports;
   // CLIENT-MOBILE-SUPPORT-2: inside the shell, below `md` the pill row gives way to an icon-only dropdown in the TopBar.
   const topBarSlot = useTopBarSportSlot();
+  // SPORT-20: mirror the page's selected sport to the shell (the region line under the wordmark counts it); a page with
+  // no switcher leaves it null, which hides the line.
+  const setTopBarSport = useTopBarSportStore((state) => state.setActiveSportKey);
+  useEffect(() => {
+    setTopBarSport(active ?? null);
+    return () => setTopBarSport(null);
+  }, [active, setTopBarSport]);
 
   // PROFILE-10: gap-2 (8px) was tight enough for scale-110 to visually overlap neighboring pills.
   // `scale()` grows from the center, so each side extends by half of 10% = 5% of the pill's own

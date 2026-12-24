@@ -93,6 +93,8 @@ CREATE TABLE IF NOT EXISTS user_sport_profiles (
     bio TEXT,
     attributes JSON,
     is_active BOOLEAN DEFAULT TRUE,
+    -- A26 (V139): the owner's users.region_id, copied here so the per-region count stays inside the sport domain.
+    region_id BIGINT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, sport_id)

@@ -291,7 +291,8 @@ class UserServiceImplSpec extends Specification {
 
         then:
         1 * referenceService.requireValidSelection(7L, 80L)
-        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        // A26: a request that sets a country or region takes the user's row lock (the plain active read is for requests that do not)
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user)
         1 * userRepository.save(_) >> { User savedUser ->
             assert savedUser.firstName == "New"
             assert savedUser.lastName == "Name"
@@ -305,6 +306,111 @@ class UserServiceImplSpec extends Specification {
             return savedUser
         }
         result.firstName == "New"
+    }
+
+    // ---- A26: the owner's region is copied onto the user's sport profile rows, in the same transaction -------------------------
+
+    private User a26User(UUID userId, Long countryId, Long regionId) {
+        // the response mapping resolves country and region names; these specs do not look at them
+        interaction {
+            referenceService.getCountriesByIds(_) >> [:]
+            referenceService.getRegionsByIds(_) >> [:]
+        }
+        User.builder().id(userId).email("a26@example.com").firstName("A").lastName("Region").isActive(true)
+                .countryId(countryId).regionId(regionId).build()
+    }
+
+    def "A26: a changed region is copied onto the user's sport profiles, under the user's row lock"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = a26User(userId, 7L, 5L)
+
+        when:
+        userService.updateProfile(userId, userId, UpdateProfileRequest.builder().countryId(7L).regionId(80L).build())
+
+        then:
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user)
+        0 * userRepository.findByIdAndIsActiveTrue(_)
+        1 * userSportProfileService.updateRegionForUser(userId, 80L)
+        _ * userRepository.save(_) >> { User saved -> saved }
+    }
+
+    def "A26: a region that did not change writes nothing to the profiles"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = a26User(userId, 7L, 80L)
+
+        when:
+        userService.updateProfile(userId, userId, UpdateProfileRequest.builder().countryId(7L).regionId(80L).build())
+
+        then:
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user)
+        0 * userSportProfileService.updateRegionForUser(_, _)
+        _ * userRepository.save(_) >> { User saved -> saved }
+    }
+
+    def "A26: a country with no region clears the region on the profiles"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = a26User(userId, 7L, 80L)
+
+        when:
+        userService.updateProfile(userId, userId, UpdateProfileRequest.builder().countryId(8L).build())
+
+        then:
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user)
+        1 * userSportProfileService.updateRegionForUser(userId, null)
+        _ * userRepository.save(_) >> { User saved -> saved }
+    }
+
+    def "A26: clearing the country clears the region on the profiles"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = a26User(userId, 7L, 80L)
+
+        when:
+        userService.updateProfile(userId, userId, UpdateProfileRequest.builder().clearCountry(true).build())
+
+        then:
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user)
+        1 * userSportProfileService.updateRegionForUser(userId, null)
+        _ * userRepository.save(_) >> { User saved -> saved }
+    }
+
+    def "A26: a request that does not touch the region takes no lock and writes nothing to the profiles"() {
+        given:
+        def userId = UUID.randomUUID()
+        def user = a26User(userId, 7L, 80L)
+
+        when:
+        userService.updateProfile(userId, userId, UpdateProfileRequest.builder().bio("only the bio").build())
+
+        then:
+        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        0 * userRepository.findByIdForUpdate(_)
+        0 * userSportProfileService.updateRegionForUser(_, _)
+        _ * userRepository.save(_) >> { User saved -> saved }
+    }
+
+    def "A26: getRegionIdForUpdate reads the region under the row lock, and is null for no user or no region"() {
+        given:
+        def withRegion = UUID.randomUUID()
+        def noRegion = UUID.randomUUID()
+        def unknown = UUID.randomUUID()
+
+        when:
+        def a = userService.getRegionIdForUpdate(withRegion)
+        def b = userService.getRegionIdForUpdate(noRegion)
+        def c = userService.getRegionIdForUpdate(unknown)
+
+        then:
+        1 * userRepository.findByIdForUpdate(withRegion) >> Optional.of(a26User(withRegion, 7L, 80L))
+        1 * userRepository.findByIdForUpdate(noRegion) >> Optional.of(a26User(noRegion, null, null))
+        1 * userRepository.findByIdForUpdate(unknown) >> Optional.empty()
+        0 * userRepository.findByIdAndIsActiveTrue(_)
+        a == 80L
+        b == null
+        c == null
     }
 
     def "updateProfile publishes a user.profile_updated event when a displayable field changes"() {
@@ -1410,7 +1516,7 @@ class UserServiceImplSpec extends Specification {
         userService.updateProfile(userId, userId, UpdateProfileRequest.builder().countryId(7L).build())
 
         then:
-        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user) // A26: a geo change takes the row lock
         1 * referenceService.requireValidSelection(7L, null)
         1 * userRepository.save({ User u -> u.countryId == 7L && u.regionId == null }) >> { User u -> u }
     }
@@ -1426,7 +1532,7 @@ class UserServiceImplSpec extends Specification {
         userService.updateProfile(userId, userId, UpdateProfileRequest.builder().regionId(80L).build())
 
         then:
-        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user) // A26: a geo change takes the row lock
         1 * referenceService.requireValidSelection(7L, 80L)
         1 * userRepository.save({ User u -> u.countryId == 7L && u.regionId == 80L }) >> { User u -> u }
     }
@@ -1441,7 +1547,7 @@ class UserServiceImplSpec extends Specification {
         userService.updateProfile(userId, userId, UpdateProfileRequest.builder().regionId(80L).build())
 
         then:
-        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user) // A26: a geo change takes the row lock
         thrown(BadRequestException)
         0 * userRepository.save(_)
     }
@@ -1456,7 +1562,7 @@ class UserServiceImplSpec extends Specification {
         userService.updateProfile(userId, userId, UpdateProfileRequest.builder().firstName("Changed").countryId(99L).build())
 
         then:
-        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user) // A26: a geo change takes the row lock
         thrown(BadRequestException)
         user.firstName == "Lin"
         0 * userRepository.save(_)
@@ -1491,7 +1597,7 @@ class UserServiceImplSpec extends Specification {
         userService.updateProfile(userId, userId, UpdateProfileRequest.builder().clearCountry(true).bio("kept").build())
 
         then:
-        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user) // A26: clearing the country takes the row lock
         0 * referenceService.requireValidSelection(*_)
         1 * userRepository.save({ User u -> u.countryId == null && u.regionId == null && u.location == null && u.country == null && u.bio == "kept" }) >> { User u -> u }
     }
@@ -1505,7 +1611,7 @@ class UserServiceImplSpec extends Specification {
         userService.updateProfile(userId, userId, request)
 
         then:
-        1 * userRepository.findByIdAndIsActiveTrue(userId) >> Optional.of(user)
+        1 * userRepository.findByIdForUpdate(userId) >> Optional.of(user) // A26: a geo request takes the row lock
         def e = thrown(BadRequestException)
         e.errorCode == "COUNTRY_CHANGE_CONFLICT"
         0 * userRepository.save(_)

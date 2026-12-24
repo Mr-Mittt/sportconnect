@@ -1,9 +1,8 @@
-import { IconChevronDown, IconLogout, IconSearch, IconSettings, IconUser } from '@tabler/icons-react';
+import { IconChevronDown, IconLogout, IconSettings, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrandWordmark } from '@/shared/components/BrandWordmark';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
-import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +24,6 @@ interface TopBarUser {
 
 interface TopBarProps {
   user: TopBarUser;
-  onSearchClick?: () => void;
   onLogout: () => void;
   /** CLIENT-MOBILE-SUPPORT-3: opens the caller's own profile page from the avatar dropdown (every viewport). */
   onOpenProfile: () => void;
@@ -46,35 +44,34 @@ interface TopBarProps {
    * `notificationBell`, so TopBar stays presentational. `AppShell` fills it below `md` only; from `md` the entry is in `NavTabs`.
    */
   feedbackButton?: ReactNode;
+  /** SPORT-20: the `RegionCommunityLine` shown under the wordmark (a slot, so TopBar stays presentational and the admin layout shows none). */
+  regionLine?: ReactNode;
 }
 
 export function TopBar({
   user,
-  onSearchClick,
   onLogout,
   onOpenProfile,
   onOpenAccountSettings,
   notificationBell,
   sportSlotRef,
   feedbackButton,
+  regionLine,
 }: TopBarProps) {
   const { t } = useTranslation(['shell', 'common']);
   return (
-    <header className="flex items-center justify-between py-3">
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center py-3">
       <div className="flex min-w-0 items-center gap-2">
         <BrandWordmark className="text-[27px] leading-tight font-medium text-text-primary" />
         <div ref={sportSlotRef} className="md:hidden" />
         {feedbackButton}
       </div>
-      <div className="flex items-center gap-1.5">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t('shell:topBar.searchLabel')}
-          onClick={onSearchClick}
-        >
-          <IconSearch className="size-5" aria-hidden="true" />
-        </Button>
+      {/* SPORT-20: below `md` the line is its own second row under the whole bar; from `md` it sits under the wordmark and the
+          right-hand controls span both rows. */}
+      {regionLine !== undefined && regionLine !== null && (
+        <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:col-start-1">{regionLine}</div>
+      )}
+      <div className="flex items-center gap-1.5 md:row-span-2 md:row-start-1 md:col-start-2">
         {notificationBell}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
