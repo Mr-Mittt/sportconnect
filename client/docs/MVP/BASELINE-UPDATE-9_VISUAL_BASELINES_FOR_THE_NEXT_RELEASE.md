@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-9 · Update the visual baselines for the next release
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-24)
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-18, at the close of [BASELINE-UPDATE-8](BASELINE-UPDATE-8_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -29,7 +29,9 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 - **In the expectation (56):** the shell baselines of CLIENT-FEEDBACK-1 (51 files; every row of the table that draws the TopBar), `profile-place-board` x3 (CLIENT-SESSION-83), and the `discover-modal-*` dialogs x12 (CLIENT-SESSION-85) are inside the 66.
 - **Not predicted, applied (1):** `discover-panel-load-more-375`: the element capture is taller than the viewport and the sticky bar overlays it, so it shows the Feedback icon (CLIENT-FEEDBACK-1) like the other 375 shell shots.
 - **Predicted but byte-identical (10):** the nine `discover-panel-{date,time,location}-popover-*` (the clip starts below the bar and the header row, so the "Remind me" pill is outside it; the popover content is unchanged) and `groups-chat-tab-375` (the chat dialog covers the bar). These two rows over-predicted.
-- **Still to do before the release:** a `client-visual` run **without** `update-baselines` must pass on the branch; then this ticket is closed and `BASELINE-UPDATE-10` filed.
+- **Closed (2026-12-24):** the `client-visual` run without `update-baselines` on the branch is green (owner's word). [BASELINE-UPDATE-10](BASELINE-UPDATE-10_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) is filed.
+- **E2E:** none of this ticket's own changes touch specs; the visual dry run (264 specs) passed.
+- **Visual-regression expectation:** none open; the baselines on the branch are the regenerated set (66 files changed versus before the artifact).
 
 ## Learned in earlier baseline tickets
 
