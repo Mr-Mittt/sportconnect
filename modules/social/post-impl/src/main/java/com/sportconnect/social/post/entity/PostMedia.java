@@ -17,6 +17,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "post_media")
@@ -38,8 +39,13 @@ public class PostMedia {
     @Column(name = "media_type", nullable = false, length = 20)
     private String mediaType;
 
-    @Column(name = "media_url", nullable = false, length = 500)
+    /** Empty for a picture of the media module (B13), whose URLs are resolved at read time; set for a legacy row. */
+    @Column(name = "media_url", length = 500)
     private String mediaUrl;
+
+    /** B13: the id of the picture in the media module, kept as an id only (no relation across domains). Null for a legacy row. */
+    @Column(name = "media_id")
+    private UUID mediaId;
 
     @Column(name = "thumbnail_url", length = 500)
     private String thumbnailUrl;

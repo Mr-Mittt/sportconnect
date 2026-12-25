@@ -91,6 +91,49 @@ class MediaServiceImplSpec extends Specification {
         MediaStatus.DELETED   | ConflictException   | 'MEDIA_EXPIRED'
     }
 
+    def "B13: a claim of a set of purposes is one atomic update that accepts any of them"() {
+        given:
+        def id = UUID.randomUUID()
+        def purposes = [MediaPurpose.POST_PUBLIC, MediaPurpose.POST_PRIVATE] as Set
+
+        when:
+        service.claim(id, OWNER, purposes)
+
+        then:
+        1 * repository.claimOneOf(id, OWNER, purposes, NOW, MediaStatus.READY, MediaStatus.ATTACHED) >> 1
+        0 * repository.findById(_)
+    }
+
+    def "B13: a set claim that changes nothing names why, and a purpose outside the set is MEDIA_NOT_FOUND"() {
+        given:
+        def id = UUID.randomUUID()
+        repository.claimOneOf(*_) >> 0
+        repository.findById(id) >> Optional.of(row(id, status, OWNER, purpose))
+
+        when:
+        service.claim(id, OWNER, [MediaPurpose.POST_PUBLIC, MediaPurpose.POST_PRIVATE] as Set)
+
+        then:
+        def e = thrown(exception)
+        e.errorCode == code
+
+        where:
+        status               | purpose                    | exception           | code
+        MediaStatus.READY    | MediaPurpose.USER_AVATAR   | NotFoundException   | 'MEDIA_NOT_FOUND'
+        MediaStatus.PENDING  | MediaPurpose.POST_PRIVATE  | BadRequestException | 'MEDIA_NOT_READY'
+        MediaStatus.ATTACHED | MediaPurpose.POST_PUBLIC   | ConflictException   | 'MEDIA_ALREADY_USED'
+        MediaStatus.RELEASED | MediaPurpose.POST_PRIVATE  | ConflictException   | 'MEDIA_EXPIRED'
+    }
+
+    def "B13: a set claim with no purpose is refused before any query"() {
+        when:
+        service.claim(UUID.randomUUID(), OWNER, [] as Set)
+
+        then:
+        thrown(IllegalArgumentException)
+        0 * repository._
+    }
+
     def "release moves ATTACHED to RELEASED and is a no-op for anything else"() {
         given:
         def id = UUID.randomUUID()

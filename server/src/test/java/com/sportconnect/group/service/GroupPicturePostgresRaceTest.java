@@ -43,6 +43,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -141,6 +142,11 @@ class GroupPicturePostgresRaceTest {
                 Thread.currentThread().interrupt();
             }
             delegate.claim(mediaId, ownerId, purpose);
+        }
+
+        @Override
+        public void claim(UUID mediaId, UUID ownerId, Set<MediaPurpose> purposes) {
+            delegate.claim(mediaId, ownerId, purposes);
         }
 
         @Override

@@ -4,6 +4,7 @@ import com.sportconnect.media.api.model.MediaPurpose;
 import com.sportconnect.media.api.model.MediaVariant;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -26,6 +27,17 @@ public interface MediaService {
      * @throws com.sportconnect.common.exception.BadRequestException {@code MEDIA_NOT_READY}: not confirmed yet
      */
     void claim(UUID mediaId, UUID ownerId, MediaPurpose purpose);
+
+    /**
+     * {@link #claim(UUID, UUID, MediaPurpose)} for a picture whose purpose may be any of {@code purposes} (B13): a post picture is
+     * uploaded as {@code POST_PUBLIC} or {@code POST_PRIVATE} for the audience the composer had then, {@link #changeBucket} moves the
+     * objects when the post's audience differs, and the row's purpose stays as uploaded, so the post cannot know which of the two to
+     * name. Same atomic update, same owner check, same exceptions; only the purpose test is {@code IN}.
+     *
+     * @param purposes at least one purpose
+     * @throws IllegalArgumentException when {@code purposes} is empty
+     */
+    void claim(UUID mediaId, UUID ownerId, Set<MediaPurpose> purposes);
 
     /** {@code ATTACHED} to {@code RELEASED}; the sweep deletes the files later. A no-op for a picture that is not attached. */
     void release(UUID mediaId);

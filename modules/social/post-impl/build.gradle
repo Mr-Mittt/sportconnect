@@ -10,6 +10,8 @@ dependencies {
     implementation project(':modules:user:user-api')
     implementation project(':modules:reference:reference-api')
     implementation project(':modules:sport:sport-api')
+    // B13: a post's pictures are uploaded pictures; claim, release, move and the URLs go through media-api (interface only, depends on common alone).
+    implementation project(':modules:media:media-api')
 
     // Spring Boot
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'

@@ -37,6 +37,13 @@ public interface MediaRepository extends JpaRepository<Media, UUID> {
     int claim(@Param("id") UUID id, @Param("owner") UUID owner, @Param("purpose") MediaPurpose purpose, @Param("now") Instant now,
               @Param("ready") MediaStatus ready, @Param("attached") MediaStatus attached);
 
+    /** {@link #claim} for a picture whose purpose is any of {@code purposes} (B13). */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Media m SET m.status = :attached, m.statusChangedAt = :now "
+            + "WHERE m.id = :id AND m.ownerUserId = :owner AND m.purpose IN :purposes AND m.status = :ready")
+    int claimOneOf(@Param("id") UUID id, @Param("owner") UUID owner, @Param("purposes") Collection<MediaPurpose> purposes,
+                   @Param("now") Instant now, @Param("ready") MediaStatus ready, @Param("attached") MediaStatus attached);
+
     /** {@code ATTACHED} to {@code RELEASED}; 0 when it was not attached. */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Media m SET m.status = :released, m.statusChangedAt = :now WHERE m.id = :id AND m.status = :attached")

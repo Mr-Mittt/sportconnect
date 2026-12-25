@@ -4,7 +4,9 @@ import com.sportconnect.social.post.api.dto.PostType;
 import com.sportconnect.social.post.entity.Post;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -48,6 +50,11 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     Page<Post> findBySportIdAndIsActiveTrueOrderByCreatedAtDesc(Long sportId, Pageable pageable);
     
     Optional<Post> findByIdAndIsActiveTrue(Long id);
+
+    /** B13: the same read with the row locked until the transaction ends, so two edits of one post (and its pictures) run one after the other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Post p WHERE p.id = :id AND p.isActive = true")
+    Optional<Post> findByIdAndIsActiveTrueForUpdate(@Param("id") Long id);
 
     /** SESSION-100: whether a session already has its announcement post. A deactivated post counts: the unique key keeps one row per session. */
     boolean existsBySourceSessionId(Long sourceSessionId);

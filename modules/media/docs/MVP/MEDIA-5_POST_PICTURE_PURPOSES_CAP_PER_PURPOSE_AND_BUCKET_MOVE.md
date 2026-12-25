@@ -61,3 +61,7 @@
 - `MediaPostgresRaceTest` (updated, real PostgreSQL, racing threads; schema now built from V131, V136 and V140): two moves of one picture to the same bucket (10 rounds, both succeed, one switch); a move against a release (20 rounds, no object left in either bucket after the sweep); a move back waiting on the sweep's row lock rewrites the objects the sweep deleted; the compare-and-set accepts only a ready or attached picture still in the source bucket. The storage double now remembers its objects.
 - `GroupPicturePostgresRaceTest`, `UserProfilePicturePostgresRaceTest` (updated): adapted to the new interface method and constructor, no new behaviour.
 - `server/src/test/resources/schema.sql`: `media.cleanup_bucket` added.
+
+## Delta (B13 as built, 2026-12-25)
+
+- `MediaService.claim(mediaId, ownerId, Set<MediaPurpose> purposes)` was added by B13: `changeBucket` leaves a picture's `purpose` as uploaded while the single-purpose `claim` demands the row's purpose, so a post (which can move a picture either way) claims with `{POST_PUBLIC, POST_PRIVATE}`. One atomic `purpose IN` update; an empty set is an `IllegalArgumentException`; failure reasons are the single-purpose ones.

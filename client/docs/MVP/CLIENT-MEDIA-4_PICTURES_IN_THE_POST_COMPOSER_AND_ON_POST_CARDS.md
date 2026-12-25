@@ -22,3 +22,11 @@
 - The server accepts `POST_PUBLIC` and `POST_PRIVATE` (MEDIA-5): add both to `MediaPurpose` in `client/src/shared/types/media.ts` and to `imageKindFor` in `client/src/shared/lib/imageResize.ts`, which falls through to 'cover' for an unknown purpose today.
 - Post pictures are resized to a longest side of **1280 px** (thumb 480), never cropped, never enlarged; keep the client constants in step (CLIENT-MEDIA-2 keeps its own).
 - The unused-upload cap (10) is counted per purpose, so an abandoned composer never evicts an avatar upload.
+
+## Delta (B13 as built, 2026-12-25)
+
+- Send `mediaIds` (not `mediaUrls`, which the server now refuses with `POST_MEDIA_NOT_ALLOWED`). On an edit, leave `mediaIds` out to keep the pictures, send `[]` to remove them all, send a list for the full new ordered set.
+- Upload each picture as `POST_PUBLIC` when the post has a sport and `POST_PRIVATE` otherwise (a group post is always private); picking the wrong one is harmless, the server moves it at save.
+- Three new error codes need en/vi copy in `errors:codes`: `POST_MEDIA_LIMIT` (`{max}`), `POST_MEDIA_NOT_ALLOWED` (`{reason}`) and `POST_CHANGED_RETRY` (409: reload the post and send the edit again). A picture's own failures are the `MEDIA_*` codes.
+- `PostResponse.media[]` entries have `mediaUrl` and `thumbnailUrl`; a private picture's URL is signed and expires (about an hour), so do not store it. A reader who may see the post but not its pictures gets `media: []`, which is normal, not an error.
+- Changing a post's sport can flip its pictures between the two buckets; the picture URLs change after such an edit, so use the response of the edit.

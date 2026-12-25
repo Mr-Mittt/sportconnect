@@ -25,7 +25,6 @@ import com.sportconnect.social.post.api.service.PostService;
 import com.sportconnect.social.post.entity.Comment;
 import com.sportconnect.social.post.entity.Post;
 import com.sportconnect.social.post.entity.PostLike;
-import com.sportconnect.social.post.entity.PostMedia;
 import com.sportconnect.social.post.repository.CommentRepository;
 import com.sportconnect.social.post.repository.ActiveBroadcastTime;
 import com.sportconnect.social.post.repository.ActiveBroadcastContent;
@@ -49,6 +48,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -59,6 +59,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -102,12 +103,27 @@ public class PostServiceImpl implements PostService {
     private final PostOutboxWriter postOutboxWriter;
     private final ReferenceService referenceService;
     private final UserSportProfileService userSportProfileService;
+    private final PostPictureService pictures;
+    private final TransactionTemplate transactionTemplate;
     private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
+    /**
+     * Creates a post. B13: not {@code @Transactional} itself. Its pictures are moved to the bucket the post's rule names
+     * ({@link PostPictureService#arePrivate}) <b>before</b> the transaction opens (the media move must run outside a database
+     * transaction and never after a claim of the same picture), then {@link #createPostInTransaction} runs in one transaction that
+     * also claims them.
+     */
     @Override
-    @Transactional
     public PostResponse createPost(UUID userId, CreatePostRequest request) {
         PostType postType = request.getPostType() != null ? request.getPostType() : PostType.USER_FEED;
+        List<UUID> mediaIds = pictures.validate(postType, request);
+        if (mediaIds != null && !mediaIds.isEmpty() && PostPictureService.carriesPictures(postType)) {
+            pictures.alignBuckets(userId, mediaIds, !PostPictureService.arePrivate(postType, request.getSportId()));
+        }
+        return transactionTemplate.execute(status -> createPostInTransaction(userId, request, postType, mediaIds));
+    }
+
+    private PostResponse createPostInTransaction(UUID userId, CreatePostRequest request, PostType postType, List<UUID> mediaIds) {
         Long groupId = request.getGroupId();
 
         if (postType == PostType.GROUP_SYSTEM) {
@@ -170,16 +186,8 @@ public class PostServiceImpl implements PostService {
             post.setLocation(location);
         }
 
-        if (request.getMediaUrls() != null && !request.getMediaUrls().isEmpty()) {
-            int order = 0;
-            for (String mediaUrl : request.getMediaUrls()) {
-                PostMedia media = PostMedia.builder()
-                        .mediaUrl(mediaUrl)
-                        .mediaType(mediaUrl.contains("video") ? "video" : "image")
-                        .displayOrder(order++)
-                        .build();
-                post.addMedia(media);
-            }
+        if (mediaIds != null && !mediaIds.isEmpty()) {
+            pictures.replace(post, userId, mediaIds);
         }
 
         post = postRepository.save(post);
@@ -188,7 +196,7 @@ public class PostServiceImpl implements PostService {
 
         List<Post> single = List.of(post);
         return mapToResponse(post, userId, hashtagService.getTagsForPost(post.getId()),
-                getUsersForPosts(single));
+                getUsersForPosts(single), pictures.resolve(single, userId));
     }
 
     @Override
@@ -286,7 +294,7 @@ public class PostServiceImpl implements PostService {
                 "POST_FORBIDDEN", "You don't have access to this post");
         List<Post> single = List.of(post);
         return mapToResponse(post, currentUserId, hashtagService.getTagsForPost(post.getId()),
-                getUsersForPosts(single));
+                getUsersForPosts(single), pictures.resolve(single, currentUserId));
     }
 
     @Override
@@ -298,10 +306,11 @@ public class PostServiceImpl implements PostService {
         List<Post> posts = postRepository.findByIdInAndIsActiveTrue(postIds);
         Map<Long, List<String>> hashtagsByPostId = getHashtagsForPosts(posts);
         Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(posts);
+        Map<Long, List<PostMediaResponse>> mediaByPostId = pictures.resolve(posts, currentUserId);
         return posts.stream().collect(Collectors.toMap(
                 Post::getId,
                 post -> mapToResponse(post, currentUserId, hashtagsByPostId.getOrDefault(post.getId(), List.of()),
-                        usersById)));
+                        usersById, mediaByPostId)));
     }
 
     @Override
@@ -409,9 +418,10 @@ public class PostServiceImpl implements PostService {
 
         Map<Long, List<String>> hashtagsByPostId = getHashtagsForPosts(pagePosts);
         Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(pagePosts);
+        Map<Long, List<PostMediaResponse>> mediaByPostId = pictures.resolve(pagePosts, callerId);
         List<PostResponse> content = pagePosts.stream()
                 .map(post -> mapToResponse(post, callerId,
-                        hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById))
+                        hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById, mediaByPostId))
                 .toList();
 
         Long nextTop = topId;
@@ -465,10 +475,65 @@ public class PostServiceImpl implements PostService {
         }
     }
 
+    /** What an edit needs to know about the post as it was before, read in one short transaction. */
+    private record EditBase(PostType postType, UUID authorId, Long sportId, List<UUID> mediaIds) {
+    }
+
+    private EditBase readEditBase(Long postId) {
+        return transactionTemplate.execute(status -> postRepository.findByIdAndIsActiveTrue(postId)
+                .map(post -> new EditBase(post.getPostType(), post.getUserId(), post.getSportId(), pictures.mediaIdsOf(post)))
+                .orElse(null));
+    }
+
+    /**
+     * Edits a post. B13: not {@code @Transactional} itself, for the reason {@link #createPost} is not. Flow: read the post as it is;
+     * check what the request says about pictures; when the author's pictures may have to change bucket (a new list, or a sport change
+     * that flips the audience) move them <b>before</b> the transaction; then {@link #updatePostInTransaction} runs with the post row
+     * locked and refuses with {@code 409 POST_CHANGED_RETRY} when the post's sport or pictures changed since this read (another edit
+     * got there first), because the moves assumed that state. When anything fails after a move began, the post's pictures are moved
+     * again to the bucket of the post as it is saved (best effort, logged on failure) and the original error is rethrown.
+     */
     @Override
-    @Transactional
     public PostResponse updatePost(Long postId, UUID userId, CreatePostRequest request) {
-        Post post = postRepository.findByIdAndIsActiveTrue(postId)
+        EditBase base = readEditBase(postId);
+        if (base == null) {
+            throw new NotFoundException("POST_NOT_FOUND", "Post not found", null);
+        }
+        List<UUID> wanted = pictures.validate(base.postType(), request);
+        if (PostPictureService.carriesPictures(base.postType()) && base.authorId().equals(userId)) {
+            Long newSportId = base.postType() == PostType.USER_FEED ? request.getSportId() : base.sportId();
+            boolean flips = PostPictureService.arePrivate(base.postType(), base.sportId())
+                    != PostPictureService.arePrivate(base.postType(), newSportId);
+            List<UUID> toAlign = wanted != null ? wanted : (flips ? base.mediaIds() : List.of());
+            if (!toAlign.isEmpty()) {
+                try {
+                    pictures.alignBuckets(userId, toAlign, !PostPictureService.arePrivate(base.postType(), newSportId));
+                    EditBase fixedBase = base;
+                    return transactionTemplate.execute(status -> updatePostInTransaction(postId, userId, request, wanted, fixedBase));
+                } catch (RuntimeException e) {
+                    realignAfterFailure(postId, userId);
+                    throw e;
+                }
+            }
+        }
+        EditBase withoutMoves = null; // nothing was moved, so there is no state the edit must still match
+        return transactionTemplate.execute(status -> updatePostInTransaction(postId, userId, request, wanted, withoutMoves));
+    }
+
+    /** B13: after a failed edit, puts the saved post's pictures back in the bucket its saved state names. Never throws. */
+    private void realignAfterFailure(Long postId, UUID userId) {
+        try {
+            EditBase now = readEditBase(postId);
+            if (now != null && now.authorId().equals(userId) && !now.mediaIds().isEmpty()) {
+                pictures.alignBuckets(userId, now.mediaIds(), !PostPictureService.arePrivate(now.postType(), now.sportId()));
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not move the pictures of post {} back after a failed edit: {}", postId, e.toString());
+        }
+    }
+
+    private PostResponse updatePostInTransaction(Long postId, UUID userId, CreatePostRequest request, List<UUID> wanted, EditBase assumed) {
+        Post post = postRepository.findByIdAndIsActiveTrueForUpdate(postId)
                 .orElseThrow(() -> new NotFoundException("POST_NOT_FOUND", "Post not found", null));
 
         if (post.getPostType() == PostType.GROUP_SYSTEM) {
@@ -490,9 +555,16 @@ public class PostServiceImpl implements PostService {
             throw new ForbiddenException("POST_EDIT_FORBIDDEN", "You can only update your own posts", null);
         }
 
+        if (assumed != null && (!Objects.equals(post.getSportId(), assumed.sportId())
+                || !pictures.mediaIdsOf(post).equals(assumed.mediaIds()))) {
+            throw new ConflictException("POST_CHANGED_RETRY", "The post was changed by another edit; reload it and try again", null);
+        }
         if (post.getPostType() == PostType.USER_FEED && request.getSportId() != null
                 && !request.getSportId().equals(post.getSportId())) {
             requireActiveSportProfile(userId, request.getSportId());
+        }
+        if (wanted != null && isCreator) {
+            pictures.replace(post, userId, wanted);
         }
         post.setContent(request.getContent());
         post.setLocationName(request.getLocationName());
@@ -510,7 +582,7 @@ public class PostServiceImpl implements PostService {
 
         List<Post> single = List.of(post);
         return mapToResponse(post, userId, hashtagService.getTagsForPost(post.getId()),
-                getUsersForPosts(single));
+                getUsersForPosts(single), pictures.resolve(single, userId));
     }
 
     @Override
@@ -539,6 +611,7 @@ public class PostServiceImpl implements PostService {
 
         hashtagService.decrementHashtagsForPost(postId);
         post.setIsActive(false);
+        pictures.releaseAll(post); // B13: the media sweep deletes the files later
         postRepository.save(post);
         stringRedisTemplate.delete(CommentPreviewCacheKey.of(postId));
         log.info("Deleted post {}", postId);
@@ -791,21 +864,17 @@ public class PostServiceImpl implements PostService {
      * author isn't found (e.g. a hard-deleted account — same fallback {@code
      * CommentServiceImpl.mapToResponse} uses, kept consistent across both mappers). {@code
      * shareCount} is hardcoded to 0 — post-sharing itself is unimplemented (deferred to V1's C6);
-     * this only fixes the field being null instead of a real count. No sport name is resolved here
+     * this only fixes the field being null instead of a real count. {@code mediaByPostId} (B13) is the page's pictures, already
+     * resolved and already filtered for the reader. No sport name is resolved here
      * (A12) — {@code sportId} is the only sport reference on the wire; the client resolves it
      * locally against its own cached sports list rather than the backend joining a name in.
      */
     private PostResponse mapToResponse(Post post, UUID currentUserId, List<String> hashtags,
-                                        Map<UUID, UserSummaryResponse> usersById) {
-        List<PostMediaResponse> mediaResponses = post.getMedia().stream()
-                .map(media -> PostMediaResponse.builder()
-                        .id(media.getId())
-                        .mediaType(media.getMediaType())
-                        .mediaUrl(media.getMediaUrl())
-                        .thumbnailUrl(media.getThumbnailUrl())
-                        .displayOrder(media.getDisplayOrder())
-                        .build())
-                .collect(Collectors.toList());
+                                        Map<UUID, UserSummaryResponse> usersById,
+                                        Map<Long, List<PostMediaResponse>> mediaByPostId) {
+        // B13: resolved once for the whole page by PostPictureService.resolve (batched URLs; private pictures left out for a reader
+        // who is not the author, a friend or a member)
+        List<PostMediaResponse> mediaResponses = mediaByPostId.getOrDefault(post.getId(), List.of());
 
         long likeCount = getCount("post:" + post.getId() + ":likes", () -> postLikeRepository.countByPostId(post.getId()));
         long commentCount = getCount("post:" + post.getId() + ":comments", () -> commentRepository.countByPostIdAndIsActiveTrue(post.getId()));
@@ -866,8 +935,9 @@ public class PostServiceImpl implements PostService {
         Page<Post> postsPage = postHashtagRepository.findPostsByHashtag(normalizedTag, safeGroupIds, pageable);
         Map<Long, List<String>> hashtagsByPostId = getHashtagsForPosts(postsPage.getContent());
         Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(postsPage.getContent());
+        Map<Long, List<PostMediaResponse>> mediaByPostId = pictures.resolve(postsPage.getContent(), currentUserId);
         return postsPage.map(post -> mapToResponse(post, currentUserId,
-                hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById));
+                hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById, mediaByPostId));
     }
 
     @Override
@@ -878,8 +948,9 @@ public class PostServiceImpl implements PostService {
         Page<Post> postsPage = postRepository.findActiveBroadcasts(safeGroupIds, pageable);
         Map<Long, List<String>> hashtagsByPostId = getHashtagsForPosts(postsPage.getContent());
         Map<UUID, UserSummaryResponse> usersById = getUsersForPosts(postsPage.getContent());
+        Map<Long, List<PostMediaResponse>> mediaByPostId = pictures.resolve(postsPage.getContent(), callerId);
         return postsPage.map(post -> mapToResponse(post, callerId,
-                hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById));
+                hashtagsByPostId.getOrDefault(post.getId(), List.of()), usersById, mediaByPostId));
     }
 
     /** B26: how many group ids go into one query (PostgreSQL allows 32,767 bind parameters; 1,000 keeps every list far below it). */
@@ -950,6 +1021,6 @@ public class PostServiceImpl implements PostService {
 
         List<Post> single = List.of(post);
         return mapToResponse(post, callerId, hashtagService.getTagsForPost(post.getId()),
-                getUsersForPosts(single));
+                getUsersForPosts(single), pictures.resolve(single, callerId));
     }
 }

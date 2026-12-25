@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -47,7 +48,12 @@ public class CreatePostRequest {
     @Schema(description = "public, friends, or private")
     private String visibility;
 
+    @Schema(deprecated = true, description = "Refused (B13): a picture is attached by mediaIds. A non-empty list is POST_MEDIA_NOT_ALLOWED.")
     private List<String> mediaUrls;
+    @Schema(description = "B13: the pictures of the post, uploaded and confirmed through /api/media first (purpose POST_PUBLIC or POST_PRIVATE), "
+            + "at most 10, in display order. On create: allowed on USER_FEED and GROUP_POST. On edit: omit to leave the pictures as they are, "
+            + "send the whole new list to change them ([] removes them all).")
+    private List<UUID> mediaIds;
 
     @Schema(description = "Optional; GROUP_BROADCAST only, defaults to now()+24h if omitted")
     private Instant broadcastEndTime;

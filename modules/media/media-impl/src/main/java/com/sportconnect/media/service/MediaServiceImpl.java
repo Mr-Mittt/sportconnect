@@ -64,8 +64,25 @@ public class MediaServiceImpl implements MediaService {
         if (repository.claim(mediaId, ownerId, purpose, clock.instant(), MediaStatus.READY, MediaStatus.ATTACHED) > 0) {
             return;
         }
+        throwWhyNotClaimed(mediaId, ownerId, Set.of(purpose));
+    }
+
+    /** B13: {@link #claim(UUID, UUID, MediaPurpose)} with a set of acceptable purposes; same flow and same exceptions. */
+    @Override
+    @Transactional
+    public void claim(UUID mediaId, UUID ownerId, Set<MediaPurpose> purposes) {
+        if (purposes.isEmpty()) {
+            throw new IllegalArgumentException("at least one purpose is needed");
+        }
+        if (repository.claimOneOf(mediaId, ownerId, purposes, clock.instant(), MediaStatus.READY, MediaStatus.ATTACHED) > 0) {
+            return;
+        }
+        throwWhyNotClaimed(mediaId, ownerId, purposes);
+    }
+
+    private void throwWhyNotClaimed(UUID mediaId, UUID ownerId, Set<MediaPurpose> purposes) {
         Media media = repository.findById(mediaId)
-                .filter(found -> found.getOwnerUserId().equals(ownerId) && found.getPurpose() == purpose)
+                .filter(found -> found.getOwnerUserId().equals(ownerId) && purposes.contains(found.getPurpose()))
                 .orElseThrow(() -> new NotFoundException(MediaErrorCodes.NOT_FOUND, "Picture not found", null));
         switch (media.getStatus()) {
             case PENDING -> throw new BadRequestException(MediaErrorCodes.NOT_READY, "The picture has not been confirmed yet", null);
