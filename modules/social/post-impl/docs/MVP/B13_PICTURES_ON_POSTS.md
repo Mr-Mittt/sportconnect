@@ -25,3 +25,10 @@
 **Out of scope:** `PostGate` changes (A21), the B12 share card, comment pictures, chat media and video.
 
 **Tests:** a MinIO integration test through MockMvc: author, friend, stranger and non-member reads, the 10-picture limit, edit add and remove, the sport-flip move. A real-PostgreSQL test for the flip racing a concurrent claim. Mutation checks on the bucket rule and the strip rule. Not provable here: real R2.
+
+## Delta (MEDIA-5 as built, 2026-12-25)
+
+- `MediaService.changeBucket(mediaId, ownerId, toPublic)` takes the **owner id** as well (the picture's owner must be the caller; another owner's id is `MEDIA_NOT_FOUND`).
+- It **suspends the caller's transaction** (`NOT_SUPPORTED`) because it calls the object store. Call it **before or after** the post's own transaction, and **never after a `claim` of the same picture in the same transaction**: the move's update would wait on the row lock that transaction holds and deadlock with itself.
+- It moves a `READY` or `ATTACHED` picture; `PENDING` is `MEDIA_NOT_READY`, a released or deleted one is `MEDIA_EXPIRED`. Moving to the bucket the picture is already in is a no-op.
+- The old objects are deleted by the sweep after a 15 minute grace, not at once; a public-to-private move does not purge Cloudflare's cache.

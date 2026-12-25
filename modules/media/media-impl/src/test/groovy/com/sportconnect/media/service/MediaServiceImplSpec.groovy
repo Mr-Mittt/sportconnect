@@ -27,10 +27,11 @@ class MediaServiceImplSpec extends Specification {
     MediaRepository repository = Mock()
     def properties = new MediaProperties(publicBaseUrl: 'https://cdn.example.test/', endpoint: 'http://localhost:9000')
     def signer = new PrivateUrlSigner('http://localhost:9000', 'us-east-1', 'minioadmin', 'minioadmin')
+    MediaBucketMover mover = Mock()
     MediaServiceImpl service
 
     def setup() {
-        service = new MediaServiceImpl(repository, properties, signer)
+        service = new MediaServiceImpl(repository, properties, signer, mover)
         service.setClock(Clock.fixed(NOW, ZoneOffset.UTC))
     }
 
@@ -151,5 +152,23 @@ class MediaServiceImplSpec extends Specification {
         then:
         first == later
         first != nextHour
+    }
+
+    def "changeBucket hands the move to the mover"() {
+        given:
+        def id = UUID.randomUUID()
+
+        when:
+        service.changeBucket(id, OWNER, true)
+
+        then:
+        1 * mover.move(id, OWNER, true)
+    }
+
+    def "changeBucket suspends the caller's transaction: no database transaction may be open during an object-store call"() {
+        expect:
+        MediaServiceImpl.getMethod('changeBucket', UUID, UUID, boolean)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional).propagation() ==
+                org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED
     }
 }

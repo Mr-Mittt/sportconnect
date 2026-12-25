@@ -75,7 +75,7 @@ class MediaUploadServiceSpec extends Specification {
     def "a PENDING row is stored for the owner and the URL is signed for the PRIVATE bucket under incoming/"() {
         given:
         def id = UUID.randomUUID()
-        repository.countByOwnerUserIdAndStatusIn(OWNER, _) >> 0L
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(OWNER, _, _) >> 0L
 
         when:
         def response = service.createUploadUrl(OWNER, new UploadUrlRequest(MediaPurpose.USER_AVATAR, 'IMAGE/JPEG ', 2048L))
@@ -96,7 +96,7 @@ class MediaUploadServiceSpec extends Specification {
 
     def "under the limit nothing is evicted"() {
         given:
-        repository.countByOwnerUserIdAndStatusIn(OWNER, _) >> 9L
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(OWNER, _, _) >> 9L
         repository.save(_) >> { Media m -> m.id = UUID.randomUUID(); m }
         storage.presignPut(*_) >> new MediaStorage.PresignedPut('u', [:])
 
@@ -107,11 +107,59 @@ class MediaUploadServiceSpec extends Specification {
         0 * repository.evict(*_)
     }
 
+    def "the cap counts per purpose: a full set of post pictures does not evict an avatar upload"() {
+        given:
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(OWNER, MediaPurpose.POST_PRIVATE, _) >> 10L
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(OWNER, MediaPurpose.USER_AVATAR, _) >> 0L
+        repository.save(_) >> { Media m -> m.id = UUID.randomUUID(); m }
+        storage.presignPut(*_) >> new MediaStorage.PresignedPut('u', [:])
+
+        when:
+        service.createUploadUrl(OWNER, new UploadUrlRequest(MediaPurpose.USER_AVATAR, 'image/png', 10L))
+
+        then:
+        0 * repository.evict(*_)
+        0 * repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(*_)
+    }
+
+    def "at the limit of one purpose only that purpose's oldest upload is evicted"() {
+        given:
+        def oldestPost = UUID.randomUUID()
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(OWNER, MediaPurpose.POST_PRIVATE, _) >> 10L
+        repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(OWNER, MediaPurpose.POST_PRIVATE, MediaStatus.PENDING, _) >> [oldestPost]
+        repository.save(_) >> { Media m -> m.id = UUID.randomUUID(); m }
+        storage.presignPut(*_) >> new MediaStorage.PresignedPut('u', [:])
+
+        when:
+        service.createUploadUrl(OWNER, new UploadUrlRequest(MediaPurpose.POST_PRIVATE, 'image/jpeg', 10L))
+
+        then:
+        1 * repository.evict(oldestPost, 'EVICTED', NOW, _, MediaStatus.RELEASED) >> 1
+        0 * repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(OWNER, { it != MediaPurpose.POST_PRIVATE }, _, _)
+    }
+
+    def "a post picture is stored in the bucket its purpose names"() {
+        given:
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(*_) >> 0L
+        storage.presignPut(*_) >> new MediaStorage.PresignedPut('u', [:])
+
+        when:
+        service.createUploadUrl(OWNER, new UploadUrlRequest(purpose, 'image/jpeg', 10L))
+
+        then:
+        1 * repository.save({ Media m -> m.bucket == bucket && m.purpose == purpose }) >> { Media m -> m.id = UUID.randomUUID(); m }
+
+        where:
+        purpose                    | bucket
+        MediaPurpose.POST_PUBLIC   | MediaBucket.PUBLIC
+        MediaPurpose.POST_PRIVATE  | MediaBucket.PRIVATE
+    }
+
     def "at the limit the oldest PENDING upload goes first, with the reason EVICTED"() {
         given:
         def oldestPending = UUID.randomUUID()
-        repository.countByOwnerUserIdAndStatusIn(OWNER, _) >> 10L
-        repository.findIdsByOwnerAndStatusOldestFirst(OWNER, MediaStatus.PENDING, _) >> [oldestPending]
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(OWNER, _, _) >> 10L
+        repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(OWNER, _, MediaStatus.PENDING, _) >> [oldestPending]
         repository.save(_) >> { Media m -> m.id = UUID.randomUUID(); m }
         storage.presignPut(*_) >> new MediaStorage.PresignedPut('u', [:])
 
@@ -120,15 +168,15 @@ class MediaUploadServiceSpec extends Specification {
 
         then: 'one is evicted (10 held, the new one would be the 11th), and a confirmed one is not asked for'
         1 * repository.evict(oldestPending, 'EVICTED', NOW, _, MediaStatus.RELEASED) >> 1
-        0 * repository.findIdsByOwnerAndStatusOldestFirst(OWNER, MediaStatus.READY, _)
+        0 * repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(OWNER, _, MediaStatus.READY, _)
     }
 
     def "with no PENDING upload left the oldest confirmed-but-unattached one is evicted"() {
         given:
         def oldestReady = UUID.randomUUID()
-        repository.countByOwnerUserIdAndStatusIn(OWNER, _) >> 10L
-        repository.findIdsByOwnerAndStatusOldestFirst(OWNER, MediaStatus.PENDING, _) >> []
-        repository.findIdsByOwnerAndStatusOldestFirst(OWNER, MediaStatus.READY, _) >> [oldestReady]
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(OWNER, _, _) >> 10L
+        repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(OWNER, _, MediaStatus.PENDING, _) >> []
+        repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(OWNER, _, MediaStatus.READY, _) >> [oldestReady]
         repository.save(_) >> { Media m -> m.id = UUID.randomUUID(); m }
         storage.presignPut(*_) >> new MediaStorage.PresignedPut('u', [:])
 
@@ -143,9 +191,9 @@ class MediaUploadServiceSpec extends Specification {
         given:
         def claimedMeanwhile = UUID.randomUUID()
         def next = UUID.randomUUID()
-        repository.countByOwnerUserIdAndStatusIn(OWNER, _) >> 10L
-        repository.findIdsByOwnerAndStatusOldestFirst(OWNER, MediaStatus.PENDING, _) >> []
-        repository.findIdsByOwnerAndStatusOldestFirst(OWNER, MediaStatus.READY, _) >> [claimedMeanwhile, next]
+        repository.countByOwnerUserIdAndPurposeAndStatusIn(OWNER, _, _) >> 10L
+        repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(OWNER, _, MediaStatus.PENDING, _) >> []
+        repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(OWNER, _, MediaStatus.READY, _) >> [claimedMeanwhile, next]
         repository.save(_) >> { Media m -> m.id = UUID.randomUUID(); m }
         storage.presignPut(*_) >> new MediaStorage.PresignedPut('u', [:])
 

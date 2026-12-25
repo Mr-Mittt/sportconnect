@@ -855,6 +855,7 @@ CREATE TABLE IF NOT EXISTS media (
     height INTEGER,
     attempts INTEGER NOT NULL DEFAULT 0,
     failure_reason VARCHAR(20),
+    cleanup_bucket VARCHAR(7),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     confirmed_at TIMESTAMP WITH TIME ZONE,
     status_changed_at TIMESTAMP WITH TIME ZONE NOT NULL

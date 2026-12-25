@@ -45,7 +45,8 @@ public class MediaSweepStep {
     }
 
     /**
-     * Deletes the objects of one row and marks it {@code DELETED}.
+     * Deletes the objects of one row and marks it {@code DELETED}; or, for a row that only has old objects left in the bucket it moved
+     * out of (MEDIA-5, {@code cleanup_bucket}), deletes those and clears the column, leaving the status alone.
      *
      * @return true when the row was handled (deleted, or its delete failed and was counted), false when it was skipped
      */
@@ -58,20 +59,25 @@ public class MediaSweepStep {
         Media media = locked.get();
         Instant now = clock.instant();
         String reason = eligibleReason(media, now);
-        if (reason == null) {
+        boolean cleanupDue = cleanupDue(media, now);
+        if (reason == null && !cleanupDue) {
             return false;
         }
         try {
-            storage.delete(properties.getPrivateBucket(), MediaUploadService.incomingKey(id));
-            String bucket = media.getBucket() == MediaBucket.PUBLIC ? properties.getPublicBucket() : properties.getPrivateBucket();
-            for (MediaVariant variant : MediaVariant.values()) {
-                storage.delete(bucket, MediaUploadService.variantKey(id, variant));
+            MediaBucket old = media.getCleanupBucket();
+            if (old != null && old != media.getBucket()) {
+                deleteVariants(id, old);
             }
-            media.setStatus(MediaStatus.DELETED);
-            media.setStatusChangedAt(now);
-            if (media.getFailureReason() == null && !reason.isEmpty()) {
-                media.setFailureReason(reason);
+            if (reason != null) {
+                storage.delete(properties.getPrivateBucket(), MediaUploadService.incomingKey(id));
+                deleteVariants(id, media.getBucket());
+                media.setStatus(MediaStatus.DELETED);
+                media.setStatusChangedAt(now);
+                if (media.getFailureReason() == null && !reason.isEmpty()) {
+                    media.setFailureReason(reason);
+                }
             }
+            media.setCleanupBucket(null);
         } catch (MediaStorageException e) {
             media.setAttempts(media.getAttempts() + 1);
             if (media.getAttempts() >= properties.getSweep().getMaxAttempts()) {
@@ -82,6 +88,19 @@ public class MediaSweepStep {
             }
         }
         return true;
+    }
+
+    private void deleteVariants(UUID id, MediaBucket bucket) {
+        String name = bucket == MediaBucket.PUBLIC ? properties.getPublicBucket() : properties.getPrivateBucket();
+        for (MediaVariant variant : MediaVariant.values()) {
+            storage.delete(name, MediaUploadService.variantKey(id, variant));
+        }
+    }
+
+    /** MEDIA-5: a moved picture whose old objects are past the grace period (a reader may have held the old URL until then). */
+    private boolean cleanupDue(Media media, Instant now) {
+        return media.getCleanupBucket() != null && media.getAttempts() < properties.getSweep().getMaxAttempts()
+                && media.getStatusChangedAt().isBefore(now.minus(properties.getSweep().getCleanupGrace()));
     }
 
     /** The reason to record ("" for none), or null when the row is not due. */

@@ -69,6 +69,14 @@ public class Media {
     @Column(name = "failure_reason", length = 20)
     private String failureReason;
 
+    /**
+     * MEDIA-5: the bucket a moved picture was in before {@code changeBucket}; its objects there are still to be deleted by the
+     * sweep (after the grace period), which then clears this. Null for a picture that never moved.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cleanup_bucket", length = 7)
+    private MediaBucket cleanupBucket;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

@@ -8,6 +8,7 @@ import com.sportconnect.media.config.MediaProperties;
 import com.sportconnect.media.entity.Media;
 import com.sportconnect.media.entity.MediaBucket;
 import com.sportconnect.media.repository.MediaRepository;
+import com.sportconnect.media.service.MediaBucketMover;
 import com.sportconnect.media.service.MediaSweepStep;
 import com.sportconnect.media.storage.MediaStorage;
 import java.nio.charset.StandardCharsets;
@@ -15,7 +16,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -90,22 +93,25 @@ class MediaPostgresRaceTest {
     /** Blocks inside the first delete until released, so a second sweeper can arrive while the first holds the row's lock. */
     static class BlockingStorage implements MediaStorage {
         final AtomicInteger deletes = new AtomicInteger();
+        /** MEDIA-5: "bucket/key" of every object the storage holds (put adds, delete removes). */
+        final Set<String> objects = ConcurrentHashMap.newKeySet();
         volatile CountDownLatch insideDelete = new CountDownLatch(1);
         volatile CountDownLatch release = new CountDownLatch(1);
         volatile boolean block;
 
         @Override
         public ObjectInfo head(String bucket, String key) {
-            return null;
+            return objects.contains(bucket + "/" + key) ? new ObjectInfo(1L) : null;
         }
 
         @Override
         public byte[] get(String bucket, String key) {
-            return new byte[0];
+            return new byte[] {1, 2, 3};
         }
 
         @Override
         public void put(String bucket, String key, byte[] data, String contentType, String cacheControl) {
+            objects.add(bucket + "/" + key);
         }
 
         @Override
@@ -119,6 +125,7 @@ class MediaPostgresRaceTest {
                     Thread.currentThread().interrupt();
                 }
             }
+            objects.remove(bucket + "/" + key);
         }
 
         @Override
@@ -146,6 +153,12 @@ class MediaPostgresRaceTest {
         }
 
         @Bean
+        MediaBucketMover mover(MediaRepository repository, BlockingStorage storage, MediaProperties properties,
+                               PlatformTransactionManager transactionManager) {
+            return new MediaBucketMover(repository, storage, properties, transactionManager);
+        }
+
+        @Bean
         MediaSweepStep step(MediaRepository repository, BlockingStorage storage, MediaProperties properties) {
             return new MediaSweepStep(repository, storage, properties);
         }
@@ -157,6 +170,8 @@ class MediaPostgresRaceTest {
     private MediaSweepStep step;
     @Autowired
     private BlockingStorage storage;
+    @Autowired
+    private MediaBucketMover mover;
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
@@ -170,6 +185,12 @@ class MediaPostgresRaceTest {
         String sql = new String(MediaPostgresRaceTest.class.getClassLoader()
                 .getResourceAsStream("db/changelog/changes/V131__create_media.sql").readAllBytes(), StandardCharsets.UTF_8);
         jdbc.execute(sql);
+        // MEDIA-5: the later migrations too, so V136 and V140 are proven to apply on a real PostgreSQL
+        for (String migration : List.of("V136__media_purpose_group_fund_qr.sql", "V140__media_post_purposes_and_cleanup_bucket.sql")) {
+            jdbc.execute(new String(MediaPostgresRaceTest.class.getClassLoader()
+                    .getResourceAsStream("db/changelog/changes/" + migration).readAllBytes(), StandardCharsets.UTF_8));
+        }
+        storage.objects.clear();
         storage.deletes.set(0);
         storage.block = false;
         storage.insideDelete = new CountDownLatch(1);
@@ -323,6 +344,154 @@ class MediaPostgresRaceTest {
         assertThat(second).isEqualTo(2);
         assertThat(statusOf(recent)).isEqualTo("DELETED");
         assertThat(statusOf(oldAttached)).isEqualTo("ATTACHED");
+    }
+
+    // ---- MEDIA-5: moving a picture between buckets ---------------------------------------------------------------------------------
+
+    private UUID insertMoved(MediaStatus status, UUID owner, Instant changedAt, MediaBucket bucket, MediaBucket cleanup) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO media (id, owner_user_id, purpose, bucket, status, content_type, size_bytes, cleanup_bucket, created_at, "
+                        + "status_changed_at) VALUES (?, ?, 'POST_PRIVATE', ?, ?, 'image/jpeg', 10, ?, ?, ?)", id, owner, bucket.name(),
+                status.name(), cleanup == null ? null : cleanup.name(), java.sql.Timestamp.from(changedAt), java.sql.Timestamp.from(changedAt));
+        return id;
+    }
+
+    private int switched(UUID id, MediaBucket from, MediaBucket to, Set<MediaStatus> movable) {
+        Integer rows = new TransactionTemplate(transactions).execute(s -> repository.switchBucket(id, from, to, Instant.now(), movable));
+        return rows == null ? -1 : rows;
+    }
+
+    private String bucketOf(UUID id) {
+        return jdbc.queryForObject("SELECT bucket FROM media WHERE id = ?", String.class, id);
+    }
+
+    private String cleanupOf(UUID id) {
+        return jdbc.queryForObject("SELECT cleanup_bucket FROM media WHERE id = ?", String.class, id);
+    }
+
+    private void putVariants(UUID id, String bucket) {
+        storage.objects.add(bucket + "/m/" + id + "/full.webp");
+        storage.objects.add(bucket + "/m/" + id + "/thumb.webp");
+    }
+
+    /** Runs the callables at the same moment, each in its own thread and with no surrounding transaction (the mover opens its own). */
+    private <T> List<T> raceUnwrapped(List<Callable<T>> work) throws Exception {
+        CyclicBarrier barrier = new CyclicBarrier(work.size());
+        List<Future<T>> futures = new ArrayList<>();
+        for (Callable<T> callable : work) {
+            futures.add(pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return callable.call();
+            }));
+        }
+        List<T> results = new ArrayList<>();
+        for (Future<T> future : futures) {
+            results.add(future.get(30, TimeUnit.SECONDS));
+        }
+        return results;
+    }
+
+    @Test
+    void twoMovesOfOnePictureToTheSameBucketBothSucceedAndTheRowSwitchesOnce() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            UUID owner = UUID.randomUUID();
+            UUID id = insertMoved(MediaStatus.ATTACHED, owner, Instant.now(), MediaBucket.PRIVATE, null);
+            putVariants(id, "sc-media-private");
+            Callable<Boolean> move = () -> {
+                mover.move(id, owner, true);
+                return true;
+            };
+
+            List<Boolean> done = raceUnwrapped(List.of(move, move));
+
+            assertThat(done).as("round " + round + ": the loser sees the row already in the target and succeeds").containsExactly(true, true);
+            assertThat(bucketOf(id)).isEqualTo("PUBLIC");
+            assertThat(cleanupOf(id)).isEqualTo("PRIVATE");
+            assertThat(storage.objects).contains("sc-media-public/m/" + id + "/full.webp", "sc-media-public/m/" + id + "/thumb.webp");
+        }
+    }
+
+    @Test
+    void theSwitchMovesOnlyAReadyOrAttachedPictureThatIsStillInTheBucketItWasReadFrom() {
+        Set<MediaStatus> movable = Set.of(MediaStatus.READY, MediaStatus.ATTACHED);
+        UUID attached = insertMoved(MediaStatus.ATTACHED, UUID.randomUUID(), Instant.now(), MediaBucket.PRIVATE, null);
+        UUID ready = insertMoved(MediaStatus.READY, UUID.randomUUID(), Instant.now(), MediaBucket.PRIVATE, null);
+        UUID released = insertMoved(MediaStatus.RELEASED, UUID.randomUUID(), Instant.now(), MediaBucket.PRIVATE, null);
+        UUID pending = insertMoved(MediaStatus.PENDING, UUID.randomUUID(), Instant.now(), MediaBucket.PRIVATE, null);
+        UUID elsewhere = insertMoved(MediaStatus.ATTACHED, UUID.randomUUID(), Instant.now(), MediaBucket.PUBLIC, null);
+
+        assertThat(switched(attached, MediaBucket.PRIVATE, MediaBucket.PUBLIC, movable)).isEqualTo(1);
+        assertThat(switched(ready, MediaBucket.PRIVATE, MediaBucket.PUBLIC, movable)).isEqualTo(1);
+        assertThat(switched(released, MediaBucket.PRIVATE, MediaBucket.PUBLIC, movable))
+                .as("a released picture is never moved").isZero();
+        assertThat(switched(pending, MediaBucket.PRIVATE, MediaBucket.PUBLIC, movable))
+                .as("an unconfirmed upload is never moved").isZero();
+        assertThat(switched(elsewhere, MediaBucket.PRIVATE, MediaBucket.PUBLIC, movable))
+                .as("a picture no longer in the bucket the caller read it from is not switched").isZero();
+        assertThat(bucketOf(attached)).isEqualTo("PUBLIC");
+        assertThat(cleanupOf(attached)).isEqualTo("PRIVATE");
+        assertThat(bucketOf(released)).isEqualTo("PRIVATE");
+        assertThat(cleanupOf(released)).isNull();
+    }
+
+    @Test
+    void aMoveAndAReleaseOfTheSamePictureLeaveNothingBehindWhicheverWins() throws Exception {
+        for (int round = 0; round < 20; round++) {
+            storage.objects.clear();
+            storage.deletes.set(0);
+            UUID owner = UUID.randomUUID();
+            UUID id = insertMoved(MediaStatus.ATTACHED, owner, Instant.now().minusSeconds(60), MediaBucket.PRIVATE, null);
+            putVariants(id, "sc-media-private");
+            Callable<Integer> release = () -> new TransactionTemplate(transactions).execute(
+                    s -> repository.release(id, Instant.now(), MediaStatus.ATTACHED, MediaStatus.RELEASED));
+            Callable<Integer> switchBucket = () -> new TransactionTemplate(transactions).execute(
+                    s -> repository.switchBucket(id, MediaBucket.PRIVATE, MediaBucket.PUBLIC, Instant.now(),
+                            Set.of(MediaStatus.READY, MediaStatus.ATTACHED)));
+
+            List<Integer> rows = raceUnwrapped(List.of(release, switchBucket));
+
+            assertThat(rows.get(0)).as("round " + round + ": the release always wins its own update").isEqualTo(1);
+            assertThat(statusOf(id)).isEqualTo("RELEASED");
+            boolean switched = rows.get(1) == 1;
+            assertThat(bucketOf(id)).isEqualTo(switched ? "PUBLIC" : "PRIVATE");
+            assertThat(cleanupOf(id)).isEqualTo(switched ? "PRIVATE" : null);
+            if (switched) {
+                putVariants(id, "sc-media-public"); // what the mover wrote before the switch
+            }
+
+            assertThat(step.sweepOne(id)).isTrue();
+
+            assertThat(storage.objects).as("round " + round + ": the sweep leaves no object in either bucket").isEmpty();
+            assertThat(statusOf(id)).isEqualTo("DELETED");
+        }
+    }
+
+    @Test
+    void aMoveBackThatWaitsOnTheSweepsRowLockWritesTheObjectsAgainWhenTheSweepDeletedThem() throws Exception {
+        UUID owner = UUID.randomUUID();
+        // the picture went private -> public earlier: it lives in PUBLIC, the PRIVATE copies wait for the sweep (grace passed)
+        UUID id = insertMoved(MediaStatus.ATTACHED, owner, Instant.now().minus(Duration.ofMinutes(20)), MediaBucket.PUBLIC, MediaBucket.PRIVATE);
+        putVariants(id, "sc-media-public");
+        putVariants(id, "sc-media-private");
+        storage.block = true;
+
+        Future<Boolean> sweeping = pool.submit(() -> step.sweepOne(id));
+        assertThat(storage.insideDelete.await(20, TimeUnit.SECONDS)).as("the sweep holds the row, inside its first delete").isTrue();
+        Future<Void> movingBack = pool.submit(() -> {
+            mover.move(id, owner, false);
+            return null;
+        });
+        Thread.sleep(500);
+        assertThat(movingBack.isDone()).as("the move wrote its copies and now waits on the sweep's row lock").isFalse();
+        storage.release.countDown();
+
+        assertThat(sweeping.get(20, TimeUnit.SECONDS)).isTrue();
+        movingBack.get(20, TimeUnit.SECONDS);
+
+        assertThat(bucketOf(id)).isEqualTo("PRIVATE");
+        assertThat(cleanupOf(id)).isEqualTo("PUBLIC");
+        assertThat(storage.objects).as("the sweep deleted the PRIVATE copies after the move wrote them: the move wrote them again")
+                .contains("sc-media-private/m/" + id + "/full.webp", "sc-media-private/m/" + id + "/thumb.webp");
     }
 
     @SuppressWarnings("unused")

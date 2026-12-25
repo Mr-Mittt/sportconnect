@@ -16,3 +16,9 @@
 **Out of scope:** video, picture editing (crop, filters), a picture in the share card.
 
 **Tests:** component tests for the picker (limit, remove, reorder, purpose choice), the grid and the error copy; an e2e flow for composing a post with pictures (affected specs only, full e2e in CI).
+
+## Delta (MEDIA-5 as built, 2026-12-25)
+
+- The server accepts `POST_PUBLIC` and `POST_PRIVATE` (MEDIA-5): add both to `MediaPurpose` in `client/src/shared/types/media.ts` and to `imageKindFor` in `client/src/shared/lib/imageResize.ts`, which falls through to 'cover' for an unknown purpose today.
+- Post pictures are resized to a longest side of **1280 px** (thumb 480), never cropped, never enlarged; keep the client constants in step (CLIENT-MEDIA-2 keeps its own).
+- The unused-upload cap (10) is counted per purpose, so an abandoned composer never evicts an avatar upload.

@@ -12,6 +12,7 @@ class MediaPurposeSpec extends Specification {
         purpose.getShape() == shape
         purpose.isAvatar() == (shape == MediaPurpose.Shape.AVATAR)
         purpose.isFit() == (shape == MediaPurpose.Shape.FIT)
+        purpose.isPost() == (shape == MediaPurpose.Shape.POST)
 
         where:
         purpose                     | publicBucket | shape
@@ -20,10 +21,12 @@ class MediaPurposeSpec extends Specification {
         MediaPurpose.GROUP_AVATAR   | false        | MediaPurpose.Shape.AVATAR
         MediaPurpose.GROUP_COVER    | false        | MediaPurpose.Shape.COVER
         MediaPurpose.GROUP_FUND_QR  | false        | MediaPurpose.Shape.FIT
+        MediaPurpose.POST_PUBLIC    | true         | MediaPurpose.Shape.POST
+        MediaPurpose.POST_PRIVATE   | false        | MediaPurpose.Shape.POST
     }
 
     def "every purpose is covered here, so a new one must state its bucket"() {
         expect:
-        MediaPurpose.values().length == 5
+        MediaPurpose.values().length == 7
     }
 }

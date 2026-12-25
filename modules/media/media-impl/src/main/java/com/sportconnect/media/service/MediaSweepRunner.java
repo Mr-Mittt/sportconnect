@@ -45,7 +45,8 @@ public class MediaSweepRunner {
         MediaProperties.Sweep sweep = properties.getSweep();
         Instant now = clock.instant();
         List<UUID> due = repository.findSweepCandidateIds(MediaStatus.PENDING, now.minus(sweep.getPendingTtl()), MediaStatus.READY,
-                now.minus(sweep.getReadyTtl()), MediaStatus.RELEASED, sweep.getMaxAttempts(), PageRequest.of(0, sweep.getBatchSize()));
+                now.minus(sweep.getReadyTtl()), MediaStatus.RELEASED, now.minus(sweep.getCleanupGrace()), sweep.getMaxAttempts(),
+                PageRequest.of(0, sweep.getBatchSize()));
         int handled = 0;
         for (UUID id : due) {
             try {

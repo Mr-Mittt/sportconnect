@@ -10,6 +10,7 @@ import com.sportconnect.media.api.model.MediaPurpose;
 import com.sportconnect.media.api.model.MediaStatus;
 import com.sportconnect.media.api.service.MediaService;
 import com.sportconnect.media.entity.Media;
+import com.sportconnect.media.entity.MediaBucket;
 import com.sportconnect.media.repository.MediaRepository;
 import com.sportconnect.media.service.MediaSweepRunner;
 import com.sportconnect.media.storage.MediaStorage;
@@ -36,6 +37,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * MEDIA-1 end to end: upload URL, a real PUT to a real S3 server (the dev MinIO image: the same API as R2), confirm (real WebP re-encode),
@@ -71,6 +74,8 @@ class MediaIntegrationTest extends RedisBaseIT {
     private MediaStorage storage;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -322,7 +327,182 @@ class MediaIntegrationTest extends RedisBaseIT {
         }
 
         assertThat(mediaRepository.findById(attached).orElseThrow().getStatus()).isEqualTo(MediaStatus.ATTACHED);
-        assertThat(mediaRepository.countByOwnerUserIdAndStatusIn(other, List.of(MediaStatus.PENDING))).isEqualTo(3);
+        assertThat(mediaRepository.countByOwnerUserIdAndPurposeAndStatusIn(other, MediaPurpose.USER_COVER, List.of(MediaStatus.PENDING)))
+                .isEqualTo(3);
+    }
+
+    // ---- MEDIA-5: post pictures ---------------------------------------------------------------------------------------------------
+
+    @Test
+    void aPostPictureIsHdAndGoesToTheBucketItsPurposeNames() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+
+        UUID wide = confirmedPicture(user, "POST_PUBLIC", encode(picture(3000, 2000), "jpeg"), "image/jpeg");
+        UUID tall = confirmedPicture(user, "POST_PRIVATE", encode(picture(1500, 3000), "jpeg"), "image/jpeg");
+
+        // HD: the longest side is 1280 (full) and 480 (thumb), the whole picture, ratio kept
+        Media wideRow = mediaRepository.findById(wide).orElseThrow();
+        assertThat(wideRow.getWidth()).isEqualTo(1280);
+        assertThat(wideRow.getHeight()).isEqualTo(853);
+        Media tallRow = mediaRepository.findById(tall).orElseThrow();
+        assertThat(tallRow.getWidth()).isEqualTo(640);
+        assertThat(tallRow.getHeight()).isEqualTo(1280);
+        assertThat(wideRow.getBucket()).isEqualTo(MediaBucket.PUBLIC);
+        assertThat(tallRow.getBucket()).isEqualTo(MediaBucket.PRIVATE);
+
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + wide + "/full.webp")).isNotNull();
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + wide + "/thumb.webp")).isNotNull();
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + wide + "/full.webp")).isNull();
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + tall + "/full.webp")).isNotNull();
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + tall + "/full.webp")).as("a private post picture is never public").isNull();
+        assertThat(mediaService.getUrls(List.of(wide)).get(wide)).startsWith(MinioTestContainer.endpoint() + "/" + PUBLIC_BUCKET + "/");
+        assertThat(mediaService.getUrls(List.of(tall)).get(tall)).contains("X-Amz-Signature");
+    }
+
+    @Test
+    void theUploadCapIsCountedPerPurposeSoAnAvatarNeverEvictsAPostPicture() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        List<UUID> posts = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            posts.add(UUID.fromString(uploadUrl(user, "POST_PRIVATE", "image/jpeg", 1000).at("/data/mediaId").asText()));
+        }
+        List<UUID> avatars = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            avatars.add(UUID.fromString(uploadUrl(user, "USER_AVATAR", "image/png", 1000).at("/data/mediaId").asText()));
+        }
+        for (UUID id : posts) {
+            assertThat(mediaRepository.findById(id).orElseThrow().getStatus())
+                    .as("three avatar uploads must not evict a post picture").isEqualTo(MediaStatus.PENDING);
+        }
+        // the avatars are the OLDEST uploads of all, so an eviction that ignored the purpose would take one of them
+        for (UUID avatar : avatars) {
+            setCreatedAt(avatar, OffsetDateTime.now().minusMinutes(90));
+        }
+        setCreatedAt(posts.get(0), OffsetDateTime.now().minusMinutes(30));
+        setCreatedAt(posts.get(1), OffsetDateTime.now().minusMinutes(20));
+        setCreatedAt(posts.get(2), OffsetDateTime.now().minusMinutes(10));
+
+        UUID fourth = UUID.fromString(uploadUrl(user, "POST_PRIVATE", "image/jpeg", 1000).at("/data/mediaId").asText());
+
+        assertThat(mediaRepository.findById(posts.get(0)).orElseThrow().getStatus()).isEqualTo(MediaStatus.RELEASED);
+        assertThat(mediaRepository.findById(posts.get(1)).orElseThrow().getStatus()).isEqualTo(MediaStatus.PENDING);
+        assertThat(mediaRepository.findById(fourth).orElseThrow().getStatus()).isEqualTo(MediaStatus.PENDING);
+        assertThat(mediaRepository.countByOwnerUserIdAndPurposeAndStatusIn(user, MediaPurpose.USER_AVATAR, List.of(MediaStatus.PENDING)))
+                .as("and a post picture evicts only its own purpose").isEqualTo(3);
+    }
+
+    // ---- MEDIA-5: moving a picture between buckets ---------------------------------------------------------------------------------
+
+    @Test
+    void aPictureMovesToThePublicBucketAndTheSweepDeletesTheOldObjectsOnlyAfterTheGrace() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        UUID id = confirmedPicture(user, "POST_PRIVATE", encode(picture(1600, 900), "jpeg"), "image/jpeg");
+        mediaService.claim(id, user, MediaPurpose.POST_PRIVATE);
+        byte[] fullBefore = storage.get(PRIVATE_BUCKET, "m/" + id + "/full.webp");
+        byte[] thumbBefore = storage.get(PRIVATE_BUCKET, "m/" + id + "/thumb.webp");
+
+        mediaService.changeBucket(id, user, true);
+
+        Media moved = mediaRepository.findById(id).orElseThrow();
+        assertThat(moved.getBucket()).isEqualTo(MediaBucket.PUBLIC);
+        assertThat(moved.getCleanupBucket()).isEqualTo(MediaBucket.PRIVATE);
+        assertThat(moved.getStatus()).as("the picture stays attached").isEqualTo(MediaStatus.ATTACHED);
+        assertThat(moved.getPurpose()).as("the purpose is what it was uploaded for").isEqualTo(MediaPurpose.POST_PRIVATE);
+        assertThat(storage.get(PUBLIC_BUCKET, "m/" + id + "/full.webp")).isEqualTo(fullBefore);
+        assertThat(storage.get(PUBLIC_BUCKET, "m/" + id + "/thumb.webp")).isEqualTo(thumbBefore);
+        String url = mediaService.getUrls(List.of(id)).get(id);
+        assertThat(url).startsWith(MinioTestContainer.endpoint() + "/" + PUBLIC_BUCKET + "/");
+        assertThat(http.send(HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.discarding()).statusCode())
+                .as("the CDN url works without a signature").isEqualTo(200);
+
+        sweep.runOnce();
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + id + "/full.webp")).as("inside the grace period nothing is deleted").isNotNull();
+        assertThat(mediaRepository.findById(id).orElseThrow().getCleanupBucket()).isEqualTo(MediaBucket.PRIVATE);
+
+        setStatusChangedAt(id, OffsetDateTime.now().minusMinutes(20));
+        sweep.runOnce();
+
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + id + "/full.webp")).isNull();
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + id + "/thumb.webp")).isNull();
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + id + "/full.webp")).as("the live objects stay").isNotNull();
+        Media cleaned = mediaRepository.findById(id).orElseThrow();
+        assertThat(cleaned.getCleanupBucket()).isNull();
+        assertThat(cleaned.getStatus()).isEqualTo(MediaStatus.ATTACHED);
+    }
+
+    @Test
+    void aPictureMovesToThePrivateBucketAndItsSignedUrlWorksWhileTheBareUrlDoesNot() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        UUID id = confirmedPicture(user, "POST_PUBLIC", encode(picture(1000, 700), "jpeg"), "image/jpeg");
+        mediaService.claim(id, user, MediaPurpose.POST_PUBLIC);
+
+        mediaService.changeBucket(id, user, false);
+
+        assertThat(mediaRepository.findById(id).orElseThrow().getBucket()).isEqualTo(MediaBucket.PRIVATE);
+        String signed = mediaService.getUrls(List.of(id)).get(id);
+        HttpResponse<byte[]> withSignature = http.send(HttpRequest.newBuilder(URI.create(signed)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(withSignature.statusCode()).isEqualTo(200);
+        assertThat(new String(withSignature.body(), 8, 4, StandardCharsets.US_ASCII)).isEqualTo("WEBP");
+        String bare = signed.substring(0, signed.indexOf('?'));
+        assertThat(http.send(HttpRequest.newBuilder(URI.create(bare)).GET().build(), HttpResponse.BodyHandlers.discarding())
+                .statusCode()).isEqualTo(403);
+
+        setStatusChangedAt(id, OffsetDateTime.now().minusMinutes(20));
+        sweep.runOnce();
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + id + "/full.webp")).as("the public copy is gone after the grace").isNull();
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + id + "/full.webp")).isNotNull();
+    }
+
+    @Test
+    void aPictureMovedAwayAndStraightBackKeepsItsObjectsAndTheSweepDeletesTheRightBucket() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        UUID id = confirmedPicture(user, "POST_PRIVATE", encode(picture(1200, 800), "jpeg"), "image/jpeg");
+        mediaService.claim(id, user, MediaPurpose.POST_PRIVATE);
+
+        mediaService.changeBucket(id, user, true);
+        mediaService.changeBucket(id, user, false);
+
+        Media row = mediaRepository.findById(id).orElseThrow();
+        assertThat(row.getBucket()).isEqualTo(MediaBucket.PRIVATE);
+        assertThat(row.getCleanupBucket()).as("the cleanup always names the bucket just left").isEqualTo(MediaBucket.PUBLIC);
+
+        setStatusChangedAt(id, OffsetDateTime.now().minusMinutes(20));
+        sweep.runOnce();
+
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + id + "/full.webp")).as("the live bucket is never swept").isNotNull();
+        assertThat(storage.head(PRIVATE_BUCKET, "m/" + id + "/thumb.webp")).isNotNull();
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + id + "/full.webp")).isNull();
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + id + "/thumb.webp")).isNull();
+    }
+
+    @Test
+    void aMoveSuspendsTheCallersTransactionSoItIsCommittedEvenWhenTheCallerRollsBack() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        UUID id = confirmedPicture(user, "POST_PRIVATE", encode(picture(900, 600), "jpeg"), "image/jpeg");
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            mediaService.changeBucket(id, user, true);
+            status.setRollbackOnly();
+        });
+
+        assertThat(mediaRepository.findById(id).orElseThrow().getBucket())
+                .as("the move ran in its own transaction: the caller's rollback does not undo it").isEqualTo(MediaBucket.PUBLIC);
+        assertThat(storage.head(PUBLIC_BUCKET, "m/" + id + "/full.webp")).isNotNull();
+    }
+
+    @Test
+    void changeBucketRefusesAnotherOwnersPictureAndOneThatIsNotConfirmed() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        UUID other = createUserWithRoles(true, "USER");
+        UUID confirmed = confirmedPicture(user, "POST_PRIVATE", encode(picture(500, 500), "jpeg"), "image/jpeg");
+        UUID pending = UUID.fromString(uploadUrl(user, "POST_PRIVATE", "image/jpeg", 1000).at("/data/mediaId").asText());
+
+        assertThat(org.junit.jupiter.api.Assertions.assertThrows(com.sportconnect.common.exception.NotFoundException.class,
+                () -> mediaService.changeBucket(confirmed, other, true)).getErrorCode()).isEqualTo("MEDIA_NOT_FOUND");
+        assertThat(org.junit.jupiter.api.Assertions.assertThrows(com.sportconnect.common.exception.BadRequestException.class,
+                () -> mediaService.changeBucket(pending, user, true)).getErrorCode()).isEqualTo("MEDIA_NOT_READY");
+        assertThat(mediaRepository.findById(confirmed).orElseThrow().getBucket()).isEqualTo(MediaBucket.PRIVATE);
     }
 
     // ---- the sweep ------------------------------------------------------------------------------------------------------------------
@@ -421,6 +601,15 @@ class MediaIntegrationTest extends RedisBaseIT {
         JsonNode upload = uploadUrl(user, "USER_AVATAR", "image/png", png.length);
         put(upload, png, "image/png");
         return UUID.fromString(upload.at("/data/mediaId").asText());
+    }
+
+    /** Upload URL, a real PUT and confirm for a picture of the given purpose; returns its id (status READY). */
+    private UUID confirmedPicture(UUID user, String purpose, byte[] bytes, String contentType) throws Exception {
+        JsonNode upload = uploadUrl(user, purpose, contentType, bytes.length);
+        UUID id = UUID.fromString(upload.at("/data/mediaId").asText());
+        assertThat(put(upload, bytes, contentType).statusCode()).isEqualTo(200);
+        mockMvc.perform(post("/api/media/{id}/confirm", id).header("Authorization", bearer(user))).andExpect(status().isOk());
+        return id;
     }
 
     private UUID confirmedAvatar(UUID user) throws Exception {

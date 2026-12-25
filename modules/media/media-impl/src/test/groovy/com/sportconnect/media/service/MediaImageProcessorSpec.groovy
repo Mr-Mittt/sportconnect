@@ -87,6 +87,30 @@ class MediaImageProcessorSpec extends Specification {
         readWebp(result.variants()[MediaVariant.THUMB]).width == 240
     }
 
+    def "a post picture keeps its whole picture: longest side 1280 (HD) and 480, ratio kept, nothing cropped"() {
+        when:
+        def wide = processor.process(encode(picture(3000, 2000), 'jpeg'), MediaPurpose.POST_PUBLIC)
+        def tall = processor.process(encode(picture(1500, 3000), 'png'), MediaPurpose.POST_PRIVATE)
+
+        then:
+        wide.width() == 1280 && wide.height() == 853
+        def wideThumb = readWebp(wide.variants()[MediaVariant.THUMB])
+        wideThumb.width == 480 && wideThumb.height == 320
+        tall.width() == 640 && tall.height() == 1280
+        def tallThumb = readWebp(tall.variants()[MediaVariant.THUMB])
+        tallThumb.width == 240 && tallThumb.height == 480
+    }
+
+    def "a post picture smaller than HD is never enlarged"() {
+        when:
+        def result = processor.process(encode(picture(800, 600), 'jpeg'), MediaPurpose.POST_PUBLIC)
+
+        then:
+        result.width() == 800 && result.height() == 600
+        def thumb = readWebp(result.variants()[MediaVariant.THUMB])
+        thumb.width == 480 && thumb.height == 360
+    }
+
     def "a picture smaller than a variant is never enlarged"() {
         when:
         def result = processor.process(encode(picture(60, 40), 'png'), MediaPurpose.USER_AVATAR)

@@ -61,11 +61,13 @@ public class MediaImageProcessor {
             case AVATAR -> sizes.getAvatarFull();
             case COVER -> sizes.getCoverFull();
             case FIT -> sizes.getQrFull();
+            case POST -> sizes.getPostFull();
         };
         int thumbEdge = switch (purpose.getShape()) {
             case AVATAR -> sizes.getAvatarThumb();
             case COVER -> sizes.getCoverThumb();
             case FIT -> sizes.getQrThumb();
+            case POST -> sizes.getPostThumb();
         };
         BufferedImage full = fit(source, fullEdge);
         BufferedImage thumb = fit(full, thumbEdge);

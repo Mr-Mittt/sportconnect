@@ -7,14 +7,21 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Two new picture purposes for posts (MEDIA-5): `POST_PUBLIC` (public bucket) and `POST_PRIVATE` (private bucket). `POST /api/media/upload-url` accepts them; the picture is never cropped or enlarged and is stored at a longest side of 1280 px (thumb 480). Nothing uses them until the post tickets (B13) ship.
+- The unused-upload cap (`app.media.max-unused-per-owner`, 10) is now counted per owner and purpose, so uploading avatars never evicts a post picture.
+- `MediaService.changeBucket` (media-api) moves a confirmed picture between the public and private bucket; the sweep deletes the old objects after `app.media.sweep.cleanup-grace` (new, default 15 minutes).
 
 ### Applied automatically
+- Migration `V140__media_post_purposes_and_cleanup_bucket.sql`: replaces the check `chk_media_purpose` on `media` so it also accepts the two post purposes, adds the nullable column `media.cleanup_bucket` with its check and a partial index; no row is touched.
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous server release still runs on the migrated database: the new column is nullable and unused by it, and no row can hold a post purpose until the post tickets ship. Re-deploying the previous image is enough.
 
 ### Depends on
+- none
 
 ## 0.10.0 — 2026-12-24
 

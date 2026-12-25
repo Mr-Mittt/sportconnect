@@ -3,6 +3,7 @@ package com.sportconnect.media.repository;
 import com.sportconnect.media.api.model.MediaPurpose;
 import com.sportconnect.media.api.model.MediaStatus;
 import com.sportconnect.media.entity.Media;
+import com.sportconnect.media.entity.MediaBucket;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -49,11 +50,24 @@ public interface MediaRepository extends JpaRepository<Media, UUID> {
     int evict(@Param("id") UUID id, @Param("reason") String reason, @Param("now") Instant now,
               @Param("unused") Collection<MediaStatus> unused, @Param("released") MediaStatus released);
 
-    long countByOwnerUserIdAndStatusIn(UUID ownerUserId, Collection<MediaStatus> statuses);
+    /** MEDIA-5: the upload cap counts per owner and purpose. */
+    long countByOwnerUserIdAndPurposeAndStatusIn(UUID ownerUserId, MediaPurpose purpose, Collection<MediaStatus> statuses);
 
-    /** The owner's ids in one status, oldest first: what the eviction takes from. */
-    @Query("SELECT m.id FROM Media m WHERE m.ownerUserId = :owner AND m.status = :status ORDER BY m.createdAt ASC, m.id ASC")
-    List<UUID> findIdsByOwnerAndStatusOldestFirst(@Param("owner") UUID owner, @Param("status") MediaStatus status, Pageable page);
+    /** The owner's ids of one purpose in one status, oldest first: what the eviction takes from. */
+    @Query("SELECT m.id FROM Media m WHERE m.ownerUserId = :owner AND m.purpose = :purpose AND m.status = :status "
+            + "ORDER BY m.createdAt ASC, m.id ASC")
+    List<UUID> findIdsByOwnerAndPurposeAndStatusOldestFirst(@Param("owner") UUID owner, @Param("purpose") MediaPurpose purpose,
+                                                            @Param("status") MediaStatus status, Pageable page);
+
+    /**
+     * MEDIA-5: switches a picture to the other bucket and remembers the old one for the sweep; 0 when it is no longer in {@code from}
+     * or no longer movable (released, or deleted meanwhile). One compare-and-set, so two moves of one picture never both win.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Media m SET m.bucket = :to, m.cleanupBucket = :from, m.statusChangedAt = :now "
+            + "WHERE m.id = :id AND m.bucket = :from AND m.status IN :movable")
+    int switchBucket(@Param("id") UUID id, @Param("from") MediaBucket from, @Param("to") MediaBucket to, @Param("now") Instant now,
+                     @Param("movable") Collection<MediaStatus> movable);
 
     /** One batch query for a page of pictures: only id and bucket of those that can still be shown. */
     @Query("SELECT new com.sportconnect.media.repository.MediaUrlView(m.id, m.bucket) FROM Media m "
@@ -67,11 +81,12 @@ public interface MediaRepository extends JpaRepository<Media, UUID> {
     @Query("SELECT m.id FROM Media m WHERE m.attempts < :maxAttempts AND ("
             + "(m.status = :pending AND m.statusChangedAt < :pendingBefore) "
             + "OR (m.status = :ready AND m.statusChangedAt < :readyBefore) "
-            + "OR m.status = :released) ORDER BY m.statusChangedAt ASC, m.id ASC")
+            + "OR m.status = :released "
+            + "OR (m.cleanupBucket IS NOT NULL AND m.statusChangedAt < :cleanupBefore)) ORDER BY m.statusChangedAt ASC, m.id ASC")
     List<UUID> findSweepCandidateIds(@Param("pending") MediaStatus pending, @Param("pendingBefore") Instant pendingBefore,
                                      @Param("ready") MediaStatus ready, @Param("readyBefore") Instant readyBefore,
-                                     @Param("released") MediaStatus released, @Param("maxAttempts") int maxAttempts,
-                                     Pageable page);
+                                     @Param("released") MediaStatus released, @Param("cleanupBefore") Instant cleanupBefore,
+                                     @Param("maxAttempts") int maxAttempts, Pageable page);
 
     /**
      * The row, locked for the rest of the caller's transaction, or empty when it is gone or <b>locked by another runner</b>

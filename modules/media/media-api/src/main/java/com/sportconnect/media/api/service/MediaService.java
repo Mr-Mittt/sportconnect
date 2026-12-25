@@ -36,6 +36,29 @@ public interface MediaService {
      */
     Map<UUID, String> getUrls(Collection<UUID> mediaIds, MediaVariant variant);
 
+    /**
+     * Moves a picture to the other bucket (MEDIA-5): a post whose audience changed (a sport added or removed) or whose picture was
+     * uploaded for the other audience. The row's {@code purpose} does not change, only where the objects are.
+     *
+     * <p>Flow: read the row; already in the target bucket is a no-op; read both variants from the old bucket and write them to the
+     * target with that bucket's cache header; then one compare-and-set switches {@code bucket} and records the old one for the sweep,
+     * which deletes the old objects after a grace period ({@code app.media.sweep.cleanup-grace}). A reader holding the old URL keeps
+     * working until then. A public-to-private move does <b>not</b> purge Cloudflare's cache: anyone who already held the CDN URL may
+     * still load the picture until the cache evicts it.
+     *
+     * <p><b>Transaction rule.</b> It suspends the caller's transaction ({@code NOT_SUPPORTED}) and works on committed rows: no
+     * database transaction is open during an object-store call. So call it before or after the caller's own transaction, never
+     * expect it to see an uncommitted {@link #claim}. The row must be {@code READY} or {@code ATTACHED}. <b>Never call it after a
+     * {@code claim} of the same picture in the same transaction:</b> that update holds the row locked until the caller commits and the
+     * move's own transaction would wait for it, which is a deadlock with itself. Move first (while the picture is {@code READY}), or
+     * after the commit.
+     *
+     * @throws com.sportconnect.common.exception.NotFoundException           {@code MEDIA_NOT_FOUND}: no such id, or it is not the caller's
+     * @throws com.sportconnect.common.exception.ConflictException           {@code MEDIA_EXPIRED}: released, deleted or never confirmed
+     * @throws com.sportconnect.common.exception.ServiceUnavailableException {@code MEDIA_STORAGE_UNAVAILABLE}: a copy failed; nothing changed
+     */
+    void changeBucket(UUID mediaId, UUID ownerId, boolean toPublic);
+
     /** {@link #getUrls(Collection, MediaVariant)} for the {@link MediaVariant#FULL} size. */
     default Map<UUID, String> getUrls(Collection<UUID> mediaIds) {
         return getUrls(mediaIds, MediaVariant.FULL);

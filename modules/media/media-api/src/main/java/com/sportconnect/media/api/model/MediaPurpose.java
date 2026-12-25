@@ -16,7 +16,11 @@ public enum MediaPurpose {
     USER_COVER(true, Shape.COVER),
     GROUP_AVATAR(false, Shape.AVATAR),
     GROUP_COVER(false, Shape.COVER),
-    GROUP_FUND_QR(false, Shape.FIT);
+    GROUP_FUND_QR(false, Shape.FIT),
+    /** MEDIA-5: a picture of a post that has a sport (a community post); public bucket. */
+    POST_PUBLIC(true, Shape.POST),
+    /** MEDIA-5: a picture of a post with no sport (author and friends) or of a group post; private bucket. */
+    POST_PRIVATE(false, Shape.POST);
 
     /** Which set of variant sizes the picture gets. */
     public enum Shape {
@@ -25,7 +29,9 @@ public enum MediaPurpose {
         /** A wide picture (the client crops it to 3:1). */
         COVER,
         /** The whole picture as the user chose it, only ever shrunk (a QR code). */
-        FIT
+        FIT,
+        /** MEDIA-5: a picture in a post, never cropped, shrunk to the HD size (1280 px full, 480 px thumb). */
+        POST
     }
 
     private final boolean publicBucket;
@@ -54,5 +60,10 @@ public enum MediaPurpose {
     /** True for a picture kept whole (no crop), sized by {@code qrFull} / {@code qrThumb}. */
     public boolean isFit() {
         return shape == Shape.FIT;
+    }
+
+    /** True for a post picture (MEDIA-5), sized by {@code postFull} / {@code postThumb}. */
+    public boolean isPost() {
+        return shape == Shape.POST;
     }
 }

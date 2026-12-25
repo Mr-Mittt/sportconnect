@@ -136,6 +136,11 @@ class UserProfilePicturePostgresRaceTest {
         public Map<UUID, String> getUrls(Collection<UUID> mediaIds, MediaVariant variant) {
             return delegate.getUrls(mediaIds, variant);
         }
+
+        @Override
+        public void changeBucket(UUID mediaId, UUID ownerId, boolean toPublic) {
+            delegate.changeBucket(mediaId, ownerId, toPublic);
+        }
     }
 
     /**
@@ -152,7 +157,7 @@ class UserProfilePicturePostgresRaceTest {
 
         @Bean
         RendezvousMediaService media(MediaRepository repository, MediaProperties properties) {
-            return new RendezvousMediaService(new MediaServiceImpl(repository, properties, new PrivateUrlSigner(properties)));
+            return new RendezvousMediaService(new MediaServiceImpl(repository, properties, new PrivateUrlSigner(properties), null));
         }
 
         @Bean
