@@ -42,3 +42,7 @@ A signed-out visitor who opens `/posts/:id` can read a **public** post and its c
 - **Not proven here:** the real Caddy and real crawlers (B12, INFRA-31), a second instance (reads only), and rate limiting (A40).
 - **Review gate (owner):** the public surface is open to review before the client work builds on it: an anonymous caller can read any public `USER_FEED` post and its comments by id, with the author's name and avatar, the place name, the comments and their authors' names.
 
+
+## Delta (A21, 2026-12-25)
+
+The public read no longer covers a `USER_FEED` post with no sport: for it `PostGate` allows only the author and an accepted friend, whatever `visibility` says, so a stranger and an anonymous reader get `403 POST_FORBIDDEN` on the post and its comments. A public post with a sport is unchanged.

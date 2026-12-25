@@ -20,8 +20,10 @@ class PostGateSpec extends Specification {
     UUID viewerId = UUID.randomUUID()
     Long groupId = 5L
 
-    private Post post(PostType type = PostType.USER_FEED, String visibility = "public", Long gId = null) {
+    // A21: a post has a sport unless the test says otherwise (a sportless USER_FEED post is author-and-friends only)
+    private Post post(PostType type = PostType.USER_FEED, String visibility = "public", Long gId = null, Long sportId = 7L) {
         Post.builder()
+                .sportId(sportId)
                 .id(1L)
                 .userId(ownerId)
                 .groupId(gId)
@@ -83,6 +85,82 @@ class PostGateSpec extends Specification {
 
         expect:
         postGate.isVisibleTo(p, viewerId)
+    }
+
+    // ── A21: a USER_FEED post with no sport is for its author and friends only ──
+
+    def "A21 a sportless public USER_FEED post is not visible to a stranger"() {
+        given:
+        def p = post(PostType.USER_FEED, "public", null, null)
+
+        when:
+        def result = postGate.isVisibleTo(p, viewerId)
+
+        then:
+        1 * userFriendService.areFriends(ownerId, viewerId) >> false
+        !result
+    }
+
+    def "A21 a sportless public USER_FEED post is not visible to an anonymous reader, and no friend lookup is made"() {
+        given:
+        def p = post(PostType.USER_FEED, "public", null, null)
+
+        when:
+        def r0 = postGate.isVisibleTo(p, null)
+
+        then:
+        !r0
+        0 * userFriendService._
+    }
+
+    def "A21 a sportless public USER_FEED post is visible to an accepted friend"() {
+        given:
+        def p = post(PostType.USER_FEED, "public", null, null)
+
+        when:
+        def result = postGate.isVisibleTo(p, viewerId)
+
+        then:
+        1 * userFriendService.areFriends(ownerId, viewerId) >> true
+        result
+    }
+
+    def "A21 a sportless public USER_FEED post is visible to its author without a friend lookup"() {
+        given:
+        def p = post(PostType.USER_FEED, "public", null, null)
+
+        when:
+        def r0 = postGate.isVisibleTo(p, ownerId)
+
+        then:
+        r0
+        0 * userFriendService._
+    }
+
+    def "A21 a sportless private USER_FEED post stays owner-only, even for a friend"() {
+        given:
+        def p = post(PostType.USER_FEED, "private", null, null)
+
+        when:
+        def r0 = postGate.isVisibleTo(p, viewerId)
+
+        then:
+        !r0
+        0 * userFriendService._
+    }
+
+    def "A21 a public USER_FEED post that has a sport is still visible to a stranger and an anonymous reader"() {
+        given:
+        def p = post(PostType.USER_FEED, "public", null, 7L)
+
+        when:
+        def r0 = postGate.isVisibleTo(p, viewerId)
+        def r1 = postGate.isVisibleTo(p, null)
+
+        then:
+        r0
+        r1
+        0 * userFriendService._
     }
 
     def "SESSION-100 a SESSION_ANNOUNCEMENT post is visible to any viewer, signed in or not, like a public post"() {

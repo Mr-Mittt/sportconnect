@@ -169,11 +169,13 @@ class PostPicturesIntegrationTest extends RedisBaseIT {
             assertThat(http.send(HttpRequest.newBuilder(URI.create(bare)).GET().build(), HttpResponse.BodyHandlers.discarding())
                     .statusCode()).as("the bare URL of a private picture is refused").isNotEqualTo(200);
         }
-        // the post is public, so a stranger and an anonymous reader read it, without its pictures
+        // A21: a post with no sport is for its author and friends, so a stranger and an anonymous reader cannot read it at all
         for (UUID viewer : new UUID[] {stranger, null}) {
-            JsonNode data = readPost(viewer, postId).at("/data");
-            assertThat(data.at("/content").asText()).isEqualTo("just for friends");
-            assertThat(data.at("/media")).as("viewer " + viewer).isEmpty();
+            var builder = get("/api/posts/{id}", postId);
+            if (viewer != null) {
+                builder = builder.header("Authorization", bearer(viewer));
+            }
+            mockMvc.perform(builder).andExpect(status().isForbidden());
         }
     }
 
@@ -287,7 +289,8 @@ class PostPicturesIntegrationTest extends RedisBaseIT {
         assertThat(priv.getCleanupBucket()).as("the public copies wait for the sweep").isEqualTo(MediaBucket.PUBLIC);
         assertThat(storage.head(PRIVATE_BUCKET, "m/" + a + "/full.webp")).isNotNull();
         assertThat(storage.head(PUBLIC_BUCKET, "m/" + a + "/full.webp")).as("still there inside the grace").isNotNull();
-        assertThat(readPost(stranger, postId).at("/data/media")).isEmpty();
+        // A21: the post has no sport now, so a stranger cannot read it; a friend reads it with its picture
+        mockMvc.perform(get("/api/posts/{id}", postId).header("Authorization", bearer(stranger))).andExpect(status().isForbidden());
         assertThat(readPost(friend, postId).at("/data/media")).hasSize(1);
 
         // the sport comes back: public again

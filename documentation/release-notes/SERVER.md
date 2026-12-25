@@ -11,6 +11,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - The unused-upload cap (`app.media.max-unused-per-owner`, 10) is now counted per owner and purpose, so uploading avatars never evicts a post picture.
 - `MediaService.changeBucket` (media-api) moves a confirmed picture between the public and private bucket; the sweep deletes the old objects after `app.media.sweep.cleanup-grace` (new, default 15 minutes).
 - Pictures on posts (B13): `POST /api/posts` and `PUT /api/posts/{id}` accept `mediaIds` (up to 10 confirmed `POST_PUBLIC` or `POST_PRIVATE` pictures of the caller, in display order; on an edit `null` leaves the pictures alone, `[]` removes them all, a list is the new full set). A `USER_FEED` post with a sport has public pictures; a sportless `USER_FEED` post and a `GROUP_POST` have private ones, whatever `visibility` says, and the server moves a picture to the bucket the post needs. Private pictures come back as signed URLs to the author, the author's friends (user posts) or the group's members (group posts); anyone else who can read the post gets it without pictures. Every post response lists `media` with `mediaUrl` and `thumbnailUrl`. `GROUP_BROADCAST` posts cannot carry pictures. Raw `mediaUrls` are refused. New codes `POST_MEDIA_LIMIT` (400), `POST_MEDIA_NOT_ALLOWED` (400) and `POST_CHANGED_RETRY` (409: another edit changed the post first, reload and try again). Deleting a post releases its pictures. `MediaService.claim` gains an overload that accepts a set of purposes. The client shows none of this until CLIENT-MEDIA-4.
+- A post with no sport (a `USER_FEED` post, A21) is readable only by its author and the author's friends, whatever its `visibility` says: a stranger or a signed-out reader gets 403 `POST_FORBIDDEN` on `GET /api/posts/{id}` and its comments, and the shared-link card is the generic YourSport card. Posts with a sport are unchanged. Posts that were public with no sport stop being public at once (no migration).
 
 ### Applied automatically
 - Migration `V140__media_post_purposes_and_cleanup_bucket.sql`: replaces the check `chk_media_purpose` on `media` so it also accepts the two post purposes, adds the nullable column `media.cleanup_bucket` with its check and a partial index; no row is touched.
@@ -20,7 +21,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 - none
 
 ### Rollback
-- The previous server release still runs on the migrated database: the new columns are nullable and unused by it. Posts created with pictures after this release keep working in the previous image except that their pictures show with no URL (the row has no `media_url`); nothing else breaks. Re-deploying the previous image is enough.
+- The previous server release still runs on the migrated database: the new columns are nullable and unused by it. Posts created with pictures after this release keep working in the previous image except that their pictures show with no URL (the row has no `media_url`); nothing else breaks. Re-deploying the previous image is enough. Rolling back also makes posts with no sport readable by anyone again, if they are public.
 
 ### Depends on
 - none

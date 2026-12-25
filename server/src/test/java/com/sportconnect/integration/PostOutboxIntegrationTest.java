@@ -94,6 +94,7 @@ class PostOutboxIntegrationTest extends RedisBaseIT {
 
     private Long seedPost(PostType type, UUID author) {
         return postRepository.save(Post.builder().userId(author).postType(type).content("post")
+                .sportId(7L) // A21: a post with no sport is author-and-friends only, and these tests like and comment as strangers
                 .visibility("public").isActive(true).build()).getId();
     }
 

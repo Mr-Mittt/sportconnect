@@ -143,6 +143,7 @@ class PostAccessGateIntegrationTest extends RedisBaseIT {
                 .groupId(groupId)
                 .postType(type)
                 .content("content")
+                .sportId(7L) // A21: a post with no sport is author-and-friends only, so these fixtures carry a sport
                 .visibility(visibility)
                 .isActive(active)
                 .build();
@@ -367,6 +368,7 @@ class PostAccessGateIntegrationTest extends RedisBaseIT {
                 .userId(ownerId)
                 .postType(PostType.USER_FEED)
                 .content("shared")
+                .sportId(7L) // A21: a post with no sport is author-and-friends only, so these fixtures carry a sport
                 .visibility("public")
                 .isActive(true)
                 .locationName("Court 1")

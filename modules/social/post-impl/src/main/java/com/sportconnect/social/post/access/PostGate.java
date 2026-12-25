@@ -47,7 +47,8 @@ public class PostGate implements ResourceGate<Post> {
     }
 
     /**
-     * {@code USER_FEED} visibility follows {@code post.visibility}: the owner always sees their
+     * {@code USER_FEED} visibility follows {@code post.visibility}, except that a post with no sport
+     * (A21) is only for its author and their friends: the owner always sees their
      * own post; {@code public} is visible to anyone; {@code friends} requires an accepted
      * friendship (B1); anything else (including {@code private}) is owner-only. Every group-scoped
      * type ({@code GROUP_POST}/{@code GROUP_BROADCAST}/{@code GROUP_SYSTEM}) requires group
@@ -68,17 +69,23 @@ public class PostGate implements ResourceGate<Post> {
         };
     }
 
+    /**
+     * A21: a {@code USER_FEED} post with no sport is an author-and-friends post whatever its {@code visibility} says, so
+     * {@code public} no longer lets a stranger or an anonymous reader (B11, B12) in. A post with a sport keeps the
+     * {@code visibility} rule. {@code private} stays owner-only for every post.
+     */
     private boolean isOwnerOrPublicOrFriend(Post post, UUID viewerId) {
         if (viewerId != null && post.getUserId().equals(viewerId)) {
             return true;
         }
         String visibility = post.getVisibility();
-        if ("public".equals(visibility)) {
-            return true;
+        if ("private".equals(visibility)) {
+            return false;
         }
-        if ("friends".equals(visibility)) {
+        boolean friendsOnly = post.getSportId() == null || "friends".equals(visibility);
+        if (friendsOnly) {
             return viewerId != null && userFriendService.areFriends(post.getUserId(), viewerId);
         }
-        return false;
+        return "public".equals(visibility);
     }
 }
