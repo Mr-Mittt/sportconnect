@@ -25,6 +25,7 @@ module's own implementation work).
 | # | Ticket | Title | Status |
 |---|---|---|---|
 | 1 | [NTF-6](MVP/NTF-6_DISCONNECT_OPEN_SOCKETS_ON_DEACTIVATION.md) | Low priority: close a user's already-open STOMP sockets when their account is deactivated (A28 added the CONNECT-time active check; an open socket stays until the client reconnects) | `TODO` |
+| 2 | [NTF-10](MVP/NTF-10_WEB_PUSH_DELIVERY.md) | Web push delivery: store push subscriptions, send with VAPID keys, drop dead subscriptions (client side: CLIENT-PWA-1) | `TODO` |
 
 ---
 

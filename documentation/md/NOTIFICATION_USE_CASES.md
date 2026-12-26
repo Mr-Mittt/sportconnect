@@ -314,3 +314,11 @@ B37 writes no notification. Open: whether the group's members should be told whe
 **Source:** `/feature session` (owner request: a player adds a reminder for a place and a time).
 
 When a public session becomes `SCHEDULED` (created, or moved out of `PREPARING`), each player with a matching reminder (same sport; a saved venue or the player's profile region; a local date; a window, before or after time, read in the session location's timezone) is told, own type `session.reminder.matched`, actor = the host, clicking it opens the session. Excluded: the host, deactivated accounts (new-interaction rule), private sessions and group sessions (a group session is never public today; the matcher does not ask whether a session is standalone, so a public group session is covered as soon as its generator publishes the trigger). A reminder created after the session became `SCHEDULED` never matches it. One notification per player however many reminders match. Best effort: after-commit and not retried, a lost one is accepted (as SESSION-100). Tickets: SESSION-110 (reminders), SESSION-111 (matching), CLIENT-SESSION-84, CLIENT-SESSION-85. Related candidate: NOTIF-6 (matching by sport-profile attributes) stays open and separate.
+
+### NOTIF-20 · Which notifications also go out as a web push
+**Date added:** 2026-12-26
+**Status:** `OPEN`
+**Source:** `/ticket client` (owner request: build the PWA app version, CLIENT-PWA-1 and NTF-10).
+
+Once a browser can receive web push (NTF-10), which of the existing in-app notifications should also push: all of them, only direct ones (a friend request, a join request answered, a session starting), or none until the user opts in per type. Open: whether a push is sent while the user has the app open, and whether likes and comment aggregates ever push.
+
