@@ -88,7 +88,7 @@ export function useGroupsPageData(): {
   toggleLike: (postId: string) => void;
   toggleLikeForPost: (post: Post) => void;
   deletePost: (postId: string) => void;
-  createPost: (content: string, options?: { asBroadcast: boolean }) => void;
+  createPost: (content: string, options?: { asBroadcast: boolean; mediaIds?: string[] }) => void;
   isCreatingPost: boolean;
   isCreatePostError: boolean;
   /** CLIENT-ERR-6: the raw failure, for the form's code-specific line (null while none). */
@@ -206,7 +206,7 @@ export function useGroupsPageData(): {
   );
 
   const createPost = useCallback(
-    (content: string, options?: { asBroadcast: boolean }) => {
+    (content: string, options?: { asBroadcast: boolean; mediaIds?: string[] }) => {
       if (selectedGroupId === null) return;
       // postType must be explicit: the backend defaults an omitted postType
       // to USER_FEED, then rejects it for carrying a groupId at all
@@ -216,7 +216,9 @@ export function useGroupsPageData(): {
       const postType = options?.asBroadcast ? 'GROUP_BROADCAST' : 'GROUP_POST';
       // B28: no sportId. The server stamps the group's own sport on every group post and broadcast
       // (it ignores one sent here), so Feed's sport filter never hides them.
-      createMutation.mutate({ content, groupId: selectedGroupId, postType });
+      // CLIENT-MEDIA-4: a group post's pictures are always private (the server moves them); a broadcast has none.
+      const mediaIds = options?.mediaIds !== undefined && options.mediaIds.length > 0 ? { mediaIds: options.mediaIds } : {};
+      createMutation.mutate({ content, groupId: selectedGroupId, postType, ...mediaIds });
     },
     [createMutation, selectedGroupId],
   );

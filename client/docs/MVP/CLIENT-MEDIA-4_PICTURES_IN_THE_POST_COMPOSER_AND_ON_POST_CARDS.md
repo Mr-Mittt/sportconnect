@@ -1,6 +1,6 @@
 # CLIENT-MEDIA-4 · Pictures in the post composer and on post cards
 
-**Status:** `TODO`
+**Status:** `DONE` (2026-12-25)
 **Type:** New Feature
 **Depends on:** B13 (post-impl backlog), MEDIA-5 (media backlog)
 **Filed:** 2026-12-25, from `/feature media "Allow post image"`.
@@ -30,3 +30,32 @@
 - Three new error codes need en/vi copy in `errors:codes`: `POST_MEDIA_LIMIT` (`{max}`), `POST_MEDIA_NOT_ALLOWED` (`{reason}`) and `POST_CHANGED_RETRY` (409: reload the post and send the edit again). A picture's own failures are the `MEDIA_*` codes.
 - `PostResponse.media[]` entries have `mediaUrl` and `thumbnailUrl`; a private picture's URL is signed and expires (about an hour), so do not store it. A reader who may see the post but not its pictures gets `media: []`, which is normal, not an error.
 - Changing a post's sport can flip its pictures between the two buckets; the picture URLs change after such an edit, so use the response of the edit.
+
+## Implementation summary (2026-12-25)
+
+**Approved design.** Create-only (the client has no edit-post screen, so the edit rules for `mediaIds` are not used here). Each picture is its own small slot that runs the existing `useImageUpload` for one file, so pictures upload side by side without changing that hook. The composer keeps the ordered list and answers "can the post be sent". The server owns the real bucket decision (B13), so the client only picks the purpose to start with.
+
+**What was built.**
+- Types and shared code: `MediaPurpose` gains `POST_PUBLIC` and `POST_PRIVATE`; `imageResize` gains the `post` kind (whole picture, longest side 1280 px, never cropped or enlarged; `CropKind` excludes it); `CreatePostPayload.mediaUrls` is replaced by `mediaIds`.
+- Composer: `usePostPictureDraft` (the ordered list, the cap of 10, `mediaIds`, `isBusy`, `hasFailed`), `PostPictureSlot` (one picture: preview, progress, move earlier or later, remove, retry, its own error copy), `PostPictureStrip`, and `CreatePostForm` (the Photo button is no longer inert and its `onPhotoClick` prop is gone). The purpose is `POST_PUBLIC` when a sport is chosen and the composer is not a group post, otherwise `POST_PRIVATE`. Post stays disabled while a picture is uploading or failed. A broadcast has no pictures (Photo is off while Broadcast is on, and Broadcast is off while pictures exist). `onSubmit` now reports `{ asBroadcast, mediaIds }`; Home Feed, Groups and the profile Posts tab pass `mediaIds` into the payload (omitted when empty).
+- Cards: `PostPictureGrid` (one wide, two to four in a grid, five or more as four tiles with "+N"; images only; nothing for `media: []`), `PostPictureViewer` (a dialog titled "x/total", previous and next centered on the picture's left and right edges, the Left and Right arrow keys, and a swipe left or right on touch screens; owner review 2026-12-25), used by `PostCard` and the post window (`CommentSection`). `usePostPictureRefresh` refetches the feed once when a picture fails to load (an expired signed URL), then stays quiet for that picture until it loads.
+- Copy: en and vi for the Photo button, the strip, the grid and the viewer; `POST_MEDIA_LIMIT`, `POST_MEDIA_NOT_ALLOWED` and `POST_CHANGED_RETRY` in `errors:codes` (the `MEDIA_*` upload codes already existed); an I18N-4 census row updated.
+- Mocks and stories: the MSW `POST /api/posts` accepts `mediaIds` (limit and broadcast rules like the server) and answers `media[]` with data-URI pictures; `PostPictureGrid` has a story per layout.
+
+**Found in e2e.** The arrow keys first listened on the dialog; after Next reached the last picture its button became disabled and dropped the focus, so the keys stopped working. They now listen on the window while the viewer is open.
+
+**Found by the owner (2026-12-25): "MEDIA_BUSY" on random pictures when 10 are uploaded, all requests 200.** The server decodes at most 2 confirms at once (`app.media.concurrent-confirms = 2`, a memory guard) and answers a third with 503 `MEDIA_BUSY`; `useImageUpload` retries a busy confirm once, so with 10 pictures started together some failed twice. Fix (client only, the server limit stays): `usePostPictureDraft` lets `MAX_PARALLEL_UPLOADS = 2` pictures upload at a time, the others are `queued` (the slot shows them idle and sends nothing) and start in order when one finishes, fails or is removed; Post stays disabled while any is queued. Tests: a draft test with 10 files (2 working, 8 queued, hand-over on done, failed and remove). Mutations: limit 10 and "finish does not start the next" killed; "queued counts as busy" survives as an equivalent mutation (a queued picture always has a working one ahead of it). Not run: a real upload of 10 pictures against the live server.
+
+**Picture-only post (owner, 2026-12-26).** Post was disabled without text. It now needs text or at least one finished picture (`canPost`); server B13 delta accepts it (`POST_CONTENT_REQUIRED` otherwise, en/vi added). Tests: two `CreatePostForm.pictures` tests (enabled once ready and sends `''`; all pictures failed keeps it disabled); the MSW create handler mirrors the server rule.
+
+**Decisions kept from the plan.** Reorder is move-earlier and move-later buttons (keyboard friendly), not drag and drop. The viewer has no zoom. Failed submit clears the pictures together with the text, as the composer already does; the uploaded files wait for the server sweep.
+
+**Known edge (accepted, to tell the owner).** The server keeps at most 10 unused uploads per owner and purpose and evicts the oldest. A user who picks 10, removes one and picks another has 11 unused uploads, so the oldest picture still in the composer can be evicted; the post then answers `MEDIA_EXPIRED` (409) and the existing copy says to choose the picture again. A server-side release of a removed picture would close it; not filed.
+
+## Tests and verification
+
+- **Vitest (all run):** `usePostPictureDraft.test.tsx` (7: empty, the cap and the number left out, two picks in one tick, order and move, no move past an end, a failed picture blocks until removed, clear); `PostPictureGrid.test.tsx` (7); `CreatePostForm.pictures.test.tsx` (10: ids in order, move changes the order, Post waits, a failed picture blocks, the cap and its note, public with a sport, private with none, private in a group post, broadcast and pictures exclude each other, no pictures sends `[]`); `imageResize.test.ts` (+4: the `post` kind); `PostCard.test.tsx` (+1). Existing `CreatePostForm` tests were updated for the new `onSubmit` options and the Photo button no longer being inert. `tsc -b` and `eslint` (touched folders) clean. `vitest related` over the changed files: 39 files, 659 tests passed; the i18n key-parity guard passes.
+- **Mutation (run, 11 of 11 killed, sources restored):** cap not enforced; purpose inverted; a group post counting the sport; Post enabled while uploading; move does nothing; a failed picture not blocking; a video row drawn; more than four tiles; Broadcast left on with pictures; picture side 1024; ids not sent.
+- **E2E:** new `post-pictures.spec.ts` (2 tests) passed. Affected specs run (8 files, 38 tests, `--workers=1`): 36 passed, 2 failed in the batch: `home-feed-journey.spec.ts:364` (the Escape popover, the known HF-21 flake) and `feed-groups-journey.spec.ts` step 5 (the group feed showed no article). Both passed on an isolated re-run, and `feed-groups-journey` passed 3 of 3 more times; I could not reproduce the second failure, so it is recorded as a one-off in a batch, not proven harmless. Full e2e: CI.
+- **Visual-regression expectation:** no baseline change expected. A post without pictures draws exactly what it drew before (the strip and the grid render nothing, the file input is hidden), and no fixture post carries pictures, so no baselined surface changes; `BASELINE-UPDATE-10` gets no row. Visual regression was not run here.
+- **Not proven here:** a real browser PUT to R2 (CORS of the bucket for the post purposes, `infra/scripts/verify-media-storage.mjs` is the owner's live check), a real server round trip, a manual screen walk in the browser or Storybook, and the keyboard and screen-reader pass.

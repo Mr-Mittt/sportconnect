@@ -91,14 +91,13 @@ export function PostsTab({ i18nOverridePrefix }: { i18nOverridePrefix?: string }
           fullName: `${user.firstName} ${user.lastName}`,
           avatarUrl: user.avatarUrl,
         }}
-        onSubmit={(content) => {
-          createPost(content, composerTarget.buildTarget());
+        onSubmit={(content, { mediaIds }) => {
+          createPost(content, composerTarget.buildTarget(), mediaIds);
           composerTarget.reset();
         }}
         sportPicker={composerTarget.sportPicker}
         communityPicker={composerTarget.communityPicker}
         isSubmitting={isCreatingPost}
-        onPhotoClick={() => {}}
         onLocationClick={() => {}}
         onTagSportClick={() => {}}
         isError={isCreatePostError}

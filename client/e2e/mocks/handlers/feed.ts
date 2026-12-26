@@ -21,18 +21,20 @@ import { consumeCreatePostFailOnce, getOverrides } from '../overrides.ts';
 import { createSessionStore, sessionIdFromRequest } from '../sessionStore.ts';
 import { deleteSessionCommentIfPresent } from './sessions.ts';
 import { groupSportIdInSession } from './groups.ts';
+import { mockPostPictureUrl } from './media.ts';
 
 function apiResponse<T>(data: T, message = 'Success'): ApiResponse<T> {
   return { success: true, message, data, timestamp: new Date().toISOString() };
 }
 
-function apiError(message: string, errorCode?: string): ApiResponse<null> {
+function apiError(message: string, errorCode?: string, errorParams?: Record<string, unknown>): ApiResponse<null> {
   return {
     success: false,
     message,
     data: null,
     timestamp: new Date().toISOString(),
     ...(errorCode ? { errorCode } : {}),
+    ...(errorParams ? { errorParams } : {}),
   };
 }
 
@@ -333,8 +335,9 @@ export const feedHandlers: HttpHandler[] = [
       return HttpResponse.json(apiError('Simulated post-creation failure'), { status: 500 });
     }
     const body = (await request.json()) as CreatePostPayload;
-    if (!body.content) {
-      return HttpResponse.json(apiError('Validation failed'), { status: 400 });
+    // B13 / CLIENT-MEDIA-4: text or at least one picture, like the server (`POST_CONTENT_REQUIRED`).
+    if (!body.content && !(body.mediaIds && body.mediaIds.length > 0)) {
+      return HttpResponse.json(apiError('A post needs text or a picture', 'POST_CONTENT_REQUIRED'), { status: 400 });
     }
     // Mirrors PostServiceImpl.createPost's own cross-field validation: an
     // omitted postType defaults to USER_FEED, which then can't carry a
@@ -349,9 +352,24 @@ export const feedHandlers: HttpHandler[] = [
         { status: 400 },
       );
     }
+    // B13, like the real server: at most 10 pictures, and none on a broadcast.
+    const mediaIds = body.mediaIds ?? [];
+    if (mediaIds.length > 10) {
+      return HttpResponse.json(apiError('Too many pictures', 'POST_MEDIA_LIMIT', { max: 10 }), { status: 400 });
+    }
+    if (mediaIds.length > 0 && postType === 'GROUP_BROADCAST') {
+      return HttpResponse.json(apiError('Pictures not allowed', 'POST_MEDIA_NOT_ALLOWED'), { status: 400 });
+    }
     const created: Post = {
       ...mockPost,
       id: `${Date.now()}000000`,
+      media: mediaIds.map((mediaId, index) => ({
+        id: Date.now() + index,
+        mediaType: 'image' as const,
+        mediaUrl: mockPostPictureUrl(mediaId),
+        thumbnailUrl: mockPostPictureUrl(mediaId, true),
+        displayOrder: index,
+      })),
       content: body.content,
       // C13: like the real server, a created post is made now, and the time is an instant (with a Z), never the fixture's date.
       createdAt: new Date().toISOString(),

@@ -24,12 +24,18 @@ export type ImageUploadState =
   | { status: 'done'; mediaId: string }
   | { status: 'failed'; errorCode: string | null };
 
+/** Options of one `start`. */
+export interface StartOptions {
+  /** Ask the server to release the caller's unused uploads of this purpose with the first upload URL (MEDIA-6). */
+  releaseUnused?: boolean;
+}
+
 export interface ImageUpload {
   state: ImageUploadState;
   /** Object URL of the resized picture, for a preview while it is uploading and after; revoked when replaced or reset. */
   previewUrl: string | null;
   /** Resizes and uploads a picked file. Resolves to the confirmed `mediaId`, or `null` when it failed or was cancelled. */
-  start: (file: File, crop?: CropArea) => Promise<string | null>;
+  start: (file: File, crop?: CropArea, options?: StartOptions) => Promise<string | null>;
   /** Stops an upload in flight and goes back to idle (the resized bytes are dropped). */
   cancel: () => void;
   /** Uploads the kept resized bytes again (a failed upload, or a `mediaId` the server no longer has). Same result as `start`. */
@@ -73,13 +79,20 @@ async function transfer(
   signal: AbortSignal,
   stages: Stages,
   delayMs: number,
+  releaseUnused: boolean,
 ): Promise<string> {
-  const requestSlot = async (): Promise<UploadUrlResponse> => {
-    const body: UploadUrlRequest = { purpose, contentType: image.contentType, sizeBytes: image.blob.size };
+  const requestSlot = async (release: boolean): Promise<UploadUrlResponse> => {
+    const body: UploadUrlRequest = {
+      purpose,
+      contentType: image.contentType,
+      sizeBytes: image.blob.size,
+      ...(release ? { releaseUnused: true } : {}),
+    };
     const response = await apiClient.post<ApiResponse<UploadUrlResponse>>('/media/upload-url', body, { signal });
     return response.data.data;
   };
-  let slot = await requestSlot();
+  // only the first URL carries the clean-up: a restart after an expiry must not release the user's other pictures
+  let slot = await requestSlot(releaseUnused);
   let restarted = false;
   let reputted = false;
   let waited = false;
@@ -99,13 +112,13 @@ async function transfer(
       if (code === 'MEDIA_EXPIRED' || code === 'MEDIA_NOT_FOUND') {
         if (restarted) throw error;
         restarted = true;
-        slot = await requestSlot();
+        slot = await requestSlot(false);
         needPut = true;
       } else if (code === 'MEDIA_NOT_UPLOADED') {
         if (reputted) throw error;
         reputted = true;
         if (Date.parse(slot.expiresAt) <= Date.now()) {
-          slot = await requestSlot();
+          slot = await requestSlot(false);
         }
         needPut = true;
       } else if (code === 'MEDIA_BUSY' || code === 'MEDIA_STORAGE_UNAVAILABLE') {
@@ -164,7 +177,7 @@ export function useImageUpload(purpose: MediaPurpose, retryDelayMs: number = RET
   );
 
   const upload = useCallback(
-    async (image: ResizedImage): Promise<string | null> => {
+    async (image: ResizedImage, releaseUnused = false): Promise<string | null> => {
       const mine = ++run.current;
       const own = new AbortController();
       controller.current = own;
@@ -179,6 +192,7 @@ export function useImageUpload(purpose: MediaPurpose, retryDelayMs: number = RET
             confirming: () => live() && setState({ status: 'confirming' }),
           },
           retryDelayMs,
+          releaseUnused,
         );
         if (!live()) return null;
         setState({ status: 'done', mediaId });
@@ -193,7 +207,7 @@ export function useImageUpload(purpose: MediaPurpose, retryDelayMs: number = RET
   );
 
   const start = useCallback(
-    async (file: File, crop?: CropArea): Promise<string | null> => {
+    async (file: File, crop?: CropArea, options?: StartOptions): Promise<string | null> => {
       abort();
       const mine = ++run.current;
       kept.current = null;
@@ -210,7 +224,7 @@ export function useImageUpload(purpose: MediaPurpose, retryDelayMs: number = RET
       kept.current = image;
       preview.current = URL.createObjectURL(image.blob);
       setPreviewUrl(preview.current);
-      return upload(image);
+      return upload(image, options?.releaseUnused === true);
     },
     [abort, dropPreview, purpose, upload],
   );

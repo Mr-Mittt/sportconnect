@@ -2,7 +2,10 @@ import { IconBallFootball, IconMapPin, IconPhoto, IconSpeakerphone } from '@tabl
 import { createElement, useMemo, useRef, useState } from 'react';
 import { MAX_POST_LENGTH } from '@/features/feed/types';
 import type { SportKey, SportProfile } from '@/shared/types/sport';
+import { MAX_POST_PICTURES, usePostPictureDraft } from '@/shared/hooks/usePostPictureDraft';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
+import { ACCEPTED_IMAGE_TYPES } from '@/shared/lib/imageResize';
+import type { MediaPurpose } from '@/shared/types/media';
 import { isEmptyDraft, serialize, trimSegments } from '@/shared/lib/mentionMarkup';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { cn } from '@/shared/lib/utils';
@@ -13,17 +16,15 @@ import type { CommunityValue } from '@/shared/lib/community';
 import { PostSportPicker } from './PostSportPicker';
 import { MentionInput, type MentionDraft, type MentionInputHandle, type MentionSource } from './MentionInput';
 import { focusFirstUnsent } from '@/shared/lib/focusFirstUnsent';
+import { PostPictureStrip } from './PostPictureStrip';
 import { UnsavedPostConfirmDialog } from './UnsavedPostConfirmDialog';
 
 interface CreatePostFormProps {
   currentUser: { firstName: string; fullName: string; avatarUrl: string | null } | undefined;
   /** `asBroadcast` is only ever true if `canBroadcast` was also true — the
    * toggle itself doesn't render otherwise (FEED-7). */
-  onSubmit: (content: string, options: { asBroadcast: boolean }) => void;
+  onSubmit: (content: string, options: { asBroadcast: boolean; mediaIds: string[] }) => void;
   isSubmitting: boolean;
-  /** Inert for this ticket (FEED-3 delta) — same "affordance exists,
-   * destination doesn't yet" pattern as HF-3/HF-4's no-op callbacks. */
-  onPhotoClick: () => void;
   onLocationClick: () => void;
   onTagSportClick: () => void;
   /** Shows the "Broadcast" switcher next to Tag sport (FEED-7) — true only
@@ -80,9 +81,9 @@ function initialsFor(fullName: string): string {
  * CLIENT-GL-50 part 2: the box is a `MentionInput` in its multi-line mode: `@` tags a friend (user post) or a group
  * member (group post), Enter adds a line, the Post button sends. The text is stored with the tags as `@[Name](id)`.
  *
- * Photo/Location/Tag-sport stay inert mockup buttons per the ticket's scope
- * delta; only content is sent to the backend (postType/groupId/sportId all
- * omitted, so the server defaults to a public USER_FEED post).
+ * CLIENT-MEDIA-4: Photo picks up to 10 pictures; each one uploads on its own as soon as it is picked (`PostPictureStrip`),
+ * and Post waits until every picture is ready. The ids go out as `mediaIds` in the order shown. A broadcast has no pictures.
+ * Location and Tag sport stay inert mockup buttons where no picker is passed.
  *
  * FEED-7: `canBroadcast` (owner/admin of the selected group, gated by the
  * caller) shows a "Broadcast" toggle next to Tag sport. `isBroadcastOn` is
@@ -102,7 +103,6 @@ export function CreatePostForm({
   currentUser,
   onSubmit,
   isSubmitting,
-  onPhotoClick,
   onLocationClick,
   onTagSportClick,
   canBroadcast = false,
@@ -128,15 +128,29 @@ export function CreatePostForm({
     return (mentionSource?.options ?? []).filter((person) => !tagged.has(person.id));
   }, [query, draft.segments, mentionSource?.options]);
 
+  // CLIENT-MEDIA-4: the pictures picked for this post. A post with a sport has public pictures, any other post private ones;
+  // picking wrong is harmless, the server moves a picture to the bucket the saved post needs (B13).
+  const pictures = usePostPictureDraft();
+  const pictureInput = useRef<HTMLInputElement>(null);
+  const [leftOut, setLeftOut] = useState(false);
+  const pictureCount = pictures.items.length;
+  const pictureWaits = pictures.isBusy || pictures.hasFailed;
+  const pictureSport = showSportAndLocation && sportPicker !== undefined && sportPicker.value !== null;
+  const pictureTarget: MediaPurpose = pictureSport ? 'POST_PUBLIC' : 'POST_PRIVATE';
+
   const hasText = !isEmptyDraft(draft.segments);
-  const unsavedGuard = useUnsavedChangesGuard(hasText, isSamePage);
+  // CLIENT-MEDIA-4: a post needs text or at least one finished picture (the server's `POST_CONTENT_REQUIRED`).
+  const canPost = hasText || pictures.mediaIds.length > 0;
+  const unsavedGuard = useUnsavedChangesGuard(hasText || pictureCount > 0, isSamePage);
 
   const submitPost = () => {
-    if (!hasText) return;
+    if (!canPost || pictureWaits) return;
     // The text is stored as typed (tags as `@[Name](id)`), trimmed at both ends; inner line breaks stay.
-    onSubmit(serialize(trimSegments(draft.segments)), { asBroadcast: canBroadcast && isBroadcastOn });
+    onSubmit(serialize(trimSegments(draft.segments)), { asBroadcast: canBroadcast && isBroadcastOn, mediaIds: pictures.mediaIds });
     inputHandle.current?.clear();
     setIsBroadcastOn(false);
+    pictures.clear();
+    setLeftOut(false);
   };
 
   return (
@@ -170,6 +184,17 @@ export function CreatePostForm({
           onSubmit={submitPost}
         />
       </div>
+      <PostPictureStrip draft={pictures} purpose={pictureTarget} />
+      {leftOut && pictureCount >= MAX_POST_PICTURES && (
+        <p role="status" className="mt-1 text-2xs text-text-muted">
+          {t('createPostForm.photoLimit', { max: MAX_POST_PICTURES })}
+        </p>
+      )}
+      {pictureWaits && (
+        <p role="status" className="mt-1 text-2xs text-text-muted">
+          {t('createPostForm.photoWait')}
+        </p>
+      )}
       <div className="border-hairline-t mt-1 flex items-center justify-between gap-2 border-border pt-2.5">
         {/* PROFILE-7: scrolls within itself instead of the page overflowing
             sideways — same overflow-x-auto/shrink-0 idiom NavTabs already
@@ -180,12 +205,28 @@ export function CreatePostForm({
         <div className="flex min-w-0 flex-1 overflow-x-auto md:gap-3.5">
           <button
             type="button"
-            onClick={onPhotoClick}
-            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-0.5 text-2xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent"
+            onClick={() => pictureInput.current?.click()}
+            disabled={isBroadcastOn || pictureCount >= MAX_POST_PICTURES}
+            title={isBroadcastOn ? t('createPostForm.photoNotWithBroadcast') : undefined}
+            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-0.5 text-2xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent disabled:cursor-default disabled:opacity-50"
           >
             {createElement(IconPhoto, { className: 'size-4', 'aria-hidden': true })}
             {t('createPostForm.photo')}
           </button>
+          <input
+            ref={pictureInput}
+            type="file"
+            multiple
+            accept={ACCEPTED_IMAGE_TYPES.join(',')}
+            className="hidden"
+            aria-label={t('createPostForm.photoInput')}
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              // Reset so picking the same file again after a remove still fires a change.
+              event.target.value = '';
+              if (files.length > 0) setLeftOut(pictures.add(files) > 0);
+            }}
+          />
           {showSportAndLocation && (
             <>
               {communityPicker !== undefined ? (
@@ -233,9 +274,10 @@ export function CreatePostForm({
             <button
               type="button"
               aria-pressed={isBroadcastOn}
+              disabled={pictureCount > 0}
               onClick={() => setIsBroadcastOn((on) => !on)}
               className={cn(
-                'flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-0.5 text-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent',
+                'flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-0.5 text-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-accent disabled:cursor-default disabled:opacity-50',
                 isBroadcastOn ? 'font-medium text-text-accent' : 'text-text-secondary',
               )}
             >
@@ -248,7 +290,7 @@ export function CreatePostForm({
           variant="primary"
           size="sm"
           onClick={submitPost}
-          disabled={!hasText || isSubmitting}
+          disabled={!canPost || isSubmitting || pictureWaits}
           className={cn('shrink-0 cursor-pointer disabled:cursor-default', POST_BUTTON_DISABLED_OVERRIDE)}
         >
           {t('createPostForm.post')}

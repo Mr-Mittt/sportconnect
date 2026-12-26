@@ -12,7 +12,6 @@ const baseProps = {
   currentUser,
   onSubmit: noop,
   isSubmitting: false,
-  onPhotoClick: noop,
   onLocationClick: noop,
   onTagSportClick: noop,
 };
@@ -94,7 +93,7 @@ describe('CreatePostForm', () => {
     await user.type(box, '  Great match today!  ');
     await user.click(screen.getByRole('button', { name: 'Post' }));
 
-    expect(onSubmit).toHaveBeenCalledWith('Great match today!', { asBroadcast: false });
+    expect(onSubmit).toHaveBeenCalledWith('Great match today!', { asBroadcast: false, mediaIds: [] });
     expect(box).toHaveTextContent('');
   });
 
@@ -124,7 +123,7 @@ describe('CreatePostForm', () => {
     await user.keyboard('second');
     expect(onSubmit).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(onSubmit).toHaveBeenCalledWith('first\nsecond', { asBroadcast: false });
+    expect(onSubmit).toHaveBeenCalledWith('first\nsecond', { asBroadcast: false, mediaIds: [] });
   });
 
   it('keeps the line breaks of a pasted text', async () => {
@@ -134,7 +133,7 @@ describe('CreatePostForm', () => {
     await user.click(screen.getByRole('textbox', { name: 'Create a post' }));
     await user.paste('one\ntwo');
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(onSubmit).toHaveBeenCalledWith('one\ntwo', { asBroadcast: false });
+    expect(onSubmit).toHaveBeenCalledWith('one\ntwo', { asBroadcast: false, mediaIds: [] });
   });
 
   it('a line break alone is not a post', async () => {
@@ -144,25 +143,21 @@ describe('CreatePostForm', () => {
     expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
   });
 
-  it('reports the inert Photo/Location/Tag sport affordances as clicks, not omitted', async () => {
-    const onPhotoClick = vi.fn();
+  it('reports the inert Location/Tag sport affordances as clicks, not omitted', async () => {
     const onLocationClick = vi.fn();
     const onTagSportClick = vi.fn();
     const user = userEvent.setup();
     renderForm(
       <CreatePostForm
         {...baseProps}
-        onPhotoClick={onPhotoClick}
         onLocationClick={onLocationClick}
         onTagSportClick={onTagSportClick}
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /Photo/ }));
     await user.click(screen.getByRole('button', { name: /Location/ }));
     await user.click(screen.getByRole('button', { name: /Tag sport/ }));
 
-    expect(onPhotoClick).toHaveBeenCalledTimes(1);
     expect(onLocationClick).toHaveBeenCalledTimes(1);
     expect(onTagSportClick).toHaveBeenCalledTimes(1);
   });
@@ -185,7 +180,7 @@ describe('CreatePostForm', () => {
     await user.type(screen.getByLabelText('Create a post'), 'Court booking confirmed!');
     await user.click(screen.getByRole('button', { name: 'Post' }));
 
-    expect(onSubmit).toHaveBeenCalledWith('Court booking confirmed!', { asBroadcast: true });
+    expect(onSubmit).toHaveBeenCalledWith('Court booking confirmed!', { asBroadcast: true, mediaIds: [] });
     expect(broadcastToggle).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -263,7 +258,7 @@ describe('CreatePostForm tagging (CLIENT-GL-50 part 2)', () => {
     await user.click(within(list).getByRole('option', { name: /Priya Shah/ }));
     expect(screen.getByRole('img', { name: 'Mention: Priya Shah' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(onSubmit).toHaveBeenCalledWith(`see @[Priya Shah](${PRIYA})`, { asBroadcast: false });
+    expect(onSubmit).toHaveBeenCalledWith(`see @[Priya Shah](${PRIYA})`, { asBroadcast: false, mediaIds: [] });
   });
 
   it('Enter while the @ list is open picks the person and adds no line', async () => {
@@ -274,7 +269,7 @@ describe('CreatePostForm tagging (CLIENT-GL-50 part 2)', () => {
     await user.keyboard('{Enter}');
     expect(screen.getByRole('img', { name: 'Mention: Priya Shah' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(onSubmit).toHaveBeenCalledWith(`@[Priya Shah](${PRIYA})`, { asBroadcast: false });
+    expect(onSubmit).toHaveBeenCalledWith(`@[Priya Shah](${PRIYA})`, { asBroadcast: false, mediaIds: [] });
   });
 
   it('does not offer a person already tagged in the post', async () => {
@@ -294,6 +289,6 @@ describe('CreatePostForm tagging (CLIENT-GL-50 part 2)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Create a post' }), 'hi @Pr');
     expect(screen.queryByRole('listbox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(onSubmit).toHaveBeenCalledWith('hi @Pr', { asBroadcast: false });
+    expect(onSubmit).toHaveBeenCalledWith('hi @Pr', { asBroadcast: false, mediaIds: [] });
   });
 });

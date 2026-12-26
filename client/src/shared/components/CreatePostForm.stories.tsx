@@ -15,7 +15,6 @@ const meta = {
     currentUser,
     onSubmit: () => {},
     isSubmitting: false,
-    onPhotoClick: () => {},
     onLocationClick: () => {},
     onTagSportClick: () => {},
   },

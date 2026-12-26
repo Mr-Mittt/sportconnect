@@ -40,6 +40,21 @@ const post: Post = {
 const noop = () => {};
 
 describe('PostCard', () => {
+  it('shows the pictures of the post under its text (CLIENT-MEDIA-4), and nothing for a post without any', () => {
+    const withPictures: Post = {
+      ...post,
+      media: [
+        { id: 1, mediaType: 'image', mediaUrl: '/full-1.webp', thumbnailUrl: '/thumb-1.webp', displayOrder: 0 },
+        { id: 2, mediaType: 'image', mediaUrl: '/full-2.webp', thumbnailUrl: '/thumb-2.webp', displayOrder: 1 },
+      ],
+    };
+    const props = { sport: football, currentUserId: 'someone-else', groupName: null, onToggleLike: noop, onHashtagClick: noop, onDeletePost: noop, onOpenComments: noop };
+    const { rerender } = render(<PostCard post={withPictures} {...props} />);
+    expect(screen.getByRole('list', { name: '2 pictures' })).toBeInTheDocument();
+    rerender(<PostCard post={post} {...props} />);
+    expect(screen.queryByRole('list', { name: /pictures?$/ })).not.toBeInTheDocument();
+  });
+
   it('renders author, computed relative time, sport badge, and body', () => {
     render(
       <PostCard

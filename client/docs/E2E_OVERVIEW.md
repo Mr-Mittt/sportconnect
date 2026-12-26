@@ -257,6 +257,7 @@ e2e/
     session-share.spec.ts     # CLIENT-SESSION-49
     session-visibility.spec.ts # CLIENT-SESSION-52
     post-tags.spec.ts           # CLIENT-GL-50 part 2
+    post-pictures.spec.ts       # CLIENT-MEDIA-4
     user-info-card.spec.ts      # FRIEND-4
     timestamps-time-zone.spec.ts # C13 slice 1 (browser in UTC+7)
     notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7, CLIENT-GROUP-NOTIF-1
@@ -1558,6 +1559,18 @@ Second test (a pasted record command; `resultsRecords` seeds two games):
 | 2b. you | `:add @` → the first row of the "Players" list reads "Jordan Lee (you)"; Esc and clear | The caller is marked and first in the record-command player list (part 3). |
 | 3. unknown name | Paste `:add @Nobody 21 vs 15 @Priya Shah 3 ` → Enter → the one generic line "Your update is invalid. Follow the hint, [...] is optional." (no "(2)" yet) | A name nobody has stays plain text and the command is refused, with one generic message. |
 | 4. count | Enter again → the same line with "(2)", again → "(3)", still one line | A streak of refusals shows as one line with a count (part 3). |
+
+### `e2e/flows/post-pictures.spec.ts` (CLIENT-MEDIA-4, 2 `test()`s: 3 steps, then 1)
+
+Pictures on a post, on Home Feed. The mock media handlers (`upload-url`, the PUT, `confirm`) and the mock `POST /api/posts` (which answers `media[]` for the `mediaIds` it received, a data-URI picture each) stand in for the server (MEDIA-1, B13). The files are a real 1 x 1 PNG, so the browser decodes and resizes them.
+
+| Step | What it does | Why it exists |
+|---|---|---|
+| 1. picked | The sport chip has loaded; two files are set on the Photo input → two slots, both `done`; the two `upload-url` requests carry `POST_PUBLIC` | Each picture uploads on its own as soon as it is picked, and a post with a sport uploads public pictures. |
+| 2. order and send | "Move picture 2 earlier" → Post → the `POST /api/posts` body has two different `mediaIds`; the strip is empty afterwards | The composer sends the ids (never URLs) and clears itself. |
+| 3. card | The new post's article lists "2 pictures"; "Open picture 1 of 2" opens a dialog titled "1/2"; Next shows "2/2"; the Left arrow key goes back to "1/2" | The card draws the post's pictures and the viewer steps through them. |
+| Solo. no sport | The sport chip is cleared, one file is picked → the `upload-url` request carries `POST_PRIVATE` | A post with no sport uploads private pictures. |
+| Solo. picture only | With that one picture ready and no text typed, Post is enabled; the `POST /api/posts` body has `content: ''` and one `mediaId` | A picture is enough for a post. |
 
 ### `e2e/flows/post-tags.spec.ts` (CLIENT-GL-50 parts 2, 3 and 5, 4 `test()`s: 4 steps, 3 steps, 1 and 3 steps)
 

@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
+import { PostPictureGrid } from './PostPictureGrid';
 import { PostText } from './PostText';
 import { SportIcon } from './SportIcon';
 import { UserName } from './UserName';
@@ -177,6 +178,7 @@ export function PostCard({
         onHashtagClick={onHashtagClick}
         className="mb-2 text-sm leading-normal text-text-primary"
       />
+      <PostPictureGrid media={post.media} />
 
       <div className="border-hairline-t flex items-center gap-4 border-border pt-2">
         <button
