@@ -21,6 +21,7 @@ import { UnsavedPostConfirmDialog } from './UnsavedPostConfirmDialog';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { CommentItem } from './CommentItem';
 import { MentionInput, type MentionDraft, type MentionInputHandle, type MentionSource } from './MentionInput';
+import { PostPictureGrid } from './PostPictureGrid';
 import { PostText } from './PostText';
 import { SportIcon } from './SportIcon';
 import { UserName } from './UserName';
@@ -249,6 +250,7 @@ export function CommentSection({
                 onHashtagClick={onHashtagClick}
                 className="text-sm text-text-primary"
               />
+              <PostPictureGrid media={post.media} />
               <div className="mt-2 flex items-center gap-3">
               <button
                 type="button"

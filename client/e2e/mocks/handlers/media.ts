@@ -25,6 +25,16 @@ export function mockQrUrl(): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#fff"/>${rects}</svg>`)}`;
 }
 
+/**
+ * CLIENT-MEDIA-4: the URL a post's `mediaId` becomes in a post answer (the real one is a public URL or a signed private one). A data
+ * URI (a flat picture whose colour comes from the id), so it loads in e2e without a file server.
+ */
+export function mockPostPictureUrl(mediaId: string, thumbnail = false): string {
+  const hue = Number.parseInt(mediaId.replace(/-/g, '').slice(0, 4), 16) % 360;
+  const size = thumbnail ? 48 : 120;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" fill="hsl(${hue},45%,70%)"/></svg>`)}`;
+}
+
 export function forgetMedia(mediaId: string): void {
   issued.delete(mediaId);
   uploaded.delete(mediaId);
@@ -45,6 +55,11 @@ export const mediaHandlers: HttpHandler[] = [
       expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
     };
     return HttpResponse.json({ success: true, message: 'ok', data, timestamp: new Date().toISOString() });
+  }),
+  // MEDIA-6: release an unused upload (the real call is the owner's, idempotent, and leaves an attached picture alone)
+  http.delete('/api/media/:mediaId', ({ params }) => {
+    issued.delete(String(params.mediaId));
+    return HttpResponse.json({ success: true, message: 'Upload released', data: null, timestamp: new Date().toISOString() });
   }),
   http.put('/api/mock-storage/:mediaId', ({ params }) => {
     const mediaId = String(params.mediaId);

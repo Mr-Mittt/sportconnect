@@ -112,6 +112,7 @@ class PostErrorCodesIntegrationTest extends RedisBaseIT {
     private Long seedPost(PostType type, Long gId, UUID authorId, String visibility, boolean active) {
         return postRepository.save(Post.builder()
                 .userId(authorId).groupId(gId).postType(type).content("content")
+                .sportId(7L) // A21: a post with no sport is author-and-friends only, so these fixtures carry a sport
                 .visibility(visibility).isActive(active).build()).getId();
     }
 

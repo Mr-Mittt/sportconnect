@@ -6,6 +6,7 @@ import com.sportconnect.common.exception.ConflictException
 import com.sportconnect.common.exception.ForbiddenException
 import com.sportconnect.common.exception.NotFoundException
 import com.sportconnect.group.api.service.GroupService
+import com.sportconnect.social.post.api.dto.PostMediaResponse
 import com.sportconnect.reference.api.service.ReferenceService
 import com.sportconnect.sport.api.service.UserSportProfileService
 import com.sportconnect.social.post.access.PostGate
@@ -13,6 +14,7 @@ import com.sportconnect.social.post.api.dto.CreatePostRequest
 import com.sportconnect.social.post.api.dto.SystemCode
 import com.sportconnect.social.post.api.dto.PostType
 import com.sportconnect.social.post.entity.Post
+import com.sportconnect.social.post.entity.PostMedia
 import com.sportconnect.social.post.entity.PostLike
 import com.sportconnect.social.post.api.service.HashtagService
 import com.sportconnect.social.post.repository.ActiveBroadcastTime
@@ -30,6 +32,8 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.ValueOperations
 import org.springframework.data.redis.core.ZSetOperations
 import org.springframework.data.redis.core.script.RedisScript
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import spock.lang.Specification
 import spock.lang.Subject
 
@@ -54,9 +58,13 @@ class PostServiceImplSpec extends Specification {
     ReferenceService referenceService = Mock()
     UserSportProfileService userSportProfileService = Mock()
     PostOutboxWriter postOutboxWriter = Mock()
+    PostPictureService pictures = Mock()
+    // B13: createPost and updatePost run their body in a TransactionTemplate; a mock manager makes it a plain call
+    PlatformTransactionManager txManager = Mock()
+    TransactionTemplate transactionTemplate = new TransactionTemplate(txManager)
 
     @Subject
-    PostServiceImpl postService = new PostServiceImpl(postRepository, postLikeRepository, commentRepository, postHashtagRepository, groupService, userFriendService, userService, hashtagService, stringRedisTemplate, objectMapper, postGate, postOutboxWriter, referenceService, userSportProfileService)
+    PostServiceImpl postService = new PostServiceImpl(postRepository, postLikeRepository, commentRepository, postHashtagRepository, groupService, userFriendService, userService, hashtagService, stringRedisTemplate, objectMapper, postGate, postOutboxWriter, referenceService, userSportProfileService, pictures, transactionTemplate)
 
     def setup() {
         stringRedisTemplate.opsForValue() >> valueOps
@@ -70,6 +78,9 @@ class PostServiceImplSpec extends Specification {
         // Default: no author resolves — existing tests don't assert on this field, so they
         // keep passing unchanged with the "Unknown User" fallback (A9).
         userService.getUserSummariesByIds(_) >> [:]
+        // B13: no pictures by default; the picture rules have their own spec (PostPictureServiceSpec)
+        pictures.resolve(*_) >> [:]
+        pictures.mediaIdsOf(_) >> { Post p -> p.media.findAll { it.mediaId != null }.collect { it.mediaId } }
     }
 
     UUID userId = UUID.randomUUID()
@@ -114,6 +125,35 @@ class PostServiceImplSpec extends Specification {
         1 * postRepository.save({ Post p -> p.postType == PostType.USER_FEED }) >> savedPost()
         stubCounts()
         result.postType == PostType.USER_FEED
+    }
+
+    def "createPost needs text or a picture: blank text with no picture is POST_CONTENT_REQUIRED and nothing is saved"() {
+        given:
+        def request = CreatePostRequest.builder().content(text).postType(PostType.USER_FEED).build()
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        0 * postRepository.save(_)
+        def e = thrown(BadRequestException)
+        e.errorCode == 'POST_CONTENT_REQUIRED'
+
+        where:
+        text << [null, '', '   ']
+    }
+
+    def "createPost with pictures and no text saves an empty string, not null"() {
+        given:
+        def request = CreatePostRequest.builder().content(null).postType(PostType.USER_FEED).build()
+        pictures.validate(PostType.USER_FEED, request) >> [UUID.randomUUID()]
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        1 * postRepository.save({ Post p -> p.content == '' }) >> savedPost()
+        stubCounts()
     }
 
     def "createPost USER_FEED succeeds with no groupId"() {
@@ -259,6 +299,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         0 * userSportProfileService.hasActiveProfileForActiveSport(*_)
         1 * postRepository.save(_ as Post) >> post
         stubCounts()
@@ -274,6 +315,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 9L) >> false
         def e = thrown(BadRequestException)
         e.errorCode == 'POST_SPORT_PROFILE_REQUIRED'
@@ -441,6 +483,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         1 * postRepository.save({ Post p -> p.sportId == 7L && p.content == "edited" }) >> post
         stubCounts()
 
@@ -458,6 +501,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         1 * userSportProfileService.hasActiveProfileForActiveSport(userId, 9L) >> true
         1 * postRepository.save({ Post p -> p.sportId == 9L }) >> post
         stubCounts()
@@ -529,6 +573,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         thrown(BadRequestException)
 
         when:
@@ -1288,6 +1333,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         1 * postRepository.save(_ as Post) >> post
         stubCounts()
         result != null
@@ -1303,6 +1349,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         def e = thrown(ForbiddenException)
         e.errorCode == 'POST_EDIT_FORBIDDEN'
     }
@@ -1321,6 +1368,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         1 * groupService.canManagePosts(groupId, userId) >> true
         1 * postRepository.save(_ as Post) >> post
         stubCounts()
@@ -1341,6 +1389,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         1 * groupService.canManagePosts(groupId, userId) >> true
         1 * postRepository.save(_ as Post) >> post
         stubCounts()
@@ -1361,6 +1410,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         1 * groupService.canManagePosts(groupId, userId) >> false
         0 * postRepository.save(_)
         def e = thrown(ForbiddenException)
@@ -1381,6 +1431,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         0 * groupService._
         0 * postRepository.save(_)
         def e = thrown(ForbiddenException)
@@ -1397,6 +1448,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         0 * groupService._
         0 * postRepository.save(_)
         def e = thrown(BadRequestException)
@@ -1413,6 +1465,7 @@ class PostServiceImplSpec extends Specification {
 
         then:
         1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
         0 * groupService._
         0 * postRepository.save(_)
         def e = thrown(BadRequestException)
@@ -2111,5 +2164,273 @@ class PostServiceImplSpec extends Specification {
         1 * groupService.getPublicActiveGroupIds([1L, 2L]) >> []
         0 * postRepository.findActiveBroadcastTimesByGroupIds(_)
         result == [:]
+    }
+
+    // ── B13: pictures on posts ───────────────────────────────────────────────
+
+    private static CreatePostRequest withPictures(List<UUID> mediaIds, Long sportId = null, PostType type = PostType.USER_FEED, Long groupId = null) {
+        CreatePostRequest.builder().content("with pictures").postType(type).visibility("public").sportId(sportId).groupId(groupId)
+                .mediaIds(mediaIds).build()
+    }
+
+    def "B13 createPost moves the pictures to the bucket the sport says BEFORE the transaction, then claims them inside it"() {
+        given:
+        def ids = [UUID.randomUUID(), UUID.randomUUID()]
+        def request = withPictures(ids, sport)
+        userSportProfileService.hasActiveProfileForActiveSport(*_) >> true
+        pictures.validate(PostType.USER_FEED, request) >> ids
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        1 * pictures.alignBuckets(userId, ids, isPublic)
+
+        then:
+        1 * txManager.getTransaction(_)
+
+        then:
+        1 * pictures.replace(_ as Post, userId, ids)
+
+        then:
+        1 * postRepository.save(_ as Post) >> savedPost()
+
+        where:
+        sport | isPublic
+        3L    | true
+        null  | false
+    }
+
+    def "B13 a group post's pictures always go to the private bucket, whatever sport the request carries"() {
+        given:
+        def ids = [UUID.randomUUID()]
+        def request = withPictures(ids, 9L, PostType.GROUP_POST, groupId)
+        pictures.validate(PostType.GROUP_POST, request) >> ids
+        groupService.isGroupMember(groupId, userId) >> true
+        groupService.getGroupSportId(groupId) >> 2L
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        1 * pictures.alignBuckets(userId, ids, false)
+        1 * postRepository.save(_ as Post) >> savedPost(PostType.GROUP_POST, groupId)
+    }
+
+    def "B13 a post with no pictures touches the media module not at all"() {
+        given:
+        def request = withPictures(null)
+        pictures.validate(*_) >> null
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        0 * pictures.alignBuckets(*_)
+        0 * pictures.replace(*_)
+        1 * postRepository.save(_ as Post) >> savedPost()
+    }
+
+    def "B13 a move that fails stops createPost before any transaction opens or any row is written"() {
+        given:
+        def ids = [UUID.randomUUID()]
+        def request = withPictures(ids, 3L)
+        pictures.validate(*_) >> ids
+        pictures.alignBuckets(*_) >> { throw new IllegalStateException("store down") }
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        thrown(IllegalStateException)
+        0 * txManager.getTransaction(_)
+        0 * postRepository.save(_)
+    }
+
+    def "B13 a picture that cannot be claimed fails the whole create: nothing is saved"() {
+        given:
+        def ids = [UUID.randomUUID()]
+        def request = withPictures(ids, 3L)
+        userSportProfileService.hasActiveProfileForActiveSport(*_) >> true
+        pictures.validate(*_) >> ids
+        pictures.replace(*_) >> { throw new ConflictException('MEDIA_ALREADY_USED', 'used', null) }
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        thrown(ConflictException)
+        0 * postRepository.save(_)
+    }
+
+    private Post postWithPictures(Long sportId, List<UUID> mediaIds) {
+        def post = savedPost()
+        post.sportId = sportId
+        post.media = mediaIds.collect { PostMedia.builder().mediaId(it).mediaType('image').build() }
+        post
+    }
+
+    def "B13 an edit with a new picture list moves them first, locks the post, then replaces them"() {
+        given:
+        def current = [UUID.randomUUID()]
+        def wanted = [current[0], UUID.randomUUID()]
+        def post = postWithPictures(3L, current)
+        def request = CreatePostRequest.builder().content("edited").sportId(3L).mediaIds(wanted).build()
+        pictures.validate(PostType.USER_FEED, request) >> wanted
+        userSportProfileService.hasActiveProfileForActiveSport(*_) >> true
+
+        when:
+        postService.updatePost(postId, userId, request)
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+
+        then:
+        1 * pictures.alignBuckets(userId, wanted, true)
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
+
+        then:
+        1 * pictures.replace(post, userId, wanted)
+        1 * postRepository.save(post) >> post
+    }
+
+    def "B13 a sport change that flips the audience moves the post's pictures even when the request carries no picture list"() {
+        given:
+        def current = [UUID.randomUUID(), UUID.randomUUID()]
+        def post = postWithPictures(3L, current)
+        def request = CreatePostRequest.builder().content("edited").sportId(null).build()
+        pictures.validate(*_) >> null
+
+        when:
+        postService.updatePost(postId, userId, request)
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * pictures.alignBuckets(userId, current, false)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
+        0 * pictures.replace(*_)
+        1 * postRepository.save(_ as Post) >> post
+    }
+
+    def "B13 an edit that changes neither the pictures nor the audience moves nothing"() {
+        given:
+        def post = postWithPictures(3L, [UUID.randomUUID()])
+        def request = CreatePostRequest.builder().content("edited").sportId(3L).build()
+        pictures.validate(*_) >> null
+
+        when:
+        postService.updatePost(postId, userId, request)
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
+        0 * pictures.alignBuckets(*_)
+        0 * pictures.replace(*_)
+        1 * postRepository.save(_ as Post) >> post
+    }
+
+    def "B13 an empty list removes every picture without moving anything"() {
+        given:
+        def post = postWithPictures(3L, [UUID.randomUUID()])
+        def request = CreatePostRequest.builder().content("edited").sportId(3L).mediaIds([]).build()
+        pictures.validate(*_) >> []
+
+        when:
+        postService.updatePost(postId, userId, request)
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
+        0 * pictures.alignBuckets(*_)
+        1 * pictures.replace(post, userId, [])
+        1 * postRepository.save(_ as Post) >> post
+    }
+
+    def "B13 a post changed by another edit since it was read is refused 409, and the pictures are put back where the saved post wants them"() {
+        given:
+        def current = [UUID.randomUUID()]
+        def readPost = postWithPictures(3L, current)
+        def lockedPost = postWithPictures(7L, current)   // someone changed the sport meanwhile
+        def request = CreatePostRequest.builder().content("edited").sportId(null).build()
+        pictures.validate(*_) >> null
+
+        when:
+        postService.updatePost(postId, userId, request)
+
+        then:
+        2 * postRepository.findByIdAndIsActiveTrue(postId) >>> [Optional.of(readPost), Optional.of(lockedPost)]
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(lockedPost)
+        1 * pictures.alignBuckets(userId, current, false)   // the move for this edit
+        1 * pictures.alignBuckets(userId, current, true)    // put back for the post as saved (a sport 7 post is public)
+        0 * postRepository.save(_)
+        def e = thrown(ConflictException)
+        e.errorCode == 'POST_CHANGED_RETRY'
+    }
+
+    def "B13 a failed re-alignment never hides the original error"() {
+        given:
+        def current = [UUID.randomUUID()]
+        def readPost = postWithPictures(3L, current)
+        def lockedPost = postWithPictures(7L, current)
+        def request = CreatePostRequest.builder().content("edited").sportId(null).build()
+        pictures.validate(*_) >> null
+        postRepository.findByIdAndIsActiveTrue(postId) >>> [Optional.of(readPost), Optional.of(lockedPost)]
+        postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(lockedPost)
+        pictures.alignBuckets(userId, current, true) >> { throw new IllegalStateException("store down") }
+
+        when:
+        postService.updatePost(postId, userId, request)
+
+        then:
+        def e = thrown(ConflictException)
+        e.errorCode == 'POST_CHANGED_RETRY'
+    }
+
+    def "B13 someone who is not the author moves nothing: the edit is refused as it always was"() {
+        given:
+        def other = UUID.randomUUID()
+        def post = postWithPictures(3L, [UUID.randomUUID()])
+        def request = CreatePostRequest.builder().content("edited").sportId(null).build()
+        pictures.validate(*_) >> null
+
+        when:
+        postService.updatePost(postId, other, request)
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * postRepository.findByIdAndIsActiveTrueForUpdate(postId) >> Optional.of(post)
+        0 * pictures.alignBuckets(*_)
+        def e = thrown(ForbiddenException)
+        e.errorCode == 'POST_EDIT_FORBIDDEN'
+    }
+
+    def "B13 deleting a post lets go of its pictures"() {
+        given:
+        def post = savedPost()
+
+        when:
+        postService.deletePost(postId, userId)
+
+        then:
+        1 * postRepository.findByIdAndIsActiveTrue(postId) >> Optional.of(post)
+        1 * pictures.releaseAll(post)
+        1 * postRepository.save({ Post p -> !p.isActive }) >> post
+    }
+
+    def "B13 the pictures a page shows are the ones PostPictureService resolved for the caller, in one call for the whole page"() {
+        given:
+        def post = savedPost()
+        def resolved = [(postId): [com.sportconnect.social.post.api.dto.PostMediaResponse.builder().id(4L).mediaUrl('u').build()]]
+        def caller = UUID.randomUUID()
+
+        when:
+        def result = postService.getPostsByIds([postId], caller)
+
+        then:
+        1 * postRepository.findByIdInAndIsActiveTrue([postId]) >> [post]
+        1 * pictures.resolve([post], caller) >> resolved
+        result[postId].media*.id == [4L]
     }
 }

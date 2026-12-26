@@ -2,12 +2,13 @@ import type { MediaPurpose } from '@/shared/types/media';
 
 /**
  * Which shape the picture takes: a square crop (avatar), the whole picture cropped by the user to 3:1 (cover), or a square crop
- * kept at a larger size (qr: the group fund's bank QR, CLIENT-MEDIA-3, 800 px so it still scans after the re-encode).
+ * kept at a larger size (qr: the group fund's bank QR, CLIENT-MEDIA-3, 800 px so it still scans after the re-encode), or a
+ * picture on a post (post: CLIENT-MEDIA-4, the whole picture, never cropped, longest side 1280 px).
  */
-export type ImageKind = 'avatar' | 'cover' | 'qr';
+export type ImageKind = 'avatar' | 'cover' | 'qr' | 'post';
 
 /** The kinds the crop dialog handles (all of them: the user always chooses the region). */
-export type CropKind = ImageKind;
+export type CropKind = Exclude<ImageKind, 'post'>;
 
 /** The server's file limit (`app.media.max-bytes`); a bigger resized file is refused here before any request. */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -28,6 +29,8 @@ const AVATAR_SIDE = 256;
 const COVER_LONGEST_SIDE = 1200;
 /** MEDIA-4: the server keeps a QR picture at a longest side of 800, thumb 240; a QR must still scan after the re-encode. */
 export const QR_SIDE = 800;
+/** MEDIA-5: the server keeps a post picture at a longest side of 1280, thumb 480, never cropped or enlarged. */
+export const POST_SIDE = 1280;
 const ENCODE_QUALITY = 0.85;
 
 /** The frame the crop dialog shows, as width over height. A cover is 3:1 everywhere it is displayed. */
@@ -43,12 +46,14 @@ export interface CropArea {
 
 export function imageKindFor(purpose: MediaPurpose): ImageKind {
   if (purpose === 'GROUP_FUND_QR') return 'qr';
+  if (purpose === 'POST_PUBLIC' || purpose === 'POST_PRIVATE') return 'post';
   return purpose === 'USER_AVATAR' || purpose === 'GROUP_AVATAR' ? 'avatar' : 'cover';
 }
 
 /** The longest side a kind is drawn at (an avatar is square, so its side). */
 function longestSideFor(kind: ImageKind): number {
   if (kind === 'avatar') return AVATAR_SIDE;
+  if (kind === 'post') return POST_SIDE;
   return kind === 'cover' ? COVER_LONGEST_SIDE : QR_SIDE;
 }
 

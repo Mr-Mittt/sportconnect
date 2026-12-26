@@ -161,6 +161,106 @@ class MediaSweepSpec extends Specification {
 
     // ---- the run ----------------------------------------------------------------------------------------------------------------
 
+    def moved(MediaStatus status, Duration age, MediaBucket bucket, MediaBucket old, int attempts = 0) {
+        def media = row(status, age, bucket, attempts)
+        media.cleanupBucket = old
+        media
+    }
+
+    def "a moved picture's old objects are deleted after the grace period and the column is cleared; the picture stays attached"() {
+        given:
+        def media = moved(MediaStatus.ATTACHED, Duration.ofMinutes(16), MediaBucket.PUBLIC, MediaBucket.PRIVATE)
+        repository.findByIdForUpdateSkipLocked(media.id) >> Optional.of(media)
+
+        when:
+        def handled = step.sweepOne(media.id)
+
+        then:
+        handled
+        1 * storage.delete('sc-media-private', "m/${media.id}/full.webp")
+        1 * storage.delete('sc-media-private', "m/${media.id}/thumb.webp")
+        0 * storage.delete('sc-media-public', _)
+        0 * storage.delete(_, { it.startsWith('incoming/') })
+        media.status == MediaStatus.ATTACHED
+        media.cleanupBucket == null
+        media.statusChangedAt == NOW.minus(Duration.ofMinutes(16))
+    }
+
+    def "a moved picture still inside the grace period is left alone"() {
+        given:
+        def media = moved(MediaStatus.ATTACHED, Duration.ofMinutes(10), MediaBucket.PUBLIC, MediaBucket.PRIVATE)
+        repository.findByIdForUpdateSkipLocked(media.id) >> Optional.of(media)
+
+        when:
+        def handled = step.sweepOne(media.id)
+
+        then:
+        !handled
+        0 * storage._
+        media.cleanupBucket == MediaBucket.PRIVATE
+    }
+
+    def "a released picture that had moved is deleted from both buckets"() {
+        given:
+        def media = moved(MediaStatus.RELEASED, Duration.ofMinutes(1), MediaBucket.PUBLIC, MediaBucket.PRIVATE)
+        repository.findByIdForUpdateSkipLocked(media.id) >> Optional.of(media)
+
+        when:
+        step.sweepOne(media.id)
+
+        then:
+        1 * storage.delete('sc-media-private', "m/${media.id}/full.webp")
+        1 * storage.delete('sc-media-private', "m/${media.id}/thumb.webp")
+        1 * storage.delete('sc-media-public', "m/${media.id}/full.webp")
+        1 * storage.delete('sc-media-public', "m/${media.id}/thumb.webp")
+        _ * storage.delete(_, "incoming/${media.id}")
+        media.status == MediaStatus.DELETED
+        media.cleanupBucket == null
+    }
+
+    def "the live bucket is never deleted: a cleanup column equal to the bucket is only cleared"() {
+        given:
+        def media = moved(MediaStatus.ATTACHED, Duration.ofMinutes(16), MediaBucket.PUBLIC, MediaBucket.PUBLIC)
+        repository.findByIdForUpdateSkipLocked(media.id) >> Optional.of(media)
+
+        when:
+        step.sweepOne(media.id)
+
+        then:
+        0 * storage._
+        media.cleanupBucket == null
+        media.status == MediaStatus.ATTACHED
+    }
+
+    def "a failed cleanup keeps the column, counts the attempt and does not throw"() {
+        given:
+        def media = moved(MediaStatus.ATTACHED, Duration.ofMinutes(16), MediaBucket.PUBLIC, MediaBucket.PRIVATE)
+        repository.findByIdForUpdateSkipLocked(media.id) >> Optional.of(media)
+        storage.delete(*_) >> { throw new MediaStorageException('down', null) }
+
+        when:
+        def handled = step.sweepOne(media.id)
+
+        then:
+        handled
+        media.attempts == 1
+        media.cleanupBucket == MediaBucket.PRIVATE
+        media.status == MediaStatus.ATTACHED
+    }
+
+    def "a moved picture that failed five times is given up on"() {
+        given:
+        def media = moved(MediaStatus.ATTACHED, Duration.ofMinutes(16), MediaBucket.PUBLIC, MediaBucket.PRIVATE, 5)
+        repository.findByIdForUpdateSkipLocked(media.id) >> Optional.of(media)
+
+        when:
+        def handled = step.sweepOne(media.id)
+
+        then:
+        !handled
+        0 * storage._
+    }
+
     def "a run takes one batch of due ids, handles each, and purges old finished rows"() {
         given:
         PlatformTransactionManager transactions = Mock()
@@ -174,7 +274,7 @@ class MediaSweepSpec extends Specification {
 
         then:
         1 * repository.findSweepCandidateIds(MediaStatus.PENDING, NOW.minus(Duration.ofHours(1)), MediaStatus.READY,
-                NOW.minus(Duration.ofHours(24)), MediaStatus.RELEASED, 5, { it.pageSize == 100 }) >> [a, b, c]
+                NOW.minus(Duration.ofHours(24)), MediaStatus.RELEASED, NOW.minus(Duration.ofMinutes(15)), 5, { it.pageSize == 100 }) >> [a, b, c]
         1 * stepMock.sweepOne(a) >> true
         1 * stepMock.sweepOne(b) >> false
         1 * stepMock.sweepOne(c) >> true

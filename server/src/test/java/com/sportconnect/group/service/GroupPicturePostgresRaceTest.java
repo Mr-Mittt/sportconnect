@@ -43,6 +43,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -144,6 +145,11 @@ class GroupPicturePostgresRaceTest {
         }
 
         @Override
+        public void claim(UUID mediaId, UUID ownerId, Set<MediaPurpose> purposes) {
+            delegate.claim(mediaId, ownerId, purposes);
+        }
+
+        @Override
         public void release(UUID mediaId) {
             delegate.release(mediaId);
         }
@@ -151,6 +157,11 @@ class GroupPicturePostgresRaceTest {
         @Override
         public Map<UUID, String> getUrls(Collection<UUID> mediaIds, MediaVariant variant) {
             return delegate.getUrls(mediaIds, variant);
+        }
+
+        @Override
+        public void changeBucket(UUID mediaId, UUID ownerId, boolean toPublic) {
+            delegate.changeBucket(mediaId, ownerId, toPublic);
         }
     }
 
@@ -168,7 +179,7 @@ class GroupPicturePostgresRaceTest {
 
         @Bean
         RendezvousMediaService media(MediaRepository repository, MediaProperties properties) {
-            return new RendezvousMediaService(new MediaServiceImpl(repository, properties, new PrivateUrlSigner(properties)));
+            return new RendezvousMediaService(new MediaServiceImpl(repository, properties, new PrivateUrlSigner(properties), null));
         }
 
         @Bean

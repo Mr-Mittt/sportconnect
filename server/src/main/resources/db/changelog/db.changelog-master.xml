@@ -376,4 +376,10 @@
     <!-- A26: region_id on user_sport_profiles (backfilled from users) + the sport/region count index -->
     <include file="db/changelog/changes/V139__user_sport_profiles_region_id.sql" relativeToChangelogFile="false"/>
 
+    <!-- MEDIA-5: post picture purposes and the cleanup_bucket column (a picture moves between buckets) -->
+    <include file="db/changelog/changes/V140__media_post_purposes_and_cleanup_bucket.sql" relativeToChangelogFile="false"/>
+
+    <!-- B13: post_media.media_id (pictures on posts) -->
+    <include file="db/changelog/changes/V141__post_media_media_id.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

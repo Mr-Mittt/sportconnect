@@ -65,6 +65,7 @@ class PostSharePreviewIntegrationTest extends RedisBaseIT {
     private Post post(PostType type, Long groupId, String visibility, boolean active, String content) {
         return postRepository.save(Post.builder()
                 .userId(authorId).groupId(groupId).postType(type)
+                .sportId(7L) // A21: a post with no sport is author-and-friends only, so these fixtures carry a sport
                 .content(content).visibility(visibility).isActive(active).build());
     }
 

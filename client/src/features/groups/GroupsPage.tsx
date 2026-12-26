@@ -667,7 +667,7 @@ export function GroupsPage() {
   // Broadcasting into a group that already has one active would 400 —
   // detect it client-side and open the confirm-update dialog instead of
   // calling create (FEED-7 user decision).
-  const handleSubmitPost = (content: string, options: { asBroadcast: boolean }) => {
+  const handleSubmitPost = (content: string, options: { asBroadcast: boolean; mediaIds: string[] }) => {
     if (options.asBroadcast && activeBroadcastForSelectedGroup !== null) {
       setPendingBroadcastContent(content);
       return;
@@ -970,7 +970,6 @@ export function GroupsPage() {
                         isSubmitting={isCreatingPost}
                         isError={isCreatePostError}
                         errorText={getCodedErrorMessage(createPostError)}
-                        onPhotoClick={noop}
                         onLocationClick={noop}
                         onTagSportClick={noop}
                         canBroadcast={canBroadcast}

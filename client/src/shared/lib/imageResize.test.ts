@@ -37,6 +37,8 @@ describe('imageKindFor', () => {
     ['USER_COVER', 'cover'],
     ['GROUP_COVER', 'cover'],
     ['GROUP_FUND_QR', 'qr'],
+    ['POST_PUBLIC', 'post'],
+    ['POST_PRIVATE', 'post'],
   ] as const)('%s is a %s picture', (purpose, kind) => {
     expect(imageKindFor(purpose)).toBe(kind);
   });
@@ -119,5 +121,17 @@ describe('resizeImage', () => {
   it('refuses a resized file over the 5 MB limit', async () => {
     const big = new Blob([new Uint8Array(MAX_UPLOAD_BYTES + 1)], { type: 'image/webp' });
     await expect(resizeImage(file(), 'cover', backend(100, 100, () => big))).rejects.toMatchObject({ code: 'MEDIA_TOO_LARGE' });
+  });
+});
+
+describe('planResize for a picture on a post (CLIENT-MEDIA-4)', () => {
+  it('keeps the whole picture and shrinks its longest side to 1280, never cropping', () => {
+    expect(planResize('post', 4000, 3000)).toEqual({ sx: 0, sy: 0, sw: 4000, sh: 3000, dw: 1280, dh: 960 });
+    expect(planResize('post', 3000, 4000)).toEqual({ sx: 0, sy: 0, sw: 3000, sh: 4000, dw: 960, dh: 1280 });
+  });
+
+  it('never enlarges a smaller picture', () => {
+    expect(planResize('post', 800, 600)).toMatchObject({ dw: 800, dh: 600 });
+    expect(planResize('post', 1280, 720)).toMatchObject({ dw: 1280, dh: 720 });
   });
 });

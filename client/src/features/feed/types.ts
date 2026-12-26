@@ -410,7 +410,8 @@ export interface CreatePostPayload {
   groupId?: number;
   postType?: PostType;
   visibility?: PostVisibility;
-  mediaUrls?: string[];
+  /** CLIENT-MEDIA-4 (B13): ids of confirmed pictures (`POST /api/media`), in display order, at most 10. Never URLs: the server refuses `mediaUrls`. */
+  mediaIds?: string[];
   broadcastEndTime?: string; // ISO timestamp; GROUP_BROADCAST only, server defaults to now()+24h if omitted
 }
 

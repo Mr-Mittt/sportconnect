@@ -15,6 +15,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -53,6 +54,16 @@ public class MediaController {
     public ResponseEntity<ApiResponse<MediaResponse>> confirm(@PathVariable UUID mediaId, Authentication authentication) {
         UUID userId = requireActiveCaller(authentication);
         return ResponseEntity.ok(ApiResponse.success("Picture confirmed", uploads.confirm(userId, mediaId)));
+    }
+
+    @Operation(summary = "Release an upload",
+            description = "Drops one of the caller's own uploads that no post or profile uses yet (a picture removed before posting). "
+                    + "An upload that is attached, or already released, is left as it is; the same answer when repeated.")
+    @DeleteMapping("/{mediaId}")
+    public ResponseEntity<ApiResponse<Void>> discard(@PathVariable UUID mediaId, Authentication authentication) {
+        UUID userId = requireActiveCaller(authentication);
+        uploads.discard(userId, mediaId);
+        return ResponseEntity.ok(ApiResponse.success("Upload released", null));
     }
 
     private UUID requireActiveCaller(Authentication authentication) {

@@ -309,7 +309,8 @@ CREATE TABLE IF NOT EXISTS post_media (
     id BIGSERIAL PRIMARY KEY,
     post_id BIGINT NOT NULL,
     media_type VARCHAR(20) NOT NULL,
-    media_url VARCHAR(500) NOT NULL,
+    media_url VARCHAR(500),
+    media_id UUID,
     thumbnail_url VARCHAR(500),
     display_order INTEGER DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
@@ -855,6 +856,7 @@ CREATE TABLE IF NOT EXISTS media (
     height INTEGER,
     attempts INTEGER NOT NULL DEFAULT 0,
     failure_reason VARCHAR(20),
+    cleanup_bucket VARCHAR(7),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     confirmed_at TIMESTAMP WITH TIME ZONE,
     status_changed_at TIMESTAMP WITH TIME ZONE NOT NULL

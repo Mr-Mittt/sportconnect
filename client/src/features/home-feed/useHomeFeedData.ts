@@ -62,7 +62,7 @@ export function useHomeFeedData(activeSportId?: number, community: CommunityValu
   toggleLike: (postId: string) => void;
   toggleLikeForPost: (post: Post) => void;
   deletePost: (postId: string) => void;
-  createPost: (content: string, target?: PostTarget) => void;
+  createPost: (content: string, target?: PostTarget, mediaIds?: string[]) => void;
   isCreatingPost: boolean;
   isCreatePostError: boolean;
   /** CLIENT-ERR-6: the raw failure, for the form's code-specific line (null while none). */
@@ -141,7 +141,8 @@ export function useHomeFeedData(activeSportId?: number, community: CommunityValu
   );
 
   const createPost = useCallback(
-    (content: string, target?: PostTarget) => createMutation.mutate({ content, ...target }),
+    (content: string, target?: PostTarget, mediaIds?: string[]) =>
+      createMutation.mutate({ content, ...target, ...(mediaIds !== undefined && mediaIds.length > 0 ? { mediaIds } : {}) }),
     [createMutation],
   );
 

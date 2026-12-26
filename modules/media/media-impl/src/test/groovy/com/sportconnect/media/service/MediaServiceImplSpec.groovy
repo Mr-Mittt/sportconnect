@@ -27,10 +27,11 @@ class MediaServiceImplSpec extends Specification {
     MediaRepository repository = Mock()
     def properties = new MediaProperties(publicBaseUrl: 'https://cdn.example.test/', endpoint: 'http://localhost:9000')
     def signer = new PrivateUrlSigner('http://localhost:9000', 'us-east-1', 'minioadmin', 'minioadmin')
+    MediaBucketMover mover = Mock()
     MediaServiceImpl service
 
     def setup() {
-        service = new MediaServiceImpl(repository, properties, signer)
+        service = new MediaServiceImpl(repository, properties, signer, mover)
         service.setClock(Clock.fixed(NOW, ZoneOffset.UTC))
     }
 
@@ -88,6 +89,49 @@ class MediaServiceImplSpec extends Specification {
         MediaStatus.ATTACHED  | ConflictException   | 'MEDIA_ALREADY_USED'
         MediaStatus.RELEASED  | ConflictException   | 'MEDIA_EXPIRED'
         MediaStatus.DELETED   | ConflictException   | 'MEDIA_EXPIRED'
+    }
+
+    def "B13: a claim of a set of purposes is one atomic update that accepts any of them"() {
+        given:
+        def id = UUID.randomUUID()
+        def purposes = [MediaPurpose.POST_PUBLIC, MediaPurpose.POST_PRIVATE] as Set
+
+        when:
+        service.claim(id, OWNER, purposes)
+
+        then:
+        1 * repository.claimOneOf(id, OWNER, purposes, NOW, MediaStatus.READY, MediaStatus.ATTACHED) >> 1
+        0 * repository.findById(_)
+    }
+
+    def "B13: a set claim that changes nothing names why, and a purpose outside the set is MEDIA_NOT_FOUND"() {
+        given:
+        def id = UUID.randomUUID()
+        repository.claimOneOf(*_) >> 0
+        repository.findById(id) >> Optional.of(row(id, status, OWNER, purpose))
+
+        when:
+        service.claim(id, OWNER, [MediaPurpose.POST_PUBLIC, MediaPurpose.POST_PRIVATE] as Set)
+
+        then:
+        def e = thrown(exception)
+        e.errorCode == code
+
+        where:
+        status               | purpose                    | exception           | code
+        MediaStatus.READY    | MediaPurpose.USER_AVATAR   | NotFoundException   | 'MEDIA_NOT_FOUND'
+        MediaStatus.PENDING  | MediaPurpose.POST_PRIVATE  | BadRequestException | 'MEDIA_NOT_READY'
+        MediaStatus.ATTACHED | MediaPurpose.POST_PUBLIC   | ConflictException   | 'MEDIA_ALREADY_USED'
+        MediaStatus.RELEASED | MediaPurpose.POST_PRIVATE  | ConflictException   | 'MEDIA_EXPIRED'
+    }
+
+    def "B13: a set claim with no purpose is refused before any query"() {
+        when:
+        service.claim(UUID.randomUUID(), OWNER, [] as Set)
+
+        then:
+        thrown(IllegalArgumentException)
+        0 * repository._
     }
 
     def "release moves ATTACHED to RELEASED and is a no-op for anything else"() {
@@ -151,5 +195,23 @@ class MediaServiceImplSpec extends Specification {
         then:
         first == later
         first != nextHour
+    }
+
+    def "changeBucket hands the move to the mover"() {
+        given:
+        def id = UUID.randomUUID()
+
+        when:
+        service.changeBucket(id, OWNER, true)
+
+        then:
+        1 * mover.move(id, OWNER, true)
+    }
+
+    def "changeBucket suspends the caller's transaction: no database transaction may be open during an object-store call"() {
+        expect:
+        MediaServiceImpl.getMethod('changeBucket', UUID, UUID, boolean)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional).propagation() ==
+                org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED
     }
 }

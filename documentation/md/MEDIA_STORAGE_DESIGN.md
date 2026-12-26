@@ -32,6 +32,7 @@ Hosting moved from AWS to Oracle (INFRA-12), so the V1 plan (S3 presigned URLs, 
 - **Private bucket** `sc-media-private`, no public access. Holds every group image. The server returns **signed URLs** at read time (a local HMAC calculation, no network call, so no N+1 concern). The expiry is rounded to the hour, so everyone gets the same URL inside the window and the browser can cache it.
 - A signed URL expires, so a client list cached past the expiry can show a broken image; the client refetches the group once on an image error (CLIENT-MEDIA-2).
 - Objects: the upload lands at `incoming/{mediaId}`; confirm writes the variants to `m/{mediaId}/{variant}` and deletes the original. Variants (longest side, set by `app.media.variants.*`; MEDIA-3, 2026-12-15): avatar FULL 256 / THUMB 96 px, cover FULL 1200 / THUMB 480 px (the client crops a cover to 3:1, so 1200 x 400 and 480 x 160); one set for user and group images; the client keeps its own resize constants.
+- **Post pictures (MEDIA-5, 2026-12-25):** purposes `POST_PUBLIC` (public bucket) and `POST_PRIVATE` (private bucket), `Shape.POST`: never cropped, never enlarged, longest side 1280 px full / 480 px thumb (`app.media.variants.post-full` / `post-thumb`), set by the purpose; the bucket a post picture lives in follows the post (B13), so `MediaService.changeBucket(mediaId, ownerId, toPublic)` moves a `READY` or `ATTACHED` picture: both variants are read and written to the other bucket (get and put, because the `Cache-Control` header differs per bucket), `bucket` is switched by a compare-and-set and the old bucket is kept in `cleanup_bucket`, and the sweep deletes the old objects after `app.media.sweep.cleanup-grace` (15 min, so a signed URL or a CDN request in flight still finds them). A public-to-private move does not purge Cloudflare's cache: a copy already cached stays readable there until its TTL ends (accepted, documented).
 - R2 lifecycle rule: delete `incoming/` after 1 day (backstop for the sweep).
 
 ## 4. Module and data model
@@ -71,6 +72,7 @@ Holder columns (each domain owns its own):
 ## 5. API
 
 - `POST /api/media/upload-url` `{purpose, contentType, sizeBytes}` → `{mediaId, uploadUrl, headers, expiresAt}`. Types: jpeg, png, webp. Size cap 5 MB, the declared size is part of the signature.
+- `DELETE /api/media/{mediaId}` (MEDIA-6): the owner releases an unused upload (`PENDING`/`READY` to `RELEASED`); attached, released or deleted ones are left alone; not the caller's or unknown is 404 `MEDIA_NOT_FOUND`. `upload-url` also takes an optional `releaseUnused`: the caller's unused uploads of that purpose are released first.
 - `POST /api/media/{mediaId}/confirm` → `{mediaId, status, width, height}`. HEAD the object (real size), read the dimensions from the header before decoding (decompression-bomb guard), re-encode through ImageIO (EXIF dropped by construction), write the variants, compare-and-set `PENDING` → `READY`. Runs on the request thread behind a semaphore of 2 (`MEDIA_BUSY`, 503 with a retry hint, when full).
 - `media-api` `MediaService`: `claim(mediaId, ownerId, purpose)` (CAS `READY` → `ATTACHED`), `release(mediaId)`, `getUrls(Collection<UUID>)` → `Map<UUID, String>`.
 - Attach fields: `avatarMediaId` / `coverMediaId` on `UpdateProfileRequest` (U30) and on the group create, update and general-data requests (B35). How a field is cleared (explicit `removeAvatar` / `removeCover` or a null) is decided at U30's pickup after reading `updateProfile`.
@@ -91,6 +93,7 @@ One scheduled job in media-impl, hourly, on a **dedicated worker** (not the shar
 - `PENDING` older than 1 hour → delete `incoming/{id}`, mark `DELETED` (`failure_reason = EXPIRED`).
 - `READY` never attached after 24 hours → delete the objects, mark `DELETED`.
 - `RELEASED` → delete the objects, mark `DELETED`.
+- A row with `cleanup_bucket` set (a picture moved between buckets, MEDIA-5) older than the grace (`app.media.sweep.cleanup-grace`, 15 min) → delete its `m/{id}/` objects in the old bucket and clear the column; the row keeps its status. The live bucket is never deleted: if `cleanup_bucket` equals `bucket` (moved away and straight back) the column is only cleared.
 - `DELETED` older than 90 days → purge the row.
 
 **When it fails:** a delete that fails leaves the row and bumps `attempts`; the next hourly tick retries; after 5 attempts the row keeps its status with `failure_reason` set and an ERROR line is logged (the operator sees the count in the log; the R2 lifecycle rule still removes `incoming/` objects after a day). Row added to `BACKGROUND_JOBS.md` with MEDIA-1.
@@ -135,3 +138,4 @@ The chat service (user avatars stay stable public URLs); post, comment and chat 
 | Date | Change |
 |---|---|
 | 2026-12-14 | Designed in `/feature media`; tickets filed (INFRA-33, INFRA-34, MEDIA-1, MEDIA-2, U30, U31, B35, CLIENT-MEDIA-1, CLIENT-MEDIA-2); INFRA-33 run by the owner. |
+| 2026-12-25 | MEDIA-5: post purposes `POST_PUBLIC` / `POST_PRIVATE` (1280 / 480 px), the unused-upload cap counted per owner and purpose, `changeBucket` and the `cleanup_bucket` sweep step (V140). |

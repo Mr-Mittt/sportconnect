@@ -275,8 +275,8 @@ export function HomeFeedPage() {
             fullName: `${user.firstName} ${user.lastName}`,
             avatarUrl: user.avatarUrl,
           }}
-          onSubmit={(content) => {
-            createPost(content, composerTarget.buildTarget());
+          onSubmit={(content, { mediaIds }) => {
+            createPost(content, composerTarget.buildTarget(), mediaIds);
             composerTarget.reset();
           }}
           sportPicker={composerTarget.sportPicker}
@@ -284,7 +284,6 @@ export function HomeFeedPage() {
           isSubmitting={isCreatingPost}
           isError={isCreatePostError}
           errorText={getCodedErrorMessage(createPostError)}
-          onPhotoClick={noop}
           onLocationClick={noop}
           onTagSportClick={noop}
           mentionSource={composerMentionSource}

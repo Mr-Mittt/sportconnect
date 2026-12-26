@@ -90,6 +90,29 @@ describe('useImageUpload', () => {
     expect(put).toHaveBeenCalledTimes(2);
   });
 
+  it('asks to release the unused uploads only with the first upload URL, and never again on a restart after an expiry', async () => {
+    script([fail(409, 'MEDIA_EXPIRED'), confirmed('m2')]);
+    const { result } = renderHook(() => useImageUpload('POST_PUBLIC', 0));
+
+    await act(async () => {
+      await result.current.start(picked, undefined, { releaseUnused: true });
+    });
+
+    const bodies = postMock.mock.calls.filter(([url]) => url === '/media/upload-url').map(([, body]) => body);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toMatchObject({ releaseUnused: true });
+    expect(bodies[1]).not.toHaveProperty('releaseUnused');
+  });
+
+  it('sends no clean-up flag unless asked', async () => {
+    script([confirmed('m1')]);
+    const { result } = renderHook(() => useImageUpload('POST_PUBLIC', 0));
+    await act(async () => {
+      await result.current.start(picked);
+    });
+    expect(postMock.mock.calls.find(([url]) => url === '/media/upload-url')?.[1]).not.toHaveProperty('releaseUnused');
+  });
+
   it('shows the error when the second try also fails', async () => {
     script([fail(409, 'MEDIA_EXPIRED'), fail(409, 'MEDIA_EXPIRED')]);
     const { result } = renderHook(() => useImageUpload('USER_COVER', 0));

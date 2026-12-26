@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Pictures on posts (CLIENT-MEDIA-4): the Photo button of the post box now picks up to 10 pictures. Each one is shrunk to 1280 px and uploads as soon as it is picked, with its own progress; you can move a picture earlier or later, remove it, or retry one that failed, and Post waits until every picture is ready. A post with a sport carries public pictures, a post with no sport or a group post private ones. A broadcast cannot have pictures. Pictures upload two at a time, in order, so the server's picture processing is never overloaded (no random "picture service is busy"). Post cards and the post window show the pictures (one wide, two to four in a grid, more as four tiles with "+N"), and a click opens the full picture with previous and next. A picture link that expired is refreshed once by reloading the feed. A picture you remove from the post box is released on the server, and the first picture of an empty box clears what earlier visits left behind, so picking the same pictures again no longer ends in "That upload expired". A post can be sent with pictures and no text (Post is enabled once a picture is ready). English and Vietnamese texts for all of it and for the new messages (`POST_CONTENT_REQUIRED`, `POST_MEDIA_LIMIT`, `POST_MEDIA_NOT_ALLOWED`, `POST_CHANGED_RETRY`).
 
 ### Applied automatically
+- none
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous client release still works against this server: it ignores the pictures a post carries and keeps its inert Photo button. Posts made with pictures keep them; they just do not show in the old client.
 
 ### Depends on
+- server >= 0.11.0
 
 ## 0.10.0 — 2026-12-24
 

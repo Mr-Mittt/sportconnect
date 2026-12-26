@@ -12,7 +12,6 @@ const baseProps = {
   currentUser: { firstName: 'Jordan', fullName: 'Jordan Lee', avatarUrl: null },
   onSubmit: noop,
   isSubmitting: false,
-  onPhotoClick: noop,
   onLocationClick: noop,
   onTagSportClick: noop,
 };

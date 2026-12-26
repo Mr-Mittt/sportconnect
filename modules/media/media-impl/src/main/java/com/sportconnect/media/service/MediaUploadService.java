@@ -8,6 +8,7 @@ import com.sportconnect.media.MediaErrorCodes;
 import com.sportconnect.media.api.dto.MediaResponse;
 import com.sportconnect.media.api.dto.UploadUrlRequest;
 import com.sportconnect.media.api.dto.UploadUrlResponse;
+import com.sportconnect.media.api.model.MediaPurpose;
 import com.sportconnect.media.api.model.MediaStatus;
 import com.sportconnect.media.api.model.MediaVariant;
 import com.sportconnect.media.config.MediaProperties;
@@ -91,7 +92,10 @@ public class MediaUploadService {
         }
         Instant now = clock.instant();
         UUID id = transactions.execute(status -> {
-            evictOverflow(ownerId, now);
+            if (Boolean.TRUE.equals(request.releaseUnused())) {
+                repository.releaseAllUnused(ownerId, request.purpose(), "RELEASED_BY_OWNER", now, UNUSED, MediaStatus.RELEASED);
+            }
+            evictOverflow(ownerId, request.purpose(), now);
             Media media = new Media();
             media.setOwnerUserId(ownerId);
             media.setPurpose(request.purpose());
@@ -159,7 +163,7 @@ public class MediaUploadService {
                     Map.of("reason", e.reason()));
         }
         String targetBucket = bucketName(media.getBucket());
-        String cacheControl = media.getBucket() == MediaBucket.PUBLIC ? PUBLIC_CACHE : PRIVATE_CACHE;
+        String cacheControl = cacheControlFor(media.getBucket());
         for (Map.Entry<MediaVariant, byte[]> variant : processed.variants().entrySet()) {
             storage(() -> {
                 storage.put(targetBucket, variantKey(id, variant.getKey()), variant.getValue(), "image/webp", cacheControl);
@@ -185,8 +189,21 @@ public class MediaUploadService {
         return new MediaResponse(id, MediaStatus.READY, processed.width(), processed.height());
     }
 
-    private void evictOverflow(UUID ownerId, Instant now) {
-        long unused = repository.countByOwnerUserIdAndStatusIn(ownerId, UNUSED);
+    /**
+     * MEDIA-6: the caller drops one of their own uploads they no longer need (a picture removed from a composer). An unused upload
+     * ({@code PENDING} or {@code READY}) becomes {@code RELEASED} (the sweep deletes its files); one already released, deleted or
+     * attached is left as it is, so a repeat is harmless and a picture that a post uses is never touched. Not the caller's or
+     * unknown: {@code MEDIA_NOT_FOUND}, the same answer for both.
+     */
+    public void discard(UUID ownerId, UUID mediaId) {
+        Media media = loadOwned(ownerId, mediaId);
+        Instant now = clock.instant();
+        transactions.execute(status -> repository.evict(media.getId(), "RELEASED_BY_OWNER", now, UNUSED, MediaStatus.RELEASED));
+    }
+
+    /** MEDIA-5: the cap is per owner and purpose, so an avatar upload never evicts a post picture (and the reverse). */
+    private void evictOverflow(UUID ownerId, MediaPurpose purpose, Instant now) {
+        long unused = repository.countByOwnerUserIdAndPurposeAndStatusIn(ownerId, purpose, UNUSED);
         long excess = unused - properties.getMaxUnusedPerOwner() + 1;
         if (excess <= 0) {
             return;
@@ -197,7 +214,7 @@ public class MediaUploadService {
                 return;
             }
             // a little slack: a candidate may be claimed between the read and the update, and then it is skipped
-            for (UUID victim : repository.findIdsByOwnerAndStatusOldestFirst(ownerId, status, PageRequest.of(0, (int) excess + 3))) {
+            for (UUID victim : repository.findIdsByOwnerAndPurposeAndStatusOldestFirst(ownerId, purpose, status, PageRequest.of(0, (int) excess + 3))) {
                 if (evicted >= excess) {
                     return;
                 }
@@ -244,6 +261,11 @@ public class MediaUploadService {
 
     private String bucketName(MediaBucket bucket) {
         return bucket == MediaBucket.PUBLIC ? properties.getPublicBucket() : properties.getPrivateBucket();
+    }
+
+    /** The cache header a variant gets in a bucket: the public ones never change, a private URL is the same text for an hour. */
+    static String cacheControlFor(MediaBucket bucket) {
+        return bucket == MediaBucket.PUBLIC ? PUBLIC_CACHE : PRIVATE_CACHE;
     }
 
     public static String incomingKey(UUID id) {
