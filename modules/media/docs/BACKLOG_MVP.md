@@ -2,7 +2,7 @@
 
 **Version:** MVP v1
 **Module:** `modules/media` (`media-api`, `media-impl`)
-**Last updated:** 2026-12-25 (MEDIA-5 done)
+**Last updated:** 2026-12-26 (MEDIA-6 done)
 
 ---
 
@@ -30,6 +30,7 @@ The module owns every uploaded file: the `media` table, the Cloudflare R2 client
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 1 | [MEDIA-6](MVP/MEDIA-6_RELEASE_AN_UNUSED_UPLOAD_AND_CLEAN_UP_AT_A_FRESH_START.md) | `DELETE /api/media/{id}` releases the caller's unused upload, and `upload-url` takes `releaseUnused` (a fresh composer's first upload drops the caller's unused uploads of that purpose): no more `MEDIA_EXPIRED` after picking the same pictures again | `DONE` (2026-12-26) |
 | 1 | [MEDIA-5](MVP/MEDIA-5_POST_PICTURE_PURPOSES_CAP_PER_PURPOSE_AND_BUCKET_MOVE.md) | Post picture purposes `POST_PUBLIC` / `POST_PRIVATE` (1280 / 480 px), the unused-upload cap counted per purpose, and `MediaService.changeBucket` (move a picture between buckets, sweep cleans the old objects); needed by post B13 | `DONE` 2026-12-25 |
 | 1 | [MEDIA-4](MVP/MEDIA-4_GROUP_FUND_QR_PICTURE_PURPOSE.md) | A `GROUP_FUND_QR` picture purpose: private bucket, the whole picture (no crop) at 800 px, V136 widens `chk_media_purpose`; for the Treasurer's bank QR (group B37, client CLIENT-MEDIA-3) | `DONE` 2026-12-23 |
 | 1 | [MEDIA-3](MVP/MEDIA-3_SMALLER_IMAGE_VARIANTS_AVATAR_256_COVER_1200.md) | Smaller image variants: `avatarFull` 512 to 256 and `coverFull` 1600 to 1200 (THUMB 96 / 480 unchanged), one set for profile and group images; the client keeps its own constants (CLIENT-MEDIA-2) | `DONE` 2026-12-15 |

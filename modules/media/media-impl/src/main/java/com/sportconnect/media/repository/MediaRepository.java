@@ -57,6 +57,14 @@ public interface MediaRepository extends JpaRepository<Media, UUID> {
     int evict(@Param("id") UUID id, @Param("reason") String reason, @Param("now") Instant now,
               @Param("unused") Collection<MediaStatus> unused, @Param("released") MediaStatus released);
 
+    /** MEDIA-6: every unused upload ({@code PENDING} or {@code READY}) of one owner and purpose to {@code RELEASED}; never an attached one. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Media m SET m.status = :released, m.failureReason = :reason, m.statusChangedAt = :now "
+            + "WHERE m.ownerUserId = :owner AND m.purpose = :purpose AND m.status IN :unused")
+    int releaseAllUnused(@Param("owner") UUID owner, @Param("purpose") MediaPurpose purpose, @Param("reason") String reason,
+                         @Param("now") Instant now, @Param("unused") Collection<MediaStatus> unused,
+                         @Param("released") MediaStatus released);
+
     /** MEDIA-5: the upload cap counts per owner and purpose. */
     long countByOwnerUserIdAndPurposeAndStatusIn(UUID ownerUserId, MediaPurpose purpose, Collection<MediaStatus> statuses);
 

@@ -72,6 +72,7 @@ Holder columns (each domain owns its own):
 ## 5. API
 
 - `POST /api/media/upload-url` `{purpose, contentType, sizeBytes}` → `{mediaId, uploadUrl, headers, expiresAt}`. Types: jpeg, png, webp. Size cap 5 MB, the declared size is part of the signature.
+- `DELETE /api/media/{mediaId}` (MEDIA-6): the owner releases an unused upload (`PENDING`/`READY` to `RELEASED`); attached, released or deleted ones are left alone; not the caller's or unknown is 404 `MEDIA_NOT_FOUND`. `upload-url` also takes an optional `releaseUnused`: the caller's unused uploads of that purpose are released first.
 - `POST /api/media/{mediaId}/confirm` → `{mediaId, status, width, height}`. HEAD the object (real size), read the dimensions from the header before decoding (decompression-bomb guard), re-encode through ImageIO (EXIF dropped by construction), write the variants, compare-and-set `PENDING` → `READY`. Runs on the request thread behind a semaphore of 2 (`MEDIA_BUSY`, 503 with a retry hint, when full).
 - `media-api` `MediaService`: `claim(mediaId, ownerId, purpose)` (CAS `READY` → `ATTACHED`), `release(mediaId)`, `getUrls(Collection<UUID>)` → `Map<UUID, String>`.
 - Attach fields: `avatarMediaId` / `coverMediaId` on `UpdateProfileRequest` (U30) and on the group create, update and general-data requests (B35). How a field is cleared (explicit `removeAvatar` / `removeCover` or a null) is decided at U30's pickup after reading `updateProfile`.

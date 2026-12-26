@@ -117,10 +117,26 @@ public class PostServiceImpl implements PostService {
     public PostResponse createPost(UUID userId, CreatePostRequest request) {
         PostType postType = request.getPostType() != null ? request.getPostType() : PostType.USER_FEED;
         List<UUID> mediaIds = pictures.validate(postType, request);
+        requireContentOrPictures(request, mediaIds != null && !mediaIds.isEmpty());
         if (mediaIds != null && !mediaIds.isEmpty() && PostPictureService.carriesPictures(postType)) {
             pictures.alignBuckets(userId, mediaIds, !PostPictureService.arePrivate(postType, request.getSportId()));
         }
         return transactionTemplate.execute(status -> createPostInTransaction(userId, request, postType, mediaIds));
+    }
+
+    /**
+     * A post needs text or at least one picture (a picture-only post stores {@code ""}, the column is NOT NULL). Without either:
+     * {@code POST_CONTENT_REQUIRED} (400). Normalizes a missing text to {@code ""} on the request.
+     */
+    private static void requireContentOrPictures(CreatePostRequest request, boolean hasPictures) {
+        String content = request.getContent() == null ? "" : request.getContent();
+        if (content.isBlank()) {
+            if (!hasPictures) {
+                throw new BadRequestException("POST_CONTENT_REQUIRED", "A post needs text or a picture", null);
+            }
+            content = "";
+        }
+        request.setContent(content);
     }
 
     private PostResponse createPostInTransaction(UUID userId, CreatePostRequest request, PostType postType, List<UUID> mediaIds) {
@@ -563,7 +579,9 @@ public class PostServiceImpl implements PostService {
                 && !request.getSportId().equals(post.getSportId())) {
             requireActiveSportProfile(userId, request.getSportId());
         }
-        if (wanted != null && isCreator) {
+        boolean replacesPictures = wanted != null && isCreator;
+        requireContentOrPictures(request, replacesPictures ? !wanted.isEmpty() : !pictures.mediaIdsOf(post).isEmpty());
+        if (replacesPictures) {
             pictures.replace(post, userId, wanted);
         }
         post.setContent(request.getContent());

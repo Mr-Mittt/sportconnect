@@ -1,6 +1,7 @@
 package com.sportconnect.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -329,6 +330,71 @@ class MediaIntegrationTest extends RedisBaseIT {
         assertThat(mediaRepository.findById(attached).orElseThrow().getStatus()).isEqualTo(MediaStatus.ATTACHED);
         assertThat(mediaRepository.countByOwnerUserIdAndPurposeAndStatusIn(other, MediaPurpose.USER_COVER, List.of(MediaStatus.PENDING)))
                 .isEqualTo(3);
+    }
+
+    // ---- MEDIA-6: release one upload, and clean up when a composer starts empty --------------------------------------------------
+
+    @Test
+    void anOwnerReleasesAnUnusedUploadByIdAndARepeatChangesNothing() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        UUID pending = UUID.fromString(uploadUrl(user, "POST_PUBLIC", "image/png", 1000).at("/data/mediaId").asText());
+        UUID ready = confirmedPicture(user, "POST_PUBLIC", png(300, 300), "image/png");
+
+        for (UUID id : List.of(pending, ready, pending)) {
+            mockMvc.perform(delete("/api/media/{id}", id).header("Authorization", bearer(user))).andExpect(status().isOk());
+        }
+        assertThat(mediaRepository.findById(pending).orElseThrow().getStatus()).isEqualTo(MediaStatus.RELEASED);
+        assertThat(mediaRepository.findById(ready).orElseThrow().getStatus()).isEqualTo(MediaStatus.RELEASED);
+        mockMvc.perform(post("/api/media/{id}/confirm", ready).header("Authorization", bearer(user)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("MEDIA_EXPIRED"));
+    }
+
+    @Test
+    void releasingAnAttachedPictureLeavesItAttachedAndAnotherUsersOrUnknownIdIsNotFound() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        UUID stranger = createUserWithRoles(true, "USER");
+        UUID attached = confirmedAvatar(user);
+        mediaService.claim(attached, user, MediaPurpose.USER_AVATAR);
+        UUID other = UUID.fromString(uploadUrl(user, "POST_PUBLIC", "image/png", 1000).at("/data/mediaId").asText());
+
+        mockMvc.perform(delete("/api/media/{id}", attached).header("Authorization", bearer(user))).andExpect(status().isOk());
+        assertThat(mediaRepository.findById(attached).orElseThrow().getStatus()).isEqualTo(MediaStatus.ATTACHED);
+
+        mockMvc.perform(delete("/api/media/{id}", other).header("Authorization", bearer(stranger)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("MEDIA_NOT_FOUND"));
+        mockMvc.perform(delete("/api/media/{id}", UUID.randomUUID()).header("Authorization", bearer(stranger)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("MEDIA_NOT_FOUND"));
+        assertThat(mediaRepository.findById(other).orElseThrow().getStatus()).as("a stranger's call touches nothing").isEqualTo(MediaStatus.PENDING);
+        mockMvc.perform(delete("/api/media/{id}", other)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void releaseUnusedDropsTheCallersUnusedUploadsOfThatPurposeOnlyAndNeverAnAttachedOne() throws Exception {
+        UUID user = createUserWithRoles(true, "USER");
+        UUID other = createUserWithRoles(true, "USER");
+        UUID attached = confirmedAvatar(user);
+        mediaService.claim(attached, user, MediaPurpose.USER_AVATAR);
+        UUID oldPending = UUID.fromString(uploadUrl(user, "POST_PUBLIC", "image/png", 1000).at("/data/mediaId").asText());
+        UUID oldReady = confirmedPicture(user, "POST_PUBLIC", png(300, 300), "image/png");
+        UUID otherPurpose = UUID.fromString(uploadUrl(user, "POST_PRIVATE", "image/png", 1000).at("/data/mediaId").asText());
+        UUID othersUpload = UUID.fromString(uploadUrl(other, "POST_PUBLIC", "image/png", 1000).at("/data/mediaId").asText());
+
+        mockMvc.perform(post("/api/media/upload-url").header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"POST_PUBLIC\",\"contentType\":\"image/png\",\"sizeBytes\":1000,\"releaseUnused\":true}"))
+                .andExpect(status().isOk());
+
+        assertThat(mediaRepository.findById(oldPending).orElseThrow().getStatus()).isEqualTo(MediaStatus.RELEASED);
+        assertThat(mediaRepository.findById(oldReady).orElseThrow().getStatus()).isEqualTo(MediaStatus.RELEASED);
+        assertThat(mediaRepository.findById(otherPurpose).orElseThrow().getStatus()).as("another purpose").isEqualTo(MediaStatus.PENDING);
+        assertThat(mediaRepository.findById(othersUpload).orElseThrow().getStatus()).as("another user").isEqualTo(MediaStatus.PENDING);
+        assertThat(mediaRepository.findById(attached).orElseThrow().getStatus()).isEqualTo(MediaStatus.ATTACHED);
+        assertThat(mediaRepository.countByOwnerUserIdAndPurposeAndStatusIn(user, MediaPurpose.POST_PUBLIC, List.of(MediaStatus.PENDING)))
+                .as("only the new upload is left").isEqualTo(1);
+
+        // without the flag nothing is released
+        uploadUrl(user, "POST_PUBLIC", "image/png", 1000);
+        assertThat(mediaRepository.countByOwnerUserIdAndPurposeAndStatusIn(user, MediaPurpose.POST_PUBLIC, List.of(MediaStatus.PENDING)))
+                .isEqualTo(2);
     }
 
     // ---- MEDIA-5: post pictures ---------------------------------------------------------------------------------------------------

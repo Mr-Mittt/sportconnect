@@ -374,6 +374,49 @@ class PostPicturesIntegrationTest extends RedisBaseIT {
 
     // ---- helpers ------------------------------------------------------------------------------------------------------------------
 
+    // ---- a post with pictures and no text -------------------------------------------------------------------------------------------
+
+    @Test
+    void aPostWithPicturesAndNoTextIsCreatedAndShownButOneWithNeitherIsRefused() throws Exception {
+        UUID a = confirmedPicture(author, "POST_PUBLIC");
+        Map<String, Object> pictureOnly = body("", sportId, a);
+        long postId = createPost(author, pictureOnly);
+
+        JsonNode read = readPost(author, postId);
+        assertThat(read.at("/data/content").asText()).isEmpty();
+        assertThat(read.at("/data/media")).hasSize(1);
+
+        Map<String, Object> noText = body(null, sportId, confirmedPicture(author, "POST_PUBLIC"));
+        noText.remove("content");
+        createPost(author, noText);
+
+        long before = postRepository.count();
+        Map<String, Object> neither = body("   ", sportId);
+        send(post("/api/posts"), author, neither).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("POST_CONTENT_REQUIRED"));
+        Map<String, Object> emptyList = body("", sportId);
+        emptyList.put("mediaIds", List.of());
+        send(post("/api/posts"), author, emptyList).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("POST_CONTENT_REQUIRED"));
+        assertThat(postRepository.count()).isEqualTo(before);
+    }
+
+    @Test
+    void anEditMayClearTheTextOnlyWhileThePostKeepsAPicture() throws Exception {
+        UUID a = confirmedPicture(author, "POST_PUBLIC");
+        long postId = createPost(author, body("with text", sportId, a));
+
+        Map<String, Object> clearText = new LinkedHashMap<>();
+        clearText.put("content", "");
+        clearText.put("sportId", sportId);
+        send(put("/api/posts/{id}", postId), author, clearText).andExpect(status().isOk());
+        assertThat(readPost(author, postId).at("/data/content").asText()).isEmpty();
+
+        Map<String, Object> clearBoth = body("", sportId);
+        clearBoth.put("mediaIds", List.of());
+        send(put("/api/posts/{id}", postId), author, clearBoth).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("POST_CONTENT_REQUIRED"));
+        assertThat(readPost(author, postId).at("/data/media")).as("a refused edit changes nothing").hasSize(1);
+    }
+
     private Map<String, Object> body(String content, Long sport, UUID... mediaIds) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("content", content);

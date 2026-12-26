@@ -92,6 +92,9 @@ public class MediaUploadService {
         }
         Instant now = clock.instant();
         UUID id = transactions.execute(status -> {
+            if (Boolean.TRUE.equals(request.releaseUnused())) {
+                repository.releaseAllUnused(ownerId, request.purpose(), "RELEASED_BY_OWNER", now, UNUSED, MediaStatus.RELEASED);
+            }
             evictOverflow(ownerId, request.purpose(), now);
             Media media = new Media();
             media.setOwnerUserId(ownerId);
@@ -184,6 +187,18 @@ public class MediaUploadService {
             log.warn("Media {}: the raw upload could not be deleted, the sweep and the bucket's lifecycle rule will", id, e);
         }
         return new MediaResponse(id, MediaStatus.READY, processed.width(), processed.height());
+    }
+
+    /**
+     * MEDIA-6: the caller drops one of their own uploads they no longer need (a picture removed from a composer). An unused upload
+     * ({@code PENDING} or {@code READY}) becomes {@code RELEASED} (the sweep deletes its files); one already released, deleted or
+     * attached is left as it is, so a repeat is harmless and a picture that a post uses is never touched. Not the caller's or
+     * unknown: {@code MEDIA_NOT_FOUND}, the same answer for both.
+     */
+    public void discard(UUID ownerId, UUID mediaId) {
+        Media media = loadOwned(ownerId, mediaId);
+        Instant now = clock.instant();
+        transactions.execute(status -> repository.evict(media.getId(), "RELEASED_BY_OWNER", now, UNUSED, MediaStatus.RELEASED));
     }
 
     /** MEDIA-5: the cap is per owner and purpose, so an avatar upload never evicts a post picture (and the reverse). */

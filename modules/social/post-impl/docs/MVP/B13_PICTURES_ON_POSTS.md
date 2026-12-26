@@ -33,6 +33,10 @@
 - It moves a `READY` or `ATTACHED` picture; `PENDING` is `MEDIA_NOT_READY`, a released or deleted one is `MEDIA_EXPIRED`. Moving to the bucket the picture is already in is a no-op.
 - The old objects are deleted by the sweep after a 15 minute grace, not at once; a public-to-private move does not purge Cloudflare's cache.
 
+## Delta (picture-only post, 2026-12-26, owner)
+
+A post may have pictures and no text. `CreatePostRequest.content` lost `@NotBlank` (still `@Size(max = 5000)`); `PostServiceImpl.requireContentOrPictures` refuses a missing or blank text only when the post has no picture after the request (`POST_CONTENT_REQUIRED`, 400), on create and on edit (an edit that keeps the pictures may clear the text; one that removes the last picture and the text is refused, nothing changes). A picture-only post stores `""` (the `content` column stays `NOT NULL`, no migration). Consumer census: the share preview already falls back to its generic line for an empty text (compatible as-is); hashtag extraction of `""` yields nothing (compatible); comments and `CreateCommentRequest` keep their `@NotBlank` (not touched); the client composer (CLIENT-MEDIA-4) and its MSW create handler are updated in the same change; `PostText` draws nothing for `""`. Tests: `PostServiceImplSpec` (3 blank forms refused, picture-only saves `""`), `PostPicturesIntegrationTest` (create, missing `content`, neither refused, edit clearing the text, edit clearing both refused); mutation "no refusal" killed.
+
 ## Implementation summary (2026-12-25)
 
 ### Design as approved

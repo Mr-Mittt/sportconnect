@@ -127,6 +127,35 @@ class PostServiceImplSpec extends Specification {
         result.postType == PostType.USER_FEED
     }
 
+    def "createPost needs text or a picture: blank text with no picture is POST_CONTENT_REQUIRED and nothing is saved"() {
+        given:
+        def request = CreatePostRequest.builder().content(text).postType(PostType.USER_FEED).build()
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        0 * postRepository.save(_)
+        def e = thrown(BadRequestException)
+        e.errorCode == 'POST_CONTENT_REQUIRED'
+
+        where:
+        text << [null, '', '   ']
+    }
+
+    def "createPost with pictures and no text saves an empty string, not null"() {
+        given:
+        def request = CreatePostRequest.builder().content(null).postType(PostType.USER_FEED).build()
+        pictures.validate(PostType.USER_FEED, request) >> [UUID.randomUUID()]
+
+        when:
+        postService.createPost(userId, request)
+
+        then:
+        1 * postRepository.save({ Post p -> p.content == '' }) >> savedPost()
+        stubCounts()
+    }
+
     def "createPost USER_FEED succeeds with no groupId"() {
         given:
         def request = CreatePostRequest.builder()

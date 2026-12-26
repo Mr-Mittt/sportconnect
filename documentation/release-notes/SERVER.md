@@ -7,6 +7,8 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Media (MEDIA-6): `DELETE /api/media/{mediaId}` lets the owner release an upload they no longer need (a picture removed before posting), and `POST /api/media/upload-url` accepts `releaseUnused` to drop the caller's unused uploads of that purpose first. This ends the `MEDIA_EXPIRED` at Post that came from picking the same pictures several times without posting. Nothing changes for a caller that does not use them. No migration.
+- A post can have pictures and no text (B13): `POST /api/posts` and `PUT /api/posts/{id}` no longer require `content` when the post carries at least one picture (the text is stored as an empty string); with neither text nor picture the answer is the new coded 400 `POST_CONTENT_REQUIRED`. No migration.
 - Two new picture purposes for posts (MEDIA-5): `POST_PUBLIC` (public bucket) and `POST_PRIVATE` (private bucket). `POST /api/media/upload-url` accepts them; the picture is never cropped or enlarged and is stored at a longest side of 1280 px (thumb 480). Nothing uses them until the post tickets (B13) ship.
 - The unused-upload cap (`app.media.max-unused-per-owner`, 10) is now counted per owner and purpose, so uploading avatars never evicts a post picture.
 - `MediaService.changeBucket` (media-api) moves a confirmed picture between the public and private bucket; the sweep deletes the old objects after `app.media.sweep.cleanup-grace` (new, default 15 minutes).

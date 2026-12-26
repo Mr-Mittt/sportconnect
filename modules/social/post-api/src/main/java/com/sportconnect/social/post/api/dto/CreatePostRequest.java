@@ -1,7 +1,6 @@
 package com.sportconnect.social.post.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,7 +17,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class CreatePostRequest {
 
-    @NotBlank(message = "Content is required")
+    /** Required unless the post carries at least one picture ({@code POST_CONTENT_REQUIRED}, checked by the service). */
     @Size(max = 5000, message = "Content must not exceed 5000 characters")
     private String content;
 
