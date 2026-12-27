@@ -51,6 +51,6 @@ public class GroupEventProcessor {
         }
         NotificationRecordResult result = notificationService.recordEvent(
                 recipient, event.type(), ENTITY_TYPE_GROUP, event.groupId().toString(), event.actorId(), event.message());
-        eventPublisher.publishEvent(new NotificationLiveUpdateEvent(recipient, result.notificationId(), result.unreadCount()));
+        eventPublisher.publishEvent(new NotificationLiveUpdateEvent(recipient, result.notificationId(), result.unreadCount(), result.becameUnread()));
     }
 }

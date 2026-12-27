@@ -51,6 +51,18 @@ dependencies {
     // not transitively available from common (declared there as 'implementation', not 'api')
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
 
+    // NTF-10: Web Push (VAPID signing and RFC 8291 payload encryption) for the browser push delivery. Bouncy Castle is the
+    // crypto provider the library needs at run time.
+    // The library still pulls the old bcprov-jdk15on (same packages as jdk18on, so both on one classpath would clash): excluded.
+    // Only its request preparation (VAPID header + encrypted body) is used; the HTTP call is ours (java.net.http, with timeouts),
+    // because the library's own send() waits on a future with no timeout. HttpPost (Apache) is what preparePost returns.
+    implementation('nl.martijndwars:web-push:5.1.2') {
+        exclude group: 'org.bouncycastle', module: 'bcprov-jdk15on'
+    }
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+    implementation 'org.apache.httpcomponents:httpclient:4.5.14'
+    implementation 'org.bitbucket.b_c:jose4j:0.9.6'
+
     // OpenAPI/Swagger annotations for controller documentation — version matches what
     // server's springdoc-openapi-starter-webmvc-ui:2.3.0 resolves (verified, not guessed)
     compileOnly 'io.swagger.core.v3:swagger-annotations-jakarta:2.2.19'

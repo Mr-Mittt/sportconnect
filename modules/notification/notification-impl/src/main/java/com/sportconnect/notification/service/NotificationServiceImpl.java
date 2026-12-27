@@ -16,11 +16,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,7 +58,13 @@ public class NotificationServiceImpl implements NotificationService {
         Page<Notification> notifications =
                 notificationRepository.findByRecipientUserIdOrderByUpdatedAtDesc(recipientUserId, pageable);
 
-        List<UUID> actorIds = notifications.getContent().stream()
+        List<NotificationResponse> responses = toResponses(notifications.getContent());
+        return new PageImpl<>(responses, pageable, notifications.getTotalElements());
+    }
+
+    /** NTF-4: the batch enrichment shared by the page and the single-notification read: one call per kind, never one per row. */
+    private List<NotificationResponse> toResponses(List<Notification> rows) {
+        List<UUID> actorIds = rows.stream()
                 .flatMap(n -> n.getActorIds().stream())
                 .distinct()
                 .collect(Collectors.toList());
@@ -65,7 +73,7 @@ public class NotificationServiceImpl implements NotificationService {
                 ? Collections.emptyMap()
                 : userService.getUserSummariesByIds(actorIds);
 
-        List<Long> sessionIds = notifications.getContent().stream()
+        List<Long> sessionIds = rows.stream()
                 .filter(n -> ENTITY_TYPE_SESSION.equals(n.getEntityType()))
                 .map(n -> Long.valueOf(n.getEntityId()))
                 .distinct()
@@ -75,7 +83,7 @@ public class NotificationServiceImpl implements NotificationService {
                 : sessionService.getSessionTitlesByIds(sessionIds);
 
         // B21: the group notifications (fund tasks, join requests, invitations) point at the group; one more batch call names them
-        List<Long> groupIds = notifications.getContent().stream()
+        List<Long> groupIds = rows.stream()
                 .filter(n -> ENTITY_TYPE_GROUP.equals(n.getEntityType()))
                 .map(n -> Long.valueOf(n.getEntityId()))
                 .distinct()
@@ -84,7 +92,14 @@ public class NotificationServiceImpl implements NotificationService {
                 ? Collections.emptyMap()
                 : groupService.getGroupNamesByIds(groupIds);
 
-        return notifications.map(n -> toResponse(n, usersById, sessionTitlesById, groupNamesById));
+        return rows.stream().map(n -> toResponse(n, usersById, sessionTitlesById, groupNamesById)).collect(Collectors.toList());
+    }
+
+    @Override
+    public Optional<NotificationResponse> getNotification(UUID recipientUserId, Long notificationId) {
+        return notificationRepository.findById(notificationId)
+                .filter(n -> recipientUserId.equals(n.getRecipientUserId()))
+                .map(n -> toResponses(List.of(n)).get(0));
     }
 
     @Override
@@ -128,15 +143,18 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public NotificationRecordResult recordEvent(
             UUID recipientUserId, String type, String entityType, String entityId, UUID actorId, String message) {
-        Notification notification = notificationRepository
+        Notification existing = notificationRepository
                 .findByRecipientUserIdAndTypeAndEntityTypeAndEntityIdAndIsReadFalse(
                         recipientUserId, type, entityType, entityId)
-                .orElseGet(() -> Notification.builder()
-                        .recipientUserId(recipientUserId)
-                        .type(type)
-                        .entityType(entityType)
-                        .entityId(entityId)
-                        .build());
+                .orElse(null);
+        // NTF-10: only a new row is news to the recipient; an event counted into an open unread one was announced already.
+        boolean becameUnread = existing == null;
+        Notification notification = existing != null ? existing : Notification.builder()
+                .recipientUserId(recipientUserId)
+                .type(type)
+                .entityType(entityType)
+                .entityId(entityId)
+                .build();
 
         if (actorId != null) {
             List<UUID> actorIds = new ArrayList<>(notification.getActorIds());
@@ -153,7 +171,7 @@ public class NotificationServiceImpl implements NotificationService {
 
         Notification saved = notificationRepository.save(notification);
         long unreadCount = notificationRepository.countByRecipientUserIdAndIsReadFalse(recipientUserId);
-        return new NotificationRecordResult(saved.getId(), unreadCount);
+        return new NotificationRecordResult(saved.getId(), unreadCount, becameUnread);
     }
 
     /**
@@ -170,6 +188,8 @@ public class NotificationServiceImpl implements NotificationService {
         notificationRepository.insertLikeRowIfAbsent(recipientUserId, type, entityType, entityId);
         Long id = notificationRepository.lockLikeRow(recipientUserId, type, entityType, entityId);
         Notification notification = notificationRepository.findById(id).orElseThrow();
+        // NTF-10: a like row that was read (a placeholder starts read) is reopened by this like; one still unread only counts it.
+        boolean becameUnread = Boolean.TRUE.equals(notification.getIsRead());
 
         List<UUID> actorIds = new ArrayList<>(notification.getActorIds());
         actorIds.remove(actorId);
@@ -183,7 +203,7 @@ public class NotificationServiceImpl implements NotificationService {
 
         Notification saved = notificationRepository.save(notification);
         long unreadCount = notificationRepository.countByRecipientUserIdAndIsReadFalse(recipientUserId);
-        return new NotificationRecordResult(saved.getId(), unreadCount);
+        return new NotificationRecordResult(saved.getId(), unreadCount, becameUnread);
     }
 
     /** {@inheritDoc} Two bulk statements: {@code count - 1} where above 0, then delete the row if it is at 0. */

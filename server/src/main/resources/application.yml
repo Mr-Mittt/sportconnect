@@ -178,6 +178,15 @@ app:
   stomp-relay:
     host: ${STOMP_RELAY_HOST:${spring.rabbitmq.host}}
     port: ${STOMP_RELAY_PORT:61613}
+  # NTF-10: web push. Off unless all three VAPID values are set (keys: infra/scripts/generate-vapid-keys.mjs; the subject is a
+  # contact URL such as https://yoursport.vn or a mailto: address). A browser's endpoint must be on app.push.allowed-endpoint-hosts
+  # (default: FCM, Mozilla, Apple and Windows push hosts). No push goes to a user with a live socket unless skip-when-connected is off.
+  push:
+    vapid:
+      public-key: ${VAPID_PUBLIC_KEY:}
+      private-key: ${VAPID_PRIVATE_KEY:}
+      subject: ${VAPID_SUBJECT:}
+    skip-when-connected: ${PUSH_SKIP_WHEN_CONNECTED:true}
 
 
   email:

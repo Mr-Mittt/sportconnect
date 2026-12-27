@@ -13,7 +13,7 @@ class NotificationLiveUpdateListenerSpec extends Specification {
     def "onNotificationRecorded delegates to NotificationPushService with the event's fields"() {
         given:
         def recipientId = UUID.randomUUID()
-        def event = new NotificationLiveUpdateEvent(recipientId, 7L, 4L)
+        def event = new NotificationLiveUpdateEvent(recipientId, 7L, 4L, true)
 
         when:
         listener.onNotificationRecorded(event)

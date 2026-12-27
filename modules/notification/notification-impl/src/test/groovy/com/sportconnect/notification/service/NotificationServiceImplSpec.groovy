@@ -545,4 +545,58 @@ class NotificationServiceImplSpec extends Specification {
         1 * notificationRepository.deleteEmptyLikeRow(recipientId, "post.like.created", "POST", "42")
         0 * notificationRepository.save(_)
     }
+
+    // ---- NTF-10: becameUnread, the flag that decides whether a web push follows ----
+
+    def "recordEvent says becameUnread for a new row and not for an event counted into an open unread one"() {
+        given:
+        def open = Notification.builder().id(5L).recipientUserId(recipientId).type("post.comment.created").entityType("POST")
+                .entityId("42").actorIds([UUID.randomUUID()]).actorCount(1).isRead(false).build()
+        notificationRepository.findByRecipientUserIdAndTypeAndEntityTypeAndEntityIdAndIsReadFalse(
+                recipientId, "post.comment.created", "POST", "42") >>> [Optional.empty(), Optional.of(open)]
+        notificationRepository.countByRecipientUserIdAndIsReadFalse(recipientId) >> 1L
+        notificationRepository.save(_) >> { Notification n -> n.id = n.id ?: 9L; n }
+
+        expect:
+        notificationService.recordEvent(recipientId, "post.comment.created", "POST", "42", actorId).becameUnread()
+        !notificationService.recordEvent(recipientId, "post.comment.created", "POST", "42", actorId).becameUnread()
+    }
+
+    def "recordLikeEvent says becameUnread when it reopens a read row and not when the row is already unread"() {
+        given:
+        def readRow = Notification.builder().recipientUserId(recipientId).type("post.like.created").entityType("POST").entityId("42")
+                .actorIds([]).actorCount(0).isRead(true).build()
+        readRow.id = 5L
+        notificationRepository.lockLikeRow(*_) >> 5L
+        notificationRepository.findById(5L) >> Optional.of(readRow)
+        notificationRepository.save(_) >> { Notification n -> n }
+
+        when:
+        def first = notificationService.recordLikeEvent(recipientId, "post.like.created", "POST", "42", actorId)
+        def second = notificationService.recordLikeEvent(recipientId, "post.like.created", "POST", "42", UUID.randomUUID())
+
+        then: "the first like reopened the read row, the second only counted into the now unread one"
+        first.becameUnread()
+        !second.becameUnread()
+    }
+
+    def "getNotification returns the caller's own notification, enriched, and nothing for another user's or a missing one"() {
+        given:
+        def own = Notification.builder().id(5L).recipientUserId(recipientId).type("session.participant.joined").entityType("SESSION")
+                .entityId("9").actorIds([actorId]).actorCount(1).isRead(false).build()
+        notificationRepository.findById(5L) >> Optional.of(own)
+        notificationRepository.findById(404L) >> Optional.empty()
+        userService.getUserSummariesByIds([actorId]) >> [(actorId): UserSummaryResponse.builder().id(actorId).fullName("Lan").build()]
+        sessionService.getSessionTitlesByIds([9L]) >> [9L: "Friday game"]
+
+        expect:
+        notificationService.getNotification(recipientId, 5L).get().with {
+            assert id == 5L
+            assert entityTitle == "Friday game"
+            assert actors*.fullName == ["Lan"]
+            true
+        }
+        notificationService.getNotification(UUID.randomUUID(), 5L).isEmpty()
+        notificationService.getNotification(recipientId, 404L).isEmpty()
+    }
 }

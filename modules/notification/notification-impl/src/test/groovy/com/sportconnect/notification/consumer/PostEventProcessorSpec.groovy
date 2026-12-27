@@ -40,6 +40,20 @@ class PostEventProcessorSpec extends Specification {
         1 * eventPublisher.publishEvent({ NotificationLiveUpdateEvent e -> e.recipientUserId() == ownerId && e.notificationId() == 7L && e.unreadCount() == 2L })
     }
 
+    def "the event carries becameUnread from the record result, so a like counted into an unread notification sends no push"() {
+        given:
+        def event = new ParsedPostEvent("post.like.created", ParsedPostEvent.Mode.LIKE, 42L, actor, [ownerId])
+
+        when:
+        processor.process("m1", event)
+
+        then:
+        1 * processedMessageRepository.insertIfAbsent("m1") >> 1
+        1 * userService.getActiveUserIds(_) >> ([ownerId] as Set)
+        1 * notificationService.recordLikeEvent(*_) >> new NotificationRecordResult(7L, 2L, false)
+        1 * eventPublisher.publishEvent({ NotificationLiveUpdateEvent e -> !e.becameUnread() })
+    }
+
     def "a removal retracts one like per recipient and sends no ping and no active check"() {
         given:
         def event = new ParsedPostEvent("post.like.created", ParsedPostEvent.Mode.RETRACT, 42L, actor, [ownerId])

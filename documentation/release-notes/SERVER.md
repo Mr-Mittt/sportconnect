@@ -7,6 +7,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- Web push, server side (NTF-10): a signed-in user's browser can register its push subscription (`PUT /api/notifications/push-subscriptions`, `DELETE ...?endpoint=`, `GET /api/notifications/push/public-key`), and when a notification is recorded for the user (a new one, or a read like notification reopened; not every like of an unread one) the server sends a Web Push with VAPID keys to each subscription unless the user has a live socket, then deletes subscriptions the push service reports gone (404, 410). Off unless `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` are set (new coded errors `PUSH_NOT_CONFIGURED`, `PUSH_ENDPOINT_NOT_ALLOWED`); a subscription's endpoint must be an `https` URL on an allowed push service host (`app.push.allowed-endpoint-hosts`). Delivery is best effort and never retried. The browser side is CLIENT-PWA-2 (not released yet), so nothing sends until then. New dependency `nl.martijndwars:web-push` with Bouncy Castle. At most 10 subscriptions per user (the oldest goes first).
 - Media (MEDIA-6): `DELETE /api/media/{mediaId}` lets the owner release an upload they no longer need (a picture removed before posting), and `POST /api/media/upload-url` accepts `releaseUnused` to drop the caller's unused uploads of that purpose first. This ends the `MEDIA_EXPIRED` at Post that came from picking the same pictures several times without posting. Nothing changes for a caller that does not use them. No migration.
 - A post can have pictures and no text (B13): `POST /api/posts` and `PUT /api/posts/{id}` no longer require `content` when the post carries at least one picture (the text is stored as an empty string); with neither text nor picture the answer is the new coded 400 `POST_CONTENT_REQUIRED`. No migration.
 - Two new picture purposes for posts (MEDIA-5): `POST_PUBLIC` (public bucket) and `POST_PRIVATE` (private bucket). `POST /api/media/upload-url` accepts them; the picture is never cropped or enlarged and is stored at a longest side of 1280 px (thumb 480). Nothing uses them until the post tickets (B13) ship.
@@ -16,14 +17,15 @@ writes a fresh template and uses the section as the release PR description. Vers
 - A post with no sport (a `USER_FEED` post, A21) is readable only by its author and the author's friends, whatever its `visibility` says: a stranger or a signed-out reader gets 403 `POST_FORBIDDEN` on `GET /api/posts/{id}` and its comments, and the shared-link card is the generic YourSport card. Posts with a sport are unchanged. Posts that were public with no sport stop being public at once (no migration).
 
 ### Applied automatically
+- Migration `V142__web_push_subscriptions.sql` (NTF-10): creates `web_push_subscriptions` (one row per browser push subscription, unique on `endpoint`, index on `user_id`); no existing row is touched.
 - Migration `V140__media_post_purposes_and_cleanup_bucket.sql`: replaces the check `chk_media_purpose` on `media` so it also accepts the two post purposes, adds the nullable column `media.cleanup_bucket` with its check and a partial index; no row is touched.
 - Migration `V141__post_media_media_id.sql`: `post_media` gets a nullable `media_id` column, `media_url` becomes nullable, and a check requires one of the two; existing rows are untouched.
 
 ### Manual actions on the box
-- none
+- Only to turn web push on (optional; skip it and web push stays off, nothing else changes): owner, on the development computer run `node infra/scripts/generate-vapid-keys.mjs https://yoursport.vn`, add its three lines (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) as a new version of the `server-env` secret (the private key is secret), then on the box `eval "$(bash ~/sportconnect/infra/oracle/scripts/fetch-secrets.sh)"` and `sportconnect-deploy --recreate=server --yes` (an env file is read only when the container is created). Do it only together with the client release that carries CLIENT-PWA-2, and check `GET /api/notifications/push/public-key` with a signed-in token answers 200 instead of 503 `PUSH_NOT_CONFIGURED`.
 
 ### Rollback
-- The previous server release still runs on the migrated database: the new columns are nullable and unused by it. Posts created with pictures after this release keep working in the previous image except that their pictures show with no URL (the row has no `media_url`); nothing else breaks. Re-deploying the previous image is enough. Rolling back also makes posts with no sport readable by anyone again, if they are public.
+- The previous server release still runs on the migrated database: `web_push_subscriptions` is simply unused by it, and the new columns are nullable and unused by it. Posts created with pictures after this release keep working in the previous image except that their pictures show with no URL (the row has no `media_url`); nothing else breaks. Re-deploying the previous image is enough. Rolling back also makes posts with no sport readable by anyone again, if they are public.
 
 ### Depends on
 - none

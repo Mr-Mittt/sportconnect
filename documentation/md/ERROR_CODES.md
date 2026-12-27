@@ -358,12 +358,14 @@ Deliberately **not coded**: the `sportId is required` checks (search, favorites;
 
 #### notification (NTF-5, `NotificationServiceImpl`, `NotificationGate`, `NotificationController`)
 
-The only user-reachable error is `PUT /api/notifications/{id}/read`, raised by the coded `ResourceGate.require` overload (the same shape as `SESSION_*` and `POST_*`). No status moved. The id is not in the message; it is logged server side (a 404 is not logged by `GlobalExceptionHandler`, and a 403 here means a crafted id, since the list only returns the caller's own rows).
+The user-reachable errors are `PUT /api/notifications/{id}/read`, raised by the coded `ResourceGate.require` overload (the same shape as `SESSION_*` and `POST_*`). No status moved. The id is not in the message; it is logged server side (a 404 is not logged by `GlobalExceptionHandler`, and a 403 here means a crafted id, since the list only returns the caller's own rows), and, from NTF-10, the two `PUSH_*` codes of the web push subscription endpoints (below).
 
 | Code | Status | Params | When |
 |---|---|---|---|
 | `NOTIFICATION_NOT_FOUND` | 404 | none | Marking read a notification id that does not exist. |
 | `NOTIFICATION_FORBIDDEN` | 403 | none | Marking read a notification that belongs to another user. |
+| `PUSH_NOT_CONFIGURED` | 503 | none | NTF-10: `GET /api/notifications/push/public-key` or `PUT /api/notifications/push-subscriptions` while web push is off on this server (the VAPID settings are not set). The client hides the notification opt-in. |
+| `PUSH_ENDPOINT_NOT_ALLOWED` | 400 | none | NTF-10: `PUT /api/notifications/push-subscriptions` with an endpoint that is not an `https` URL on an allowed push service host (`app.push.allowed-endpoint-hosts`). The client shows its own en/vi text (CLIENT-PWA-2). |
 
 #### media (MEDIA-1, `MediaUploadService`, `MediaServiceImpl`, `MediaController`)
 
