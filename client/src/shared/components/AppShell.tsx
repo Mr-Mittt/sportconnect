@@ -17,6 +17,8 @@ import { useEmailChangeCode } from '@/features/profile/useEmailChangeCode';
 import { useEmailVerification } from '@/features/profile/useEmailVerification';
 import { useMyProfile } from '@/features/profile/useMyProfile';
 import { useUserPreferences } from '@/features/profile/useUserPreferences';
+import { InstallAppButton } from '@/shared/components/InstallAppButton';
+import { useInstallPrompt } from '@/shared/hooks/useInstallPrompt';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useNotificationBellData } from '@/features/notifications/useNotificationBellData';
 import { useNotificationLiveSocket } from '@/features/notifications/useNotificationLiveSocket';
@@ -213,6 +215,7 @@ export function AppShell() {
   // CLIENT-BRAND-1: the tab icon follows the page's active sport.
   useActiveSportFavicon(sportsByKey);
 
+  const { canInstall, install } = useInstallPrompt();
   const openGroupFromNotification = useOpenGroupFromNotification(user.id);
   const notificationBell = useNotificationBellData(
     setSelectedSessionId,
@@ -247,6 +250,7 @@ export function AppShell() {
             void profileQuery.refetch();
             setIsAccountSettingsOpen(true);
           }}
+          installButton={canInstall ? <InstallAppButton onInstall={install} /> : undefined}
           notificationBell={<NotificationBell {...notificationBell} />}
           sportSlotRef={setSportSlot}
           regionLine={<RegionCommunityLineContainer />}

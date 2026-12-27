@@ -1,6 +1,7 @@
 {
   "topBar": {
     "accountMenuLabel": "Your account",
+    "installApp": "Install the app",
     "accountSettings": "Account settings",
     "regionCount_one": "{{count}} player",
     "regionCount_other": "{{count}} players",

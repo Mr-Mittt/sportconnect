@@ -37,6 +37,8 @@ interface TopBarProps {
    * `unreadCount` badge placeholder.
    */
   notificationBell: ReactNode;
+  /** CLIENT-PWA-1: the install-app icon, drawn just before the bell; `AppShell` passes it only while the browser offers installing. */
+  installButton?: ReactNode;
   /** CLIENT-MOBILE-SUPPORT-2: receives the slot node to the right of the brand name (below `md` only); the page's sport dropdown is portalled into it. */
   sportSlotRef?: (node: HTMLElement | null) => void;
   /**
@@ -54,6 +56,7 @@ export function TopBar({
   onOpenProfile,
   onOpenAccountSettings,
   notificationBell,
+  installButton,
   sportSlotRef,
   feedbackButton,
   regionLine,
@@ -72,6 +75,7 @@ export function TopBar({
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:col-start-1">{regionLine}</div>
       )}
       <div className="flex items-center gap-1.5 md:row-span-2 md:row-start-1 md:col-start-2">
+        {installButton}
         {notificationBell}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

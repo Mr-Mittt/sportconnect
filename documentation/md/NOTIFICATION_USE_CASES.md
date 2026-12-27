@@ -318,7 +318,7 @@ When a public session becomes `SCHEDULED` (created, or moved out of `PREPARING`)
 ### NOTIF-20 · Which notifications also go out as a web push
 **Date added:** 2026-12-26
 **Status:** `OPEN`
-**Source:** `/ticket client` (owner request: build the PWA app version, CLIENT-PWA-1 and NTF-10).
+**Source:** `/ticket client` (owner request: build the PWA app version, CLIENT-PWA-2 and NTF-10).
 
 Once a browser can receive web push (NTF-10), which of the existing in-app notifications should also push: all of them, only direct ones (a friend request, a join request answered, a session starting), or none until the user opts in per type. Open: whether a push is sent while the user has the app open, and whether likes and comment aggregates ever push.
 

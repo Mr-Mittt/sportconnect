@@ -15,6 +15,22 @@ describe('TopBar', () => {
     await i18n.changeLanguage('en');
   });
 
+  it('draws the install slot just before the bell, and nothing when it is not given', () => {
+    const props = { user, onLogout: vi.fn(), onOpenProfile: vi.fn(), onOpenAccountSettings: vi.fn() };
+    const { rerender } = render(<TopBar {...props} notificationBell={<button type="button">Bell</button>} />);
+    expect(screen.queryByRole('button', { name: 'Install the app' })).not.toBeInTheDocument();
+    rerender(
+      <TopBar
+        {...props}
+        notificationBell={<button type="button">Bell</button>}
+        installButton={<button type="button">Install the app</button>}
+      />,
+    );
+    const install = screen.getByRole('button', { name: 'Install the app' });
+    const bell = screen.getByRole('button', { name: 'Bell' });
+    expect(install.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('renders the feedback slot beside the sport slot, and nothing when it is not given', () => {
     const { rerender } = render(
       <TopBar user={user} onLogout={vi.fn()} onOpenProfile={vi.fn()} onOpenAccountSettings={vi.fn()} notificationBell={null} />,

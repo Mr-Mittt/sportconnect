@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>YourSport</title>
+    <!-- CLIENT-PWA-1: the page the service worker shows when a page load fails because the device is offline. Static and
+         self-contained (no app bundle): the colours are the theme tokens, the text follows the browser language (en, vi). -->
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f7f7f4; color: #1f2933; font-family: system-ui, sans-serif; text-align: center; }
+      main { padding: 1.5rem; max-width: 22rem; }
+      img { width: 4.5rem; height: 4.5rem; }
+      h1 { font-size: 1.25rem; margin: 1rem 0 0.5rem; }
+      p { margin: 0 0 1.25rem; color: #52606d; }
+      button { background: #185fa5; color: #fff; border: 0; border-radius: 999px; padding: 0.6rem 1.5rem; font-size: 1rem; cursor: pointer; }
+      button:focus-visible { outline: 2px solid #378add; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="" />
+      <h1 id="title">You're offline</h1>
+      <p id="text">Check your connection and try again.</p>
+      <button id="retry" type="button">Try again</button>
+    </main>
+    <script>
+      var vi = (navigator.language || '').toLowerCase().indexOf('vi') === 0;
+      if (vi) {
+        document.documentElement.lang = 'vi';
+        document.getElementById('title').textContent = 'Bạn đang ngoại tuyến';
+        document.getElementById('text').textContent = 'Hãy kiểm tra kết nối rồi thử lại.';
+        document.getElementById('retry').textContent = 'Thử lại';
+      }
+      document.getElementById('retry').addEventListener('click', function () { location.reload(); });
+    </script>
+  </body>
+</html>

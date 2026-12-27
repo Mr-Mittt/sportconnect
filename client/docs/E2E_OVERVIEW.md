@@ -258,6 +258,7 @@ e2e/
     session-visibility.spec.ts # CLIENT-SESSION-52
     post-tags.spec.ts           # CLIENT-GL-50 part 2
     post-pictures.spec.ts       # CLIENT-MEDIA-4
+    pwa-install.spec.ts         # CLIENT-PWA-1
     user-info-card.spec.ts      # FRIEND-4
     timestamps-time-zone.spec.ts # C13 slice 1 (browser in UTC+7)
     notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7, CLIENT-GROUP-NOTIF-1
@@ -1571,6 +1572,17 @@ Pictures on a post, on Home Feed. The mock media handlers (`upload-url`, the PUT
 | 3. card | The new post's article lists "2 pictures"; "Open picture 1 of 2" opens a dialog titled "1/2"; Next shows "2/2"; the Left arrow key goes back to "1/2" | The card draws the post's pictures and the viewer steps through them. |
 | Solo. no sport | The sport chip is cleared, one file is picked → the `upload-url` request carries `POST_PRIVATE` | A post with no sport uploads private pictures. |
 | Solo. picture only | With that one picture ready and no text typed, Post is enabled; the `POST /api/posts` body has `content: ''` and one `mediaId` | A picture is enough for a post. |
+
+### `e2e/flows/pwa-install.spec.ts` (CLIENT-PWA-1, 1 `test()`: 4 steps)
+
+The top bar's install button. Playwright's Chromium never gets the browser's install offer on the dev server (the service worker is registered in the production build only), so the test fires a synthetic `beforeinstallprompt` event, as Chromium does on an installable site. The service worker and the offline page are not in this suite: they are checked by hand on the production build (ticket doc).
+
+| Step | What it does | Why it exists |
+|---|---|---|
+| 1. nothing offered | Signed in on Home: the bell shows, no "Install the app" button | The button is hidden while the browser offers nothing (Safari, Firefox, an installed app). |
+| 2. offered | A synthetic `beforeinstallprompt` is fired: the button shows, its right edge left of the bell, on the same row | The button appears next to the bell. |
+| 3. click | One click: the event's `prompt()` ran once and the button is gone | It opens the browser's install dialog once; an offer is used once. |
+| 4. installed | `appinstalled` fires: still no button | An installed app never shows it. |
 
 ### `e2e/flows/post-tags.spec.ts` (CLIENT-GL-50 parts 2, 3 and 5, 4 `test()`s: 4 steps, 3 steps, 1 and 3 steps)
 
