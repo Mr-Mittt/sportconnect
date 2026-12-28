@@ -95,13 +95,13 @@ public class SessionEventProcessor {
         }
         NotificationRecordResult result = notificationService.recordLikeEvent(
                 recipient, event.type(), ENTITY_TYPE_SESSION, entityId, event.actorId());
-        eventPublisher.publishEvent(new NotificationLiveUpdateEvent(recipient, result.notificationId(), result.unreadCount()));
+        eventPublisher.publishEvent(new NotificationLiveUpdateEvent(recipient, result.notificationId(), result.unreadCount(), result.becameUnread()));
     }
 
     private void recordAndPublish(UUID recipientId, ParsedSessionEvent event, String entityId) {
         NotificationRecordResult result = notificationService.recordEvent(
                 recipientId, event.type(), ENTITY_TYPE_SESSION, entityId, event.actorId(), event.message());
         eventPublisher.publishEvent(
-                new NotificationLiveUpdateEvent(recipientId, result.notificationId(), result.unreadCount()));
+                new NotificationLiveUpdateEvent(recipientId, result.notificationId(), result.unreadCount(), result.becameUnread()));
     }
 }

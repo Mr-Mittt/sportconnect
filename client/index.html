@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- CLIENT-PWA-1: installable app. The manifest is hand-written in public/; the service worker is registered by the production build only. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <meta name="theme-color" content="#185fa5" />
     <!-- CLIENT-MOBILE-SUPPORT-2: maximum-scale=1 stops iOS Safari zooming in when an input (14px) gets focus. Cost: pinch-zoom is off for everyone, an accessibility trade-off the owner chose over 16px inputs. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <title>YourSport</title>

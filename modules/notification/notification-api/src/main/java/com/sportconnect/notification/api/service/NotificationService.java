@@ -2,6 +2,7 @@ package com.sportconnect.notification.api.service;
 
 import com.sportconnect.notification.api.dto.NotificationRecordResult;
 import com.sportconnect.notification.api.dto.NotificationResponse;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +20,12 @@ public interface NotificationService {
     Page<NotificationResponse> getNotifications(UUID recipientUserId, Pageable pageable);
 
     long getUnreadCount(UUID recipientUserId);
+
+    /**
+     * NTF-10: one of the recipient's own notifications in the same enriched shape as the list (actor names, entity title),
+     * for the web push text. Empty when the id does not exist or belongs to someone else.
+     */
+    Optional<NotificationResponse> getNotification(UUID recipientUserId, Long notificationId);
 
     /**
      * Marks one notification read. Throws {@code NotFoundException} ({@code NOTIFICATION_NOT_FOUND})

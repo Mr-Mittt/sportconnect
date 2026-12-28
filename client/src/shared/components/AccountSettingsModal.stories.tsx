@@ -110,6 +110,20 @@ export const WithEmailRow: Story = {
     emailVerification: { send: () => {}, isSending: false, hasSent: false, resendSecondsLeft: 0, errorMessage: null },
   },
 };
+/** CLIENT-PWA-2: the Notifications switch, shown where this browser can take a web push. */
+export const WithNotificationsSwitch: Story = {
+  args: {
+    pushNotifications: {
+      status: 'off',
+      isBusy: false,
+      errorMessage: null,
+      enable: async () => {},
+      disable: async () => {},
+      release: async () => {},
+    },
+  },
+};
+
 export const WithUnverifiedEmailRow: Story = {
   args: {
     ...WithEmailRow.args,

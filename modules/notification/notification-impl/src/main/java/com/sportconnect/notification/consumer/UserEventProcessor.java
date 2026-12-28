@@ -61,6 +61,6 @@ public class UserEventProcessor {
                 event.recipientUserId(), event.type(), ENTITY_TYPE_USER,
                 event.actorId().toString(), event.actorId());
         eventPublisher.publishEvent(new NotificationLiveUpdateEvent(
-                event.recipientUserId(), result.notificationId(), result.unreadCount()));
+                event.recipientUserId(), result.notificationId(), result.unreadCount(), result.becameUnread()));
     }
 }

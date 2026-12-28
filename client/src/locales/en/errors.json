@@ -192,6 +192,8 @@
     "LOCATION_MAPS_URL_UNSUPPORTED": "Only Google Maps links are supported.",
     "NOTIFICATION_NOT_FOUND": "This notification isn't available.",
     "NOTIFICATION_FORBIDDEN": "This notification isn't available.",
+    "PUSH_NOT_CONFIGURED": "Notifications aren’t available right now.",
+    "PUSH_ENDPOINT_NOT_ALLOWED": "This device’s browser can’t receive notifications from this app.",
     "SESSION_GENDER_SLOTS_EXCEED_OPEN": "Male and female slots can't be more than the open slots.",
     "SESSION_NOT_READY": "This session still needs a location, a fee and a duration before it can be scheduled.",
     "SESSION_RECORD_INVALID": "This result isn't valid. Check the players and the winner.",

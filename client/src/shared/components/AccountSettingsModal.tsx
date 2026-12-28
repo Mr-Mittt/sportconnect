@@ -29,7 +29,9 @@ import { Label } from '@/shared/ui/label';
 import { Select } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
 import type { EmailVerificationSender } from '@/features/profile/useEmailVerification';
+import type { PushSubscriptionControl } from '@/features/notifications/push/usePushSubscription';
 import { AccountEmailSection } from './AccountEmailSection';
+import { PushNotificationsSection } from './PushNotificationsSection';
 import { AccountSettingsUnsavedChangesDialog } from './AccountSettingsUnsavedChangesDialog';
 
 /** What `AccountSettingsModal` hands its parent on Save — a profile-field payload (may be empty) plus
@@ -64,6 +66,8 @@ interface AccountSettingsModalProps {
   onChangeEmail?: () => void;
   /** ACCOUNT-7: the verification-mail sender behind the email row's "Get verification now" link. */
   emailVerification?: EmailVerificationSender;
+  /** CLIENT-PWA-2: this device's web-push switch (owned by `AppShell`). The Notifications section renders only with this, and only where push can work. It acts at once and is not part of Save. */
+  pushNotifications?: PushSubscriptionControl;
   /** CLIENT-I18N-6 convention: `"namespace:key.path"` override for the copy (see `useOverridableText`). */
   i18nOverridePrefix?: string;
 }
@@ -116,6 +120,7 @@ export function AccountSettingsModal({
   onChangePassword,
   onChangeEmail,
   emailVerification,
+  pushNotifications,
   i18nOverridePrefix,
 }: AccountSettingsModalProps) {
   const t = useOverridableText('accountSettings', i18nOverridePrefix);
@@ -385,6 +390,17 @@ export function AccountSettingsModal({
                   isVerified={user.isEmailVerified}
                   verification={emailVerification}
                   onChangeEmail={onChangeEmail}
+                  i18nOverridePrefix={i18nOverridePrefix}
+                />
+              )}
+
+              {pushNotifications && (
+                <PushNotificationsSection
+                  status={pushNotifications.status}
+                  isBusy={pushNotifications.isBusy}
+                  errorMessage={pushNotifications.errorMessage}
+                  onEnable={() => void pushNotifications.enable()}
+                  onDisable={() => void pushNotifications.disable()}
                   i18nOverridePrefix={i18nOverridePrefix}
                 />
               )}

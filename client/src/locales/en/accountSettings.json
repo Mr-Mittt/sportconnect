@@ -6,7 +6,8 @@
     "personal": "Personal",
     "email": "Email",
     "deactivate": "Deactivate account",
-    "password": "Password"
+    "password": "Password",
+    "notifications": "Notifications"
   },
   "email": {
     "none": "No email address",
@@ -38,6 +39,15 @@
     "heightCm": "Height (cm)",
     "weightKg": "Weight (kg)",
     "shoeSizeMm": "Shoe size (JP, mm)"
+  },
+  "push": {
+    "label": "Notifications on this device",
+    "description": "Get a notification on this device when something happens, even while the app is closed.",
+    "denied": "Notifications are blocked for this site. Allow them in your browser’s site settings, then come back here.",
+    "iosInstall": "On iPhone and iPad, add the app to your Home Screen first (tap Share, then Add to Home Screen), then open it from there to turn notifications on.",
+    "error": {
+      "generic": "Couldn’t change notifications on this device. Try again."
+    }
   },
   "phoneInvalid": "This phone number doesn’t look valid. Check it and save again.",
   "save": "Save changes",

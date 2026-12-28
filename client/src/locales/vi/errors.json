@@ -192,6 +192,8 @@
     "LOCATION_MAPS_URL_UNSUPPORTED": "Chỉ hỗ trợ liên kết Google Maps.",
     "NOTIFICATION_NOT_FOUND": "Thông báo này không khả dụng.",
     "NOTIFICATION_FORBIDDEN": "Thông báo này không khả dụng.",
+    "PUSH_NOT_CONFIGURED": "Thông báo hiện chưa khả dụng.",
+    "PUSH_ENDPOINT_NOT_ALLOWED": "Trình duyệt trên thiết bị này không thể nhận thông báo từ ứng dụng.",
     "SESSION_GENDER_SLOTS_EXCEED_OPEN": "Số chỗ cho nam và nữ không được vượt quá số chỗ trống.",
     "SESSION_NOT_READY": "Buổi chơi này còn cần địa điểm, phí và thời lượng trước khi có thể lên lịch.",
     "SESSION_RECORD_INVALID": "Kết quả này không hợp lệ. Hãy kiểm tra người chơi và bên thắng.",

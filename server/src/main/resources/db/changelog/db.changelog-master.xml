@@ -382,4 +382,7 @@
     <!-- B13: post_media.media_id (pictures on posts) -->
     <include file="db/changelog/changes/V141__post_media_media_id.sql" relativeToChangelogFile="false"/>
 
+    <!-- NTF-10: web push subscriptions -->
+    <include file="db/changelog/changes/V142__web_push_subscriptions.sql" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

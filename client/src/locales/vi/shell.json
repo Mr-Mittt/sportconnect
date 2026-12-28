@@ -1,5 +1,6 @@
 {
   "topBar": {
+    "installApp": "Cài đặt ứng dụng",
     "accountMenuLabel": "Tài khoản của bạn",
     "accountSettings": "Cài đặt tài khoản",
     "regionCount_other": "{{count}} người chơi",

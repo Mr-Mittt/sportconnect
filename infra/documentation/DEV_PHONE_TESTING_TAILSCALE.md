@@ -69,6 +69,35 @@ and the proxy answers MinIO's health check. Not run on a real phone, and an uplo
 Pictures served by the chat service's own answers are rewritten too (same client), but a MinIO URL stored inside a chat message
 text would not be.
 
+## Testing web push on the phone (CLIENT-PWA-2)
+
+First run on a real iPhone 2026-12-28 (owner's word): a push arrived once the switch was on in the Home Screen app. The Safari-tab case,
+Android and a real tap on a notification were not run.
+
+The service worker is registered by the **production build only**, so `pnpm dev` shows no Notifications switch. Push needs a worker, the
+server's VAPID keys and a device the push service can reach:
+
+1. Make a key pair once: `node infra/scripts/generate-vapid-keys.mjs` (prints the three values; never commit them).
+2. Backend env (IntelliJ run configuration or shell), next to the phone-mode ones: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+   `VAPID_SUBJECT` (a `mailto:` or `https:` address for the push services to reach you; do not use a personal address you do not want
+   shown to them). Restart the backend. Without all three the server answers 503 `PUSH_NOT_CONFIGURED` and the switch is hidden.
+3. Serve the production build instead of Vite: `cd client && pnpm build && pnpm preview` (port 4173; rebuild after changing phone mode, the
+   Keycloak address in `client/.env.local` is baked in at build time), and point the app's `tailscale serve` rule at it (`tailscale serve
+   reset`, then the same two rules as above with `http://localhost:4173` instead of `5173`). `vite preview` takes the proxy (`/api`,
+   `/api/chat`, `/dev-storage`) and the `.ts.net` allowed hosts from the `server` section of `vite.config.ts` by default, so nothing else
+   is needed; a "Blocked request" there means the name does not end in `.ts.net`.
+4. On the phone open `https://HOST`, sign in, **Account settings, Notifications, switch on**, allow the permission.
+5. **On an iPhone or iPad** open the page in Safari first, Share, **Add to Home Screen**, and open the app from the new icon: Safari tabs
+   have no push at all (iOS 16.4 or later); the switch shows an "add it to your Home Screen first" hint until then. **Deleting the icon
+   and adding it again is a new install**: iOS drops the permission and the subscription, the switch is off, and the old server row keeps
+   answering 201 while nothing is shown. Turn the switch on again; an ordinary client update needs nothing.
+6. To see a push, **close the app or put it in the background**: the server sends no push while the user has an open socket (the app
+   open). Then make something happen from another account (a comment, a like, a friend request).
+
+What a failed run usually is: the switch missing (no worker: a dev build, or the page is not served over https), a "blocked" line
+(the browser permission was refused, change it in the site settings), nothing arrives (the app was still open, the app was re-added to the Home Screen and
+the switch is off, the three variables are not all set, or the push service host is not on the server's allow-list: the backend log says which).
+
 ## When it fails
 
 | Symptom | Cause |

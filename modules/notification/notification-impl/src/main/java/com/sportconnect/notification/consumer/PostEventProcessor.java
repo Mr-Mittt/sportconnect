@@ -71,7 +71,7 @@ public class PostEventProcessor {
             NotificationRecordResult result = event.mode() == ParsedPostEvent.Mode.LIKE
                     ? notificationService.recordLikeEvent(recipient, event.type(), ENTITY_TYPE_POST, entityId, event.actorId())
                     : notificationService.recordEvent(recipient, event.type(), ENTITY_TYPE_POST, entityId, event.actorId());
-            eventPublisher.publishEvent(new NotificationLiveUpdateEvent(recipient, result.notificationId(), result.unreadCount()));
+            eventPublisher.publishEvent(new NotificationLiveUpdateEvent(recipient, result.notificationId(), result.unreadCount(), result.becameUnread()));
         }
     }
 }
