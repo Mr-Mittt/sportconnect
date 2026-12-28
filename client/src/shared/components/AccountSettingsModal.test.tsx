@@ -819,6 +819,30 @@ describe('AccountSettingsModal · deactivate account (ACCOUNT-4)', () => {
     );
     expect(screen.getByText('Not verified yet.')).toBeInTheDocument();
   });
+
+  const push = {
+    status: 'off' as const,
+    isBusy: false,
+    errorMessage: null,
+    enable: vi.fn().mockResolvedValue(undefined),
+    disable: vi.fn().mockResolvedValue(undefined),
+    release: vi.fn().mockResolvedValue(undefined),
+  };
+
+  it('has no Notifications section without the push control (CLIENT-PWA-2)', () => {
+    renderWithProviders(<AccountSettingsModal {...baseProps} user={user()} />);
+    expect(screen.queryByRole('switch', { name: 'Notifications on this device' })).not.toBeInTheDocument();
+  });
+
+  it('the Notifications switch acts at once, without saving the form (CLIENT-PWA-2)', async () => {
+    const onSave = vi.fn();
+    renderWithProviders(<AccountSettingsModal {...baseProps} onSave={onSave} user={user()} pushNotifications={push} />);
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Notifications on this device' }));
+
+    expect(push.enable).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });
 
 describe('AccountSettingsModal · unsaved-changes guard (ACCOUNT-5)', () => {

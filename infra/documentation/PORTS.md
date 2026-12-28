@@ -8,6 +8,7 @@ Last verified: 2026-10-16 (CHAT-17/19); the Oracle rows were added 2026-10-26 (I
 
 | Port | What | Defined in | Notes |
 |---|---|---|---|
+| 4173 | `vite preview` of the production build (the only place the service worker is registered: offline page, web push) | `client` (`pnpm preview`, Vite default) | by hand only, nothing starts it; CLIENT-PWA-1 and CLIENT-PWA-2 check the worker there |
 | 5173 | Vite dev server (`pnpm dev`) | `client` (Vite default) | proxies `/api` → 8080, `/api/chat` → 8090 |
 | 5174 | Vite dev server for Playwright `e2e` / `visual-regression` | `client/playwright.config.ts` | `--strictPort`; MSW-style mock backend, never the real one |
 | 5175 | Vite dev server for the real-Keycloak e2e | `client/playwright.keycloak.config.ts` | allowed as a redirect origin by `redirect.spec.ts` |

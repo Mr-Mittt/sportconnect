@@ -2,7 +2,7 @@
 
 **Version:** MVP v1  
 **Module:** `client` (new SportHub app — the existing CRA app in this folder is being dropped and rebuilt, see `client/CLAUDE.md`)  
-**Last updated:** 2026-12-26 (CLIENT-PWA-1 done; PWA chain filed)
+**Last updated:** 2026-12-27 (CLIENT-PWA-2 done; PWA chain complete)
 
 ---
 
@@ -110,7 +110,6 @@ New tickets get inserted at the appropriate position when filed, same as before 
 | 41 | [CLIENT-UI-1](MVP/CLIENT-UI-1_SHUTTLECOCK_SEND_BUTTON_ON_BADMINTON_COMMENTS.md) | The comment send button (new comment, reply, session comment) is a shuttlecock when the post or session is badminton, the current icon for any other sport or a post with no sport id; chat keeps the arrow (no sport id there); one custom SVG in Tabler style, no server change | `TODO` |
 | 42 | [CLIENT-GROUP-FUND-6](MVP/CLIENT-GROUP-FUND-6_PAYMENT_DETAILS_ON_THE_FUND_TAB.md) | Group fund: the Treasurer's payment details on the Fund tab (members see the QR, bank, copyable account number, note and who set them; the Treasurer edits; en/vi) (depends on B37 and CLIENT-MEDIA-3) | `DONE` (2026-12-23) |
 | 43 | [CLIENT-SESSION-86](MVP/CLIENT-SESSION-86_OTHER_REGION_IN_THE_SESSION_REMINDERS_DIALOG.md) | "Other region" in the reminders dialog: a third place radio with the post composer's community picker (regions only); hard-blocked on server SESSION-112; filed at the pickup of CLIENT-SESSION-85 | `TODO` |
-| 44 | [CLIENT-PWA-2](MVP/CLIENT-PWA-2_WEB_PUSH_SUBSCRIPTION_AND_NOTIFICATION_CLICK.md) | **PWA chain 3/3** · Web-push subscription and notification click (depends on CLIENT-PWA-1 and NTF-10) | `TODO` |
 
 #### Removed / Deferred
 
@@ -168,6 +167,7 @@ every ticket (design, what was built, key decisions, verification) lives in its 
 
 | # | Ticket | Title | Status |
 |---|---|---|---|
+| 1 | [CLIENT-PWA-2](MVP/CLIENT-PWA-2_WEB_PUSH_SUBSCRIPTION_AND_NOTIFICATION_CLICK.md) | Done 2026-12-27: **PWA chain 3/3** · web push in the app: a Notifications switch in Account settings (subscribes this device with NTF-10's API, renewed silently on load and on a language change, removed on sign-out, per-account opt-in), the service worker shows each push as the bell's sentence in en/vi and a tap opens the target the way a bell click does (an open window is messaged, a closed app is opened on `/?pushOpen=`), iPhone-tab hint, blocked-permission hint, 2 error codes en/vi. New e2e `account-push-notifications` (6). Real worker checked on a production build through DevTools; not run: a real push service or phone. No baseline change expected | `DONE` (2026-12-27) |
 | 1 | [CLIENT-PWA-1](MVP/CLIENT-PWA-1_INSTALLABLE_APP.md) | Done 2026-12-26: **PWA chain 1/3** · installable app: manifest and icons, a service worker that only shows an offline page when a page load fails offline (nothing else cached), an install button next to the bell, en/vi; production build checked on localhost | `DONE` |
 | 1 | [CLIENT-MEDIA-4](MVP/CLIENT-MEDIA-4_PICTURES_IN_THE_POST_COMPOSER_AND_ON_POST_CARDS.md) | Done 2026-12-25: pictures on posts. The Photo button picks up to 10 pictures, each resized to 1280 px and uploaded on its own with progress (public with a sport, private without); move, remove, retry; Post waits for the uploads and sends `mediaIds` in order. Post cards and the post window show the pictures (grid, `+N`, viewer). en/vi, MSW and Storybook, one e2e flow. Release with server B13, MEDIA-5, A21. No baseline change expected | `DONE` (2026-12-25) |
 | 2 | [BASELINE-UPDATE-9](MVP/BASELINE-UPDATE-9_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md) | Visual baselines for the release: 66 regenerated (the shell baselines for the Feedback entry and the removed search icon, the place board's "Players" pill, the Discover dialog's Remind-me footer), 201 byte-identical; the diff run is green | `DONE` (2026-12-24) |

@@ -259,6 +259,7 @@ e2e/
     post-tags.spec.ts           # CLIENT-GL-50 part 2
     post-pictures.spec.ts       # CLIENT-MEDIA-4
     pwa-install.spec.ts         # CLIENT-PWA-1
+    account-push-notifications.spec.ts # CLIENT-PWA-2
     user-info-card.spec.ts      # FRIEND-4
     timestamps-time-zone.spec.ts # C13 slice 1 (browser in UTC+7)
     notification-bell.spec.ts # CLIENT-NOTIF-1, CLIENT-NOTIF-5, CLIENT-NOTIF-7, CLIENT-GROUP-NOTIF-1
@@ -1583,6 +1584,19 @@ The top bar's install button. Playwright's Chromium never gets the browser's ins
 | 2. offered | A synthetic `beforeinstallprompt` is fired: the button shows, its right edge left of the bell, on the same row | The button appears next to the bell. |
 | 3. click | One click: the event's `prompt()` ran once and the button is gone | It opens the browser's install dialog once; an offer is used once. |
 | 4. installed | `appinstalled` fires: still no button | An installed app never shows it. |
+
+### `e2e/flows/account-push-notifications.spec.ts` (CLIENT-PWA-2, 6 `test()`s)
+
+Web push from Account Settings and what a tapped push opens. The e2e run registers no service worker (the dev server never does), so a helper adds a fake registration, push manager and `Notification` to the page before it loads (`addInitScript`); the mock handlers (`e2e/mocks/handlers/notifications.ts`) mirror NTF-10's three endpoints (a `blocked` host answers 400 `PUSH_ENDPOINT_NOT_ALLOWED`). What these cannot show is a real push reaching the real worker (see the ticket's summary: a production-build check through the DevTools protocol) or a real tap.
+
+| Test | What it does | Why it exists |
+|---|---|---|
+| no worker | Account Settings on the plain dev build has no Notifications switch | The section is hidden where push cannot work (dev, e2e, old browsers). |
+| on and off | The switch on sends `PUT /notifications/push-subscriptions` with the endpoint, the two keys and `locale: 'en'`, and reads on; off sends `DELETE ...?endpoint=` and reads off | The switch registers and removes this device. |
+| refused | An endpoint on a `blocked` host: the switch stays off and the alert reads the app's own copy for `PUSH_ENDPOINT_NOT_ALLOWED` | A server refusal is shown by code, never as server text. |
+| new window | Home opened on `/?pushOpen=...` (what the worker opens when no window exists) shows the session dialog and the URL is clean again | A tap with the app closed opens the target. |
+| open window | A `push-open` message from the (fake) worker opens the session dialog | A tap with the app open opens the target in place. |
+| sign-out | After switching on, "Log out" first sends the `DELETE` for this device, then reaches the sign-in page | The next person on a shared device is not registered. |
 
 ### `e2e/flows/post-tags.spec.ts` (CLIENT-GL-50 parts 2, 3 and 5, 4 `test()`s: 4 steps, 3 steps, 1 and 3 steps)
 

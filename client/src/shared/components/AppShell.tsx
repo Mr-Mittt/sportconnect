@@ -7,6 +7,8 @@ import { useJoinFeedbackStore } from '@/app/joinFeedbackStore';
 import { usePostErrorDialogStore } from '@/app/postErrorDialogStore';
 import { LogoutFailedDialog } from '@/features/auth/components/LogoutFailedDialog';
 import { useLogout } from '@/features/auth/useLogout';
+import { usePushOpen } from '@/features/notifications/push/usePushOpen';
+import { usePushSubscription } from '@/features/notifications/push/usePushSubscription';
 import { useChangeEmail } from '@/features/profile/useChangeEmail';
 import { useChangePassword } from '@/features/profile/useChangePassword';
 import { useCompleteProfilePrompt } from '@/features/profile/useCompleteProfilePrompt';
@@ -20,7 +22,10 @@ import { useUserPreferences } from '@/features/profile/useUserPreferences';
 import { InstallAppButton } from '@/shared/components/InstallAppButton';
 import { useInstallPrompt } from '@/shared/hooks/useInstallPrompt';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
-import { useNotificationBellData } from '@/features/notifications/useNotificationBellData';
+import {
+  useNotificationBellData,
+  type NotificationRouteHandlers,
+} from '@/features/notifications/useNotificationBellData';
 import { useNotificationLiveSocket } from '@/features/notifications/useNotificationLiveSocket';
 import { useOpenGroupFromNotification } from '@/features/notifications/useOpenGroupFromNotification';
 import { RegionCommunityLineContainer } from '@/features/regionCommunity/components/RegionCommunityLineContainer';
@@ -117,6 +122,10 @@ export function AppShell() {
     failed: logoutFailed,
     dismissFailure: dismissLogoutFailure,
   } = useLogout({ onSignedOut: () => navigate('/login') });
+  // CLIENT-PWA-2: this device's web-push subscription. Signing out first removes it (best effort, bounded), so the next person to sign in on a
+  // shared device is never registered, nor sent this account's notifications.
+  const push = usePushSubscription();
+  const logoutReleasingPush = () => void push.release().finally(logout);
   const sportCatalog = useSportCatalog();
   useSportCatalogStore.getState().setCatalog(sportCatalog.data);
 
@@ -217,14 +226,23 @@ export function AppShell() {
 
   const { canInstall, install } = useInstallPrompt();
   const openGroupFromNotification = useOpenGroupFromNotification(user.id);
-  const notificationBell = useNotificationBellData(
-    setSelectedSessionId,
-    (personId, kind) => navigate('/friends', { state: { focusPersonId: personId, focusReason: kind } }),
+  const notificationRoutes: NotificationRouteHandlers = {
+    onViewSession: setSelectedSessionId,
+    onViewFriendRequests: (personId, kind) =>
+      navigate('/friends', { state: { focusPersonId: personId, focusReason: kind } }),
     // CLIENT-NOTIF-9: the post id stays a string (Snowflake id, FEED-14).
-    (postId) => navigate(`/posts/${postId}`),
+    onViewPost: (postId) => navigate(`/posts/${postId}`),
     // CLIENT-GROUP-FUND-3 / CLIENT-GROUP-NOTIF-1: a group notification opens that group on its tab on the Groups page, or the "All" view (groupId null).
-    (groupId, tab) => void openGroupFromNotification(groupId, tab),
+    onViewGroup: (groupId, tab) => void openGroupFromNotification(groupId, tab),
+  };
+  const notificationBell = useNotificationBellData(
+    notificationRoutes.onViewSession,
+    notificationRoutes.onViewFriendRequests,
+    notificationRoutes.onViewPost,
+    notificationRoutes.onViewGroup,
   );
+  // CLIENT-PWA-2: a tapped web push opens its target through the same routes as a bell click.
+  usePushOpen(notificationRoutes);
 
   if (sportCatalog.isLoading) {
     return <AuthLoadingState />;
@@ -243,7 +261,7 @@ export function AppShell() {
             email: user.email,
             avatarUrl: user.avatarUrl ?? null,
           }}
-          onLogout={logout}
+          onLogout={logoutReleasingPush}
           onOpenProfile={() => navigate('/profile')}
           onOpenAccountSettings={() => {
             // A verification done in the mail tab since the last open must show: read the profile again.
@@ -268,7 +286,7 @@ export function AppShell() {
 
       <LogoutFailedDialog
         isOpen={logoutFailed}
-        onRetry={logout}
+        onRetry={logoutReleasingPush}
         onStay={dismissLogoutFailure}
         isRetrying={isLoggingOut}
       />
@@ -334,6 +352,7 @@ export function AppShell() {
           onChangePassword={() => setIsChangePasswordOpen(true)}
           onChangeEmail={() => setIsChangeEmailOpen(true)}
           emailVerification={emailVerification}
+          pushNotifications={push}
         />
       )}
 

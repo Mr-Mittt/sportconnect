@@ -3,7 +3,7 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.sw.tsbuildinfo",
     "target": "es2023",
     "lib": ["ES2023", "WebWorker"],
-    "types": [],
+    "types": ["vite/client"],
     "skipLibCheck": true,
     "strict": true,
     "baseUrl": ".",

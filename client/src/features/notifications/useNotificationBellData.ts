@@ -87,6 +87,41 @@ export function groupClick(type: string): GroupClickTarget {
   }
 }
 
+/** The four fields a click routes by: a notification row, or a tapped push (CLIENT-PWA-2), which carries exactly these. */
+export type NotificationTarget = Pick<Notification, 'type' | 'entityType' | 'entityId'>;
+
+/** What opening a target does, one callback per kind of destination (wired by `AppShell`). */
+export interface NotificationRouteHandlers {
+  onViewSession: (sessionId: number) => void;
+  onViewFriendRequests: (personId: string, kind: 'created' | 'accepted') => void;
+  onViewPost: (postId: string) => void;
+  onViewGroup: (groupId: number | null, tab: GroupTabKey) => void;
+}
+
+/**
+ * Opens what a notification is about, by `entityType` (the rules are in the comment above `useNotificationBellData`). Shared by the
+ * bell's row click and by a tapped web push (`usePushOpen`), so the two can never route differently. Marking read is the caller's job.
+ */
+export function routeNotificationTarget(target: NotificationTarget, handlers: NotificationRouteHandlers): void {
+  if (target.entityType === 'SESSION') {
+    handlers.onViewSession(Number(target.entityId));
+  } else if (target.entityType === 'POST') {
+    handlers.onViewPost(target.entityId);
+  } else if (target.entityType === 'GROUP') {
+    const tab = groupClick(target.type);
+    if (tab === 'all') {
+      handlers.onViewGroup(null, 'posts');
+    } else if (tab !== null) {
+      handlers.onViewGroup(Number(target.entityId), tab);
+    }
+  } else if (target.entityType === 'USER') {
+    handlers.onViewFriendRequests(
+      target.entityId,
+      target.type === 'user.friend_request.accepted' ? 'accepted' : 'created',
+    );
+  }
+}
+
 export function useNotificationBellData(
   onViewSession: (sessionId: number) => void,
   onViewFriendRequests: (personId: string, kind: 'created' | 'accepted') => void,
@@ -106,23 +141,7 @@ export function useNotificationBellData(
   const onSelect = (notification: Notification) => {
     markRead.mutate(notification.id);
     setIsOpen(false);
-    if (notification.entityType === 'SESSION') {
-      onViewSession(Number(notification.entityId));
-    } else if (notification.entityType === 'POST') {
-      onViewPost(notification.entityId);
-    } else if (notification.entityType === 'GROUP') {
-      const target = groupClick(notification.type);
-      if (target === 'all') {
-        onViewGroup(null, 'posts');
-      } else if (target !== null) {
-        onViewGroup(Number(notification.entityId), target);
-      }
-    } else if (notification.entityType === 'USER') {
-      onViewFriendRequests(
-        notification.entityId,
-        notification.type === 'user.friend_request.accepted' ? 'accepted' : 'created',
-      );
-    }
+    routeNotificationTarget(notification, { onViewSession, onViewFriendRequests, onViewPost, onViewGroup });
   };
 
   return {

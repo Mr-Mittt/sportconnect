@@ -201,6 +201,31 @@ export const notificationHandlers: HttpHandler[] = [
     return HttpResponse.json(apiResponse(null, 'Notification marked read'));
   }),
 
+  // NTF-10 / CLIENT-PWA-2: the web-push subscription API. `public-key` answers a fixed key (base64url of the bytes 1, 2, 3, 4); the PUT
+  // refuses an endpoint on a host the real server does not trust with 400 PUSH_ENDPOINT_NOT_ALLOWED (a spec asks for it with a `blocked`
+  // host); the DELETE is idempotent, as on the server.
+  http.get('/api/notifications/push/public-key', ({ request }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    return HttpResponse.json(apiResponse({ publicKey: 'AQIDBA' }, 'Public key retrieved successfully'));
+  }),
+
+  http.put('/api/notifications/push-subscriptions', async ({ request }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    const body = (await request.json()) as { endpoint?: string };
+    if (body.endpoint?.includes('blocked')) {
+      return HttpResponse.json(apiError('Endpoint not allowed', 'PUSH_ENDPOINT_NOT_ALLOWED'), { status: 400 });
+    }
+    return HttpResponse.json(apiResponse(null, 'Subscription saved'));
+  }),
+
+  http.delete('/api/notifications/push-subscriptions', ({ request }) => {
+    const unauthorized = requireAuth(request);
+    if (unauthorized) return unauthorized;
+    return HttpResponse.json(apiResponse(null, 'Subscription removed'));
+  }),
+
   // NTF-8 / CLIENT-NOTIF-7: hard-deletes every read notification of the caller and answers with how
   // many it removed (0 when none is read). Unread rows stay. Registered after the `/:notificationId/read`
   // PUT on purpose: it is a different method, so the two never compete for `/notifications/read`.
