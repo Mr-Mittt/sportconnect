@@ -89,6 +89,7 @@ import { useGroupStatsResetSetting } from './sessionConfig/useGroupStatsResetSet
 import { GroupFundTab } from './fund/components/GroupFundTab';
 import { isFundTabVisible } from './fund/fundTabVisible';
 import { useGroupFundSetting } from './fund/useGroupFundSetting';
+import { displayNameOf } from '@/shared/lib/displayName';
 
 // Callback-only entry points with no destination yet — same "affordance
 // exists, destination doesn't yet" pattern as HF-3/HF-4/HF-7's other no-ops.
@@ -963,7 +964,7 @@ export function GroupsPage() {
                       <CreatePostForm
                         currentUser={{
                           firstName: user.firstName,
-                          fullName: `${user.firstName} ${user.lastName}`,
+                          fullName: displayNameOf(user),
                           avatarUrl: user.avatarUrl,
                         }}
                         onSubmit={handleSubmitPost}
@@ -1185,7 +1186,7 @@ export function GroupsPage() {
           onClose={() => setActiveCommentsPostId(null)}
           currentUserId={currentUserId}
           currentUser={{
-            fullName: `${user.firstName} ${user.lastName}`,
+            fullName: displayNameOf(user),
             avatarUrl: user.avatarUrl,
           }}
           mentionSource={commentMentionSource}
@@ -1563,7 +1564,7 @@ export function GroupsPage() {
           onToggleLike={discoverModalData.onToggleLike}
           isTogglingLike={discoverModalData.isTogglingLike}
           currentUser={{
-            fullName: `${user.firstName} ${user.lastName}`,
+            fullName: displayNameOf(user),
             avatarUrl: user.avatarUrl,
           }}
           comments={discoverModalData.comments}

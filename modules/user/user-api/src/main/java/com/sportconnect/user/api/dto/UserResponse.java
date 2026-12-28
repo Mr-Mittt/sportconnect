@@ -65,8 +65,9 @@ public class UserResponse {
     private Instant lastLoginAt;
 
     public String getFullName() {
-        if (firstName != null && lastName != null) {
-            return firstName + " " + lastName;
+        String name = DisplayName.ofNames(firstName, lastName);
+        if (name != null) {
+            return name;
         }
         if (username != null) {
             return username;

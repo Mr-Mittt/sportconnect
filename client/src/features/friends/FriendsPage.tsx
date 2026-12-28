@@ -26,6 +26,7 @@ import { FriendPicker } from './components/FriendPicker';
 import { FriendRail } from './components/FriendRail';
 import { FriendRequestUnavailableDialog } from './components/FriendRequestUnavailableDialog';
 import { useFriendsPageData } from './useFriendsPageData';
+import { displayNameOf } from '@/shared/lib/displayName';
 
 
 /**
@@ -439,7 +440,7 @@ export function FriendsPage() {
           onToggleLike={discoverModalData.onToggleLike}
           isTogglingLike={discoverModalData.isTogglingLike}
           currentUser={{
-            fullName: `${user.firstName} ${user.lastName}`,
+            fullName: displayNameOf(user),
             avatarUrl: user.avatarUrl,
           }}
           comments={discoverModalData.comments}

@@ -26,19 +26,33 @@ class UserSpec extends Specification {
         fullName == "John Doe"
     }
 
-    def "getFullName should return username when first or last name missing"() {
+    def "getFullName should return the first name alone when the last name is missing"() {
         given:
         def user = User.builder()
                 .firstName("John")
+                .username("john@example.com")
+                .email("john@example.com")
+                .build()
+
+        expect:
+        user.getFullName() == "John"
+    }
+
+    def "getFullName should return the last name alone when the first name is missing"() {
+        expect:
+        User.builder().lastName("Doe").username("doe").build().getFullName() == "Doe"
+    }
+
+    def "getFullName should return username when both names are missing or blank"() {
+        given:
+        def user = User.builder()
+                .firstName(" ")
                 .username("johndoe")
                 .email("john@example.com")
                 .build()
 
-        when:
-        def fullName = user.getFullName()
-
-        then:
-        fullName == "johndoe"
+        expect:
+        user.getFullName() == "johndoe"
     }
 
     def "getFullName should return email when username and names missing"() {

@@ -1,5 +1,6 @@
 package com.sportconnect.user.entity;
 
+import com.sportconnect.user.api.dto.DisplayName;
 import com.sportconnect.user.api.dto.PhoneMask;
 import com.sportconnect.user.api.dto.PhoneStatus;
 import jakarta.persistence.Column;
@@ -164,8 +165,9 @@ public class User implements Persistable<UUID> {
     }
 
     public String getFullName() {
-        if (firstName != null && lastName != null) {
-            return firstName + " " + lastName;
+        String name = DisplayName.ofNames(firstName, lastName);
+        if (name != null) {
+            return name;
         }
         if (username != null) {
             return username;

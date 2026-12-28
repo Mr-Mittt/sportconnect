@@ -14,6 +14,7 @@ import { HashtagPostsModal } from '@/shared/components/HashtagPostsModal';
 import { useOverridableText } from '@/shared/lib/useOverridableText';
 import { usePostComposerTarget } from '@/shared/hooks/usePostComposerTarget';
 import { usePostsTabData } from '../usePostsTabData';
+import { displayNameOf } from '@/shared/lib/displayName';
 
 /**
  * The `/profile` page's Posts tab (PROFILE-2) — composer + the caller's own
@@ -88,7 +89,7 @@ export function PostsTab({ i18nOverridePrefix }: { i18nOverridePrefix?: string }
       <CreatePostForm
         currentUser={{
           firstName: user.firstName,
-          fullName: `${user.firstName} ${user.lastName}`,
+          fullName: displayNameOf(user),
           avatarUrl: user.avatarUrl,
         }}
         onSubmit={(content, { mediaIds }) => {
@@ -130,7 +131,7 @@ export function PostsTab({ i18nOverridePrefix }: { i18nOverridePrefix?: string }
         isOpen={activeCommentsPostId !== null && !hideComments}
         onClose={closeComments}
         currentUserId={currentUserId}
-        currentUser={{ fullName: `${user.firstName} ${user.lastName}`, avatarUrl: user.avatarUrl }}
+        currentUser={{ fullName: displayNameOf(user), avatarUrl: user.avatarUrl }}
         mentionSource={commentMentionSource}
         post={activeCommentsPost}
         sport={activeCommentsPostSport}
