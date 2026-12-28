@@ -52,6 +52,7 @@ import { PostActionErrorDialog } from './PostActionErrorDialog';
 import { NavTabs, type NavTabKey } from './NavTabs';
 import { TopBar } from './TopBar';
 import { TopBarSportSlotProvider } from './topBarSportSlot';
+import { displayNameOf } from '@/shared/lib/displayName';
 
 const pathByTab: Record<NavTabKey, string> = {
   home: '/',
@@ -257,7 +258,7 @@ export function AppShell() {
         <TopBar
           user={{
             initials: initialsOf(user.firstName, user.lastName),
-            name: `${user.firstName} ${user.lastName}`,
+            name: displayNameOf(user),
             email: user.email,
             avatarUrl: user.avatarUrl ?? null,
           }}
@@ -474,7 +475,7 @@ export function AppShell() {
         isRejectingParticipant={sessionDetailData.isRejectingParticipant}
         onToggleLike={sessionDetailData.onToggleLike}
         isTogglingLike={sessionDetailData.isTogglingLike}
-        currentUser={{ fullName: `${user.firstName} ${user.lastName}`, avatarUrl: user.avatarUrl }}
+        currentUser={{ fullName: displayNameOf(user), avatarUrl: user.avatarUrl }}
         comments={sessionDetailData.comments}
         isCommentsLoading={sessionDetailData.isCommentsLoading}
         isCommentsError={sessionDetailData.isCommentsError}

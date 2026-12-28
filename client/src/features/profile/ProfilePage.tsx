@@ -42,6 +42,7 @@ import { useUpdateMyProfile } from './useUpdateMyProfile';
 import { useMyProfile } from './useMyProfile';
 import { useProfileActiveSport } from './useProfileActiveSport';
 import { useSportProfileSettingsTabData } from './useSportProfileSettingsTabData';
+import { displayNameOf } from '@/shared/lib/displayName';
 
 /**
  * Assembles the `/profile` page (PROFILE-6): `SportSwitcher` (no `'all'` pill,
@@ -236,7 +237,7 @@ export function ProfilePage() {
           />
         ) : (
           // PROFILE-12: same placeholder whether the profile query is still loading or failed.
-          <ProfileHeaderPlaceholder fullName={`${user.firstName} ${user.lastName}`} />
+          <ProfileHeaderPlaceholder fullName={displayNameOf(user)} />
         )}
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[2.1fr_0.9fr]">
           <div className="min-w-0">
@@ -532,7 +533,7 @@ export function ProfilePage() {
           onToggleLike={discoverModalData.onToggleLike}
           isTogglingLike={discoverModalData.isTogglingLike}
           currentUser={{
-            fullName: `${user.firstName} ${user.lastName}`,
+            fullName: displayNameOf(user),
             avatarUrl: user.avatarUrl,
           }}
           comments={discoverModalData.comments}

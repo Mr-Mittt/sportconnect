@@ -38,6 +38,7 @@ import type { SportKey, SportProfile } from '@/shared/types/sport';
 import { useHomeCommunity } from './useHomeCommunity';
 import { usePostComposerTarget } from '@/shared/hooks/usePostComposerTarget';
 import { useHomeFeedData } from './useHomeFeedData';
+import { displayNameOf } from '@/shared/lib/displayName';
 
 // Callback-only entry points in this epic — the destinations (Matches screen,
 // broadcast detail) are future tickets. "Add sport" is real (SPORT-1);
@@ -272,7 +273,7 @@ export function HomeFeedPage() {
         <CreatePostForm
           currentUser={{
             firstName: user.firstName,
-            fullName: `${user.firstName} ${user.lastName}`,
+            fullName: displayNameOf(user),
             avatarUrl: user.avatarUrl,
           }}
           onSubmit={(content, { mediaIds }) => {
@@ -339,7 +340,7 @@ export function HomeFeedPage() {
           onClose={closeComments}
           currentUserId={currentUserId}
           currentUser={{
-            fullName: `${user.firstName} ${user.lastName}`,
+            fullName: displayNameOf(user),
             avatarUrl: user.avatarUrl,
           }}
           mentionSource={commentMentionSource}
@@ -563,7 +564,7 @@ export function HomeFeedPage() {
           onToggleLike={discoverModalData.onToggleLike}
           isTogglingLike={discoverModalData.isTogglingLike}
           currentUser={{
-            fullName: `${user.firstName} ${user.lastName}`,
+            fullName: displayNameOf(user),
             avatarUrl: user.avatarUrl,
           }}
           comments={discoverModalData.comments}

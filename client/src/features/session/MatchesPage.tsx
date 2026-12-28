@@ -23,6 +23,7 @@ import { SessionDetailModal } from './components/SessionDetailModal';
 import { SessionDiscoverPanel } from './components/SessionDiscoverPanel';
 import { UpcomingSessionsSection } from './components/UpcomingSessionsSection';
 import { useMatchesPageData } from './useMatchesPageData';
+import { displayNameOf } from '@/shared/lib/displayName';
 
 /**
  * CLIENT-SESSION-6's Matches page (`/matches`) — redesigned from CLIENT-SESSION-1's single
@@ -390,7 +391,7 @@ export function MatchesPage() {
         isRejectingParticipant={data.isRejectingParticipant}
         onToggleLike={data.onToggleLike}
         isTogglingLike={data.isTogglingLike}
-        currentUser={{ fullName: `${user.firstName} ${user.lastName}`, avatarUrl: user.avatarUrl }}
+        currentUser={{ fullName: displayNameOf(user), avatarUrl: user.avatarUrl }}
         comments={data.comments}
         isCommentsLoading={data.isCommentsLoading}
         isCommentsError={data.isCommentsError}

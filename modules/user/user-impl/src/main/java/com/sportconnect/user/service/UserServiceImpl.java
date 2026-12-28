@@ -12,6 +12,7 @@ import com.sportconnect.user.api.dto.ChangeEmailRequest;
 import com.sportconnect.user.api.dto.ConfirmationCodeResponse;
 import com.sportconnect.user.api.dto.EmailVerificationResponse;
 import com.sportconnect.user.api.dto.ConfirmationPurpose;
+import com.sportconnect.user.api.dto.DisplayName;
 import com.sportconnect.user.api.dto.ExternalIdentity;
 import com.sportconnect.user.api.dto.ProvisionedUser;
 import com.sportconnect.user.api.dto.UserAccessState;
@@ -1212,8 +1213,9 @@ public class UserServiceImpl implements UserService {
     }
 
     private String buildFullName(User user) {
-        if (user.getFirstName() != null && user.getLastName() != null) {
-            return user.getFirstName() + " " + user.getLastName();
+        String name = DisplayName.ofNames(user.getFirstName(), user.getLastName());
+        if (name != null) {
+            return name;
         }
         return user.getUsername() != null ? user.getUsername() : "Unknown";
     }
