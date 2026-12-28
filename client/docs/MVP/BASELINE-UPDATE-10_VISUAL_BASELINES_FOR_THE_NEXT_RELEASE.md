@@ -12,7 +12,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 | Baselines | Ticket | Change |
 |---|---|---|
-| _none yet_ | | The client tickets after the next client release each add their row when they land. |
+| `groups-owner-posts-375.png`, `groups-owner-posts-768.png`, `groups-owner-posts-1280.png` | CLIENT-MEDIA-4 | The Photo button is disabled while the Broadcast toggle is on and draws at half opacity (`app-groups.spec.ts` "owner-posts (Broadcast toggle on)"). Found by a failed `client-visual` run on 2026-12-28; the ticket's own line said no change. |
 
 ## Learned in earlier baseline tickets
 
