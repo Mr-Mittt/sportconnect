@@ -1,6 +1,6 @@
 # BASELINE-UPDATE-10 · Update the visual baselines for the next release
 
-**Status:** `TODO`
+**Status:** `IN PROGRESS`
 **Type:** Testing · **Depends on:** every client ticket of the release being merged
 **Filed:** 2026-12-24, at the close of [BASELINE-UPDATE-9](BASELINE-UPDATE-9_VISUAL_BASELINES_FOR_THE_NEXT_RELEASE.md).
 
@@ -13,6 +13,10 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 | Baselines | Ticket | Change |
 |---|---|---|
 | `groups-owner-posts-375.png`, `groups-owner-posts-768.png`, `groups-owner-posts-1280.png` | CLIENT-MEDIA-4 | The Photo button is disabled while the Broadcast toggle is on and draws at half opacity (`app-groups.spec.ts` "owner-posts (Broadcast toggle on)"). Found by a failed `client-visual` run on 2026-12-28; the ticket's own line said no change. |
+
+## Executed (2026-12-28, first batch)
+
+`client-visual` run with `update-baselines=true`, artifact `visual-baselines` applied with `/updatebaseline` (commit `49de225`): SHA-256 confirmed exactly the 3 predicted files changed (`groups-owner-posts-375/768/1280.png`, CLIENT-MEDIA-4), the other 264 byte-identical, none new, none missing. Checked by eye at 1280: the Photo button is dimmed next to the active Broadcast toggle, nothing else moved. **Still open:** the run without the box (diff run must pass) and any client ticket that lands before the release adds its row first.
 
 ## Learned in earlier baseline tickets
 
