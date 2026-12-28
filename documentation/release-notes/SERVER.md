@@ -7,6 +7,18 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+
+### Applied automatically
+
+### Manual actions on the box
+
+### Rollback
+
+### Depends on
+
+## 0.11.0 — 2026-12-28
+
+### Changes
 - A person with a first name and no last name (the realm requires only the first name) is shown by that first name everywhere the server builds a name (profile, user lookups and summaries, notification actors, search, friends), not by their username or email (U37). People with both names, and people with no name at all, are unchanged. No migration; the chat service's copy of the name updates the next time that user's profile is synced.
 - Web push, server side (NTF-10): a signed-in user's browser can register its push subscription (`PUT /api/notifications/push-subscriptions`, `DELETE ...?endpoint=`, `GET /api/notifications/push/public-key`), and when a notification is recorded for the user (a new one, or a read like notification reopened; not every like of an unread one) the server sends a Web Push with VAPID keys to each subscription unless the user has a live socket, then deletes subscriptions the push service reports gone (404, 410). Off unless `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` are set (new coded errors `PUSH_NOT_CONFIGURED`, `PUSH_ENDPOINT_NOT_ALLOWED`); a subscription's endpoint must be an `https` URL on an allowed push service host (`app.push.allowed-endpoint-hosts`). Delivery is best effort and never retried. The browser side is CLIENT-PWA-2 (not released yet), so nothing sends until then. New dependency `nl.martijndwars:web-push` with Bouncy Castle. At most 10 subscriptions per user (the oldest goes first).
 - Media (MEDIA-6): `DELETE /api/media/{mediaId}` lets the owner release an upload they no longer need (a picture removed before posting), and `POST /api/media/upload-url` accepts `releaseUnused` to drop the caller's unused uploads of that purpose first. This ends the `MEDIA_EXPIRED` at Post that came from picking the same pictures several times without posting. Nothing changes for a caller that does not use them. No migration.
@@ -27,9 +39,6 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Rollback
 - The previous server release still runs on the migrated database: `web_push_subscriptions` is simply unused by it, and the new columns are nullable and unused by it. Posts created with pictures after this release keep working in the previous image except that their pictures show with no URL (the row has no `media_url`); nothing else breaks. Re-deploying the previous image is enough. Rolling back also makes posts with no sport readable by anyone again, if they are public.
-
-### Depends on
-- none
 
 ## 0.10.0 — 2026-12-24
 
