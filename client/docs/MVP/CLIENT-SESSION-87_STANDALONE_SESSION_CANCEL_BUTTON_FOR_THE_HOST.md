@@ -15,6 +15,7 @@ The detail response already carries the participants, so the client can hide the
 - `errors:codes.SESSION_CANCEL_HAS_PARTICIPANTS` in en and vi (something like "Someone has joined this session, so it can't be cancelled."), shown in the cancel dialog's error line in place of the generic `detail.cancelSessionError`. Add its row to the I18N-4 census in `documentation/md/I18N_READINESS.md` if the cancel flow's row is missing.
 - No new button copy: `detail.cancelSession` and the confirm dialog's strings exist (en and vi).
 - Optional hint for a host who cannot cancel (players joined): not in this ticket.
+- **Found building SESSION-114 (2026-12-29):** a standalone session that is `ONGOING` is refused with `SESSION_NOT_CANCELLABLE` (the existing code), whose copy reads "This session has already ended or been cancelled." That is wrong for a session that has only started. The button is hidden for `ONGOING`, so the copy shows only when a session starts between the page load and the click; decide at pickup whether to reword that copy (en and vi) or to refresh the session and drop the button instead.
 
 ## Tests and impact (to confirm at pickup)
 

@@ -279,8 +279,15 @@ public interface SessionService {
 
     /**
      * Same gating as updateSession. A soft action — the row is kept with status=CANCELLED plus
-     * cancelReason/cancelledBy/cancelledAt, never deleted. Rejected with BadRequestException if
-     * the session is already COMPLETED or CANCELLED.
+     * cancelReason/cancelledBy/cancelledAt, never deleted. Rejected with 409 {@code SESSION_NOT_CANCELLABLE}
+     * (the status in {@code errorParams}) if the session is already COMPLETED or CANCELLED.
+     *
+     * <p><b>SESSION-114, a standalone session</b> ({@code groupId == null}; the creator alone passes the gate): it is also
+     * refused with {@code SESSION_NOT_CANCELLABLE} while {@code ONGOING}, and with 409
+     * {@code SESSION_CANCEL_HAS_PARTICIPANTS} when any user other than the host holds a {@code JOINED} row ({@code INVITED}
+     * and {@code REQUESTED} rows do not block it; the host's own {@code JOINED} row does not count). The session row is
+     * locked for the call, as in {@code joinSession} and {@code approveParticipant}, so a join and this cancel never both
+     * succeed. A group session keeps the rule above only. Nobody is notified of a standalone cancel.
      */
     SessionResponse cancelSession(Long sessionId, UUID userId, CancelSessionRequest request);
 

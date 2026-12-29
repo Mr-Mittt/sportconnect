@@ -719,7 +719,7 @@ class SessionServiceImplSpec extends Specification {
         def result = sessionService.cancelSession(1L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * groupService.isGroupMember(5L, userId) >> true
         0 * groupService.canManageMembers(*_)
         1 * sessionRepository.save(_ as Session) >> { Session s -> s }
@@ -737,7 +737,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * groupService.isGroupMember(5L, userId) >> false
         1 * groupService.canManageMembers(5L, userId) >> false
         def e = thrown(ForbiddenException)
@@ -755,7 +755,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         0 * groupService.isGroupMember(*_)
         1 * groupService.canManageMembers(5L, userId) >> true
         1 * sessionRepository.save(_ as Session) >> { Session s -> s }
@@ -776,7 +776,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, actor, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * groupService.isGroupMember(5L, actor) >> true
         1 * sessionRepository.save(_ as Session) >> { Session s -> s }
         1 * groupService.getMemberUserIds(5L) >> [actor, member, deactivated]
@@ -804,7 +804,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, actor, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * groupService.isGroupMember(5L, actor) >> true
         1 * sessionRepository.save(_ as Session) >> { Session s -> s }
         1 * groupService.getMemberUserIds(5L) >> [actor, stays, notChosen]
@@ -826,7 +826,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         (groupId != null ? 1 : 0) * groupService.isGroupMember(5L, userId) >> true
         1 * sessionRepository.save(_ as Session) >> { Session s -> s }
         _ * sessionParticipantRepository.findBySessionIdAndStatusIn(1L, _) >> []
@@ -851,7 +851,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionRepository.save(_ as Session) >> { Session s -> s }
         0 * groupService._
         0 * sessionOutboxEventRepository.saveAll(_)
@@ -1454,7 +1454,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, userId, CancelSessionRequest.builder().build())
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         def e = thrown(ConflictException)
         e.errorCode == 'SESSION_NOT_CANCELLABLE'
         0 * sessionRepository.save(_)
@@ -1470,7 +1470,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         def e = thrown(ConflictException)
         e.errorCode == 'SESSION_NOT_CANCELLABLE'
         0 * sessionRepository.save(_)
@@ -1486,7 +1486,7 @@ class SessionServiceImplSpec extends Specification {
         def result = sessionService.cancelSession(1L, userId, request)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionRepository.save({ Session s ->
             s.status == SessionStatus.CANCELLED &&
             s.cancelReason == "Rained out" &&
@@ -1498,6 +1498,111 @@ class SessionServiceImplSpec extends Specification {
         result.cancelReason == "Rained out"
     }
 
+    def "SESSION-114 cancelSession lets the host of a #status standalone session cancel it when nobody else has JOINED"() {
+        given:
+        def userId = UUID.randomUUID()
+        def session = Session.builder().id(1L).createdBy(userId).status(status).build()
+
+        when:
+        def result = sessionService.cancelSession(1L, userId, null)
+
+        then:
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
+        1 * sessionParticipantRepository.existsBySessionIdAndStatusAndUserIdNot(1L, ParticipantStatus.JOINED, userId) >> false
+        1 * sessionRepository.save({ Session s -> s.status == SessionStatus.CANCELLED }) >> { Session s -> s }
+        interaction { stubBatchEnrichment() }
+        result.status == SessionStatus.CANCELLED
+
+        where:
+        status << [SessionStatus.PREPARING, SessionStatus.SCHEDULED]
+    }
+
+    def "SESSION-114 cancelSession refuses a standalone session another user has JOINED, with SESSION_CANCEL_HAS_PARTICIPANTS and nothing written"() {
+        given:
+        def userId = UUID.randomUUID()
+        def session = Session.builder().id(1L).createdBy(userId).status(SessionStatus.SCHEDULED).build()
+
+        when:
+        sessionService.cancelSession(1L, userId, null)
+
+        then:
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
+        1 * sessionParticipantRepository.existsBySessionIdAndStatusAndUserIdNot(1L, ParticipantStatus.JOINED, userId) >> true
+        def e = thrown(ConflictException)
+        e.errorCode == 'SESSION_CANCEL_HAS_PARTICIPANTS'
+        0 * sessionRepository.save(_)
+        0 * sessionOutboxEventRepository.saveAll(_)
+        0 * eventPublisher.publishEvent({ it instanceof SessionAnnouncementsEnded })
+    }
+
+    def "SESSION-114 cancelSession counts only JOINED rows: the check asks for JOINED and excludes the host, so INVITED and REQUESTED rows never block"() {
+        given:
+        def userId = UUID.randomUUID()
+        def session = Session.builder().id(1L).createdBy(userId).status(SessionStatus.SCHEDULED).build()
+
+        when:
+        sessionService.cancelSession(1L, userId, null)
+
+        then:
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
+        // the one read the rule makes: JOINED only, and the host's own row is left out
+        1 * sessionParticipantRepository.existsBySessionIdAndStatusAndUserIdNot(1L, ParticipantStatus.JOINED, userId) >> false
+        0 * sessionParticipantRepository.existsBySessionIdAndStatusAndUserIdNot(_, { it != ParticipantStatus.JOINED }, _)
+        1 * sessionRepository.save(_ as Session) >> { Session s -> s }
+        interaction { stubBatchEnrichment() }
+    }
+
+    def "SESSION-114 cancelSession refuses an ONGOING standalone session with SESSION_NOT_CANCELLABLE, before looking at the players"() {
+        given:
+        def userId = UUID.randomUUID()
+        def session = Session.builder().id(1L).createdBy(userId).status(SessionStatus.ONGOING).build()
+
+        when:
+        sessionService.cancelSession(1L, userId, null)
+
+        then:
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
+        def e = thrown(ConflictException)
+        e.errorCode == 'SESSION_NOT_CANCELLABLE'
+        e.errorParams.status == 'ONGOING'
+        0 * sessionParticipantRepository.existsBySessionIdAndStatusAndUserIdNot(*_)
+        0 * sessionRepository.save(_)
+    }
+
+    def "SESSION-114 cancelSession leaves a group session alone: ONGOING can still be cancelled and joined players do not block it"() {
+        given:
+        def userId = UUID.randomUUID()
+        def session = Session.builder().id(1L).groupId(7L).createdBy(userId).status(SessionStatus.ONGOING).build()
+
+        when:
+        def result = sessionService.cancelSession(1L, userId, null)
+
+        then:
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
+        1 * groupService.isGroupMember(7L, userId) >> true
+        0 * sessionParticipantRepository.existsBySessionIdAndStatusAndUserIdNot(*_)
+        1 * sessionRepository.save(_ as Session) >> { Session s -> s }
+        1 * sessionParticipantRepository.findBySessionIdAndStatusIn(1L, _) >> []
+        interaction { stubBatchEnrichment() }
+        result.status == SessionStatus.CANCELLED
+    }
+
+    def "SESSION-114 cancelSession refuses a non-host of a standalone session with SESSION_CREATOR_REQUIRED before the player check"() {
+        given:
+        def host = UUID.randomUUID()
+        def stranger = UUID.randomUUID()
+        def session = Session.builder().id(1L).createdBy(host).status(SessionStatus.SCHEDULED).build()
+
+        when:
+        sessionService.cancelSession(1L, stranger, null)
+
+        then:
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
+        def e = thrown(ForbiddenException)
+        e.errorCode == 'SESSION_CREATOR_REQUIRED'
+        0 * sessionParticipantRepository.existsBySessionIdAndStatusAndUserIdNot(*_)
+    }
+
     def "SESSION-113 cancelSession asks, after the commit, for the removal of the cancelled session's announcement post"() {
         given:
         def userId = UUID.randomUUID()
@@ -1507,7 +1612,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionRepository.save(_ as Session) >> { Session s -> s }
         1 * eventPublisher.publishEvent({ it instanceof SessionAnnouncementsEnded && it.sessionIds() == [1L] })
         interaction { stubBatchEnrichment() }
@@ -1527,8 +1632,8 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(2L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(noEnd)
-        1 * sessionRepository.findById(2L) >> Optional.of(withEnd)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(noEnd)
+        1 * sessionRepository.findByIdForUpdate(2L) >> Optional.of(withEnd)
         2 * sessionRepository.save(_) >> { Session s -> s }
         interaction { stubBatchEnrichment() }
         noEnd.scheduledEndAt == start
@@ -1544,7 +1649,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.cancelSession(1L, userId, null)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * groupService.canManageMembers(5L, userId) >> false
         def e = thrown(ForbiddenException)
         e.errorCode == 'SESSION_GROUP_ADMIN_REQUIRED'
@@ -1627,7 +1732,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         0 * groupService._
         def e = thrown(ConflictException)
         e.errorCode == 'SESSION_CANCELLED'
@@ -1643,7 +1748,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * groupService.isGroupMember(5L, userId) >> false
         def e = thrown(ForbiddenException)
         e.errorCode == 'SESSION_GROUP_MEMBER_REQUIRED'
@@ -1659,7 +1764,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         0 * groupService._
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         1 * sessionParticipantRepository.save({ SessionParticipant p -> p.status == ParticipantStatus.JOINED }) >> { SessionParticipant p -> p }
@@ -1676,7 +1781,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         def e = thrown(ForbiddenException)
         e.errorCode == 'SESSION_FORBIDDEN'
@@ -1694,7 +1799,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         def e = thrown(ForbiddenException)
         e.errorCode == 'SESSION_FORBIDDEN'
@@ -1710,7 +1815,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(left)
         def e = thrown(ForbiddenException)
         e.errorCode == 'SESSION_FORBIDDEN'
@@ -1727,7 +1832,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         // read twice: the visibility check, then the join itself
         2 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(invited)
         1 * sessionParticipantRepository.save({ SessionParticipant p -> p.status == ParticipantStatus.JOINED }) >> invited
@@ -1743,7 +1848,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         1 * sessionParticipantRepository.save({ SessionParticipant p -> p.status == ParticipantStatus.JOINED }) >> { SessionParticipant p -> p }
     }
@@ -1758,7 +1863,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(existing)
         1 * sessionParticipantRepository.save({ SessionParticipant p -> p.id == 9L && p.status == ParticipantStatus.JOINED }) >> existing
     }
@@ -1772,7 +1877,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         1 * sessionParticipantRepository.save({ SessionParticipant p -> p.status == ParticipantStatus.REQUESTED }) >> { SessionParticipant p -> p }
     }
@@ -1787,7 +1892,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(existing)
         1 * sessionParticipantRepository.save({ SessionParticipant p -> p.id == 9L && p.status == ParticipantStatus.JOINED }) >> existing
     }
@@ -1802,7 +1907,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         1 * sessionParticipantRepository.save(_) >> { SessionParticipant p -> p }
         1 * sessionOutboxWriter.record("session.join_request.created", { SessionJoinRequestCreatedEvent e ->
@@ -1819,7 +1924,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         1 * sessionParticipantRepository.save(_) >> { SessionParticipant p -> p }
         1 * sessionOutboxWriter.record("session.participant.joined", { SessionParticipantJoinedEvent e ->
@@ -1837,7 +1942,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(existing)
         1 * sessionParticipantRepository.save(_) >> existing
         1 * sessionOutboxWriter.record("session.participant.joined", _ as SessionParticipantJoinedEvent)
@@ -1853,7 +1958,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(existing)
         1 * sessionParticipantRepository.save(_) >> existing
         0 * sessionOutboxWriter.record(_, _)
@@ -1869,7 +1974,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(existing)
         0 * sessionParticipantRepository.save(_)
         0 * sessionOutboxWriter.record(_, _)
@@ -1885,7 +1990,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(existing)
         0 * sessionParticipantRepository.save(_)
         0 * sessionOutboxWriter.record(_, _)
@@ -2190,7 +2295,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.approveParticipant(1L, callerId, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(participant)
         1 * sessionParticipantRepository.save({ SessionParticipant p -> p.status == ParticipantStatus.JOINED }) >> participant
     }
@@ -2206,7 +2311,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.approveParticipant(1L, callerId, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(participant)
         1 * sessionParticipantRepository.save(_) >> participant
         1 * sessionOutboxWriter.record("session.join_request.approved", { SessionJoinRequestApprovedEvent e ->
@@ -2227,7 +2332,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.approveParticipant(1L, callerId, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         def e = thrown(ResourceNotFoundException)
         e.errorCode == 'SESSION_JOIN_REQUEST_NOT_FOUND'
@@ -2245,7 +2350,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.approveParticipant(1L, callerId, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(participant)
         def e = thrown(ResourceNotFoundException)
         e.errorCode == 'SESSION_JOIN_REQUEST_NOT_FOUND'
@@ -2262,7 +2367,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.approveParticipant(1L, callerId, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         def e = thrown(ConflictException)
         e.errorCode == 'SESSION_CANCELLED'
         0 * sessionParticipantRepository.findBySessionIdAndUserId(_, _)
@@ -4364,7 +4469,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, joinerId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, joinerId) >> Optional.empty()
         1 * sessionParticipantRepository.save(_) >> { SessionParticipant p -> p }
         1 * userService.getUserSummariesByIds([joinerId]) >> [(joinerId): joiner]
@@ -4385,7 +4490,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.empty()
         1 * sessionParticipantRepository.save(_) >> { SessionParticipant p -> p }
         0 * commentService.createSystemSessionComment(*_)
@@ -4402,7 +4507,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, userId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, userId) >> Optional.of(existing)
         0 * commentService.createSystemSessionComment(*_)
     }
@@ -4462,7 +4567,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.approveParticipant(1L, creatorId, requesterId)
 
         then: "the session is fetched exactly once, then reused for the system comment"
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, requesterId) >> Optional.of(participant)
         1 * sessionParticipantRepository.save(_) >> participant
         1 * userService.getUserSummariesByIds([requesterId]) >> [(requesterId): requester]
@@ -4499,7 +4604,7 @@ class SessionServiceImplSpec extends Specification {
         sessionService.joinSession(1L, joinerId)
 
         then:
-        1 * sessionRepository.findById(1L) >> Optional.of(session)
+        1 * sessionRepository.findByIdForUpdate(1L) >> Optional.of(session)
         1 * sessionParticipantRepository.findBySessionIdAndUserId(1L, joinerId) >> Optional.empty()
         1 * sessionParticipantRepository.save(_) >> { SessionParticipant p -> p }
         1 * userService.getUserSummariesByIds([joinerId]) >> [:]

@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- The host of a standalone session can cancel it (`POST /api/sessions/{id}/cancel`) while it is `PREPARING` or `SCHEDULED` and no one else has joined: a refused cancel answers 409 `SESSION_CANCEL_HAS_PARTICIPANTS` when another user is `JOINED` (invited, requested and left people do not count), and a standalone session that is `ONGOING` answers `SESSION_NOT_CANCELLABLE`. A group session is unchanged. Joining and approving a join request on a session, and cancelling it, now run one after the other per session, so a join and a cancel cannot both succeed (SESSION-114). The client shows the button from CLIENT-SESSION-87; until then nothing in the app calls cancel for a standalone session. Nobody is told when a standalone session is cancelled.
 
 ### Applied automatically
+- none
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous server release still works against the same database (no migration). Rolling back removes the refusal, so a host could again cancel a standalone session that others have joined, and the three calls no longer take the session lock.
 
 ### Depends on
+- none
 
 ## 0.11.0 — 2026-12-28
 

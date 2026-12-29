@@ -40,6 +40,13 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
 
     long countBySessionIdAndStatus(Long sessionId, ParticipantStatus status);
 
+    /**
+     * SESSION-114: whether anyone other than {@code excludedUserId} holds {@code status} in the session, in one query that
+     * stops at the first match. {@code cancelSession} asks it with {@code JOINED} and the host, because the host's own
+     * {@code JOINED} row (written at creation, SESSION-14) must not count.
+     */
+    boolean existsBySessionIdAndStatusAndUserIdNot(Long sessionId, ParticipantStatus status, UUID excludedUserId);
+
     /** Batch aggregate for a page of sessions — avoids one count query per row. */
     @Query("SELECT sp.sessionId as sessionId, COUNT(sp) as count FROM SessionParticipant sp "
             + "WHERE sp.sessionId IN :sessionIds AND sp.status = :status GROUP BY sp.sessionId")
