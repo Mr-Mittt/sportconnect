@@ -607,6 +607,18 @@ test('Matches journey', async ({ page }) => {
     await expect(dialog.getByText('The host is still preparing this session.')).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Edit' })).toHaveCount(0);
   });
+
+  // CLIENT-SESSION-87 (replaces the cancel flow removed at step 4): the host of a standalone session cancels it
+  // while nobody else has joined. "Needs setup" is SCHEDULED now and only its host is JOINED.
+  await test.step('12. the host cancels a standalone session nobody else has joined (CLIENT-SESSION-87)', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Needs setup' });
+    await dialog.getByRole('button', { name: 'Cancel session' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Cancel this session?' });
+    await confirm.getByRole('textbox', { name: 'Reason for cancelling' }).fill('Court closed');
+    await confirm.getByRole('button', { name: 'Cancel session' }).click();
+    await expect(dialog.getByText('Cancelled', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel session' })).toHaveCount(0);
+  });
 });
 
 /*

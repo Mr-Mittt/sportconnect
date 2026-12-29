@@ -13,6 +13,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 | Baselines | Ticket | Change |
 |---|---|---|
 | `groups-owner-posts-375.png`, `groups-owner-posts-768.png`, `groups-owner-posts-1280.png` | CLIENT-MEDIA-4 | The Photo button is disabled while the Broadcast toggle is on and draws at half opacity (`app-groups.spec.ts` "owner-posts (Broadcast toggle on)"). Found by a failed `client-visual` run on 2026-12-28; the ticket's own line said no change. |
+| `session-detail-discussion-{375,768,1280}.png`, `session-detail-preparing-{375,768,1280}.png`, `create-session-session-detail-ref-{375,768,1280}.png` | CLIENT-SESSION-87 | Derived, not run: each draws a standalone session whose only joined player is its host, in `PREPARING` or `SCHEDULED`, so the footer gains a "Cancel session" button (the discussion and preparing states are the host's own; the create-session one is the session just created). The group, cancelled, invited, requested and not-joined states are unchanged. |
 
 ## Executed (2026-12-28, first batch)
 

@@ -1364,6 +1364,18 @@ export const sessionHandlers: HttpHandler[] = [
     if (existing.status === 'COMPLETED' || existing.status === 'CANCELLED') {
       return HttpResponse.json(apiError('Session already completed or cancelled', 'SESSION_NOT_CANCELLABLE', { status: 'COMPLETED' }), { status: 409 });
     }
+    // SESSION-114: a standalone session is cancelled before it starts, and only while nobody but the host has joined.
+    if (existing.groupId === null) {
+      if (existing.status === 'ONGOING') {
+        return HttpResponse.json(apiError('Session already started', 'SESSION_NOT_CANCELLABLE', { status: 'ONGOING' }), { status: 409 });
+      }
+      const otherJoined = (session.participantsState[sessionId] ?? []).some(
+        (p) => p.status === 'JOINED' && p.userId !== existing.createdBy,
+      );
+      if (otherJoined) {
+        return HttpResponse.json(apiError('Other players have joined', 'SESSION_CANCEL_HAS_PARTICIPANTS'), { status: 409 });
+      }
+    }
     const body = (request.headers.get('content-length') === '0' ? {} : await request.json().catch(() => ({}))) as {
       reason?: string;
     };

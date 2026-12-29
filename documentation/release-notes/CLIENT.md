@@ -7,14 +7,19 @@ writes a fresh template and uses the section as the release PR description. Vers
 ## Unreleased
 
 ### Changes
+- The host of a standalone session sees "Cancel session" in the session detail while it is Preparing or Scheduled and nobody else has joined, and can cancel it with a reason. Once someone else has joined, or the session has started, the button is not shown; if a player joins at the same moment, the cancel line says so ("Someone has joined this session, so it can't be cancelled.") in English and Vietnamese. The "can't be cancelled" message for a session that cannot be cancelled now reads "This session can't be cancelled now." (CLIENT-SESSION-87)
 
 ### Applied automatically
+- none
 
 ### Manual actions on the box
+- none
 
 ### Rollback
+- The previous client release still works against the same server: the button is simply not shown for a standalone session again.
 
 ### Depends on
+- server >= 0.12.0
 
 ## 0.11.0 — 2026-12-28
 
