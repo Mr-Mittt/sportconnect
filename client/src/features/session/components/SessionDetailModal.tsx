@@ -71,6 +71,8 @@ import type { SessionSeasonAreaData } from '@/features/groups/seasons/seasonArea
 
 /** A group session can be cancelled until it ends (the server answers `409 SESSION_NOT_CANCELLABLE` for COMPLETED and CANCELLED). */
 const CANCELLABLE_STATUSES: ReadonlySet<SessionStatus> = new Set<SessionStatus>(['PREPARING', 'SCHEDULED', 'ONGOING']);
+/** CLIENT-SESSION-87: a standalone session is cancellable only before it starts (the server refuses `ONGOING`). */
+const STANDALONE_CANCELLABLE_STATUSES: ReadonlySet<SessionStatus> = new Set<SessionStatus>(['PREPARING', 'SCHEDULED']);
 
 interface SessionDetailModalProps {
   /** i18next `"namespace:key.path"` prefix that overrides this component's copy (see `useOverridableText`). */
@@ -155,6 +157,8 @@ interface SessionDetailModalProps {
   onConfirmCancel: (reason: string) => void;
   isCancelling: boolean;
   isCancelError: boolean;
+  /** SESSION-114: the localized line for a coded cancel refusal; absent shows the generic `detail.cancelSessionError`. */
+  cancelErrorText?: string;
 
   /** CLIENT-SESSION-4: REQUESTED participants awaiting approval — parent gates the underlying
    * query on `canManage` too, so this stays empty (and the section stays hidden) for anyone else. */
@@ -453,6 +457,7 @@ export function SessionDetailModal({
   onConfirmCancel,
   isCancelling,
   isCancelError,
+  cancelErrorText,
   sportsByKey,
   sessionAttributeSchema,
   refBaseSchema,
@@ -573,6 +578,8 @@ export function SessionDetailModal({
     <ShareSessionButton i18nOverridePrefix={i18nOverridePrefix} sessionId={session.id} kind={share.kind} onShareWithFriends={share.onOpen} />
   ) : undefined;
   // `participants` holds the JOINED rows only (the first page, 20): which friends the Share dialog labels "Joined".
+  // CLIENT-SESSION-87: the host cancels a standalone session only while nobody else has joined (`participants` holds the JOINED rows).
+  const hasOtherJoined = participants.some((participant) => participant.userId !== currentUserId);
   const joinedIds = useMemo(() => new Set(participants.map((participant) => participant.userId)), [participants]);
   const playersHeading =
     session === undefined
@@ -1107,7 +1114,7 @@ export function SessionDetailModal({
             <div className="border-hairline-t flex flex-col gap-2 border-border px-4 py-3">
               {isCancelError && (
                 <p role="alert" className="text-2sm text-text-danger">
-                  {t('detail.cancelSessionError')}
+                  {cancelErrorText ?? t('detail.cancelSessionError')}
                 </p>
               )}
               {isJoinError && (
@@ -1147,8 +1154,12 @@ export function SessionDetailModal({
                       </Button>
                     </>
                   )}
-                  {/* CLIENT-GROUP-SESSION-1: the host, or the group's owner or admin, can cancel a group session that has not ended. */}
-                  {canManage && session.groupId !== null && CANCELLABLE_STATUSES.has(session.status) && (
+                  {/* CLIENT-GROUP-SESSION-1: the host, or the group's owner or admin, can cancel a group session that has not ended.
+                      CLIENT-SESSION-87: the host of a standalone one, before it starts and while nobody else has joined. */}
+                  {canManage &&
+                    (session.groupId !== null
+                      ? CANCELLABLE_STATUSES.has(session.status)
+                      : STANDALONE_CANCELLABLE_STATUSES.has(session.status) && !hasOtherJoined) && (
                     <Button
                       variant="outline"
                       size="sm"

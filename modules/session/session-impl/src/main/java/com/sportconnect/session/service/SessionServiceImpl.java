@@ -931,10 +931,22 @@ public class SessionServiceImpl implements SessionService {
     @Override
     @Transactional
     public SessionResponse cancelSession(Long sessionId, UUID userId, CancelSessionRequest request) {
-        Session session = findSessionOrThrow(sessionId);
+        // SESSION-114: the row is locked until the commit, as in joinSession and approveParticipant, so a join and this cancel
+        // run one after the other and the participant check below reads what the join left (or the join reads CANCELLED).
+        Session session = findSessionForUpdateOrThrow(sessionId);
         requireCanModify(session, userId);
         if (session.getStatus() == SessionStatus.COMPLETED || session.getStatus() == SessionStatus.CANCELLED) {
             throw new ConflictException("SESSION_NOT_CANCELLABLE", "Cannot cancel a session that is already " + session.getStatus(), Map.of("status", session.getStatus().name()));
+        }
+        if (session.getGroupId() == null) {
+            // SESSION-114: a standalone session is cancelled by its host only before it starts and only while no one else has
+            // joined (INVITED and REQUESTED rows do not count: nobody has committed). A group session keeps its own rule.
+            if (session.getStatus() == SessionStatus.ONGOING) {
+                throw new ConflictException("SESSION_NOT_CANCELLABLE", "Cannot cancel a session that is already " + session.getStatus(), Map.of("status", session.getStatus().name()));
+            }
+            if (sessionParticipantRepository.existsBySessionIdAndStatusAndUserIdNot(sessionId, ParticipantStatus.JOINED, userId)) {
+                throw new ConflictException("SESSION_CANCEL_HAS_PARTICIPANTS", "Cannot cancel a session that other players have joined", null);
+            }
         }
 
         session.setStatus(SessionStatus.CANCELLED);
@@ -973,7 +985,9 @@ public class SessionServiceImpl implements SessionService {
     @Override
     @Transactional
     public void joinSession(Long sessionId, UUID userId) {
-        Session session = findSessionOrThrow(sessionId);
+        // SESSION-114: locked until the commit, so a join and a host's cancel of a session with no other player run one after
+        // the other (see cancelSession).
+        Session session = findSessionForUpdateOrThrow(sessionId);
         // SESSION-69: a private standalone session is joinable only by someone who already holds a row on it (an invitee accepting,
         // or a participant who asked before it went private); checked first, so a stranger learns nothing else about it (not even
         // that it is cancelled). The row is read only for a private session, so a public one costs nothing extra.
@@ -1271,7 +1285,8 @@ public class SessionServiceImpl implements SessionService {
     @Override
     @Transactional
     public void approveParticipant(Long sessionId, UUID callerId, UUID userId) {
-        Session session = findSessionOrThrow(sessionId);
+        // SESSION-114: an approval writes a JOINED row, so it takes the same session lock as joinSession and cancelSession.
+        Session session = findSessionForUpdateOrThrow(sessionId);
         SessionParticipant participant = requireRequestedParticipant(session, callerId, userId);
         participant.setStatus(ParticipantStatus.JOINED);
         sessionParticipantRepository.save(participant);
@@ -1692,6 +1707,16 @@ public class SessionServiceImpl implements SessionService {
 
     private Session findSessionOrThrow(Long sessionId) {
         return sessionRepository.findById(sessionId)
+                .orElseThrow(() -> ResourceNotFoundException.coded("SESSION_NOT_FOUND", "Session not found with id: '" + sessionId + "'", null));
+    }
+
+    /**
+     * SESSION-114: the session row under a write lock held until the transaction ends. Used by the three calls that must not
+     * run at once on one session: {@code joinSession} and {@code approveParticipant} (they write a {@code JOINED} row) and
+     * {@code cancelSession} (it refuses when someone else has joined). The loser waits, then reads the winner's committed state.
+     */
+    private Session findSessionForUpdateOrThrow(Long sessionId) {
+        return sessionRepository.findByIdForUpdate(sessionId)
                 .orElseThrow(() -> ResourceNotFoundException.coded("SESSION_NOT_FOUND", "Session not found with id: '" + sessionId + "'", null));
     }
 

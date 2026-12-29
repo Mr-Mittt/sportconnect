@@ -361,6 +361,8 @@ export function useSessionDetailModalData(sessionId: number | null, closeDetail?
       cancelMutation.mutate({ sessionId, payload: { reason: reason || undefined } }),
     isCancelling: cancelMutation.isPending,
     isCancelError: cancelMutation.isError && !isSessionDialogError(cancelMutation.error),
+    /** SESSION-114: the copy for a coded refusal (another player has joined, the session already started); absent for anything else. */
+    cancelErrorText: cancelMutation.isError ? getCodedErrorMessage(cancelMutation.error) : undefined,
     onToggleLike: () => {
       if (sessionId === null) return;
       if (sessionData?.isLikedByCurrentUser) {

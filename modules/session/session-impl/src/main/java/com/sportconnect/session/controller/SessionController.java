@@ -412,11 +412,11 @@ public class SessionController {
         return ResponseEntity.ok(ApiResponse.success("Session scheduled successfully", response));
     }
 
-    @Operation(summary = "Cancel a session", description = "Same gating as update. Soft action — the row is kept with status=CANCELLED. Rejected if already completed or cancelled.")
+    @Operation(summary = "Cancel a session", description = "Same gating as update. Soft action — the row is kept with status=CANCELLED. Rejected if already completed or cancelled. A standalone session can be cancelled only while PREPARING or SCHEDULED and only while no user other than the host has JOINED (SESSION-114).")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Session cancelled"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Not the creator / not a group owner or admin"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Already completed or cancelled (SESSION_NOT_CANCELLABLE)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Already completed or cancelled, or a standalone session that is ONGOING (SESSION_NOT_CANCELLABLE); or a standalone session another user has joined (SESSION_CANCEL_HAS_PARTICIPANTS)"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Session not found")
     })

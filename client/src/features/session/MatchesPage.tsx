@@ -382,6 +382,7 @@ export function MatchesPage() {
         onConfirmCancel={data.onConfirmCancel}
         isCancelling={data.isCancelling}
         isCancelError={data.isCancelError}
+        cancelErrorText={data.cancelErrorText}
         requestedParticipants={data.requestedParticipants}
         isRequestedParticipantsLoading={data.isRequestedParticipantsLoading}
         isRequestedParticipantsError={data.isRequestedParticipantsError}

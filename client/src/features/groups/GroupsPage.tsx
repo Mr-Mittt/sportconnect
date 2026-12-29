@@ -1554,6 +1554,7 @@ export function GroupsPage() {
           onConfirmCancel={discoverModalData.onConfirmCancel}
           isCancelling={discoverModalData.isCancelling}
           isCancelError={discoverModalData.isCancelError}
+          cancelErrorText={discoverModalData.cancelErrorText}
           requestedParticipants={discoverModalData.requestedParticipants}
           isRequestedParticipantsLoading={discoverModalData.isRequestedParticipantsLoading}
           isRequestedParticipantsError={discoverModalData.isRequestedParticipantsError}

@@ -1696,10 +1696,6 @@ describe('SessionDetailModal: cancelling a group session (CLIENT-GROUP-SESSION-1
     expect(screen.queryByRole('button', { name: 'Cancel session' })).not.toBeInTheDocument();
   });
 
-  it('does not offer it for a standalone session, even to its host', () => {
-    render(<SessionDetailModal {...baseProps} session={makeSession({ groupId: null })} canManage />);
-    expect(screen.queryByRole('button', { name: 'Cancel session' })).not.toBeInTheDocument();
-  });
 
   it('asks first and cancels with the typed reason, trimmed', async () => {
     const user = userEvent.setup();
@@ -1750,6 +1746,51 @@ describe('SessionDetailModal: cancelling a group session (CLIENT-GROUP-SESSION-1
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't cancel this session. Please try again.");
     rerender(<SessionDetailModal {...baseProps} session={groupSession()} canManage isCancelling />);
     expect(screen.getByRole('button', { name: 'Cancel session' })).toBeDisabled();
+  });
+});
+
+describe('SessionDetailModal: cancelling a standalone session (CLIENT-SESSION-87)', () => {
+  const standalone = (overrides: Partial<Session> = {}) => makeSession({ groupId: null, ...overrides });
+  const other = { ...baseProps.participants[0], userId: 'someone-else' };
+  const host = { ...baseProps.participants[0], userId: baseProps.currentUserId };
+
+  it.each(['PREPARING', 'SCHEDULED'] as const)('offers it to the host while %s and nobody else has joined', (status) => {
+    render(<SessionDetailModal {...baseProps} session={standalone({ status })} participants={[host]} canManage />);
+    expect(screen.getByRole('button', { name: 'Cancel session' })).toBeInTheDocument();
+  });
+
+  it('offers it to a host who is the only joined row, and when the list is empty', () => {
+    render(<SessionDetailModal {...baseProps} session={standalone({ status: 'SCHEDULED' })} participants={[]} canManage />);
+    expect(screen.getByRole('button', { name: 'Cancel session' })).toBeInTheDocument();
+  });
+
+  it('hides it once another player has joined', () => {
+    render(<SessionDetailModal {...baseProps} session={standalone({ status: 'SCHEDULED' })} participants={[host, other]} canManage />);
+    expect(screen.queryByRole('button', { name: 'Cancel session' })).not.toBeInTheDocument();
+  });
+
+  it.each(['ONGOING', 'COMPLETED', 'CANCELLED'] as const)('hides it while the session is %s', (status) => {
+    render(<SessionDetailModal {...baseProps} session={standalone({ status })} participants={[host]} canManage />);
+    expect(screen.queryByRole('button', { name: 'Cancel session' })).not.toBeInTheDocument();
+  });
+
+  it('hides it from someone who does not manage the session', () => {
+    render(<SessionDetailModal {...baseProps} session={standalone({ status: 'SCHEDULED' })} participants={[host]} canManage={false} />);
+    expect(screen.queryByRole('button', { name: 'Cancel session' })).not.toBeInTheDocument();
+  });
+
+  it('shows the coded refusal copy instead of the generic line', () => {
+    render(
+      <SessionDetailModal
+        {...baseProps}
+        session={standalone({ status: 'SCHEDULED' })}
+        participants={[host]}
+        canManage
+        isCancelError
+        cancelErrorText="Someone has joined this session, so it can't be cancelled."
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent("Someone has joined this session, so it can't be cancelled.");
   });
 });
 

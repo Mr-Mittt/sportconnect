@@ -250,7 +250,8 @@ SESSION-45 moved statuses the same way A11 and A18 did: permission failures 400 
 | `SESSION_IMPORT_NOT_FINISHED` | 400 | `title` | `POST /api/sessions/import[/preview]` (SESSION-70): a session's end is not in the past; only finished sessions can be imported. |
 | `SESSION_CREATOR_REQUIRED` | 403 | none | Modifying, cancelling, approving or rejecting on a standalone session without being its creator (moved from 400). |
 | `SESSION_CANCELLED` | 409 | none | Join, approve or reject on a cancelled session (moved from 400). |
-| `SESSION_NOT_CANCELLABLE` | 409 | `{status}` | Cancelling a session that is already `COMPLETED` or `CANCELLED` (moved from 400). |
+| `SESSION_NOT_CANCELLABLE` | 409 | `{status}` | Cancelling a session that is already `COMPLETED` or `CANCELLED` (moved from 400); also a standalone session that is `ONGOING` (SESSION-114). |
+| `SESSION_CANCEL_HAS_PARTICIPANTS` | 409 | none | `POST /api/sessions/{id}/cancel` on a standalone session while a user other than the host is `JOINED` (SESSION-114; `INVITED` and `REQUESTED` rows do not count; a group session is not subject to it). The client copy is CLIENT-SESSION-87. |
 | `SESSION_NOT_PREPARING` | 409 | `{status}` | `PUT /api/sessions/{id}` on a session that is not `PREPARING`: the whole call is refused, no field is editable once it is `SCHEDULED` or later (SESSION-46; before it only `locationId`/`feeType` were locked). Also `POST /api/sessions/{id}/schedule` on a session that is not `PREPARING`. |
 | `SESSION_NOT_PARTICIPANT` | 409 | none | Leaving a session the caller has no active participant row in (moved from 400). Also `PUT /api/sessions/{id}/participants/{userId}` with `OUT` when the member's row is not `JOINED` (SESSION-104). |
 | `SESSION_CREATOR_CANNOT_LEAVE` | 400 | none | The creator of a standalone session calls leave (cancel is their way out). |

@@ -466,6 +466,7 @@ export function AppShell() {
         onConfirmCancel={sessionDetailData.onConfirmCancel}
         isCancelling={sessionDetailData.isCancelling}
         isCancelError={sessionDetailData.isCancelError}
+        cancelErrorText={sessionDetailData.cancelErrorText}
         requestedParticipants={sessionDetailData.requestedParticipants}
         isRequestedParticipantsLoading={sessionDetailData.isRequestedParticipantsLoading}
         isRequestedParticipantsError={sessionDetailData.isRequestedParticipantsError}
