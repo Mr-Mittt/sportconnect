@@ -324,3 +324,9 @@ Once a browser can receive web push (NTF-10), which of the existing in-app notif
 
 **Owner decision (2026-12-27):** every in-app notification also pushes, likes and comment aggregates included; no per-type opt-in in this chain. A push is not sent while the user has the app open (the bell and socket already show it).
 
+### SESSION-114 · Should an invited or requesting person hear that a standalone session was cancelled
+**Date added:** 2026-12-29
+**Status:** `OPEN`
+**Source:** `/ticket session` (owner: the host of a standalone session can cancel it while nobody else has joined, SESSION-114).
+
+A standalone cancel notifies nobody today, and SESSION-114 keeps that. Only `JOINED` players block the cancel; people holding an `INVITED` or `REQUESTED` row on the session do not, so they can be left with a row on a cancelled session and no word. Open: whether they should get a notification (such as "{host} cancelled {session}"), whether the invitation or request row should be closed at the same time, and whether the same applies to a group session's pending rows (a group cancel already tells the audience and the players, SESSION-GROUP-1).
