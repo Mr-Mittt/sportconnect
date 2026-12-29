@@ -8,6 +8,7 @@ writes a fresh template and uses the section as the release PR description. Vers
 
 ### Changes
 - The host of a standalone session sees "Cancel session" in the session detail while it is Preparing or Scheduled and nobody else has joined, and can cancel it with a reason. Once someone else has joined, or the session has started, the button is not shown; if a player joins at the same moment, the cancel line says so ("Someone has joined this session, so it can't be cancelled.") in English and Vietnamese. The "can't be cancelled" message for a session that cannot be cancelled now reads "This session can't be cancelled now." (CLIENT-SESSION-87)
+- A web address (`https://...`, `http://...` or `www....`) typed in a post, a comment, a session discussion message or a chat message is now a link that opens in a new tab. A long address is shown cut after 50 characters with an ellipsis; hovering it shows the full address, and editing the message still shows it whole. Our own app links keep opening inside the app. On a group's Members tab, the names of people waiting for approval (join requests and invitations) and of sent invitations now open their user card on a click or after resting the pointer, like the names of members (CLIENT-UI-2)
 
 ### Applied automatically
 - none

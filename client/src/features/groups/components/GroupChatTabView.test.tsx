@@ -300,6 +300,19 @@ describe('GroupChatTabView', () => {
     expect(loadOlderMessages).toHaveBeenCalled();
   });
 
+  it('draws a web address in a message as a link with the full address, and editing opens the full text (CLIENT-UI-2)', async () => {
+    const user = userEvent.setup();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    const long = `https://example.com/${'a'.repeat(80)}`;
+    render(<GroupChatTabView {...baseProps({ messages: [{ ...ownMessage, content: `see ${long}` }] })} />);
+    const link = screen.getByRole('link');
+    expect(link).toHaveAttribute('href', long);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveTextContent(`${long.slice(0, 50)}…`);
+    await user.click(screen.getByRole('button', { name: 'Edit message' }));
+    expect(screen.getByLabelText('Edit message content')).toHaveValue(`see ${long}`);
+  });
+
   it("shows edit/delete affordances only on the caller's own messages", () => {
     render(<GroupChatTabView {...baseProps({ messages: [otherMessage, ownMessage] })} />);
     expect(screen.getAllByRole('button', { name: 'Edit message' })).toHaveLength(1);

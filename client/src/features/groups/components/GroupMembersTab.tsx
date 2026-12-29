@@ -260,6 +260,7 @@ export function GroupMembersTab({
             <MemberRow
               t={t}
               key={`${item.type}-${item.data.id}`}
+              userId={item.type === 'join_request' ? item.data.userId : item.data.inviteeId}
               avatarUrl={item.type === 'join_request' ? item.data.userAvatarUrl : null}
               name={approvalQueueItemName(item)}
               subtitle={
@@ -310,6 +311,7 @@ export function GroupMembersTab({
               <MemberRow
                 t={t}
                 key={invitation.id}
+                userId={invitation.inviteeId}
                 avatarUrl={null}
                 name={invitation.inviteeFullName}
                 subtitle={invitationStatusLabel(invitation, t)}

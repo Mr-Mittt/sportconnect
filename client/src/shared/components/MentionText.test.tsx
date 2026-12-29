@@ -21,6 +21,14 @@ describe('MentionText', () => {
     expect(container.textContent).toBe('@[Bao](broken and @Bao');
   });
 
+  it('draws a web address in a session comment as a link, next to a chip (CLIENT-UI-2)', () => {
+    render(<MentionText text={`@[Priya Shah](${ID}) see www.example.com/a, ok`} />);
+    expect(screen.getByRole('img', { name: 'Mention: Priya Shah' })).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'www.example.com/a' });
+    expect(link).toHaveAttribute('href', 'https://www.example.com/a');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow ugc');
+  });
+
   it('shows a plain comment as it is', () => {
     render(<MentionText text="Great session!" />);
     expect(screen.getByText('Great session!')).toBeInTheDocument();

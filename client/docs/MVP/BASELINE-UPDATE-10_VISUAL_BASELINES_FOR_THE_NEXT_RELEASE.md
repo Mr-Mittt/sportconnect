@@ -14,6 +14,7 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 |---|---|---|
 | `groups-owner-posts-375.png`, `groups-owner-posts-768.png`, `groups-owner-posts-1280.png` | CLIENT-MEDIA-4 | The Photo button is disabled while the Broadcast toggle is on and draws at half opacity (`app-groups.spec.ts` "owner-posts (Broadcast toggle on)"). Found by a failed `client-visual` run on 2026-12-28; the ticket's own line said no change. |
 | `session-detail-discussion-{375,768,1280}.png`, `session-detail-preparing-{375,768,1280}.png`, `create-session-session-detail-ref-{375,768,1280}.png` | CLIENT-SESSION-87 | Derived, not run: each draws a standalone session whose only joined player is its host, in `PREPARING` or `SCHEDULED`, so the footer gains a "Cancel session" button (the discussion and preparing states are the host's own; the create-session one is the session just created). The group, cancelled, invited, requested and not-joined states are unchanged. |
+| `groups-members-tab-375.png`, `groups-members-tab-768.png`, `groups-members-tab-1280.png` | CLIENT-UI-2 | Derived, not run: the names in the approval queue (a join request, an invitation awaiting approval) and in sent invitations are now the user-info-card button instead of plain text (`GroupMembersTab`). The text styling is the same as a member's name, so a byte-identical image is expected; listed because the element changed. No seeded text carries an address, so no feed, comment or chat baseline is expected to change. |
 
 ## Executed (2026-12-28, first batch)
 

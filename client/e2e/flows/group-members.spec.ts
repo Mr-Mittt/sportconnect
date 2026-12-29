@@ -40,6 +40,9 @@ test('Group Members tab — owner sees all 5 sections, accept/decline, filtering
   await test.step('1. all 5 sections render for the owner, with real fixture data', async () => {
     await expect(approveSection.getByText('Priya Shah')).toBeVisible();
     await expect(acceptSection.getByText('Robin Park')).toBeVisible();
+    // CLIENT-UI-2: the names of a join request and of a sent invitation open the user info card, like a member's.
+    await expect(approveSection.getByRole('button', { name: 'Priya Shah' })).toBeVisible();
+    await expect(acceptSection.getByRole('button', { name: 'Robin Park' })).toBeVisible();
     await expect(acceptSection.getByText('Invitation sent — waiting for owner approval')).toBeVisible();
     await expect(adminSection.getByText('Jordan Lee', { exact: false })).toBeVisible(); // owner, listed first
     // Jordan Lee IS the authenticated test session user (mockUser) here —

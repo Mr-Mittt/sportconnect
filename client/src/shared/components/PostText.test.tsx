@@ -27,6 +27,16 @@ describe('PostText', () => {
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 
+  it('draws a web address as a link, keeps hashtags clickable and keeps a # inside the address (CLIENT-UI-2)', async () => {
+    const user = userEvent.setup();
+    const onHashtagClick = vi.fn();
+    render(<PostText text="#derby https://example.com/a#part" onHashtagClick={onHashtagClick} />);
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'https://example.com/a#part');
+    await user.click(screen.getByRole('button', { name: '#derby' }));
+    expect(onHashtagClick).toHaveBeenCalledWith('#derby');
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
   it('renders text with no tag as the hashtag text did, in one paragraph', () => {
     const { container } = render(<PostText text="Plain #text only" onHashtagClick={vi.fn()} className="text-sm" />);
     expect(screen.queryByRole('img')).toBeNull();
