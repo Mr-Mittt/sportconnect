@@ -36,3 +36,13 @@ export const WithWebAddress: Story = {
 export const WithLongWebAddress: Story = {
   args: { text: 'Booking sheet: https://example.com/clubs/riverside/courts/3/bookings/2026/12/29/evening-slot?player=jordan' },
 };
+
+/** CLIENT-UI-3: a YouTube link has a Hide video button after it and its frame under the line. */
+export const WithYoutubeVideo: Story = {
+  args: { text: 'Great rally, watch it: https://youtu.be/dQw4w9WgXcQ and tell me what you think' },
+};
+
+/** CLIENT-UI-3: a Shorts address gets the tall frame. */
+export const WithYoutubeShort: Story = {
+  args: { text: 'Quick tip https://www.youtube.com/shorts/dQw4w9WgXcQ' },
+};

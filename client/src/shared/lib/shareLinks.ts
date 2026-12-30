@@ -46,7 +46,14 @@ export type LinkSegment =
   /** One of our own shared links: a router link, shown as typed. */
   | { kind: 'own'; text: string; path: string }
   /** Any other http(s) address: `display` is the shown (possibly cut) text, `href` always the full address. */
-  | { kind: 'external'; text: string; display: string; href: string };
+  | { kind: 'external'; text: string; display: string; href: string; video?: YoutubeVideo };
+
+/** CLIENT-UI-3: a YouTube video an address points to; `start` is the start time in seconds, `short` a Shorts video (tall frame). */
+export interface YoutubeVideo {
+  id: string;
+  start: number;
+  short: boolean;
+}
 
 /** An `http(s)://` or `www.` address at the start of a word (not inside an email address or a longer word). */
 const URL_CANDIDATE = /(?<![\w.@/:-])(?:https?:\/\/|www\.)[^\s<>]+/gi;
@@ -85,6 +92,54 @@ function externalHref(text: string): string | null {
   }
 }
 
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be']);
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** `90`, `90s` or `1h2m3s` as seconds; anything else is 0 (no start time). */
+function startSeconds(value: string | null): number {
+  if (!value) return 0;
+  if (/^\d+s?$/.test(value)) return parseInt(value, 10);
+  const parts = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(value);
+  if (!parts || !parts[0]) return 0;
+  return Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0);
+}
+
+/**
+ * CLIENT-UI-3: the video a YouTube address points to, or null (another host, a playlist or channel address, an id that is
+ * not 11 characters of `A-Z a-z 0-9 _ -`). Accepts `/watch?v=`, `/shorts/`, `/embed/`, `/live/` and `youtu.be/<id>`.
+ */
+export function youtubeVideo(href: string): YoutubeVideo | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  if (!YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) return null;
+  const segments = url.pathname.split('/').filter(Boolean);
+  let id: string | null = null;
+  let short = false;
+  if (url.hostname.toLowerCase() === 'youtu.be') {
+    id = segments[0] ?? null;
+  } else if (segments[0] === 'watch') {
+    id = url.searchParams.get('v');
+  } else if (segments[0] === 'shorts' || segments[0] === 'embed' || segments[0] === 'live') {
+    id = segments[1] ?? null;
+    short = segments[0] === 'shorts';
+  }
+  if (id === null || !YOUTUBE_ID.test(id)) return null;
+  return { id, start: startSeconds(url.searchParams.get('t') ?? url.searchParams.get('start')), short };
+}
+
+export const YOUTUBE_PLAYER_ORIGIN = 'https://www.youtube-nocookie.com';
+
+/** The embed address: YouTube's privacy-enhanced player, with the message channel on (the one-at-a-time rule needs it). */
+export function youtubeEmbedUrl(video: YoutubeVideo, pageOrigin: string): string {
+  const params = new URLSearchParams({ enablejsapi: '1', playsinline: '1', rel: '0', origin: pageOrigin });
+  if (video.start > 0) params.set('start', String(video.start));
+  return `${YOUTUBE_PLAYER_ORIGIN}/embed/${video.id}?${params.toString()}`;
+}
+
 /** The text shown for an address: as typed up to `MAX_LINK_DISPLAY_LENGTH` characters, then cut at the end with an ellipsis. */
 export function displayLink(text: string): string {
   const characters = Array.from(text);
@@ -104,11 +159,18 @@ export function splitLinks(text: string, { own = true }: { own?: boolean } = {})
     const href = path === null ? externalHref(trimmed) : null;
     if (path === null && href === null) continue;
     if (match.index > last) segments.push({ kind: 'text', text: text.slice(last, match.index) });
-    segments.push(
-      path !== null
-        ? { kind: 'own', text: trimmed, path }
-        : { kind: 'external', text: trimmed, display: displayLink(trimmed), href: href as string },
-    );
+    if (path !== null) {
+      segments.push({ kind: 'own', text: trimmed, path });
+    } else {
+      const video = youtubeVideo(href as string);
+      segments.push({
+        kind: 'external',
+        text: trimmed,
+        display: displayLink(trimmed),
+        href: href as string,
+        ...(video ? { video } : {}),
+      });
+    }
     last = match.index + trimmed.length;
   }
   if (last < text.length) segments.push({ kind: 'text', text: text.slice(last) });
