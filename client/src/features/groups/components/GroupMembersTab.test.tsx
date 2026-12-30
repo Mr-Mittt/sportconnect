@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '@/app/authStore';
 import type { GroupInvitation, GroupMember, JoinRequest } from '@/features/feed/types';
 import type { ApprovalQueueItem } from '../useGroupMembersTabData';
 import { GroupMembersTab } from './GroupMembersTab';
@@ -96,7 +97,27 @@ const baseProps = {
   onInviteFriend: vi.fn(),
 };
 
+afterEach(() => useAuthStore.setState({ user: null }));
+
 describe('GroupMembersTab', () => {
+  it('the name of a join request, of an invitation awaiting approval and of a sent invitation is a name button (CLIENT-UI-2)', () => {
+    // A signed-in reader: UserName stays plain text for a signed-out one, as everywhere.
+    useAuthStore.setState({
+      user: { id: 'me', email: 'me@example.com', firstName: 'Me', lastName: 'Self', username: 'me', phoneNumber: null, avatarUrl: null, roles: ['USER'] },
+    });
+    render(
+      <GroupMembersTab
+        {...baseProps}
+        canManage
+        approvalQueue={[joinRequestItem({ userFullName: 'Priya Shah' }), invitationItem({ inviteeFullName: 'Robin Park' })]}
+        sentInvitations={[invitation({ id: 99, status: 'pending_user', inviteeFullName: 'Sam Ito' })]}
+      />,
+    );
+    for (const name of ['Priya Shah', 'Robin Park', 'Sam Ito']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+
   it('hides "Waiting for group approve" for a non-owner/admin (canManage=false)', () => {
     render(<GroupMembersTab {...baseProps} approvalQueue={[joinRequestItem()]} />);
     expect(screen.queryByRole('region', { name: 'Waiting for group approve' })).not.toBeInTheDocument();

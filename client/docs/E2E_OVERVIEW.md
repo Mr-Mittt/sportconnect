@@ -687,7 +687,7 @@ approve"; `mockFriend` is neither a member nor already invited to `mockOwnedGrou
 
 | Step | What it checks | Notes |
 |---|---|---|
-| 1. all 5 sections render with real fixture data | "Waiting for group approve" (Priya Shah), "Waiting for user accept" (Robin Park, "Invitation sent — waiting for owner approval"), "Group administrator" (Jordan Lee owner-first, then Sam Ito), "Members" (Alex Chen), "Blacklist" ("Coming soon.") | `mockGroupJoinRequest`/`mockSentInvitation`/`mockGroupMembers` fixtures, all scoped to `mockOwnedGroup.id` |
+| 1. all 5 sections render with real fixture data | "Waiting for group approve" (Priya Shah), "Waiting for user accept" (Robin Park, "Invitation sent — waiting for owner approval"), "Group administrator" (Jordan Lee owner-first, then Sam Ito), "Members" (Alex Chen), "Blacklist" ("Coming soon.") | `mockGroupJoinRequest`/`mockSentInvitation`/`mockGroupMembers` fixtures, all scoped to `mockOwnedGroup.id` CLIENT-UI-2: the names "Priya Shah" (a join request) and "Robin Park" (a sent invitation) are name buttons, like a member's. |
 | 2. "find member" filters all visible lists in place | Typing "sam" narrows Group administrator to Sam Ito, empties Members to "No matches.", URL unchanged | No debounce, case-insensitive substring — matches the literal spec |
 | 3. Invite friend opens pre-filled, auto-runs a real search, and invites a friend (GRP-4) | Click "Invite friend" with "priya" typed → dialog's search input pre-filled "priya" → real debounced `GET /users/search` returns Priya Shah (a friend, not yet a member/invited) → click Invite → row flips to "Already invited", button gone | Real `POST /groups/{groupId}/invitations`; supersedes GRP-3's mocked "Search coming soon." step |
 | 4. Accept moves the request into Members | Click Accept in "Waiting for group approve" → Priya Shah disappears from that section, appears in Members | Exercises the stateful MSW accept handler (removes from the group's join-request queue, appends a `group_member` row) |
@@ -1599,7 +1599,7 @@ Web push from Account Settings and what a tapped push opens. The e2e run registe
 | open window | A `push-open` message from the (fake) worker opens the session dialog | A tap with the app open opens the target in place. |
 | sign-out | After switching on, "Log out" first sends the `DELETE` for this device, then reaches the sign-in page | The next person on a shared device is not registered. |
 
-### `e2e/flows/post-tags.spec.ts` (CLIENT-GL-50 parts 2, 3 and 5, 4 `test()`s: 4 steps, 3 steps, 1 and 3 steps)
+### `e2e/flows/post-tags.spec.ts` (CLIENT-GL-50 parts 2, 3 and 5, CLIENT-UI-2, 5 `test()`s: 4 steps, 3 steps, 1, 3 and 2 steps)
 
 Tagging in normal posts. The first test runs on Home Feed (a user post: the fixture friend Priya Shah is the only friend), the second on `/groups` in "Weekend Tennis Ladder" (a group post: the mock `GET /groups/{id}/members/search` follows B23 over the group's members, Sam Ito and Alex Chen besides the caller). Real caret and line-break behaviour is only provable in a browser, so it is proven here.
 
@@ -1616,6 +1616,8 @@ Tagging in normal posts. The first test runs on Home Feed (a user post: the fixt
 | Draft 1. open a post | A half-written post in the box, View comments → no "Leave without posting?", the comment box has the caret (part 5, own test) | Opening a post moves `/` to `/posts/:id` on the same page; the draft is not lost, so nothing is asked. |
 | Draft 2. Keep editing | Type a comment, Esc → "Leave without posting?" → Keep editing → the comment box has the caret and its text | The question is about the unsent comment; staying returns to it. |
 | Draft 3. Leave | Esc, Leave → the post closes, nothing more is asked, the half-written post is still in the box | Leaving the modal keeps the page's own draft. |
+| Links 1. post (CLIENT-UI-2, own test) | A post `read www.example.com/guide, then https://example.com/aaaa…` (80 characters) → the first article has a link "www.example.com/guide" with `href` `https://www.example.com/guide`, `target=_blank` and `rel=noopener noreferrer nofollow ugc`, and a second link cut after 50 characters with `…` whose `href` and `title` are the full address | A web address in a post is a link that opens in a new tab; a long one is cut and keeps its full address. |
+| Links 2. comment | View comments → a comment `docs: https://example.org/help.` → Post comment → the dialog has a link "https://example.org/help" (the final `.` is outside it) | A comment links an address too, and trailing punctuation stays outside. |
 
 ### `e2e/flows/user-info-card.spec.ts` (FRIEND-4, 2 `test()`s: 5 steps and 1 flow)
 

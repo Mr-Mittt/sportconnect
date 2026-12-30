@@ -172,3 +172,37 @@ test('Home Feed — opening a post keeps a half-written post; closing over an un
     await expect(composer).toHaveText('half written post');
   });
 });
+
+test('Home Feed — a web address in a post and in a comment is a link, cut when long (CLIENT-UI-2)', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await seedAuthenticatedSession(page);
+  const composer = page.getByRole('textbox', { name: 'Create a post' });
+  const long = `https://example.com/${'a'.repeat(80)}`;
+
+  await test.step('1. the post shows the address as a link that opens in a new tab; a long one is cut with its full address as the tooltip', async () => {
+    await composer.click();
+    await composer.pressSequentially(`read www.example.com/guide, then ${long}`);
+    await page.getByRole('button', { name: 'Post', exact: true }).click();
+    const article = page.getByRole('article').first();
+    const guide = article.getByRole('link', { name: 'www.example.com/guide' });
+    await expect(guide).toHaveAttribute('href', 'https://www.example.com/guide');
+    await expect(guide).toHaveAttribute('target', '_blank');
+    await expect(guide).toHaveAttribute('rel', 'noopener noreferrer nofollow ugc');
+    const cut = article.getByRole('link', { name: `${long.slice(0, 50)}…` });
+    await expect(cut).toHaveAttribute('href', long);
+    await expect(cut).toHaveAttribute('title', long);
+  });
+
+  await test.step('2. a comment under the post links an address too', async () => {
+    await page.getByRole('article').first().getByRole('button', { name: 'View comments' }).click();
+    const dialog = page.getByRole('dialog');
+    const comment = dialog.getByRole('textbox', { name: 'Add a comment' });
+    await comment.click();
+    await comment.pressSequentially('docs: https://example.org/help.');
+    await dialog.getByRole('button', { name: 'Post comment' }).click();
+    const link = dialog.getByRole('link', { name: 'https://example.org/help' });
+    await expect(link).toHaveAttribute('href', 'https://example.org/help');
+  });
+});
