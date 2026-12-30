@@ -37,6 +37,19 @@ describe('PostText', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
+  it('a YouTube link in a post or comment shows its frame under the text, with a Hide button next to the hashtag text (CLIENT-UI-3)', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <PostText text="#derby https://youtu.be/dQw4w9WgXcQ great rally" onHashtagClick={vi.fn()} />,
+    );
+    expect(screen.getByTitle('YouTube video')).toBeInTheDocument();
+    expect(container.querySelector('p div')).toBeNull();
+    expect(screen.getByRole('button', { name: '#derby' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hide video' }));
+    expect(screen.queryByTitle('YouTube video')).toBeNull();
+    expect(container.textContent).toContain('great rally');
+  });
+
   it('renders text with no tag as the hashtag text did, in one paragraph', () => {
     const { container } = render(<PostText text="Plain #text only" onHashtagClick={vi.fn()} className="text-sm" />);
     expect(screen.queryByRole('img')).toBeNull();

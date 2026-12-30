@@ -29,6 +29,12 @@ describe('MentionText', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow ugc');
   });
 
+  it('a YouTube link in a session comment shows its frame (CLIENT-UI-3)', () => {
+    render(<MentionText text={`@[Priya Shah](${ID}) https://youtu.be/dQw4w9WgXcQ`} />);
+    expect(screen.getByTitle('YouTube video')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide video' })).toBeInTheDocument();
+  });
+
   it('shows a plain comment as it is', () => {
     render(<MentionText text="Great session!" />);
     expect(screen.getByText('Great session!')).toBeInTheDocument();

@@ -313,6 +313,17 @@ describe('GroupChatTabView', () => {
     expect(screen.getByLabelText('Edit message content')).toHaveValue(`see ${long}`);
   });
 
+  it('shows a YouTube frame under a YouTube link in a message, and the edit field holds the raw address with no frame (CLIENT-UI-3)', async () => {
+    const user = userEvent.setup();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    const long = 'https://youtu.be/dQw4w9WgXcQ';
+    render(<GroupChatTabView {...baseProps({ messages: [{ ...ownMessage, content: `see ${long}` }] })} />);
+    expect(screen.getByTitle('YouTube video')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit message' }));
+    expect(screen.getByLabelText('Edit message content')).toHaveValue(`see ${long}`);
+    expect(screen.queryByTitle('YouTube video')).toBeNull();
+  });
+
   it("shows edit/delete affordances only on the caller's own messages", () => {
     render(<GroupChatTabView {...baseProps({ messages: [otherMessage, ownMessage] })} />);
     expect(screen.getAllByRole('button', { name: 'Edit message' })).toHaveLength(1);

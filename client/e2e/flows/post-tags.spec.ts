@@ -206,3 +206,45 @@ test('Home Feed — a web address in a post and in a comment is a link, cut when
     await expect(link).toHaveAttribute('href', 'https://example.org/help');
   });
 });
+
+test('Home Feed — a YouTube link in a post and in a comment shows a frame under the text, Hide and Show toggle it (CLIENT-UI-3)', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  // The player is YouTube's: the browser never reaches it in the test.
+  await page.route('https://www.youtube-nocookie.com/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>player</body></html>' }),
+  );
+  await seedAuthenticatedSession(page);
+  const composer = page.getByRole('textbox', { name: 'Create a post' });
+  const video = 'https://youtu.be/dQw4w9WgXcQ';
+
+  await test.step('1. the post shows its link, a Hide video button and the frame on the privacy-enhanced host', async () => {
+    await composer.click();
+    await composer.pressSequentially(`watch ${video} then play`);
+    await page.getByRole('button', { name: 'Post', exact: true }).click();
+    const article = page.getByRole('article').first();
+    await expect(article.getByRole('link', { name: video })).toHaveAttribute('href', video);
+    const frame = article.locator('iframe[title="YouTube video"]');
+    await expect(frame).toBeVisible();
+    await expect(frame).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/);
+  });
+
+  await test.step('2. Hide removes the frame, Show brings it back', async () => {
+    const article = page.getByRole('article').first();
+    await article.getByRole('button', { name: 'Hide video' }).click();
+    await expect(article.locator('iframe[title="YouTube video"]')).toHaveCount(0);
+    await article.getByRole('button', { name: 'Show video' }).click();
+    await expect(article.locator('iframe[title="YouTube video"]')).toBeVisible();
+  });
+
+  await test.step('3. a comment with a YouTube link shows a frame too', async () => {
+    await page.getByRole('article').first().getByRole('button', { name: 'View comments' }).click();
+    const dialog = page.getByRole('dialog');
+    const comment = dialog.getByRole('textbox', { name: 'Add a comment' });
+    await comment.click();
+    await comment.pressSequentially('also https://youtu.be/aqz-KE-bpKQ');
+    await dialog.getByRole('button', { name: 'Post comment' }).click();
+    await expect(dialog.locator('iframe[src*="aqz-KE-bpKQ"]')).toBeVisible();
+  });
+});

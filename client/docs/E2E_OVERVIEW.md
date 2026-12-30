@@ -1599,7 +1599,7 @@ Web push from Account Settings and what a tapped push opens. The e2e run registe
 | open window | A `push-open` message from the (fake) worker opens the session dialog | A tap with the app open opens the target in place. |
 | sign-out | After switching on, "Log out" first sends the `DELETE` for this device, then reaches the sign-in page | The next person on a shared device is not registered. |
 
-### `e2e/flows/post-tags.spec.ts` (CLIENT-GL-50 parts 2, 3 and 5, CLIENT-UI-2, 5 `test()`s: 4 steps, 3 steps, 1, 3 and 2 steps)
+### `e2e/flows/post-tags.spec.ts` (CLIENT-GL-50 parts 2, 3 and 5, CLIENT-UI-2, CLIENT-UI-3, 6 `test()`s: 4 steps, 3 steps, 1, 3, 2 and 3 steps)
 
 Tagging in normal posts. The first test runs on Home Feed (a user post: the fixture friend Priya Shah is the only friend), the second on `/groups` in "Weekend Tennis Ladder" (a group post: the mock `GET /groups/{id}/members/search` follows B23 over the group's members, Sam Ito and Alex Chen besides the caller). Real caret and line-break behaviour is only provable in a browser, so it is proven here.
 
@@ -1618,6 +1618,9 @@ Tagging in normal posts. The first test runs on Home Feed (a user post: the fixt
 | Draft 3. Leave | Esc, Leave → the post closes, nothing more is asked, the half-written post is still in the box | Leaving the modal keeps the page's own draft. |
 | Links 1. post (CLIENT-UI-2, own test) | A post `read www.example.com/guide, then https://example.com/aaaa…` (80 characters) → the first article has a link "www.example.com/guide" with `href` `https://www.example.com/guide`, `target=_blank` and `rel=noopener noreferrer nofollow ugc`, and a second link cut after 50 characters with `…` whose `href` and `title` are the full address | A web address in a post is a link that opens in a new tab; a long one is cut and keeps its full address. |
 | Links 2. comment | View comments → a comment `docs: https://example.org/help.` → Post comment → the dialog has a link "https://example.org/help" (the final `.` is outside it) | A comment links an address too, and trailing punctuation stays outside. |
+| Video 1. post (CLIENT-UI-3, own test) | The YouTube player host is stubbed. A post `watch https://youtu.be/dQw4w9WgXcQ then play` → the first article has the link, and an iframe titled "YouTube video" whose `src` starts with `https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?` |
+| Video 2. hide and show | "Hide video" removes the iframe; "Show video" brings it back |
+| Video 3. comment | View comments → a comment `also https://youtu.be/aqz-KE-bpKQ` → Post comment → the dialog has an iframe for that video |
 
 ### `e2e/flows/user-info-card.spec.ts` (FRIEND-4, 2 `test()`s: 5 steps and 1 flow)
 
