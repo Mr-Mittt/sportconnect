@@ -47,6 +47,24 @@ export async function clipAround(
 }
 
 /**
+ * Waits until `container`'s height is the same on three reads 100 ms apart (BASELINE-UPDATE-10). A
+ * region stretched to a sibling's height (the Discover panel beside "My sessions") keeps changing
+ * until the sibling has loaded, and `clipAround` measures it only once.
+ */
+export async function waitForStablePanelHeight(container: Locator): Promise<void> {
+  let last = -1;
+  let same = 0;
+  for (let i = 0; i < 100 && same < 3; i += 1) {
+    const box = await container.boundingBox();
+    const height = box ? Math.round(box.height) : -1;
+    same = height === last ? same + 1 : 0;
+    last = height;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (same < 3) throw new Error('waitForStablePanelHeight: the panel height never settled');
+}
+
+/**
  * Waits for web fonts *and* every `<img>` (sport icons on the session cards) to finish loading. The
  * other visual specs only await `document.fonts.ready`; an icon still in flight renders as a blank
  * circle and made the first local Discover frames non-deterministic.
