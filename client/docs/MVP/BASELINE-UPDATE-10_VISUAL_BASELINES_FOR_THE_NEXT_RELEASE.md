@@ -20,6 +20,10 @@ Visual regression does not run per PR: it is the manual workflow `client-visual`
 
 `client-visual` run with `update-baselines=true`, artifact `visual-baselines` applied with `/updatebaseline` (commit `49de225`): SHA-256 confirmed exactly the 3 predicted files changed (`groups-owner-posts-375/768/1280.png`, CLIENT-MEDIA-4), the other 264 byte-identical, none new, none missing. Checked by eye at 1280: the Photo button is dimmed next to the active Broadcast toggle, nothing else moved. **Still open:** the run without the box (diff run must pass) and any client ticket that lands before the release adds its row first.
 
+## Executed (2026-12-31, second batch)
+
+`client-visual` run with `update-baselines=true`, artifact applied with `/updatebaseline` (commit `072f257`): SHA-256 confirmed 7 files changed, the other 260 byte-identical, none new, none missing. The 6 `session-detail-discussion-*` and `session-detail-preparing-*` files changed as predicted (CLIENT-SESSION-87; checked by eye: the "Cancel session" button is in the footer, nothing else moved). `groups-members-tab-*` came back byte-identical, as expected (CLIENT-UI-2); CLIENT-UI-3 changed no baseline, as derived. **Two differences from the derivation:** (1) `create-session-session-detail-ref-*` stayed byte-identical, so the derived row was wrong (most likely that dialog capture does not draw the footer). (2) `discover-panel-time-popover-1280.png` also changed and no ticket predicted it: the capture is 163 px shorter (618x525 instead of 618x688), nothing drawn differently; 375 and 768 unchanged. Cause not found; the owner accepted the new image on 2026-12-31. If it flips again on the next run, look at the spec's page height at 1280. **Still open:** the run without the box (the diff run must pass), then close this ticket and file the next baseline ticket.
+
 ## Learned in earlier baseline tickets
 
 - Run the visual specs locally with `--update-snapshots` first (then restore the images): one spec that cannot finish its steps means CI uploads no artifact.
