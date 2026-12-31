@@ -1,7 +1,7 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { seedAuthenticatedSession, seedDiscoverVolumeOnNextLoad } from '../mocks/fixtures.ts';
 import { expect, test } from '../mocks/test.ts';
-import { clipAround, pinDiscoverCountsToDate, settle } from './discoverClip.ts';
+import { clipAround, pinDiscoverCountsToDate, settle, waitForStablePanelHeight } from './discoverClip.ts';
 
 /*
  * CLIENT-SESSION-31: visual regression for the `/matches` Discover panel (`SessionDiscoverPanel`) —
@@ -39,10 +39,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** Both card lists rendered — the popover states measure the region once for `clipAround`, so it
- * must not still be growing as cards land. */
-async function waitForPanelLoaded(panel: Locator): Promise<void> {
+ * must not still be growing as cards land. At 768px and up the panel is stretched to the height of
+ * the "My sessions" panel beside it (`md:items-stretch`), so that panel must have finished loading
+ * too, and the measured height must have stopped moving (BASELINE-UPDATE-10: the 1280 time popover
+ * came out 525px or 688px tall depending on which panel had loaded). */
+async function waitForPanelLoaded(page: Page, panel: Locator): Promise<void> {
   await expect(panel.getByText('Wednesday scrimmage')).toBeVisible();
   await expect(panel.getByText('Weekend 5-a-side')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'My sessions' }).getByText('Loading…')).toHaveCount(0);
+  await waitForStablePanelHeight(panel);
 }
 
 for (const width of breakpoints) {
@@ -136,7 +141,7 @@ for (const width of breakpoints) {
     await seedAuthenticatedSession(page, '/matches');
 
     const panel = page.getByRole('region', { name: 'Discover sessions' });
-    await waitForPanelLoaded(panel);
+    await waitForPanelLoaded(page, panel);
     await panel.getByRole('button', { name: 'Today', exact: true }).click();
     const popover = page.locator('[data-slot="popover-content"]');
     await expect(popover).toBeVisible();
@@ -154,7 +159,7 @@ for (const width of breakpoints) {
     await seedAuthenticatedSession(page, '/matches');
 
     const panel = page.getByRole('region', { name: 'Discover sessions' });
-    await waitForPanelLoaded(panel);
+    await waitForPanelLoaded(page, panel);
     await panel.getByRole('button', { name: 'Time', exact: true }).click();
     const popover = page.locator('[data-slot="popover-content"]');
     await expect(popover.getByRole('button', { name: 'Before', exact: true })).toBeVisible();
@@ -172,7 +177,7 @@ for (const width of breakpoints) {
     await seedAuthenticatedSession(page, '/matches');
 
     const panel = page.getByRole('region', { name: 'Discover sessions' });
-    await waitForPanelLoaded(panel);
+    await waitForPanelLoaded(page, panel);
     await panel.getByRole('button', { name: /^Location/ }).click();
     const popover = page.locator('[data-slot="popover-content"]');
     await expect(popover.getByLabel('Search locations')).toBeVisible();
